@@ -1,22 +1,23 @@
 // Lens Buddy: the renderer. Draws one pose into a WebGL 2 canvas, transparent behind the Buddy, so
 // it sits on any Lens surface. It owns no behaviour: the engine decides the pose, this draws it.
 //
-// A frame, back to front: any hair that hangs behind the shoulders; the figure (one triangle, its
-// shape worked out per pixel) with what it wears on its back and at its neck; the head (a
-// 6,000-vertex mesh) with its hair and what it wears; then a hand that has come in front of the
-// face, and what that hand holds. Meshes are built the first time they are needed and kept; nothing
-// is read back from the GPU.
+// A frame, back to front: what is worn on the back, and any hair that hangs behind the shoulders;
+// the figure (one triangle, its shape worked out per pixel) with what it wears at its neck; the head
+// (a 6,000-vertex mesh) with its hair and what it wears; then what a hand holds, and a hand that has
+// come in front of the face. Seen from behind, the back's things come last instead. Meshes are built
+// the first time they are needed and kept; nothing is read back from the GPU.
 import { cloudAt, type LookPaint, type RGB } from "../looks";
 import type { BuddyPose, BuddyRig, BuddyStyle, BuddyWho } from "../types";
-import { wearCode, wearMain, type WearItem } from "../wear";
-import { DEPTH, bodyRig, jointDepths, newBodyRig } from "./body";
+import { wearMain, type WearItem } from "../wear";
+import { DEPTH, J, bodyRig, jointDepths, newBodyRig } from "./body";
+import { LIVELY } from "./bodyWear";
 import { TURN_SIDE, buildFor, headScale, turnedBuild } from "./shape";
 import { STANDS_UP, buildHair } from "./hair";
 import { EYE_SHAPES, HEAD, HEADS, HEAD_RINGS, HEAD_SEGMENTS, buildHead } from "./head";
 import { HEAD_H, fullness, layoutFor, type Frame, type Layout } from "./layout";
-import { chain, project, rotationX, rotationY, rotationZ, translation, type Mat4 } from "./mat4";
+import { chain, identity, project, rotationX, rotationY, rotationZ, scaling, translation, type Mat4 } from "./mat4";
 import { BODY_VERTEX, bodyFragment, HEAD_FRAGMENT, HEAD_VERTEX, roundFragment, WEAR_FRAGMENT, WEAR_VERTEX } from "./shaders";
-import { COVERS_CROWN, HEAD_WEAR, buildWear } from "./wearMeshes";
+import { COVERS_CROWN, HEAD_WEAR, ROUND_NECK, buildBodyWear, buildWear, wearScale } from "./wearMeshes";
 
 /** Everything one frame needs. */
 export interface Scene {
@@ -63,7 +64,7 @@ const COMMON_UNIFORMS = [
 ] as const;
 /** Every value each shader is handed. A test keeps these equal to what the shaders declare. */
 export const BODY_UNIFORMS = [
-  ...COMMON_UNIFORMS, "uBody", "uFrame", "uTorso", "uJ", "uArm", "uLeg", "uEnds", "uHands", "uFloor", "uGround", "uWearCol", "uWearMain", "uWear", "uOne", "uOpacity",
+  ...COMMON_UNIFORMS, "uBody", "uFrame", "uTorso", "uJ", "uArm", "uLeg", "uEnds", "uHands", "uFloor", "uGround", "uOne", "uOpacity",
 ] as const;
 /** The round body's (shaders.ts roundFragment): the figure's, and how it is turned. */
 export const ROUND_UNIFORMS = [...BODY_UNIFORMS, "uJz", "uSpin", "uDepth"] as const;
@@ -77,7 +78,10 @@ export const ROUND_FADE_MS = 300;
 export const HEAD_UNIFORMS = [
   ...COMMON_UNIFORMS, "uSee", "uTurn", "uEyeShape", "uEye", "uLids", "uEyeCol", "uHalo", "uHair", "uPart", "uHaloReach", "uFace",
 ] as const;
-export const WEAR_UNIFORMS = ["uSee", "uTurn", "uWearCol", "uRim", "uPresence", "uCloud"] as const;
+export const WEAR_UNIFORMS = ["uSee", "uTurn", "uOrb", "uOrbCol", "uWearCol", "uRim", "uPiece", "uPresence", "uCloud"] as const;
+
+/** How far off the eye is from what is on the body, in block units. The body is seen straight on, so it is far. */
+const FAR_OFF = 40;
 
 interface Program<N extends string> {
   program: WebGLProgram;
@@ -88,6 +92,20 @@ interface Program<N extends string> {
 interface Shape {
   vao: WebGLVertexArrayObject;
   count: number;
+}
+
+/** Something worn, ready to draw: its mesh, its colour, and where it is. */
+interface Worn {
+  shape: Shape;
+  main: RGB;
+  see: Mat4;
+  turn: Mat4;
+  /** How far off its middle is. */
+  away: number;
+  /** What parts its near half from its far one: how much x and z count, as the viewer sees them. */
+  part: readonly [number, number];
+  /** How much of it melts away below the shoulders, as the body does close in: 0 none, 1 with the body, more for sooner. */
+  melt: number;
 }
 
 interface MeshData {
@@ -164,6 +182,7 @@ export class BuddyRenderer {
   private readonly heads = new Map<BuddyWho, Shape>();
   private readonly hairs = new Map<string, { front: Shape[]; back: Shape[] }>();
   private readonly wears = new Map<string, Shape | null>();
+  private readonly bodyWears = new Map<string, Shape | null>();
   private buffers: WebGLBuffer[] = [];
   private shapes: WebGLVertexArrayObject[] = [];
   private lost = false;
@@ -173,8 +192,7 @@ export class BuddyRenderer {
   private readonly tint = new Float32Array(12);
   private readonly orb = new Float32Array(18);
   private readonly orbCol = new Float32Array(18);
-  private readonly wearCol = new Float32Array(12);
-  private readonly wearMain = new Float32Array(9);
+  private readonly wearCol = new Float32Array(21);
   private readonly joints = newBodyRig();
 
   /**
@@ -239,6 +257,7 @@ export class BuddyRenderer {
     const build = round ? whole : turnedBuild(whole, pose.bodyTurn, TURN_SIDE);
     const at = bodyRig(pose, build, this.joints);
     const full = fullness(frame);
+    this.billow(pose.cloud, paint, full);
 
     // The head: turned about the neck, seen by a camera straight in front of it. Its chin stays on
     // the neck whatever its size, and it rides with the body as that sways, dips or hops.
@@ -273,7 +292,53 @@ export class BuddyRenderer {
     const headShape = this.headOf(style.who);
     // A hat sits on the hair, and a hat that covers the crown has the bun tucked under it.
     const hair = this.hairOf(style.who, style.hair, COVERS_CROWN.includes(style.wear.head) && STANDS_UP.includes(style.hair));
-    const worn = [this.wearOf(style.who, style.wear.head, style.hair), this.wearOf(style.who, style.wear.face, style.hair)];
+    const onHead = (["head", "face"] as const).flatMap((slot): Worn[] => {
+      const shape = this.wearOf(style.who, style.wear[slot], style.hair);
+      return shape ? [{ shape, main: wearMain(style, slot, paint.wear[0]), see, turn, away, part: [0, 1], melt: 0 }] : [];
+    });
+    /** What is on the head and goes round the neck as well (a helmet): its far side is behind the neck. */
+    const roundNeck = ROUND_NECK.includes(style.wear.head) ? onHead.slice(0, 1) : [];
+    // What the body wears and holds, where it is a mesh of its own: seen straight on, as the body is.
+    const flat = identity();
+    flat[0] = (2 * l.unit) / w;
+    flat[5] = (2 * l.unit) / h;
+    flat[10] = -0.25;
+    flat[12] = (2 * (l.x + at.shoulderX * l.unit)) / w - 1;
+    flat[13] = 1 - (2 * (l.y + at.drop * l.unit)) / h;
+    const spun = rotationY(pose.bodyTurn);
+    const handX = at.joints[J.handL * 2] - at.shoulderX, handY = at.drop - at.joints[J.handL * 2 + 1];
+    // The flat figure's joints are already where the viewer sees them; the round one's turn with it.
+    const handZ = round ? jointDepths(build, at, this.depths)[J.handL] : 0;
+    const handSeen = round ? facing * handZ - Math.sin(pose.bodyTurn) * handX : 0;
+    // The body is wider than it is deep, so turned, its near half is not simply what is nearer the
+    // viewer: it is what lies on the side of it that can be seen. That side ends where the outline
+    // of an oval as wide and as deep as the chest is.
+    const across = Math.sin(pose.bodyTurn), wide = 1 / whole.slope[1] ** 2, deep = 1 / (whole.chest[1] * DEPTH.chest) ** 2;
+    const part = [across * facing * (deep - wide), across * across * wide + facing * facing * deep] as const;
+    const onBody = (slot: "neck" | "back" | "hand", id: string): Worn | null => {
+      const shape = this.bodyWearOf(id);
+      if (!shape) return null;
+      const own: Mat4[] = [spun];
+      if (slot === "hand") {
+        const hand = translation(handX, handY, handZ);
+        if (round) own.push(hand);
+        else own.unshift(hand);
+      }
+      const life = LIVELY[id];
+      if (life) {
+        const way = Math.sin(pose.cloud * life.pace) * life.far;
+        const [ax, ay, az] = life.at;
+        own.push(translation(ax, ay, az), life.does === "folds" ? scaling(1 - Math.abs(life.far) + way, 1, 1) : life.does === "swings" ? rotationZ(way) : rotationY(way), translation(-ax, -ay, -az));
+      }
+      const placed = chain(...own, scaling(...wearScale(whole, slot)));
+      return { shape, main: wearMain(style, slot, paint.wear[0]), see: chain(flat, placed), turn: chain(translation(0, 0, -FAR_OFF), placed), away: FAR_OFF, part, melt: 1 - full };
+    };
+    const back = onBody("back", style.wear.back);
+    const atNeck = onBody("neck", style.wear.neck);
+    const neckAndBack = [atNeck, back].filter((t) => t !== null);
+    // What hangs from the neck is gone before the body in front of it starts to melt, or it would show through.
+    const behindBody = neckAndBack.map((t) => (t === atNeck ? { ...t, melt: t.melt * 7 } : t));
+    const inHand = held ? onBody("hand", held.id) : null;
     // A look you can see through must never show one part of the Buddy through another, so each
     // part first clears what is behind it.
     const seeThrough = paint.holo > 0 || paint.line > 0;
@@ -331,53 +396,72 @@ export class BuddyRenderer {
       gl.cullFace(gl.BACK);
     };
 
-    // 1. Hair that hangs behind the shoulders: its inside, then its outside, so a soft edge on the
-    // outside always has the inside behind it, whatever order the mesh is in. Seen from behind, it
-    // is in front of the back instead: it goes down after the figure.
+    // Hair that hangs behind the shoulders: its inside, then its outside, so a soft edge on the
+    // outside always has the inside behind it, whatever order the mesh is in.
     const hairBehind = (): void => {
+      if (!hair.back.length) return;
       gl.enable(gl.DEPTH_TEST);
       headUniforms();
       drawHead(hair.back, true, "inside");
       drawHead(hair.back, true, "outside");
     };
-    if (hair.back.length && facing >= 0) hairBehind();
+    const x0 = Math.max(0, Math.floor(l.x - 1.25 * l.unit)), x1 = Math.min(w, Math.ceil(l.x + 1.25 * l.unit));
+    const y0 = Math.max(0, Math.floor(l.y - 1.05 * l.unit)), y1 = Math.min(h, Math.ceil(l.y + (at.ground[1] + 0.18) * l.unit));
+    const reach = x1 > x0 && y1 > y0;
+    // A hand in front of the face, and what the left hand holds, are drawn after the head while the
+    // figure is facing the viewer at all. Turned away, the head is in front of them.
+    const handsAfter = reach && (held !== null || pose.handL > 0.004 || pose.handR > 0.004) && (!round || facing > 0.15);
 
     const wearProgram = this.wear;
-    // 4. What the head wears. Glass is last in each mesh, so what is behind it is already there.
-    // Seen from behind it goes down before the figure: whatever hangs below the head (a monocle's
-    // chain) is then behind the neck, and the head, drawn with depth, still covers the rest.
-    const wornOnHead = (): void => {
+    /**
+     * Draws things that are worn, each in its own colour. `half` is -1 for only what is on the far
+     * side of its middle, 1 for only what is on the near side, 0 for all of it: a thing that goes
+     * round the body is drawn in two halves, one before the body and one after. The figure leaves no
+     * depth behind it, so `alone` starts afresh, with nothing drawn so far able to cover them.
+     * Glass is last in each mesh, so what is behind it is already there.
+     */
+    const wear = (things: readonly Worn[], half: -1 | 0 | 1, alone: boolean): void => {
+      if (!things.length) return;
+      if (alone) gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST);
-      if (worn[0] || worn[1]) {
-        gl.disable(gl.CULL_FACE);
-        const u = wearProgram.at;
-        gl.useProgram(wearProgram.program);
-        gl.uniformMatrix4fv(u.uSee, false, see);
-        gl.uniformMatrix4fv(u.uTurn, false, turn);
-        paint.wear.forEach((c: RGB, i) => this.wearCol.set(c, i * 3));
+      gl.disable(gl.CULL_FACE);
+      const u = wearProgram.at;
+      gl.useProgram(wearProgram.program);
+      paint.wear.forEach((c: RGB, i) => this.wearCol.set(c, i * 3));
+      paint.natural.forEach((c: RGB, i) => this.wearCol.set(c, 12 + i * 3));
+      // On a dark desktop the dark parts of a hat need an edge to be seen at all.
+      gl.uniform4f(u.uRim, paint.rim[0], paint.rim[1], paint.rim[2], scene.light ? 0.15 : 1);
+      gl.uniform1f(u.uPresence, pose.presence);
+      gl.uniform1f(u.uCloud, pose.cloud);
+      gl.uniform3fv(u.uOrb, this.orb);
+      gl.uniform3fv(u.uOrbCol, this.orbCol);
+      for (const thing of things) {
+        gl.uniformMatrix4fv(u.uSee, false, thing.see);
+        gl.uniformMatrix4fv(u.uTurn, false, thing.turn);
+        gl.uniform4f(u.uPiece, half * thing.part[0], half * thing.part[1], thing.away, thing.melt);
+        this.wearCol.set(thing.main, 0);
         gl.uniform3fv(u.uWearCol, this.wearCol);
-        // On a dark desktop the dark parts of a hat need an edge to be seen at all.
-        gl.uniform4f(u.uRim, paint.rim[0], paint.rim[1], paint.rim[2], scene.light ? 0.15 : 1);
-        gl.uniform1f(u.uPresence, pose.presence);
-        gl.uniform1f(u.uCloud, pose.cloud);
-        for (const [i, shape] of worn.entries()) {
-          if (!shape) continue;
-          // Each thing in its own colour: the first is on the head, the second on the face.
-          this.wearCol.set(wearMain(style, i === 0 ? "head" : "face", paint.wear[0]), 0);
-          gl.uniform3fv(u.uWearCol, this.wearCol);
-          gl.bindVertexArray(shape.vao);
-          gl.drawElements(gl.TRIANGLES, shape.count, gl.UNSIGNED_SHORT, 0);
-        }
+        gl.bindVertexArray(thing.shape.vao);
+        gl.drawElements(gl.TRIANGLES, thing.shape.count, gl.UNSIGNED_SHORT, 0);
       }
+      if (alone) gl.clear(gl.DEPTH_BUFFER_BIT);
     };
-    if (facing < 0) wornOnHead();
+
+    // 1. Everything on the far side of the body: what is in a hand that is behind it, the far half of
+    // what goes round it, and, facing the viewer, the hair that hangs behind the shoulders. Seen from
+    // behind, the far half of what the head wears is here too: whatever hangs below the head (a
+    // monocle's chain) is then behind the neck.
+    const fromFront = facing >= 0;
+    if (inHand && !handsAfter && handSeen < 0) wear([inHand], 0, true);
+    wear(behindBody, -1, true);
+    if (fromFront) {
+      wear(roundNeck, -1, true);
+      hairBehind();
+    } else wear(onHead, -1, true);
 
     // 2. The figure. Only the part of the canvas it can reach is shaded.
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
-    const x0 = Math.max(0, Math.floor(l.x - 1.25 * l.unit)), x1 = Math.min(w, Math.ceil(l.x + 1.25 * l.unit));
-    const y0 = Math.max(0, Math.floor(l.y - 1.05 * l.unit)), y1 = Math.min(h, Math.ceil(l.y + (at.ground[1] + 0.18) * l.unit));
-    const reach = x1 > x0 && y1 > y0;
     // The figure's values. The hands in front are drawn by a program of their own, handed the same.
     const bodyValues = (p: Program<(typeof BODY_UNIFORMS)[number]>) => {
       const b = p.at;
@@ -389,14 +473,10 @@ export class BuddyRenderer {
       gl.uniform2fv(b.uJ, at.joints);
       gl.uniform4f(b.uArm, build.armThick[0], build.armThick[1], build.armThick[2], build.hand);
       gl.uniform4f(b.uLeg, build.legThick[0], build.legThick[1], build.legThick[2], build.legThick[3]);
-      gl.uniform3f(b.uEnds, build.neck, build.foot, held?.hold?.grip ?? 0);
+      gl.uniform4f(b.uEnds, build.neck, build.foot, held?.hold?.grip ?? 0, held ? 1 : 0);
       gl.uniform4f(b.uHands, pose.handL, pose.handR, at.thumbs[0], at.thumbs[1]);
       gl.uniform4f(b.uFloor, paint.floor[0], paint.floor[1], paint.floor[2], paint.floorStrength);
       gl.uniform4f(b.uGround, at.ground[0], at.ground[1], at.ground[2], at.ground[3]);
-      paint.wear.forEach((c: RGB, i) => this.wearCol.set(c, i * 3));
-      gl.uniform3fv(b.uWearCol, this.wearCol);
-      (["neck", "back", "hand"] as const).forEach((slot, i) => this.wearMain.set(wearMain(style, slot, paint.wear[0]), i * 3));
-      gl.uniform3fv(b.uWearMain, this.wearMain);
       gl.uniform1f(b.uOpacity, 1);
     };
     // The round body is handed the same, and how it is turned.
@@ -410,9 +490,6 @@ export class BuddyRenderer {
       gl.uniform4f(b.uSpin, facing, Math.sin(pose.bodyTurn), at.shoulderX, handsOnly ? 1 : 0);
       gl.uniform4f(b.uDepth, build.chest[1] * DEPTH.chest, build.waist[1] * DEPTH.waist, build.hips[1] * DEPTH.hips, build.chest[1] * DEPTH.chest * DEPTH.slope);
     };
-    // A hand in front of the face, and what the left hand holds, are drawn after the head while the
-    // figure is facing the viewer at all. Turned away, the head is in front of them.
-    const handsAfter = reach && (held !== null || pose.handL > 0.004 || pose.handR > 0.004) && (!round || facing > 0.15);
     // 0 all flat … 1 all round: the round body fades in once, if the flat figure was seen first.
     let over = 0;
     if (round) {
@@ -426,7 +503,6 @@ export class BuddyRenderer {
       else bodyValues(this.body!);
       const b = p.at;
       gl.uniform1f(b.uOpacity, opacity);
-      gl.uniform4i(b.uWear, wearCode(style, "neck"), wearCode(style, "back"), isRound && handsAfter ? 0 : held?.code ?? 0, 0);
       gl.bindVertexArray(this.bodyShape);
       if (seeThrough && hair.back.length) {
         gl.uniform1f(b.uCut, 1);
@@ -444,9 +520,15 @@ export class BuddyRenderer {
       if (round) figure(true, Math.min(1, 2 * over));
       gl.disable(gl.SCISSOR_TEST);
     }
-    if (hair.back.length && facing < 0) hairBehind();
 
-    // 3. The head, over the neck, then its hair.
+    // 3. The near half of what goes round the body, then the head over it, and its hair. Seen from
+    // behind, the hair that hangs behind the shoulders is in front of the back, and what is on the
+    // back is in front of that: it waits until the end.
+    if (fromFront) wear(neckAndBack, 1, true);
+    else {
+      wear(neckAndBack.filter((t) => t !== back), 1, true);
+      hairBehind();
+    }
     gl.enable(gl.DEPTH_TEST);
     headUniforms();
     // The inside of the hair goes down before the head: the head's soft outline then has hair
@@ -455,17 +537,27 @@ export class BuddyRenderer {
     drawHead([headShape], false);
     if (hair.front.length) drawHead(hair.front, true, "outside");
 
-    // 4. What the head wears (wornOnHead, above), from the front.
-    if (facing >= 0) wornOnHead();
+    // 4. What the head wears. What has been drawn already is not drawn again.
+    if (fromFront) {
+      wear(onHead.filter((t) => !roundNeck.includes(t)), 0, false);
+      wear(roundNeck, 1, false);
+    } else {
+      wear(onHead, 1, false);
+      if (back) wear([back], 1, true);
+    }
+    /** What it holds is on this side of the body: it goes over the figure, and the hand over it. */
+    const holding = reach && inHand !== null && (handsAfter || handSeen >= 0);
+    if (holding) wear([inHand], 0, true);
 
-    // 5. A hand that has come in front of the face, and whatever the left hand holds.
-    if (handsAfter && round) {
+    // 5. A hand that has come in front of the face, and the hand that is closed round something.
+    if (round && (handsAfter || holding)) {
       gl.disable(gl.DEPTH_TEST);
       gl.disable(gl.CULL_FACE);
       gl.enable(gl.SCISSOR_TEST);
       gl.scissor(x0, h - y1, x1 - x0, y1 - y0);
       roundValues(round, true);
-      gl.uniform4i(round.at.uWear, 0, 0, held?.code ?? 0, 1);
+      // From the side only the hand that holds something: the other is beyond the head.
+      if (!handsAfter) gl.uniform4f(round.at.uHands, pose.handL, 0, at.thumbs[0], at.thumbs[1]);
       gl.bindVertexArray(this.bodyShape);
       if (seeThrough) {
         gl.uniform1f(round.at.uCut, 1);
@@ -483,7 +575,6 @@ export class BuddyRenderer {
       gl.scissor(x0, h - y1, x1 - x0, y1 - y0);
       bodyValues(this.front);
       const b = this.front.at;
-      gl.uniform4i(b.uWear, 0, 0, held?.code ?? 0, 1);
       gl.bindVertexArray(this.bodyShape);
       // First its shadow: what is behind gets darker and no more solid.
       gl.uniform1f(b.uCut, 2);
@@ -513,6 +604,17 @@ export class BuddyRenderer {
 
   // ── Inside ───────────────────────────────────────────────────────────────────────────────────
 
+  /** Where the Lens cloud's colours are this frame: one cloud, for the figure, the head and any lens it wears. */
+  private billow(seconds: number, paint: LookPaint, full: number): void {
+    const reach = lerp(CLOUD_LENS.reach, CLOUD_LENS_FULL.reach, full);
+    cloudAt(seconds, paint.hues).forEach((b, i) => {
+      this.orb[i * 3] = b.x;
+      this.orb[i * 3 + 1] = b.y;
+      this.orb[i * 3 + 2] = b.reach * reach;
+      this.orbCol.set(b.colour, i * 3);
+    });
+  }
+
   private common(
     at: Record<(typeof COMMON_UNIFORMS)[number], WebGLUniformLocation | null>,
     scene: Scene, l: Layout, w: number, h: number, full: number,
@@ -523,13 +625,6 @@ export class BuddyRenderer {
     gl.uniform3f(at.uBlock, l.x, l.y, l.unit);
     paint.tint.forEach((c: RGB, i) => this.tint.set(c, i * 3));
     gl.uniform3fv(at.uTint, this.tint);
-    const reach = lerp(CLOUD_LENS.reach, CLOUD_LENS_FULL.reach, full);
-    cloudAt(pose.cloud, paint.hues).forEach((b, i) => {
-      this.orb[i * 3] = b.x;
-      this.orb[i * 3 + 1] = b.y;
-      this.orb[i * 3 + 2] = b.reach * reach;
-      this.orbCol.set(b.colour, i * 3);
-    });
     gl.uniform3fv(at.uOrb, this.orb);
     gl.uniform3fv(at.uOrbCol, this.orbCol);
     gl.uniform4f(
@@ -578,6 +673,18 @@ export class BuddyRenderer {
       const mesh = buildWear(id, HEADS[who], over);
       shape = mesh ? this.shape(mesh) : null;
       this.wears.set(key, shape);
+    }
+    return shape;
+  }
+
+  /** What is at the neck, on the back or in the hand, or null when there is nothing. */
+  private bodyWearOf(id: string): Shape | null {
+    if (id === "none") return null;
+    let shape = this.bodyWears.get(id);
+    if (shape === undefined) {
+      const mesh = buildBodyWear(id);
+      shape = mesh ? this.shape(mesh) : null;
+      this.bodyWears.set(id, shape);
     }
     return shape;
   }
@@ -739,6 +846,7 @@ export class BuddyRenderer {
     this.heads.clear();
     this.hairs.clear();
     this.wears.clear();
+    this.bodyWears.clear();
     this.buffers = [];
     this.shapes = [];
   }

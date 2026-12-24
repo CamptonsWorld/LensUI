@@ -4,7 +4,9 @@
 //
 //   ?sheet=<name>&preset=<pack>[&accent=RRGGBB][&shot=full|bust|close]
 //   sheets: bodies looks looks2 colours hair head face body hand moves moods
-//           hats (every hat on one head: &who=ray|iris&hair=<style>[&wear=<look>][&turn=-1..1])
+//           hats (every hat on one head: &who=ray|iris&hair=<style>&page=1..3[&wear=<look>][&turn=-1..1])
+//           things (everything for one place: &slot=head|face|neck|back|hand&page=1.. [&wear=<look>][&spin=<degrees round>])
+//           around (one Buddy from several sides: &on=<things>&spins=<degrees>,… [&who=][&hair=][&wear=<look>][&shot=])
 //
 // Time is held on each Buddy, so a screenshot is the same every run.
 import React, { useMemo } from "react";
@@ -16,8 +18,8 @@ import { BuddyView } from "../../../src/buddy/BuddyView";
 import { LOOKS, PALETTE_COPY } from "../../../src/buddy/looks";
 import type { MoveId } from "../../../src/buddy/moves";
 import { styleFor, withLook } from "../../../src/buddy/style";
-import { BUDDY_HAIR, BUDDY_PALETTES, type BuddyHair, type BuddyShot, type BuddyStyle, type MagicState, type TalkPhase } from "../../../src/buddy/types";
-import { WEAR, inHand, wearFor } from "../../../src/buddy/wear";
+import { BUDDY_HAIR, BUDDY_PALETTES, WEAR_SLOTS, type BuddyHair, type BuddyShot, type BuddyStyle, type MagicState, type TalkPhase } from "../../../src/buddy/types";
+import { WEAR, inHand, putOn, wearFor } from "../../../src/buddy/wear";
 import { useLensState } from "../../../src/hooks/useLensState";
 import "./harness.css";
 
@@ -33,6 +35,8 @@ interface Cell {
   magic?: MagicState;
   talk?: TalkPhase;
   look?: { x: number; y: number };
+  /** How far round the figure is turned, in degrees. */
+  spin?: number;
 }
 
 const ray = (over: Partial<BuddyStyle> = {}): BuddyStyle => ({ ...styleFor("ray"), ...over });
@@ -47,19 +51,45 @@ const wearing = (style: BuddyStyle, ...ids: string[]): BuddyStyle => {
 };
 const looked = (style: BuddyStyle, id: string): BuddyStyle => withLook(style, LOOKS.find((l) => l.id === id)!);
 
-/** Every hat on one head, over one hairstyle: what shows whether a hat fits over the hair and inside the picture. */
+/** Every hat on one head, over one hairstyle, ten to a page: what shows whether a hat fits over the hair and inside the picture. */
 function hats(): Cell[] {
   const hair = BUDDY_HAIR.find((h) => h === q.get("hair")) ?? ("none" as BuddyHair);
   const plain = q.get("who") === "iris" ? iris({ hair }) : ray({ hair });
   const look = LOOKS.find((l) => l.id === q.get("wear"));
   const base = look ? withLook(plain, look) : plain;
   const turn = Number(q.get("turn") ?? 0) || 0;
-  return wearFor("head").map((w) => ({
+  const page = Math.max(1, Number(q.get("page") ?? 1) || 1);
+  return wearFor("head").slice((page - 1) * 10, page * 10).map((w) => ({
     label: w.label,
-    style: wearing(base, w.id),
+    style: putOn(base, "head", w.id),
     shot: "bust" as BuddyShot,
     look: turn ? { x: turn, y: 0.1 } : undefined,
   }));
+}
+
+/** Everything there is for one place, in the colour it comes in, eight to a page. */
+function things(): Cell[] {
+  const slot = WEAR_SLOTS.find((s) => s === q.get("slot")) ?? "head";
+  const page = Math.max(1, Number(q.get("page") ?? 1) || 1);
+  const look = LOOKS.find((l) => l.id === q.get("wear"));
+  const spin = Number(q.get("spin") ?? 0) || 0;
+  const near = slot === "head" || slot === "face" || slot === "neck";
+  return wearFor(slot).slice((page - 1) * 8, page * 8).map((w, i) => {
+    const plain = i % 2 ? iris({ hair: "none" }) : ray();
+    return { label: w.label, style: putOn(look ? withLook(plain, look) : plain, slot, w.id), shot: near ? ("bust" as BuddyShot) : undefined, spin };
+  });
+}
+
+/** One Buddy in what it wears, seen from several sides. */
+function around(): Cell[] {
+  const hair = BUDDY_HAIR.find((h) => h === q.get("hair")) ?? ("none" as BuddyHair);
+  const plain = q.get("who") === "iris" ? iris({ hair }) : ray({ hair });
+  const look = LOOKS.find((l) => l.id === q.get("wear"));
+  const style = (q.get("on") ?? "").split(",").reduce((s, id) => {
+    const item = WEAR.find((w) => w.id === id);
+    return item ? putOn(s, item.slot, id) : s;
+  }, look ? withLook(plain, look) : plain);
+  return (q.get("spins") ?? "0,60,120,180").split(",").map((d) => ({ label: `${d}°`, style, spin: Number(d) || 0 }));
 }
 
 const SHEETS: Record<string, Cell[]> = {
@@ -149,6 +179,8 @@ const SHEETS: Record<string, Cell[]> = {
     { label: "Speaking", style: iris(), talk: "speaking" },
   ],
   hats: hats(),
+  things: things(),
+  around: around(),
 };
 
 /** A Buddy stepped to a moment worth a picture. */
@@ -157,6 +189,7 @@ function posed(cell: Cell): BuddyEngine {
   engine.level = "lively";
   engine.hold = inHand(cell.style, cell.magic ?? "idle")?.hold ?? null;
   engine.settle();
+  if (cell.spin) engine.turn = { x: (cell.spin * Math.PI) / 180, y: 0 };
   const run = (seconds: number) => {
     for (let t = 0; t < seconds; t += 1 / 60) engine.step(1 / 60);
   };
@@ -183,7 +216,17 @@ function One({ cell }: { cell: Cell }) {
   const engine = useMemo(() => posed(cell), [cell]);
   return (
     <figure className="bg-cell">
-      <BuddyView engine={engine} style={cell.style} shot={SHOT ?? cell.shot ?? "full"} label={cell.label} follow={false} paused />
+      {/* A turned figure is the round body, as in the studio. It is heavy to draw without a graphics card, so once a second will do. */}
+      <BuddyView
+        engine={engine}
+        style={cell.style}
+        shot={SHOT ?? cell.shot ?? "full"}
+        label={cell.label}
+        follow={false}
+        turnable={cell.spin !== undefined}
+        maxFps={cell.spin === undefined ? undefined : 1}
+        paused
+      />
       <figcaption>{cell.label}</figcaption>
     </figure>
   );
@@ -193,7 +236,8 @@ function App() {
   useLensState();
   const cells = SHEETS[sheet] ?? SHEETS.bodies;
   return (
-    <div className="bg-sheet" data-cols={Math.ceil(cells.length / 2)}>
+    // One or two are shown as large as there is room for; more go in two rows.
+    <div className="bg-sheet" data-cols={cells.length < 3 ? `of-${cells.length}` : Math.ceil(cells.length / 2)}>
       {cells.map((c) => (
         <One key={c.label} cell={c} />
       ))}

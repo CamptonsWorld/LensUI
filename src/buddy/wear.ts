@@ -2,8 +2,8 @@
 // neck, on the back and in a hand. Things take their colours from the look, so nothing ever clashes
 // with a theme, and a thing never changes how the Buddy moves or what it does (IDENTITY §3.1).
 //
-// Head and face things are small meshes that turn with the head (render/wearMeshes.ts). Neck, back
-// and hand things are drawn with the body (render/shaders.ts), which knows them by `code`.
+// Everything is a small mesh (render/wearMeshes.ts): what is on the head and the face turns with the
+// head, the rest turns with the body.
 import type { BuddyStyle, MagicState, WearColour, WearSlot } from "./types";
 
 /** How the arm is held while the hand has something in it. Angles as BuddyPose has them. */
@@ -24,10 +24,15 @@ export interface WearItem {
   line: string;
   /** Its name is already more than one ("glasses", "wings"), so it is never "a glasses". */
   many?: true;
-  /** The number the body shader knows it by. Head and face things have none. */
-  code?: number;
+  /** The colour it comes in, where the thing itself has one (a Santa hat). Otherwise it takes the look's. */
+  own?: WearColour;
   hold?: Hold;
 }
+
+/** Up beside the face, in a fist. */
+const RAISED: Hold = { arm: 0.14, fore: 2.5, front: 1, grip: 1 };
+/** On an open hand, in front of the chest. */
+const ON_HAND: Hold = { arm: 0.34, fore: -1.9, front: 1, grip: 0 };
 
 export const NO_WEAR = "none";
 /** In the hand: whatever fits what Lens is doing. */
@@ -44,26 +49,91 @@ export const WEAR: readonly WearItem[] = [
   { id: "bow", slot: "head", label: "Bow", line: "A bow, a little to one side." },
   { id: "antenna", slot: "head", label: "Antenna", line: "For listening." },
   { id: "flower", slot: "head", label: "Flower", line: "One flower, by the ear." },
+  { id: "wizard", slot: "head", label: "Wizard hat", line: "For Lens Magic." },
+  { id: "cowboy", slot: "head", label: "Cowboy hat", line: "A wide brim, turned up at the sides.", own: "brown" },
+  { id: "straw", slot: "head", label: "Straw hat", line: "For the sun.", own: "gold" },
+  { id: "beret", slot: "head", label: "Beret", line: "For painting a backdrop." },
+  { id: "chef", slot: "head", label: "Chef's hat", line: "For when something is cooking.", own: "snow" },
+  { id: "hardhat", slot: "head", label: "Hard hat", line: "For building things. The lamp works.", own: "gold" },
+  { id: "graduate", slot: "head", label: "Mortarboard", line: "For passing something.", own: "gold" },
+  { id: "propeller", slot: "head", label: "Propeller cap", line: "It doesn't fly." },
+  { id: "nightcap", slot: "head", label: "Nightcap", line: "For late nights." },
+  { id: "santa", slot: "head", label: "Santa hat", line: "For December.", own: "red" },
+  { id: "antlers", slot: "head", label: "Antlers", line: "For a walk in the snow.", many: true },
+  { id: "earmuffs", slot: "head", label: "Earmuffs", line: "Soft, and warm.", many: true },
+  { id: "headband", slot: "head", label: "Headband", line: "For a good run." },
+  { id: "blossoms", slot: "head", label: "Flower crown", line: "Fresh every morning." },
+  { id: "sprout", slot: "head", label: "Sprout", line: "Something is growing.", own: "green" },
+  { id: "cat", slot: "head", label: "Cat ears", line: "They hear a tin from two rooms away.", many: true },
+  { id: "bunny", slot: "head", label: "Bunny ears", line: "One of them never stays up.", many: true, own: "snow" },
+  { id: "horns", slot: "head", label: "Horns", line: "Small ones. It stays polite.", many: true, own: "red" },
+  { id: "helmet", slot: "head", label: "Space helmet", line: "For a long way up.", own: "snow" },
+  { id: "cloud", slot: "head", label: "Cloud", line: "A small one of its own.", own: "snow" },
 
   { id: "glasses", slot: "face", label: "Glasses", line: "Round frames.", many: true },
   { id: "shades", slot: "face", label: "Shades", line: "For light themes.", many: true },
   { id: "monocle", slot: "face", label: "Monocle", line: "One lens. Fitting." },
+  { id: "square", slot: "face", label: "Square glasses", line: "For the small print.", many: true },
+  { id: "hearts", slot: "face", label: "Heart glasses", line: "Everything looks kinder.", many: true, own: "pink" },
+  { id: "stars", slot: "face", label: "Star glasses", line: "For Showtime, front row.", many: true, own: "gold" },
+  { id: "visor", slot: "face", label: "Visor", line: "Dark glass, and one line of light." },
+  { id: "goggles", slot: "face", label: "Goggles", line: "For snow, and for going fast.", many: true },
+  { id: "mask", slot: "face", label: "Party mask", line: "Nobody will know." },
+  { id: "patch", slot: "face", label: "Eye patch", line: "For life at sea.", own: "ink" },
+  { id: "nose", slot: "face", label: "Red nose", line: "It lights the way.", own: "red" },
+  { id: "moustache", slot: "face", label: "Moustache", line: "Curled at both ends.", own: "ink" },
+  { id: "whiskers", slot: "face", label: "Whiskers", line: "They go with the ears.", many: true },
+  { id: "plaster", slot: "face", label: "Plaster", line: "A small scrape. It's fine.", own: "snow" },
 
-  { id: "scarf", slot: "neck", label: "Scarf", line: "Once round, one end hanging.", code: 1 },
-  { id: "bowtie", slot: "neck", label: "Bow tie", line: "For dressing up.", code: 2 },
-  { id: "tie", slot: "neck", label: "Tie", line: "For work.", code: 3 },
-  { id: "pendant", slot: "neck", label: "Pendant", line: "A small lens with the cloud in it.", code: 4 },
+  { id: "scarf", slot: "neck", label: "Scarf", line: "Once round, one end hanging." },
+  { id: "bowtie", slot: "neck", label: "Bow tie", line: "For dressing up." },
+  { id: "tie", slot: "neck", label: "Tie", line: "For work." },
+  { id: "pendant", slot: "neck", label: "Pendant", line: "A small lens with the cloud in it." },
+  { id: "medal", slot: "neck", label: "Medal", line: "For getting to the end." },
+  { id: "pearls", slot: "neck", label: "Pearls", line: "One row, all the same size.", many: true },
+  { id: "garland", slot: "neck", label: "Garland", line: "A ring of flowers, for warm places." },
+  { id: "bell", slot: "neck", label: "Bell", line: "You always know where it is.", own: "red" },
+  { id: "bandana", slot: "neck", label: "Bandana", line: "Folded, and tied at the back.", own: "red" },
+  { id: "badge", slot: "neck", label: "Badge", line: "A star, pinned to the chest.", own: "gold" },
+  { id: "lanyard", slot: "neck", label: "Lanyard", line: "For a day of talks." },
+  { id: "camera", slot: "neck", label: "Camera", line: "For Snip.", own: "ink" },
 
-  { id: "cape", slot: "back", label: "Cape", line: "It hangs to the shins.", code: 1 },
-  { id: "backpack", slot: "back", label: "Backpack", line: "For Lens on the move.", code: 2 },
-  { id: "wings", slot: "back", label: "Wings", line: "Small ones. They open and close.", code: 3, many: true },
+  { id: "cape", slot: "back", label: "Cape", line: "It hangs to the shins." },
+  { id: "backpack", slot: "back", label: "Backpack", line: "For Lens on the move." },
+  { id: "wings", slot: "back", label: "Wings", line: "Small ones. They open and close.", many: true },
+  { id: "butterfly", slot: "back", label: "Butterfly wings", line: "Large ones, in the look's colours.", many: true },
+  { id: "guitar", slot: "back", label: "Guitar", line: "For Lens Music.", own: "orange" },
+  { id: "jetpack", slot: "back", label: "Jetpack", line: "For quick errands." },
+  { id: "satchel", slot: "back", label: "Satchel", line: "For carrying files about.", own: "brown" },
+  { id: "tail", slot: "back", label: "Tail", line: "A fox's. It sways.", own: "orange" },
+  { id: "shell", slot: "back", label: "Shell", line: "Home, wherever it is.", own: "green" },
+  { id: "surfboard", slot: "back", label: "Surfboard", line: "For the first warm day." },
+  { id: "skis", slot: "back", label: "Skis", line: "For the first snow.", many: true },
 
-  { id: "magnifier", slot: "hand", label: "Magnifier", line: "A lens of its own, for searching.", code: 1, hold: { arm: 0.14, fore: 2.5, front: 1, grip: 1 } },
-  { id: "mug", slot: "hand", label: "Mug", line: "For long work.", code: 2, hold: { arm: 0.34, fore: -1.9, front: 1, grip: 0 } },
-  { id: "balloon", slot: "hand", label: "Balloon", line: "It drifts a little.", code: 3, hold: { arm: 0.3, fore: 0.34, front: 0, grip: 1 } },
-  { id: "wand", slot: "hand", label: "Wand", line: "For Lens Magic.", code: 4, hold: { arm: 0.15, fore: 2.3, front: 1, grip: 1 } },
-  { id: "lantern", slot: "hand", label: "Lantern", line: "A little light for dark themes.", code: 5, hold: { arm: 0.34, fore: 0.5, front: 0, grip: 1 } },
-  { id: "book", slot: "hand", label: "Book", line: "For the Guide.", code: 6, hold: { arm: 0.22, fore: -0.86, front: 1, grip: 0 } },
+  { id: "magnifier", slot: "hand", label: "Magnifier", line: "A lens of its own, for searching.", hold: { arm: 0.14, fore: 2.5, front: 1, grip: 1 } },
+  { id: "mug", slot: "hand", label: "Mug", line: "For long work.", hold: { arm: 0.34, fore: -1.9, front: 1, grip: 0 } },
+  { id: "balloon", slot: "hand", label: "Balloon", line: "It drifts a little.", hold: { arm: 0.3, fore: 0.34, front: 0, grip: 1 } },
+  { id: "wand", slot: "hand", label: "Wand", line: "For Lens Magic.", hold: { arm: 0.15, fore: 2.3, front: 1, grip: 1 } },
+  { id: "lantern", slot: "hand", label: "Lantern", line: "A little light for dark themes.", hold: { arm: 0.34, fore: 0.5, front: 0, grip: 1 } },
+  { id: "book", slot: "hand", label: "Book", line: "For the Guide.", hold: { arm: 0.22, fore: -0.86, front: 1, grip: 0 } },
+  { id: "phone", slot: "hand", label: "Phone", line: "For Lens Mobile.", hold: { arm: 0.5, fore: 2.5, front: 1, grip: 1 } },
+  { id: "microphone", slot: "hand", label: "Microphone", line: "For Voice.", hold: { arm: 0.95, fore: 2.68, front: 1, grip: 1 } },
+  { id: "brush", slot: "hand", label: "Paintbrush", line: "For Backdrop Lab.", hold: RAISED },
+  { id: "pencil", slot: "hand", label: "Pencil", line: "For notes.", own: "gold", hold: RAISED },
+  { id: "controller", slot: "hand", label: "Controller", line: "For games.", hold: ON_HAND },
+  { id: "popcorn", slot: "hand", label: "Popcorn", line: "For a film.", own: "red", hold: ON_HAND },
+  { id: "trophy", slot: "hand", label: "Trophy", line: "First place.", own: "gold", hold: RAISED },
+  { id: "flag", slot: "hand", label: "Flag", line: "It waves.", hold: { arm: 0.6, fore: 2.2, front: 0, grip: 1 } },
+  { id: "flowers", slot: "hand", label: "Flowers", line: "Picked for you.", many: true, hold: { arm: 0.3, fore: -2.14, front: 1, grip: 1 } },
+  { id: "teddy", slot: "hand", label: "Teddy", line: "A small bear with a bow.", own: "brown", hold: ON_HAND },
+  { id: "icecream", slot: "hand", label: "Ice cream", line: "Two scoops.", own: "pink", hold: RAISED },
+  { id: "coconut", slot: "hand", label: "Coconut drink", line: "With a straw and an umbrella.", hold: ON_HAND },
+  { id: "umbrella", slot: "hand", label: "Umbrella", line: "For rain on the Top Bar.", hold: { arm: 0.2, fore: 2.65, front: 1, grip: 1 } },
+  { id: "pumpkin", slot: "hand", label: "Pumpkin", line: "A bucket for sweets, lit inside.", own: "orange", hold: { arm: 0.34, fore: 0.5, front: 0, grip: 1 } },
+  { id: "gift", slot: "hand", label: "Present", line: "For whoever is nearest.", own: "red", hold: ON_HAND },
+  { id: "cane", slot: "hand", label: "Candy cane", line: "Peppermint.", own: "red", hold: RAISED },
+  { id: "globe", slot: "hand", label: "Snow globe", line: "One tree, always snowing.", own: "red", hold: ON_HAND },
+  { id: "sparkler", slot: "hand", label: "Sparkler", line: "For the last night of the year.", hold: RAISED },
 ];
 
 export const SLOT_COPY: Record<WearSlot, { label: string; none: string }> = {
@@ -102,7 +172,9 @@ export function noWearColour(): Record<WearSlot, WearColour> {
 /** The colours a thing can be, each 0…1 red, green, blue. "look" has none: it is whatever the look gives. */
 export const WEAR_COLOUR: Record<Exclude<WearColour, "look">, readonly [number, number, number]> = {
   ink: [0.1, 0.11, 0.14],
+  silver: [0.6, 0.62, 0.67],
   snow: [0.93, 0.94, 0.96],
+  brown: [0.55, 0.36, 0.23],
   red: [0.86, 0.2, 0.22],
   orange: [0.95, 0.5, 0.16],
   gold: [0.93, 0.74, 0.22],
@@ -113,13 +185,24 @@ export const WEAR_COLOUR: Record<Exclude<WearColour, "look">, readonly [number, 
 };
 
 export const WEAR_COLOUR_COPY: Record<WearColour, string> = {
-  look: "The look's colour", ink: "Ink", snow: "Snow", red: "Red", orange: "Orange", gold: "Gold", green: "Green", blue: "Blue", violet: "Violet", pink: "Pink",
+  look: "The look's colour", ink: "Ink", silver: "Silver", snow: "Snow", brown: "Brown", red: "Red", orange: "Orange", gold: "Gold", green: "Green", blue: "Blue", violet: "Violet", pink: "Pink",
 };
 
 /** The main colour of the thing in a place: the person's pick, or the look's own. */
 export function wearMain(style: Pick<BuddyStyle, "wearColour">, slot: WearSlot, look: readonly [number, number, number]): readonly [number, number, number] {
   const c = style.wearColour[slot];
   return c === "look" ? look : WEAR_COLOUR[c];
+}
+
+/**
+ * Puts one thing on, in the colour it comes in. A colour the person picked for that place stays: only
+ * a colour that came with the last thing worn there makes way.
+ */
+export function putOn<S extends Pick<BuddyStyle, "wear" | "wearColour">>(style: S, slot: WearSlot, id: string): S {
+  const had = style.wearColour[slot];
+  const came = BY_ID.get(style.wear[slot])?.own ?? "look";
+  const colour = had === "look" || had === came ? BY_ID.get(id)?.own ?? "look" : had;
+  return { ...style, wear: { ...style.wear, [slot]: id }, wearColour: { ...style.wearColour, [slot]: colour } };
 }
 
 export function noWear(): Record<WearSlot, string> {
@@ -135,10 +218,4 @@ export function inHand(style: Pick<BuddyStyle, "wear">, magic: MagicState): Wear
   if (id === AUTO_WEAR) return magic === "thinking" ? BY_ID.get("magnifier")! : magic === "acting" ? BY_ID.get("wand")! : null;
   const item = BY_ID.get(id);
   return item && item.slot === "hand" ? item : null;
-}
-
-/** The body shader's number for what is worn in a place, or 0. */
-export function wearCode(style: Pick<BuddyStyle, "wear">, slot: "neck" | "back"): number {
-  const item = BY_ID.get(style.wear[slot]);
-  return item && item.slot === slot ? item.code ?? 0 : 0;
 }

@@ -242,6 +242,8 @@ export interface LookPaint {
   shade: number;
   /** What it wears: the main colour, the metal, the dark parts and the parts that glow. */
   wear: readonly [RGB, RGB, RGB, RGB];
+  /** The few colours a thing has whatever the look: white cloth, wood and leaves. A look with no colour in it has none here either. */
+  natural: readonly [RGB, RGB, RGB];
   /** Hair: its colour, and how much of that colour covers the body's own (0…1). */
   hair: RGB;
   hairCover: number;
@@ -276,8 +278,11 @@ export function paintFor(look: { material: BuddyMaterial; palette: BuddyPalette 
     light ? grey(0.17) : grey(0.11),
     mono ? WHITE : lerp(key, WHITE, 0.55),
   ];
+  const natural: LookPaint["natural"] = mono
+    ? [grey(light ? 0.96 : 0.93), grey(light ? 0.46 : 0.4), grey(light ? 0.56 : 0.52)]
+    : [[0.95, 0.955, 0.97], [0.6, 0.41, 0.26], [0.3, 0.6, 0.34]];
   const base = {
-    hues, stars: 0, chrome: 0, holo: 0, line: 0, gloss: 0, shade: 0, wear,
+    hues, stars: 0, chrome: 0, holo: 0, line: 0, gloss: 0, shade: 0, wear, natural,
     // Dark hair on a pale desktop; on a dark one it has to be seen against black, so it keeps its colour.
     hair: mono ? grey(light ? 0.28 : 0.5) : lerp(stops[0], BLACK, light ? 0.42 : 0.38),
     hairCover: light ? 0.62 : 0.56,

@@ -942,8 +942,9 @@ describe("holding something", () => {
       // Inside what the engine lets an elbow do, so the thing is held where it was drawn to be.
       expect(Math.abs(h.fore)).toBeLessThan(ELBOW_BEND);
       expect(h.front === 0 || h.front === 1).toBe(true);
-      // A handle or a string is held in a fist; a mug and a book rest on an open hand.
-      expect({ id: item.id, grip: h.grip }).toEqual({ id: item.id, grip: ["mug", "book"].includes(item.id) ? 0 : 1 });
+      // A handle or a string is held in a fist; a mug or a book rests on an open hand (which is which: buddyStudio.test.ts).
+      expect(h.grip === 0 || h.grip === 1).toBe(true);
+      if (h.grip === 0) expect(h.front).toBe(1);
       for (const who of BUDDY_WHO) {
         const hand = at(bodyRig({ ...standing(), armL: h.arm, foreL: h.fore, handL: h.front }, BUILDS[who]), J.handL);
         // In the hand means somewhere between the face and the hips, on the Buddy's own side or in front of it.

@@ -8,8 +8,8 @@ import {
   SHAPE_COPY, SHAPE_PRESETS, SHAPE_REACH, TURN_SIDE, TURN_UP, TURNED_WIDTH, buildFor, headScale, noShape, presetFor, readShape, shapedBuild, shapeIsDrawn,
   shapeKey, turnedBuild,
 } from "../buddy/render/shape";
-import { BODY_UNIFORMS } from "../buddy/render/renderer";
-import { BODY_FRAGMENT } from "../buddy/render/shaders";
+import { BODY_UNIFORMS, WEAR_UNIFORMS } from "../buddy/render/renderer";
+import { WEAR_FRAGMENT } from "../buddy/render/shaders";
 import { BUDDY_CODE_START, BUDDY_FILE_MAX, buddyCode, buddyFileName, readBuddyCode, readBuddyFile, rollStyle, writeBuddyFile } from "../buddy/share";
 import { SAVED_MAX, defaultSettings, nameNow, readSettings, styleNow, withBuddy, withKept, withSaved, withoutSaved, writeSettings } from "../buddy/store";
 import { DEFAULT_STYLE, readStyle, styleFor } from "../buddy/style";
@@ -166,10 +166,10 @@ describe("turning the figure by hand", () => {
 });
 
 describe("colours for what it wears", () => {
-  test("every thing starts in the look's colour, and each place can take one of nine of its own", () => {
+  test("every thing starts in the look's colour, and each place can take one of eleven of its own", () => {
     expect(noWearColour()).toEqual({ head: "look", face: "look", neck: "look", back: "look", hand: "look" });
     expect(WEAR_COLOURS[0]).toBe("look");
-    expect(WEAR_COLOURS.length).toBe(10);
+    expect(WEAR_COLOURS.length).toBe(12);
     for (const c of WEAR_COLOURS) {
       expect(WEAR_COLOUR_COPY[c].length).toBeGreaterThan(2);
       if (c !== "look") for (const v of WEAR_COLOUR[c]) expect(v >= 0 && v <= 1).toBe(true);
@@ -187,12 +187,15 @@ describe("colours for what it wears", () => {
     expect(got.wearColour).toEqual({ ...noWearColour(), head: "blue" });
   });
 
-  test("the body's shader is handed a colour for the neck, the back and the hand, and uses each in its own place", () => {
-    expect(BODY_UNIFORMS).toContain("uWearMain");
-    expect(BODY_FRAGMENT).toContain("uniform vec3 uWearMain[3];");
-    for (const i of [0, 1, 2]) expect(BODY_FRAGMENT).toContain(`uWearMain[${i}]`);
-    // The one shared main colour is no longer read by the body: every thing has its own.
-    expect(BODY_FRAGMENT).not.toContain("uWearCol[0]");
+  test("each worn thing is drawn in the colour its own place has, after the look's other colours", () => {
+    const r = readFileSync("src/buddy/render/renderer.ts", "utf8");
+    // The place's colour goes in first, once for each thing; metal, dark, glow, snow, wood and leaf are the look's.
+    expect(r).toContain("main: wearMain(style, slot, paint.wear[0])");
+    expect(r).toContain("this.wearCol.set(thing.main, 0);");
+    expect(WEAR_UNIFORMS).toContain("uWearCol");
+    expect(WEAR_FRAGMENT).toContain("uniform vec3 uWearCol[7];");
+    // The body draws nothing it wears, so it is handed no colour for it.
+    for (const u of BODY_UNIFORMS) expect(u).not.toMatch(/^uWear/);
   });
 });
 

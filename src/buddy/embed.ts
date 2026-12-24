@@ -110,8 +110,9 @@ export function mountBuddy(host: HTMLElement, opts: MountOptions): Mounted {
       last = 0;
       return;
     }
-    const dt = last ? Math.min(0.25, (now - last) / 1000) : 0;
-    if (opts.maxFps && last && dt < 1 / opts.maxFps - 0.003) return;
+    const since = last ? (now - last) / 1000 : 0;
+    if (opts.maxFps && last && since < 1 / opts.maxFps - 0.003) return;
+    const dt = Math.min(0.25, since);
     last = now;
     const held = inHand(style, engine.magic);
     engine.hold = held?.hold ?? null;

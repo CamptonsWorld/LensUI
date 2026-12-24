@@ -1,13 +1,15 @@
-// Lens Buddy: the shaders (WebGL 2, GLSL ES 3.00). Three programs share one way of painting:
+// Lens Buddy: the shaders (WebGL 2, GLSL ES 3.00):
 //
-//   1. the figure  one triangle over the canvas; the neck, torso, arms and legs are soft 2D shapes
+//   1. the figure  one triangle over the canvas; the neck, torso, arms and legs are soft shapes
 //                  worked out per pixel between the joints render/body.ts hands over, so the outline
-//                  is smooth at any size and costs no geometry. The same pass draws what is worn on
-//                  the body, and a second layer of it draws a hand that has come in front of the face;
+//                  is smooth at any size and costs no geometry. A second program draws a hand that
+//                  has come in front of the face, or that is closed round what it holds;
 //   2. the head    a mesh (render/head.ts) turned in 3D and drawn over the neck, with the eyes drawn
 //                  on the face in the head's own space, so they foreshorten as it turns. Hair is the
 //                  same program over its own meshes;
-//   3. what the head wears   small meshes (render/wear.ts) that turn with the head.
+//   3. what it wears   small meshes (render/wearMeshes.ts) that turn with the head or the body, all
+//                  through one small shader of their own. Nothing worn is drawn by the figure's
+//                  shader: every line there costs a graphics driver time before the first picture.
 //
 // The figure and the head both call `paint()` with a place on the canvas, so the colour runs unbroken
 // from the crown to the feet however it moves: the Buddy is a window onto the Lens cloud, not a
@@ -17,54 +19,23 @@
 // 0.4 tall. Output is premultiplied alpha on a transparent canvas.
 import { FOOT, HAND } from "./body";
 import { LASHES } from "./head";
+import { SLOT } from "./mesh";
 
 /** A number as GLSL writes one: always with a decimal point. */
 const n = (v: number): string => v.toFixed(4);
 /** The first two numbers of a list as a GLSL vec2. */
 const v2 = (p: readonly number[]): string => `vec2(${n(p[0])}, ${n(p[1])})`;
 
-const COMMON = /* glsl */ `
-precision highp float;
-
-uniform vec2 uRes;        // canvas size, px
-uniform vec3 uBlock;      // block origin x, y (px from the top left), one block unit in px
-uniform vec3 uTint[4];    // the body's own colour: crown, face, throat, and from the hips down
+/** The Lens cloud: its blobs, and its colour at a place in the lens it is seen through. */
+const CLOUD = /* glsl */ `
 uniform vec3 uOrb[6];     // the Lens cloud's blobs: middle x, y (lens radii, +y down), reach
 uniform vec3 uOrbCol[6];
-uniform vec4 uNebMap;     // the lens the cloud is seen through: middle x, y and radii, block units
-uniform vec3 uNebula;     // how much of the cloud shows, how bright it is, how much of its colour dark glass keeps far from it
-uniform vec4 uRim;        // colour, strength
-uniform vec4 uFeel;       // light theme (0 or 1), edge softness, stars, shading
-uniform vec4 uMat;        // what it is made of: chrome, hologram, line, gloss (each 0…1)
-uniform float uPresence;  // 0 arriving and out of focus … 1 in place
-uniform float uCloud;     // seconds of billow
-uniform float uCut;       // 1: draw nothing, only clear what is behind (see-through looks). 2: only the shadow a hand in front throws
 
 // Upper left, towards the viewer (+y up). Already unit length.
 const vec3 LIGHT_FROM = vec3(-0.5014, 0.6217, 0.6017);
 // Halfway between the light and the viewer: where a highlight sits.
 const vec3 SHINE_FROM = vec3(-0.2802, 0.3474, 0.8949);
 const vec3 LENS_BLACK = vec3(0.0196, 0.0196, 0.0275);
-
-vec2 blockAt(vec2 frag) {
-  return (vec2(frag.x, uRes.y - frag.y) - uBlock.xy) / uBlock.z;
-}
-
-float hash(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
-}
-
-vec3 screen(vec3 a, vec3 b) {
-  return 1.0 - (1.0 - a) * (1.0 - clamp(b, 0.0, 1.0));
-}
-
-// The strongest channel, without the crease a plain max() leaves where two channels cross.
-float peak(vec3 c) {
-  vec3 c2 = c * c;
-  return sqrt(sqrt(dot(c2, c2)));
-}
 
 // The Lens cloud at a place in the lens (|u| < 1 is inside it): six soft blobs, screen-blended,
 // exactly as src/styles/lens-cloud.css stacks them. "blend" is the same cloud as one colour (the
@@ -88,6 +59,43 @@ vec3 cloudAt(vec2 u, out vec4 blend) {
   }
   blend = vec4(sum / max(total, 0.0001), 1.0 - clear);
   return acc;
+}
+`;
+
+const COMMON = /* glsl */ `
+precision highp float;
+${CLOUD}
+
+uniform vec2 uRes;        // canvas size, px
+uniform vec3 uBlock;      // block origin x, y (px from the top left), one block unit in px
+uniform vec3 uTint[4];    // the body's own colour: crown, face, throat, and from the hips down
+uniform vec4 uNebMap;     // the lens the cloud is seen through: middle x, y and radii, block units
+uniform vec3 uNebula;     // how much of the cloud shows, how bright it is, how much of its colour dark glass keeps far from it
+uniform vec4 uRim;        // colour, strength
+uniform vec4 uFeel;       // light theme (0 or 1), edge softness, stars, shading
+uniform vec4 uMat;        // what it is made of: chrome, hologram, line, gloss (each 0…1)
+uniform float uPresence;  // 0 arriving and out of focus … 1 in place
+uniform float uCloud;     // seconds of billow
+uniform float uCut;       // 1: draw nothing, only clear what is behind (see-through looks). 2: only the shadow a hand in front throws
+
+vec2 blockAt(vec2 frag) {
+  return (vec2(frag.x, uRes.y - frag.y) - uBlock.xy) / uBlock.z;
+}
+
+float hash(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+vec3 screen(vec3 a, vec3 b) {
+  return 1.0 - (1.0 - a) * (1.0 - clamp(b, 0.0, 1.0));
+}
+
+// The strongest channel, without the crease a plain max() leaves where two channels cross.
+float peak(vec3 c) {
+  vec3 c2 = c * c;
+  return sqrt(sqrt(dot(c2, c2)));
 }
 
 // A few small stars that sit still and breathe, like the sparkles in the orb.
@@ -227,13 +235,10 @@ uniform vec4 uTorso[3];   // chest, waist, hips: middle x, y, half width, half h
 uniform vec2 uJ[16];      // the joints (render/body.ts)
 uniform vec4 uArm;        // an arm's radius at the shoulder, the elbow and the wrist; a hand's length
 uniform vec4 uLeg;        // a leg's radius at the hip, the knee, the calf and the ankle
-uniform vec3 uEnds;       // half the neck's width, a foot's length, how far the left hand is closed round what it holds (0…1)
+uniform vec4 uEnds;       // half the neck's width, a foot's length; how far the left hand is closed round what it holds (0…1), and whether it holds anything (0 or 1)
 uniform vec4 uHands;      // left hand in front (0…1), right hand in front; which edge each thumb is on (−1…1), left then right
 uniform vec4 uFloor;      // the pool under the feet: colour, strength
 uniform vec4 uGround;     // its middle x, y and half width; how high the feet are (0…1)
-uniform vec3 uWearCol[4]; // what it wears: the main colour, the metal, the dark parts, the parts that glow
-uniform vec3 uWearMain[3]; // the main colour of the thing at the neck, on the back and in the hand
-uniform ivec4 uWear;      // what is worn at the neck, on the back and in the hand (render/wear.ts); the layer (each layer is its own program now: bodyFragment)
 // Always 1 (renderer.ts). Loops count to it, so the compiler can't see how many times they run and
 // keeps them as loops. Unrolled, every sample of the figure was a whole copy of it, and Windows'
 // shader compiler took a minute and a half over this shader, with the window frozen meanwhile.
@@ -275,26 +280,6 @@ float ell(vec2 p, vec2 c, vec2 r) {
   float k0 = length(q / r);
   float k1 = length(q / (r * r));
   return k0 < 0.0001 ? -min(r.x, r.y) : k0 * (k0 - 1.0) / k1;
-}
-
-vec2 turn(vec2 p, float a) {
-  float c = cos(a), s = sin(a);
-  return vec2(c * p.x + s * p.y, c * p.y - s * p.x);
-}
-
-// A five-pointed star, r to its points. +y is down here, as everywhere in this pass.
-float star(vec2 p, float r) {
-  const vec2 k1 = vec2(0.809016994, -0.587785252);
-  const vec2 k2 = vec2(-0.809016994, -0.587785252);
-  p.y = -p.y;
-  p.x = abs(p.x);
-  p -= 2.0 * max(dot(k1, p), 0.0) * k1;
-  p -= 2.0 * max(dot(k2, p), 0.0) * k2;
-  p.x = abs(p.x);
-  p.y -= r;
-  vec2 ba = 0.46 * vec2(0.587785252, 0.809016994) - vec2(0.0, 1.0);
-  float h = clamp(dot(p, ba) / dot(ba, ba), 0.0, r);
-  return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y);
 }
 
 // A hand (0 is the left of the screen): a mitten, drawn in its own space, where x runs along the
@@ -475,11 +460,6 @@ vec4 over(vec4 acc, vec3 col, float a) {
   return vec4(col * a, a) + acc * (1.0 - a);
 }
 
-// A flat thing given a little form: a touch darker close to its edge.
-vec3 form(vec3 col, float d) {
-  return col * (0.84 + 0.16 * smoothstep(0.0, -0.022, d));
-}
-
 // A soft part of the figure laid over what is there: it clears what is behind it first, so a
 // see-through look never shows one part of itself through another.
 // "d" is its outline and "lit" how far in the light takes a place to be (the same, for most parts).
@@ -500,191 +480,6 @@ vec4 soft(vec4 acc, vec2 q, float d, float lit, vec2 slope, float fade, float ro
   float shape = c.a * cover(d) * fade;
   if (uCut > 0.5) return vec4(0.0, 0.0, 0.0, max(acc.a, shape));
   return acc * (1.0 - shape) + vec4(c.rgb, 1.0) * (shape * through);
-}
-
-// ── What is worn on the body ──────────────────────────────────────────────────────────────────
-
-vec4 backWear(vec2 q, vec4 acc, float fade) {
-  int id = uWear.y;
-  vec2 s = vec2(q.x - uBody.z, q.y - uBody.w);
-  if (id == 1) {
-    // A cape: from the shoulders to the shins. It hangs inside the arms, then opens out below the
-    // hands, its hem in slow folds. Its top lies along the shoulders.
-    float t = clamp((s.y - 0.08) / 1.48, 0.0, 1.0);
-    float x = s.x + (uBody.z - uTorso[2].x) * 1.4 * t * t;
-    float hem = 1.56 + 0.018 * sin(x * 21.0 + uCloud * 0.7);
-    float d = max(abs(x) - (uFrame.y - 0.012 + 0.03 * t + 0.21 * t * t), s.y - hem);
-    // Over the shoulders it shows as a thin collar either side of the neck, and is gone by the arms.
-    vec2 e = (s - vec2(0.0, uFrame.x)) / (uFrame.yz + vec2(-0.03, 0.016));
-    if (s.y < uFrame.x) d = max(d, (length(e) - 1.0) * uFrame.z);
-    vec3 col = uWearMain[1] * (0.66 + 0.1 * sin(x * 27.0 + 0.6) + 0.08 * t);
-    acc = over(acc, col, cover(d) * fade);
-  } else if (id == 2) {
-    // A backpack: seen from the front it shows over the shoulders and at the sides.
-    float d = sdRound(s - vec2(0.0, 0.4), vec2(uTorso[0].z + 0.045, 0.37), 0.14);
-    acc = over(acc, form(uWearMain[1] * 0.8, d), cover(d) * fade);
-  } else if (id == 3) {
-    // Small wings behind the shoulders, three feathers a side, that open and close a little.
-    float beat = 0.07 * sin(uCloud * 1.3);
-    vec2 p = vec2(abs(s.x), s.y);
-    float d = 1.0;
-    for (int i = 0; i < 3; i++) {
-      float fi = float(i);
-      float a = 0.62 - fi * 0.4 + beat * (1.0 + fi * 0.3);
-      float len = 0.24 - fi * 0.03;
-      vec2 r = turn(p - vec2(0.15, 0.34), -a) - vec2(len, 0.0);
-      d = min(d, ell(r, vec2(0.0), vec2(len, 0.066 - fi * 0.007)));
-    }
-    acc = over(acc, form(uWearCol[3], d), cover(d) * fade);
-  }
-  return acc;
-}
-
-vec4 neckWear(vec2 q, vec4 acc, float fade) {
-  int id = uWear.x;
-  vec2 s = vec2(q.x - uBody.z, q.y - uBody.w);
-  float nw = uEnds.x;
-  if (uWear.y == 2) {
-    // The backpack's straps come over the shoulders and go under the arms.
-    vec2 p = vec2(abs(s.x), s.y);
-    float d = seg(p, vec2(nw + 0.058, 0.098), vec2(uTorso[0].z - 0.03, 0.47), 0.02, 0.02);
-    acc = over(acc, form(uWearCol[2], d), cover(d) * fade);
-  }
-  if (id == 1) {
-    // A scarf: once round the neck, one end hanging.
-    float wrap = sdRound(s - vec2(0.0, 0.078), vec2(nw + 0.056, 0.05), 0.048);
-    float tail = sdRound(s - vec2(-0.066, 0.25), vec2(0.042, 0.14), 0.012);
-    float d = min(wrap, tail);
-    vec3 col = uWearMain[0];
-    // Two stripes near the end of the hanging part.
-    float stripes = smoothstep(0.308, 0.312, s.y) - smoothstep(0.328, 0.332, s.y) + smoothstep(0.344, 0.348, s.y) - smoothstep(0.364, 0.368, s.y);
-    col = mix(col, uWearCol[3], 0.7 * stripes * step(0.0, wrap));
-    // The wrap sits over the hanging end.
-    col *= 0.9 + 0.1 * smoothstep(0.0, 0.02, wrap);
-    acc = over(acc, form(col, d), cover(d) * fade);
-  } else if (id == 2) {
-    // A bow tie, where the neck meets the chest.
-    vec2 p = s - vec2(0.0, 0.118);
-    float wings = max(abs(p.y) - (0.012 + 0.4 * abs(p.x)), abs(p.x) - 0.082) - 0.006;
-    acc = over(acc, form(uWearMain[0], wings), cover(wings) * fade);
-    float knot = sdRound(p, vec2(0.018, 0.022), 0.008);
-    acc = over(acc, uWearCol[2], cover(knot) * fade);
-  } else if (id == 3) {
-    // A tie: a small knot and a long blade that ends in a point above the waist.
-    vec2 p = s - vec2(0.0, 0.11);
-    float knot = max(abs(p.x) - (0.032 - 0.25 * p.y), abs(p.y) - 0.026) - 0.004;
-    float y = p.y - 0.02;
-    float wide = y < 0.38 ? mix(0.022, 0.054, clamp(y / 0.38, 0.0, 1.0)) : 0.054 * (1.0 - (y - 0.38) / 0.065);
-    float blade = max(abs(p.x) - wide, max(-y, y - 0.445));
-    acc = over(acc, form(uWearMain[0], blade), cover(blade) * fade);
-    acc = over(acc, uWearMain[0] * 0.78, cover(knot) * fade);
-  } else if (id == 4) {
-    // A pendant on a fine chain: a small lens with the cloud in it.
-    vec2 c = vec2(0.0, 0.31);
-    vec2 p = vec2(abs(s.x), s.y);
-    float chain = seg(p, vec2(nw + 0.012, 0.075), c + vec2(0.0, -0.03), 0.0045, 0.0045);
-    acc = over(acc, uWearCol[1], cover(chain) * fade);
-    float r = length(s - c);
-    vec4 blend;
-    vec3 cloud = screen(LENS_BLACK, cloudAt((s - c) / 0.05, blend) * 1.25);
-    acc = over(acc, cloud, cover(r - 0.036) * fade);
-    acc = over(acc, uWearCol[1], cover(abs(r - 0.036) - 0.0075) * fade);
-  }
-  return acc;
-}
-
-// What the left hand holds. "h" is the middle of that hand.
-vec4 handWear(vec2 q, vec4 acc, float fade) {
-  int id = uWear.z;
-  vec2 h = uJ[12];
-  vec2 p = q - h;
-  if (id == 1) {
-    // A magnifier: a lens of its own, with the cloud in the glass.
-    vec2 c = vec2(-0.018, -0.268);
-    float handle = seg(p, vec2(0.008, 0.085), vec2(-0.012, -0.17), 0.016, 0.013);
-    acc = over(acc, form(uWearCol[2], handle), cover(handle) * fade);
-    float r = length(p - c);
-    vec4 blend;
-    vec3 cloud = cloudAt((p - c) / 0.11, blend);
-    vec3 glass = mix(uWearCol[3], cloud, 0.55) ;
-    acc = over(acc, glass, cover(r - 0.086) * fade * 0.4);
-    float glint = seg(p - c, vec2(-0.048, -0.03), vec2(-0.022, -0.055), 0.007, 0.007);
-    acc = over(acc, vec3(1.0), cover(glint) * fade * 0.55);
-    acc = over(acc, form(uWearCol[1], abs(r - 0.086) - 0.013), cover(abs(r - 0.086) - 0.013) * fade);
-  } else if (id == 2) {
-    // A mug, with a little steam.
-    vec2 c = vec2(0.0, -0.088);
-    for (int i = 0; i < 2; i++) {
-      float fi = float(i);
-      vec2 w = p - c - vec2(-0.02 + fi * 0.04, -0.075);
-      float rise = clamp(-w.y / 0.11, 0.0, 1.0);
-      float wisp = abs(w.x - 0.012 * sin(w.y * 55.0 + uCloud * 1.6 + fi * 2.0)) - 0.006;
-      float a = cover(max(wisp, max(w.y, -w.y - 0.11))) * (1.0 - rise) * rise * 2.2;
-      acc = over(acc, uWearCol[3], a * fade * 0.5);
-    }
-    float ear = abs(length(p - c - vec2(-0.066, 0.0)) - 0.03) - 0.011;
-    acc = over(acc, form(uWearMain[2], ear), cover(max(ear, p.x - c.x + 0.05)) * fade);
-    float cup = sdRound(p - c, vec2(0.058, 0.064), 0.02);
-    acc = over(acc, form(uWearMain[2], cup), cover(cup) * fade);
-    float lip = sdRound(p - c - vec2(0.0, -0.05), vec2(0.046, 0.007), 0.007);
-    acc = over(acc, uWearCol[2], cover(lip) * fade * 0.55);
-  } else if (id == 3) {
-    // A balloon on a string. It leans one way, then the other.
-    float drift = 0.022 * sin(uCloud * 0.8);
-    vec2 top = vec2(-0.05 + drift, -0.93);
-    float cord = seg(p, vec2(0.004, 0.075), top + vec2(0.0, 0.16), 0.0035, 0.0035);
-    acc = over(acc, uWearCol[1], cover(cord) * fade * 0.9);
-    vec2 b = p - top;
-    float skin = ell(b, vec2(0.0), vec2(0.122, 0.148));
-    float knot = max(abs(b.x) - (b.y - 0.138) * 0.9, b.y - 0.168);
-    acc = over(acc, uWearMain[2] * 0.8, cover(max(knot, 0.14 - b.y)) * fade);
-    acc = over(acc, form(uWearMain[2], skin), cover(skin) * fade * 0.94);
-    float glint = ell(turn(b - vec2(-0.05, -0.066), 0.6), vec2(0.0), vec2(0.016, 0.036));
-    acc = over(acc, vec3(1.0), cover(glint) * fade * 0.5);
-  } else if (id == 4) {
-    // A wand with a star on it, for Lens Magic.
-    vec2 u = vec2(-0.3746, -0.9272);
-    float stick = seg(p, -u * 0.095, u * 0.3, 0.009, 0.007);
-    acc = over(acc, form(uWearCol[2], stick), cover(stick) * fade);
-    vec2 t = p - u * 0.35;
-    float pulse = 0.5 + 0.5 * sin(uCloud * 2.1);
-    acc = over(acc, uWearCol[3], exp(-dot(t, t) / 0.006) * (0.3 + 0.2 * pulse) * fade);
-    float tip = star(turn(t, 0.2), 0.056);
-    acc = over(acc, uWearCol[3], cover(tip - 0.004) * fade);
-    for (int i = 0; i < 3; i++) {
-      float fi = float(i);
-      vec2 at = vec2(cos(fi * 2.4 + 0.7), sin(fi * 2.4 + 0.7)) * (0.1 + 0.02 * fi);
-      float tw = max(0.0, sin(uCloud * (1.3 + fi * 0.5) + fi * 2.0));
-      float spark = star(t - at, 0.02 * tw);
-      acc = over(acc, uWearCol[3], cover(spark) * fade * tw);
-    }
-  } else if (id == 5) {
-    // A lantern that hangs from the hand and throws a little light.
-    vec2 c = vec2(0.0, 0.205);
-    vec2 l = p - c;
-    float light = exp(-dot(l, l) / 0.03) * (0.2 + 0.05 * sin(uCloud * 1.7)) * (1.0 - 0.6 * uFeel.x);
-    acc = over(acc, uWearCol[3], light * fade);
-    float loop_ = abs(length(p - vec2(0.0, 0.09)) - 0.044) - 0.006;
-    acc = over(acc, uWearCol[1], cover(max(loop_, 0.03 - p.y)) * fade);
-    float cage = sdRound(l, vec2(0.046, 0.062), 0.016);
-    acc = over(acc, form(uWearCol[1], cage), cover(cage) * fade);
-    float flame = sdRound(l, vec2(0.032, 0.046), 0.012);
-    acc = over(acc, uWearCol[3], cover(flame) * fade);
-    float bar = min(abs(l.x) - 0.004, sdRound(l - vec2(0.0, -0.066), vec2(0.03, 0.012), 0.006));
-    acc = over(acc, uWearCol[1], cover(max(bar, cage)) * fade);
-    float cap = sdRound(l - vec2(0.0, -0.07), vec2(0.03, 0.013), 0.006);
-    acc = over(acc, uWearCol[2], cover(cap) * fade);
-  } else if (id == 6) {
-    // A book under the arm.
-    vec2 c = vec2(0.012, -0.105);
-    float cov = sdRound(p - c, vec2(0.078, 0.104), 0.012);
-    acc = over(acc, form(uWearMain[2], cov), cover(cov) * fade);
-    float pages = sdRound(p - c - vec2(0.064, 0.0), vec2(0.008, 0.094), 0.004);
-    acc = over(acc, uWearCol[3], cover(pages) * fade * 0.85);
-    float mark = abs(length(p - c - vec2(-0.008, -0.03)) - 0.022) - 0.005;
-    acc = over(acc, uWearCol[1], cover(mark) * fade);
-  }
-  return acc;
 }
 
 void main() {
@@ -716,7 +511,6 @@ void main() {
         float pool = exp(-dot(g, g) * 1.5) * uFloor.a * uFrame.w * (1.0 - 0.45 * uGround.w) * here;
         acc = over(acc, uFloor.rgb, pool);
       }
-      if (uWear.y != 0) acc = backWear(q, acc, fade * here);
     }
     if (d < 2.0 / uBlock.z) {
       vec4 slopes = figureSlopes(q, E, W);
@@ -728,7 +522,6 @@ void main() {
       }
       acc = soft(acc, q, d, at.y, slope, fade * tucked, rounded);
     }
-    if (uCut < 0.5 && (uWear.x != 0 || uWear.y == 2)) acc = neckWear(q, acc, fade * here);
   }
 #else
   {
@@ -741,22 +534,21 @@ void main() {
       for (int j = 0; j < 3 * uOne; j++) {
         int i = j == 2 ? 1 : 0;
         bool hand = j == 1;
-        float w = hand ? (uWear.z != 0 ? 1.0 : 0.0) : i == 0 ? uHands.x : uHands.y;
+        float w = hand ? uEnds.w : i == 0 ? uHands.x : uHands.y;
         if (w > 0.004) shade = max(shade, w * exp(-max(lowerAt(qs, i, hand), 0.0) / 0.03));
       }
       outColour = vec4(0.0, 0.0, 0.0, 0.34 * shade * fade * here * uOpacity);
       return;
     }
-    // In front of the head: what the left hand holds, then any hand that has come forward.
-    if (uCut < 0.5 && uWear.z != 0) acc = handWear(q, acc, fade * here);
-    // Each arm in turn: the hand on its own while it holds something and the arm is not yet forward
-    // (only the left hand holds things), then the forearm with its hand once it has come forward.
+    // In front of the head, and of what the left hand holds. Each arm in turn: the hand on its own
+    // while it holds something and the arm is not yet forward (only the left hand holds things),
+    // then the forearm with its hand once it has come forward.
     // One loop and one soft(), so the arm and its light are compiled once for all of them.
     for (int j = 0; j < 4 * uOne; j++) {
       int i = j / 2;
       bool hand = j % 2 == 0;
       float w = i == 0 ? uHands.x : uHands.y;
-      if (hand ? !(i == 0 && uWear.z != 0 && w < 0.996) : !(w > 0.004)) continue;
+      if (hand ? !(i == 0 && uEnds.w > 0.5 && w < 0.996) : !(w > 0.004)) continue;
       float d = lowerAt(q, i, hand);
       if (d < 2.0 / uBlock.z) {
         vec4 slopes = lowerSlopes(q, i, hand, E, W);
@@ -790,11 +582,7 @@ export function bodyFragment(front: boolean): string {
 // would be a sliver. The round body is the same figure as a solid, from the same joints and the same
 // measurements, so it can be turned all the way round. Each pixel follows a ray into it and stops
 // where it meets the surface (a distance field: capsules, ovals and rounded boxes melted together),
-// and that place is lit and painted exactly as the flat figure is, with the same paint(). What is
-// worn on the body is drawn as it is on the flat figure, on a sheet that turns with the body: the
-// cape and the bag on a sheet behind the back, what is at the neck on one at the chest, what the
-// hand holds on one at the hand. The renderer draws the flat figure facing the viewer and this once
-// it is turned, so everything seen from the front stays exactly as it was.
+// and that place is lit and painted exactly as the flat figure is, with the same paint().
 
 const ROUND_PARTS = /* glsl */ `
 uniform float uJz[16];    // how far each joint is towards the viewer (render/body.ts jointDepths)
@@ -907,7 +695,8 @@ vec2 roundAt(vec3 p, float lit) {
     int k = i * 3;
     float side = i == 0 ? -1.0 : 1.0;
     float forward = i == 0 ? uHands.x : uHands.y;
-    if (!hands || forward > 0.004) {
+    // An arm that has come forward, and the hand that holds something, go over what is drawn already.
+    if (!hands || forward > 0.004 || (i == 0 && uEnds.w > 0.5)) {
       vec3 sh = jointAt(k), el = jointAt(k + 1), wr = jointAt(k + 2);
       float a = melt(taper(p, el, wr, hands ? uArm.y : uArm.y * 0.85, uArm.z), roundHand(p, i), 0.04);
       if (!hands) {
@@ -951,45 +740,6 @@ vec2 roundAt(vec3 p, float lit) {
   return vec2(d, arms);
 }
 
-// One sheet of what is worn: what is drawn where the ray meets it, and how far along the ray that
-// is (t, far away when it does not). What is on the back and at the neck is on a sheet curved round
-// the body, half an upright oval tube behind it or in front of it, so seen from the side it is still
-// there, round the body's edge. What the hand holds is on a card at the hand (below).
-vec4 sheetAt(vec3 ro, vec3 rd, float z, int which, float fade, out float t) {
-  t = 1e5;
-  float s = -1.0;
-  if (which < 2) {
-    // The tube: as wide as a cape's hem, and as deep as z, about the upright through the shoulders.
-    vec2 r = vec2(0.6, abs(z));
-    vec2 o = vec2(ro.x - uBody.z, ro.z) / r, d = vec2(rd.x, rd.z) / r;
-    float a = dot(d, d), b = 2.0 * dot(o, d), c = dot(o, o) - 1.0;
-    float k = b * b - 4.0 * a * c;
-    if (k < 0.0 || a < 0.000001) return vec4(0.0);
-    k = sqrt(k);
-    float s0 = (-b - k) / (2.0 * a), s1 = (-b + k) / (2.0 * a);
-    // The half on the sheet's side of the body: behind it for the back, in front for the neck.
-    float side = which == 0 ? -1.0 : 1.0;
-    if (s0 > 0.0 && (ro.z + rd.z * s0) * side > 0.0) s = s0;
-    else if (s1 > 0.0 && (ro.z + rd.z * s1) * side > 0.0) s = s1;
-  } else {
-    // What the hand holds is on a card that always faces the viewer, where the turned body puts the
-    // hand: narrower side on and mirrored from behind, so it never goes edge on and away.
-    vec2 h = uJ[12];
-    vec3 hv = toView(vec3(h.x - uSpin.z, h.y, z));
-    vec3 rv = toView(vec3(ro.x - uSpin.z, ro.y, ro.z));
-    float squeeze = (uSpin.x < 0.0 ? -1.0 : 1.0) * max(abs(uSpin.x), 0.55);
-    if (rv.z < hv.z) return vec4(0.0);
-    t = rv.z - hv.z;
-    return handWear(vec2(h.x + (rv.x - hv.x) / squeeze, ro.y), vec4(0.0), fade);
-  }
-  if (s < 0.0) return vec4(0.0);
-  t = s;
-  vec2 q = (ro + rd * s).xy;
-  if (which == 0) return backWear(q, vec4(0.0), fade);
-  if (which == 1) return neckWear(q, vec4(0.0), fade);
-  return handWear(q, vec4(0.0), fade);
-}
-
 void main() {
   vec2 q = blockAt(gl_FragCoord.xy);
   float fade = 1.0 - goneAt(q);
@@ -1018,8 +768,12 @@ void main() {
     if (t > 2.0 * FROM) break;
   }
 
-  vec4 body = vec4(0.0);
-  float bodyT = 1e5;
+  vec4 acc = vec4(0.0);
+  if (!hands && uCut < 0.5 && uFloor.a > 0.0 && uFrame.w > 0.01) {
+    vec2 gq = (q - uGround.xy) / vec2(uGround.z * (1.0 - 0.3 * uGround.w), 0.055 * (1.0 - 0.3 * uGround.w));
+    float pool = exp(-dot(gq, gq) * 1.5) * uFloor.a * uFrame.w * (1.0 - 0.45 * uGround.w) * here;
+    acc = over(acc, uFloor.rgb, pool);
+  }
   if (hit || near < 1.5 * px) {
     float at = hit ? t : nearT;
     vec3 p = ro + rd * at;
@@ -1053,54 +807,10 @@ void main() {
     float through;
     vec4 c = paint(q, facing, nv, 0.0, 0.05 * facing * facing, through);
     float shape = mix(c.a, smoothstep(0.0, 0.75, uPresence), inside) * (hit ? 1.0 : cover(near)) * fade * tucked;
-    if (uCut > 0.5) {
-      outColour = vec4(0.0, 0.0, 0.0, shape * uOpacity);
-      return;
-    }
-    body = vec4(c.rgb * shape * through, shape);
-    bodyT = at;
-  } else if (uCut > 0.5) {
-    outColour = vec4(0.0);
-    return;
-  }
-
-  // What is worn, on its sheets, and the body, laid down from the furthest to the nearest.
-  vec4 layer[4];
-  float far_[4];
-  layer[0] = body;
-  far_[0] = bodyT;
-  float worn = fade * here;
-  layer[1] = !hands && uWear.y != 0 ? sheetAt(ro, rd, -uDepth.x - 0.035, 0, worn, far_[1]) : vec4(0.0);
-  // Seen from behind, what is at the neck is behind the chest; close in, where the figure melts
-  // away below the shoulders, it would show through, so it goes.
-  layer[2] = !hands && (uWear.x != 0 || uWear.y == 2) ? sheetAt(ro, rd, uDepth.x + 0.01, 1, worn * smoothstep(-0.15, 0.2, uSpin.x), far_[2]) : vec4(0.0);
-  layer[3] = uWear.z != 0 ? sheetAt(ro, rd, uJz[12] + 0.03, 2, worn, far_[3]) : vec4(0.0);
-  if (layer[1].a <= 0.0) far_[1] = 1e5;
-  if (layer[2].a <= 0.0) far_[2] = 1e5;
-  if (layer[3].a <= 0.0) far_[3] = 1e5;
-  vec4 acc = vec4(0.0);
-  if (!hands && uFloor.a > 0.0 && uFrame.w > 0.01) {
-    vec2 gq = (q - uGround.xy) / vec2(uGround.z * (1.0 - 0.3 * uGround.w), 0.055 * (1.0 - 0.3 * uGround.w));
-    float pool = exp(-dot(gq, gq) * 1.5) * uFloor.a * uFrame.w * (1.0 - 0.45 * uGround.w) * here;
-    acc = over(acc, uFloor.rgb, pool);
-  }
-  // Four layers: each time round, the furthest left.
-  for (int k = 0; k < 4 * uOne; k++) {
-    int f = 0;
-    float most = -1.0;
-    for (int j = 0; j < 4; j++) {
-      if (far_[j] < 1e4 + 1.0 && far_[j] > most) {
-        most = far_[j];
-        f = j;
-      }
-    }
-    if (most < 0.0) break;
-    vec4 l = f == 0 ? layer[0] : f == 1 ? layer[1] : f == 2 ? layer[2] : layer[3];
-    acc = l + acc * (1.0 - l.a);
-    if (f == 0) far_[0] = -2.0;
-    else if (f == 1) far_[1] = -2.0;
-    else if (f == 2) far_[2] = -2.0;
-    else far_[3] = -2.0;
+    // As soft() lays a part of the flat figure down: what is behind it goes first, so a see-through
+    // look shows the page through the figure and never one part of the figure through another.
+    if (uCut > 0.5) acc = vec4(0.0, 0.0, 0.0, shape);
+    else acc = acc * (1.0 - shape) + vec4(c.rgb, 1.0) * (shape * through);
   }
   outColour = acc * uOpacity;
 }
@@ -1333,25 +1043,31 @@ void main() {
 export const WEAR_VERTEX = /* glsl */ `#version 300 es
 layout(location = 0) in vec3 aPlace;
 layout(location = 1) in vec3 aNormal;
-layout(location = 2) in float aSlot;   // which of its colours this part wears
+layout(location = 2) in float aSlot;   // what this part is made of (mesh.ts SLOT)
 uniform mat4 uSee;
 uniform mat4 uTurn;
+uniform float uCloud;
 out vec3 vNormal;
 out vec3 vSeen;
 out float vSlot;
 void main() {
   vSlot = aSlot;
-  vec4 seen = uTurn * vec4(aPlace, 1.0);
+  vec4 at = vec4(aPlace, 1.0);
+  // Steam winds as it rises.
+  if (int(aSlot + 0.5) == ${SLOT.mist}) at.x += 0.007 * sin(aPlace.y * 46.0 - uCloud * 1.9 + aPlace.x * 60.0);
+  vec4 seen = uTurn * at;
   vSeen = seen.xyz;
   vNormal = mat3(uTurn) * aNormal;
-  gl_Position = uSee * vec4(aPlace, 1.0);
+  gl_Position = uSee * at;
 }
 `;
 
 export const WEAR_FRAGMENT = /* glsl */ `#version 300 es
 precision highp float;
-uniform vec3 uWearCol[4];  // main, metal, dark, glow
+${CLOUD}
+uniform vec3 uWearCol[7];  // main, metal, dark, glow, snow, wood, leaf
 uniform vec4 uRim;         // the look's rim colour, and how strongly the dark parts catch it
+uniform vec4 uPiece;       // which half to draw: how much x and z count for a place to be in it (0 and 0: all of it), and how far off its middle is; how soon it melts away with the body close in (0 never, 1 as the body does)
 uniform float uPresence;
 uniform float uCloud;
 in vec3 vNormal;
@@ -1359,43 +1075,72 @@ in vec3 vSeen;
 in float vSlot;
 out vec4 outColour;
 
-const vec3 LIGHT_FROM = vec3(-0.5014, 0.6217, 0.6017);
-const vec3 SHINE_FROM = vec3(-0.2802, 0.3474, 0.8949);
-
 void main() {
+  // A thing that goes round the body or the head is drawn in two halves, one before it and one after.
+  if (uPiece.x * vSeen.x + uPiece.y * (vSeen.z + uPiece.z) < 0.0) discard;
+  int slot = int(vSlot + 0.5);
   vec3 n = normalize(vNormal);
   // Thin things (a brim, a crown) are seen from both sides: light whichever side is being looked at.
-  if (dot(n, vSeen) > 0.0) n = -n;
-  int slot = int(vSlot + 0.5);
+  bool within = dot(n, vSeen) > 0.0;
+  if (within) n = -n;
+  // Only the near side of a ball of cloud, steam or light: the far side would show through it twice.
+  if (within && slot >= ${SLOT.cloud}) discard;
   float facing = clamp(dot(n, normalize(-vSeen)), 0.0, 1.0);
   float lambert = clamp(dot(n, LIGHT_FROM), -0.3, 1.0);
   float shine = pow(max(dot(n, SHINE_FROM), 0.0), 30.0);
   float edge = pow(1.0 - facing, 2.5);
   vec3 col;
   float a = 1.0;
-  if (slot == 1) {
+  if (slot == ${SLOT.metal}) {
     // Metal: brighter towards its edge, with a highlight.
     col = uWearCol[1] * (0.6 + 0.4 * lambert) + vec3(0.3 * edge + 0.55 * shine);
-  } else if (slot == 3) {
+  } else if (slot == ${SLOT.glow}) {
     // The parts that glow are not lit by anything.
     col = uWearCol[3] * (0.92 + 0.08 * sin(uCloud * 2.0));
-  } else if (slot == 4) {
+  } else if (slot == ${SLOT.darkGlass}) {
     // Dark glass: the eyes still show through it, dimly.
     col = uWearCol[2] * 0.5 + vec3(0.4 * shine) + uRim.rgb * (0.35 * edge * uRim.a);
     a = 0.8;
-  } else if (slot == 5) {
-    // Clear glass: only a sheen.
-    col = vec3(1.0);
-    a = 0.07 + 0.5 * shine + 0.12 * edge;
-  } else if (slot == 2) {
+  } else if (slot == ${SLOT.clearGlass}) {
+    // Clear glass: only a sheen, and an edge. On a pale desktop that edge is grey, or a ball of it would be lost.
+    col = mix(mix(vec3(0.4, 0.42, 0.48), vec3(1.0), uRim.a), vec3(1.0), shine);
+    a = 0.07 + 0.5 * shine + mix(0.42, 0.12, uRim.a) * edge;
+  } else if (slot == ${SLOT.tint}) {
+    // Glass of the thing's own colour.
+    col = uWearCol[0] * 0.8 + vec3(0.5 * shine);
+    a = 0.46 + 0.3 * shine + 0.2 * edge;
+  } else if (slot == ${SLOT.shine}) {
+    // The thing's own colour, polished.
+    col = uWearCol[0] * (0.66 + 0.4 * lambert) + uWearCol[0] * (0.25 * edge) + vec3(0.1 * edge + 0.62 * shine);
+  } else if (slot == ${SLOT.dark}) {
     // The dark parts catch the rim light, so a black hat still has an outline on a black desktop.
     col = uWearCol[2] * (0.7 + 0.4 * lambert) + uRim.rgb * (0.55 * edge * uRim.a) + vec3(0.12 * shine);
+  } else if (slot == ${SLOT.cloud} || slot == ${SLOT.cloudGlass}) {
+    // A lens of its own, with the same cloud in it as the Buddy has. The way a ball faces is where
+    // on its disc a place is.
+    vec4 blend;
+    vec3 cloud = cloudAt(vec2(n.x, -n.y) * 0.72, blend);
+    if (slot == ${SLOT.cloud}) col = 1.0 - (1.0 - LENS_BLACK) * (1.0 - clamp(cloud * 1.25, 0.0, 1.0)) + vec3(0.6 * shine);
+    else {
+      col = mix(uWearCol[3], cloud, 0.55) + vec3(0.6 * shine);
+      a = 0.4 + 0.5 * shine;
+    }
+  } else if (slot == ${SLOT.mist}) {
+    col = uWearCol[3];
+    a = 0.4 * facing * facing;
+  } else if (slot == ${SLOT.halo}) {
+    // Light in the air: brightest in the middle, nothing at its edge, and hardly there in daylight.
+    col = uWearCol[3];
+    a = pow(facing, 5.0) * (0.3 + 0.06 * sin(uCloud * 1.9)) * mix(0.4, 1.0, uRim.a);
   } else {
     // Cloth: soft light from the upper left, a little of its own colour at the edge where it turns
-    // away, and the faintest sheen, so a hat reads as a round thing and not a flat patch.
-    col = uWearCol[0] * (0.6 + 0.42 * lambert) + uWearCol[0] * (0.3 * edge) + vec3(0.07 * shine + 0.05 * edge);
+    // away, and the faintest sheen, so a hat reads as a round thing and not a flat patch. It is the
+    // main colour, a deeper shade of it, or snow, wood or leaf.
+    vec3 cloth = slot == ${SLOT.main} || (slot == ${SLOT.lined} && !within) ? uWearCol[0] : slot == ${SLOT.deep} || slot == ${SLOT.lined} ? uWearCol[0] * 0.6 : uWearCol[slot - ${SLOT.snow - 4}];
+    col = cloth * (0.6 + 0.42 * lambert) + cloth * (0.3 * edge) + vec3(0.07 * shine + 0.05 * edge);
   }
-  a *= smoothstep(0.0, 0.75, uPresence);
+  // Close in, what is on the body melts away with it below the shoulders (goneAt, above).
+  a *= smoothstep(0.0, 0.75, uPresence) * max(1.0 - uPiece.w * smoothstep(0.22, 0.45, 0.9 * vSeen.x * vSeen.x - vSeen.y), 0.0);
   outColour = vec4(col * a, a);
 }
 `;

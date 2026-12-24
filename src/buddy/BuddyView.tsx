@@ -147,8 +147,10 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
         return;
       }
       const { style, shot, theme, paused, maxFps, onFrame } = live.current;
-      const dt = last ? Math.min(0.25, (now - last) / 1000) : 0;
-      if (maxFps && last && dt < 1 / maxFps - 0.003) return;
+      const since = last ? (now - last) / 1000 : 0;
+      if (maxFps && last && since < 1 / maxFps - 0.003) return;
+      // A window that was held up for a moment carries on from where it was: it never jumps ahead.
+      const dt = Math.min(0.25, since);
       last = now;
       const calm = reducedMotion();
       engine.calm = calm;

@@ -31,9 +31,11 @@ export function translation(x: number, y: number, z: number): Mat4 {
   return m;
 }
 
-export function scaling(s: number): Mat4 {
+export function scaling(x: number, y = x, z = x): Mat4 {
   const m = identity();
-  m[0] = m[5] = m[10] = s;
+  m[0] = x;
+  m[5] = y;
+  m[10] = z;
   return m;
 }
 

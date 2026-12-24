@@ -17,8 +17,9 @@ import { HEAD_H, HEAD_Y, SHOTS, SHOT_COPY, blendFrame, fullness, layoutFor, look
 import { chain, identity, mul, perspective, project, rotationX, rotationY, rotationZ, scaling, translation } from "../buddy/render/mat4";
 import { MeshBuilder, SLOT, meshProblems, smoothPath, spin, type Mesh } from "../buddy/render/mesh";
 import { afterFirstFigure, BODY_UNIFORMS, CLOUD_KEPT, CLOUD_KEPT_FULL, figureShown, figureWasShown, HEAD_UNIFORMS, WEAR_UNIFORMS } from "../buddy/render/renderer";
-import { BODY_FRAGMENT, BODY_VERTEX, bodyFragment, HEAD_FRAGMENT, HEAD_VERTEX, WEAR_FRAGMENT, WEAR_VERTEX } from "../buddy/render/shaders";
-import { COVERS_CROWN, FACE_WEAR, HEAD_WEAR, buildWear, riseOver } from "../buddy/render/wearMeshes";
+import { BODY_FRAGMENT, BODY_VERTEX, bodyFragment, HEAD_FRAGMENT, HEAD_VERTEX, roundFragment, WEAR_FRAGMENT, WEAR_VERTEX } from "../buddy/render/shaders";
+import { LIVELY } from "../buddy/render/bodyWear";
+import { BODY_WEAR, COVERS_CROWN, FACE_WEAR, HEAD_WEAR, buildBodyWear, buildWear, riseOver, wearScale } from "../buddy/render/wearMeshes";
 import { seeded } from "../buddy/spring";
 import {
   NAME_MAX, OLD_SETTINGS_KEY, SETTINGS_EDITION, SETTINGS_KEY, STUDIO_TABS, defaultSettings, loadSettings, nameNow, readSettings, saveSettings, styleNow,
@@ -37,7 +38,7 @@ import {
   type BuddyRig, type BuddyStyle, type MagicState,
 } from "../buddy/types";
 import type { MicStatus } from "../buddy/voice";
-import { AUTO_COPY, AUTO_WEAR, NO_WEAR, SLOT_COPY, WEAR, inHand, noWear, noWearColour, wearById, wearCode, wearFor, wearable } from "../buddy/wear";
+import { AUTO_COPY, AUTO_WEAR, NO_WEAR, SLOT_COPY, WEAR, WEAR_COLOUR, inHand, noWear, noWearColour, putOn, wearById, wearFor, wearable } from "../buddy/wear";
 import { noShape } from "../buddy/render/shape";
 import { BUDDY_ON } from "../features";
 import { withoutHidden } from "../guide/hidden";
@@ -416,9 +417,10 @@ describe("a style: one Buddy's whole look", () => {
 });
 
 describe("what it wears", () => {
-  test("one thing in each of five places, twenty-six things in all, each named and described plainly", () => {
+  test("one thing in each of five places, ninety-one things in all, each named and described plainly", () => {
     expect([...WEAR_SLOTS]).toEqual(["head", "face", "neck", "back", "hand"]);
-    expect(WEAR.length).toBe(26);
+    expect(WEAR.length).toBe(91);
+    expect(WEAR_SLOTS.map((slot) => wearFor(slot).length)).toEqual([30, 14, 12, 11, 24]);
     expect(new Set(WEAR.map((w) => w.id)).size).toBe(WEAR.length);
     expect(new Set(WEAR.map((w) => w.label)).size).toBe(WEAR.length);
     for (const slot of WEAR_SLOTS) {
@@ -433,8 +435,30 @@ describe("what it wears", () => {
       expect(w.id).not.toBe(AUTO_WEAR);
       expect(wearById(w.id)).toBe(w);
       expect(wearable(w.slot, w.id)).toBe(true);
+      // One plain sentence or two, short enough for the line under the choices.
+      expect(w.line).toMatch(/^[A-Z].*\.$/);
+      expect(w.line.length).toBeLessThan(48);
+      if (w.own) expect(w.own in WEAR_COLOUR).toBe(true);
     }
     expect(wearById("boots")).toBeNull();
+  });
+
+  test("a thing comes in its own colour, and a colour the person picked for that place stays", () => {
+    const bare = styleFor("ray");
+    const santa = putOn(bare, "head", "santa");
+    expect([santa.wear.head, santa.wearColour.head]).toEqual(["santa", "red"]);
+    // The next hat has no colour of its own, so the red goes with the Santa hat.
+    expect(putOn(santa, "head", "cap").wearColour.head).toBe("look");
+    expect(putOn(santa, "head", "straw").wearColour.head).toBe("gold");
+    expect(putOn(santa, "head", NO_WEAR).wearColour.head).toBe("look");
+    // Blue was the person's own idea: it stays whatever is put on.
+    const blue = { ...santa, wearColour: { ...santa.wearColour, head: "blue" as const } };
+    expect(putOn(blue, "head", "cap").wearColour.head).toBe("blue");
+    expect(putOn(blue, "head", "straw").wearColour.head).toBe("blue");
+    // Only that place changes, and the style it was given is left as it was.
+    expect({ ...santa.wear, head: NO_WEAR }).toEqual(noWear());
+    expect(bare.wear).toEqual(noWear());
+    expect(bare.wearColour).toEqual(noWearColour());
   });
 
   test("every place can go bare; only the hand can follow Lens", () => {
@@ -459,32 +483,62 @@ describe("what it wears", () => {
     expect(inHand({ wear: { ...noWear(), hand: "cap" } }, "thinking")).toBeNull();
   });
 
-  test("things at the neck, on the back and in the hand each have a number the body's shader knows them by", () => {
+  test("what is at the neck, on the back and in the hand is a mesh too, made once for both bodies", () => {
+    /** How far from the middle of the neck (or of the hand) each may reach, across, up and down, and to the front and back. */
+    const room = { neck: [0.25, [-0.6, 0.02], 0.3], back: [0.65, [-1.6, 0.4], 0.45], hand: [0.55, [-0.5, 1.1], 0.45] } as const;
     for (const slot of ["neck", "back", "hand"] as const) {
-      const codes = wearFor(slot).map((w) => w.code);
-      expect(codes).toEqual(codes.map((_, i) => i + 1));
+      expect([...BODY_WEAR[slot]].sort()).toEqual(wearFor(slot).map((w) => w.id).sort());
+      for (const id of BODY_WEAR[slot]) {
+        const m = buildBodyWear(id)!;
+        expect({ id, problems: meshProblems(m) }).toEqual({ id, problems: [] });
+        expect(m.indices.length).toBeGreaterThan(300);
+        // Its corners are counted in 16 bits on the graphics card.
+        expect(m.positions.length / 3).toBeLessThan(65536);
+        for (const s of m.extra) expect(Object.values(SLOT)).toContain(s as (typeof SLOT)[keyof typeof SLOT]);
+        const [wide, [low, high], deep] = room[slot];
+        for (let i = 0; i < m.positions.length; i += 3) {
+          const [x, y, z] = [m.positions[i], m.positions[i + 1], m.positions[i + 2]];
+          if (Math.abs(x) > wide || y < low || y > high || Math.abs(z) > deep) throw new Error(`${id} reaches ${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}`);
+        }
+        // Made once and kept: a second Buddy wearing it costs nothing more.
+        expect(buildBodyWear(id)).toBe(m);
+      }
     }
-    for (const w of [...wearFor("head"), ...wearFor("face")]) expect(w.code).toBeUndefined();
-    for (const w of wearFor("hand")) expect(w.hold).toBeDefined();
-    expect(wearCode({ wear: { ...noWear(), neck: "tie" } }, "neck")).toBe(3);
-    expect(wearCode({ wear: { ...noWear(), back: "wings" } }, "back")).toBe(3);
-    expect(wearCode({ wear: noWear() }, "neck")).toBe(0);
-    expect(wearCode({ wear: { ...noWear(), neck: "cape" } }, "neck")).toBe(0);
-    // The shader draws every number it can be handed, and has no branch for a thing that does not exist.
-    const drawn = (fn: string): number[] => {
-      const from = BODY_FRAGMENT.indexOf(`vec4 ${fn}(vec2 q, vec4 acc, float fade) {`);
-      expect(from).toBeGreaterThan(0);
-      const body = BODY_FRAGMENT.slice(from, BODY_FRAGMENT.indexOf("\n}\n", from));
-      return [...body.matchAll(/\bid == (\d+)\b/g)].map((m) => Number(m[1]));
-    };
-    for (const [slot, fn] of [["neck", "neckWear"], ["back", "backWear"], ["hand", "handWear"]] as const) {
-      expect({ slot, drawn: drawn(fn) }).toEqual({ slot, drawn: wearFor(slot).map((w) => w.code!) });
+    for (const w of [...wearFor("head"), ...wearFor("face")]) expect(buildBodyWear(w.id)).toBeNull();
+    expect(buildBodyWear(NO_WEAR)).toBeNull();
+    // On the body it was made for it is exactly its own size, and it follows a broader or a narrower one.
+    for (const slot of ["neck", "back", "hand"] as const) expect([...wearScale(BUILDS.ray, slot)]).toEqual([1, 1, 1]);
+    expect(wearScale(BUILDS.iris, "back")[0]).toBeCloseTo(BUILDS.iris.chest[1] / BUILDS.ray.chest[1], 9);
+    expect(wearScale({ ...BUILDS.ray, hand: BUILDS.ray.hand * 1.5 }, "hand")[0]).toBeCloseTo(1.3, 9);
+  });
+
+  test("everything held has a way of holding it, and only things that exist move by themselves", () => {
+    for (const w of WEAR) expect({ id: w.id, held: w.hold !== undefined }).toEqual({ id: w.id, held: w.slot === "hand" });
+    const onBody = [...BODY_WEAR.neck, ...BODY_WEAR.back, ...BODY_WEAR.hand];
+    for (const [id, life] of Object.entries(LIVELY)) {
+      expect(onBody).toContain(id);
+      // A small, slow movement: no more than a few degrees, once every few seconds.
+      expect(life.far).toBeLessThanOrEqual(0.2);
+      expect(life.pace).toBeLessThan(2);
     }
+  });
+
+  test("the body's shaders draw the body and nothing it wears, so they stay small", () => {
+    // On a real graphics card in Windows the body's shaders are what a first start waits for: what it
+    // wears is meshes, drawn by one short program of their own.
+    for (const src of [BODY_FRAGMENT, bodyFragment(true), roundFragment()]) {
+      expect(src).not.toMatch(/uWear|backWear|neckWear|handWear/);
+      expect(src.length).toBeLessThan(36_000);
+    }
+    expect(WEAR_FRAGMENT.length).toBeLessThan(8_000);
   });
 
   test("a hand closes round a handle or a string, and lies open under a mug or a book", () => {
     const grips = Object.fromEntries(wearFor("hand").map((w) => [w.id, w.hold!.grip]));
-    expect(grips).toEqual({ magnifier: 1, mug: 0, balloon: 1, wand: 1, lantern: 1, book: 0 });
+    // What stands on the hand: cups, books, and small things shown to you.
+    const open_ = ["mug", "book", "controller", "popcorn", "teddy", "coconut", "gift", "globe"];
+    expect(Object.keys(grips).filter((id) => grips[id] === 0).sort()).toEqual([...open_].sort());
+    expect(Object.values(grips).every((g) => g === 0 || g === 1)).toBe(true);
     // A fist is about three quarters of an open hand long: the fingers fold in, and the thumb lies over them.
     const open = HAND.fingers[2][0] + HAND.fingers[2][2], shut = HAND.fist.fingers[1][0] + HAND.fist.fingers[1][2];
     expect(shut / open).toBeGreaterThan(0.65);
@@ -495,8 +549,8 @@ describe("what it wears", () => {
     expect(HAND.grip).toBeGreaterThan(HAND.palm[0]);
     expect(HAND.grip).toBeLessThan(HAND.fist.fingers[1][0]);
     // The renderer tells the shader how far the hand is closed, and only the left hand, the one that holds, closes.
-    expect(read("src/buddy/render/renderer.ts")).toContain("gl.uniform3f(b.uEnds, build.neck, build.foot, held?.hold?.grip ?? 0);");
-    expect(BODY_FRAGMENT).toMatch(/uniform vec3 uEnds;/);
+    expect(read("src/buddy/render/renderer.ts")).toContain("gl.uniform4f(b.uEnds, build.neck, build.foot, held?.hold?.grip ?? 0, held ? 1 : 0);");
+    expect(BODY_FRAGMENT).toMatch(/uniform vec4 uEnds;/);
     expect(BODY_FRAGMENT).toContain("float g = i == 0 ? uEnds.z : 0.0;");
   });
 
@@ -523,33 +577,37 @@ describe("what it wears", () => {
         expect(highY).toBeLessThan(1.3);
         expect(outside / (m.positions.length / 3)).toBeGreaterThan(0.5);
         if ((FACE_WEAR as readonly string[]).includes(id)) {
-          // On the face: at the height of the eyes, in front of the skin.
-          expect(lowY).toBeLessThan(HEAD.eyeY);
-          expect(highY).toBeGreaterThan(HEAD.eyeY);
+          // On the face: in front of the skin, over the eyes, or below them for what sits on the nose, the lip or a cheek.
           expect(frontZ).toBeGreaterThan(0.3);
+          expect(lowY).toBeLessThan(HEAD.eyeY);
+          if (["nose", "moustache", "whiskers", "plaster"].includes(id)) expect(highY).toBeGreaterThan(HEAD.eyeY - 0.2);
+          else expect(highY).toBeGreaterThan(HEAD.eyeY);
         } else {
-          // On the head: it reaches above the eyes.
-          expect(highY).toBeGreaterThan(0.2);
+          // On the head: it is above the eyes (a headband is the lowest of them, round the brow).
+          expect(highY).toBeGreaterThan(HEAD.eyeY + 0.2);
         }
       }
     }
-    // What the body draws is not a mesh.
+    // What the body wears turns with the body, not the head.
     for (const w of [...wearFor("neck"), ...wearFor("back"), ...wearFor("hand")]) expect(buildWear(w.id, HEADS.ray)).toBeNull();
     expect(buildWear(NO_WEAR, HEADS.ray)).toBeNull();
   });
 
   test("a hat goes on over the hair: lifted by the hair on the crown, and never buried in it", () => {
     const o = HEAD.origin;
-    /** How much of a mesh is on or outside the hair (or the skin, where there is none). */
+    /** How much of a mesh is on or outside the hair (or the skin, where there is none). A few hundred places on it are enough to say. */
     const showing = (m: Mesh, who: BuddyWho, hair: BuddyHair, id: string): number => {
       const cover = hairCover(hair, HEADS[who], COVERS_CROWN.includes(id));
-      let out = 0;
-      for (let i = 0; i < m.positions.length; i += 3) {
+      const count = m.positions.length / 3, every = Math.max(1, Math.floor(count / 400)) | 1;
+      let out = 0, looked = 0;
+      for (let v = 0; v < count; v += every) {
+        const i = v * 3;
+        looked++;
         const d: [number, number, number] = [m.positions[i] - o[0], m.positions[i + 1] - o[1], m.positions[i + 2] - o[2]];
         const len = Math.hypot(d[0], d[1], d[2]);
         if (len - cover.reach([d[0] / len, d[1] / len, d[2] / len]) > -0.004) out++;
       }
-      return out / (m.positions.length / 3);
+      return out / looked;
     };
     const top = (m: Mesh): number => {
       let high = -9;
@@ -1167,9 +1225,12 @@ describe("Waves, the hair Iris starts with", () => {
 });
 
 describe("hair, under a hat", () => {
-  test("only a cap, a beanie and a top hat cover the crown; under each a bun is tucked away and the lift of Waves is pressed flat", () => {
-    expect([...COVERS_CROWN]).toEqual(["cap", "beanie", "tophat"]);
+  test("under a hat that covers the crown a bun is tucked away and the lift of Waves is pressed flat; a band, a bow or a pair of ears leaves the hair alone", () => {
     for (const id of COVERS_CROWN) expect((HEAD_WEAR as readonly string[]).includes(id)).toBe(true);
+    // Every hat with a crown of its own does; what is only set on the head, or goes round it, does not.
+    expect(HEAD_WEAR.filter((id) => !COVERS_CROWN.includes(id)).sort()).toEqual([
+      "antenna", "antlers", "blossoms", "bow", "bunny", "cat", "cloud", "crown", "earmuffs", "flower", "halo", "headband", "headphones", "helmet", "horns", "party", "sprout",
+    ]);
     expect([...STANDS_UP]).toEqual(["bun", "waves"]);
     expect([...PRESSED]).toEqual(["waves"]);
     for (const style of PRESSED) expect(STANDS_UP.includes(style)).toBe(true);

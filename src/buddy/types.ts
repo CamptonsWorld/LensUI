@@ -56,8 +56,8 @@ export interface BuddyShape {
 export const SHAPE_KEYS: readonly (keyof BuddyShape)[] = ["head", "shoulders", "waist", "hips", "torso", "arms", "legs", "limbs", "hands"];
 
 /** The colour of one thing it wears. "look" takes the colour of the look, as every thing did before. */
-export type WearColour = "look" | "ink" | "snow" | "red" | "orange" | "gold" | "green" | "blue" | "violet" | "pink";
-export const WEAR_COLOURS: readonly WearColour[] = ["look", "ink", "snow", "red", "orange", "gold", "green", "blue", "violet", "pink"];
+export type WearColour = "look" | "ink" | "silver" | "snow" | "brown" | "red" | "orange" | "gold" | "green" | "blue" | "violet" | "pink";
+export const WEAR_COLOURS: readonly WearColour[] = ["look", "ink", "silver", "snow", "brown", "red", "orange", "gold", "green", "blue", "violet", "pink"];
 
 /** Everything about how one Buddy looks. A look never changes how it moves or what it does (IDENTITY §3.1). */
 export interface BuddyStyle {

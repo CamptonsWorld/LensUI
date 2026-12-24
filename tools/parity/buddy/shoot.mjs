@@ -101,10 +101,17 @@ const SHEETS = [
   ["sheet-moves", "sheet=moves"],
   ["sheet-moods", "sheet=moods"],
   // Every hat, over the hair that tests it hardest: none, the two that stand up, and a turned head.
-  ["sheet-hats", "sheet=hats&who=ray"],
-  ["sheet-hats-bun", "sheet=hats&who=iris&hair=bun"],
-  ["sheet-hats-waves", "sheet=hats&who=iris&hair=waves"],
-  ["sheet-hats-turned", "sheet=hats&who=iris&hair=long&turn=0.8"],
+  ...[1, 2, 3].flatMap((n) => [
+    [`sheet-hats-${n}`, `sheet=hats&who=ray&page=${n}`],
+    [`sheet-hats-bun-${n}`, `sheet=hats&who=iris&hair=bun&page=${n}`],
+    [`sheet-hats-waves-${n}`, `sheet=hats&who=iris&hair=waves&page=${n}`],
+    [`sheet-hats-turned-${n}`, `sheet=hats&who=iris&hair=long&turn=0.8&page=${n}`],
+  ]),
+  // Everything it can wear, place by place: from the front, then the things on its body turned round.
+  ...[["head", 4], ["face", 2], ["neck", 2], ["back", 2], ["hand", 3]].flatMap(([slot, pages]) =>
+    Array.from({ length: pages }, (_, i) => [`sheet-${slot}-${i + 1}`, `sheet=things&slot=${slot}&page=${i + 1}`])),
+  ...[["neck", 2], ["back", 2], ["hand", 3]].flatMap(([slot, pages]) =>
+    Array.from({ length: pages }, (_, i) => [`sheet-${slot}-${i + 1}-round`, `sheet=things&slot=${slot}&page=${i + 1}&spin=140`])),
 ];
 const SHEET_VIEW = { width: 1600, height: 1000 };
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight,midnight").split(",");

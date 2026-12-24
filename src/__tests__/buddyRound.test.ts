@@ -72,7 +72,8 @@ describe("the round body", () => {
     const r = readFileSync("src/buddy/render/renderer.ts", "utf8");
     expect(r).toContain("gl.cullFace(side === \"inside\" ? gl.FRONT : gl.BACK);");
     // Long hair is in front of the back when it is seen from behind.
-    expect(r).toContain("if (hair.back.length && facing < 0) hairBehind();");
+    expect(r).toContain("const fromFront = facing >= 0;");
+    expect(r).toMatch(/if \(fromFront\) wear\(neckAndBack, 1, true\);\s+else \{[^}]+hairBehind\(\);/);
   });
 });
 
