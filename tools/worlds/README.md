@@ -25,7 +25,8 @@ What the files here hold:
 | `skin.ts` | Covers the shapes in discs, close enough together that nothing shows between them |
 | `kit.ts`, `extras.ts`, `animals.ts` | Ready-made pieces: ground, sea, trees, houses, lamps, people, animals, weather |
 | `skies.ts` | The look a world belongs in front of |
-| `railway.ts` | A line that runs across several screens: its tracks, its trains and the land beside it |
+| `line.ts` | What all lines that run across several screens share: how long a place is, where it is seen from, and its land |
+| `railway.ts`, `sea-floor.ts`, `shelf.ts` | One file for each line, with the two things that pass through every place on it |
 
 Rules a world keeps:
 
@@ -65,12 +66,20 @@ Good to know:
 - Something that rises high above the scene when it is touched, such as the volcano's smoke, can leave the top of the screen. `scene.headroom` draws the scene smaller to keep room for it.
 - Something that grows or stands up can wait inside the island and rise with `act.go`, as the legs in `witch-hut.ts` do.
 
-## A place on the railway
+## A place on a line
 
-A place on a line is a world of its own that fits next to any other place on it ([how it works](../../docs/plans/splat-worlds.md#across-your-screens)). `viaduct.ts` is a good one to start from.
+A place on a line is a world of its own that fits next to any other place on it ([how it works](../../docs/plans/splat-worlds.md#across-your-screens)). `viaduct.ts`, `kelp-forest.ts` and `book-town.ts` are good ones to start from.
 
-- Make the scene with `COLOURS`. A place may change `grass`, `roof` and `bloom` only, because no train wears those.
-- `railway(scene, kit)` sets the camera, the sky, the tracks and both trains. `land(scene, …)` makes the ground, flat where a place begins and ends. Then `line.calls(…)` adds the touches that send the trains, with what else happens when each comes by: `steamAt` and `expressAt` say when that is.
-- The trains take 14 materials and 2 parts, so 18 materials and 14 parts are left. Their windows are lamps of group 0, so lamps for a click are group 1.
-- Keep what stands behind the tracks below a height of 2, and leave room for the steam.
-- In `WORLDS`, give it the kind "Across screens" and `row: "railway"`.
+| `row` | Made by | A place may change | Left for a place |
+|---|---|---|---|
+| `railway` | `railway(scene, kit)` and `land(scene, …)` | `grass`, `roof`, `bloom` | 18 materials, 14 parts |
+| `sea-floor` | `seaway(scene, kit)` and `seabed(scene, kit, …)` | `grass`, `pine`, `roof`, `wood`, `bloom` | 19 materials, 12 parts |
+| `shelf` | `longShelf(scene, kit)` | `rock`, `grass`, `pine`, `water`, `bloom` | 19 materials, 10 parts |
+
+- Make the scene with the line's `COLOURS`. Only the colours in the table may change, because nothing that passes wears those.
+- The line's own function sets the camera and the sky, and brings the two that pass. Call `line.calls(…)` last: it adds the touches that send them, with what else happens when each comes by. `steamAt`, `whaleAt`, `catAt` and the like say when that is.
+- Keep the way free. `TRACK`, `LANE` and `WAY` in those files say where it is, and how high.
+- The lamps every place shares are group 0, so lamps for a click are group 1. `act.dim` puts a group out for a while, as the lights in `book-town.ts` go out when the cat runs by.
+- On a line things are three times larger than in a round world. Faces work if the eyes are loose discs. Never use small spheres: they get an outline and look like sunglasses.
+- In `WORLDS`, give it the kind "Across screens" and its `row`.
+- A new line starts with `stage(scene, pitch)` from `line.ts` and needs three places. The tests then check it by themselves.

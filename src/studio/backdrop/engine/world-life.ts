@@ -6,7 +6,7 @@
 import type { WorldHeader, WorldSpot } from "./world-file";
 import { rowOf, stride } from "./world-look";
 
-/** Seconds from one happening to the next: on a line, where trains pass, and elsewhere. */
+/** Seconds from one happening to the next: on a line, where something passes, and elsewhere. */
 const EVERY_S = { passing: 45, else: 150 };
 
 const passes = ({ acts }: WorldSpot) => acts.some((a) => a.do === "pass");

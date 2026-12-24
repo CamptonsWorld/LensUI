@@ -142,6 +142,9 @@ export function actAt(act: Running["act"], t: number): { turn: number; move: num
   }
 }
 
+/** How far lamps are out, `t` seconds after they went: out at once, on again a little slower. */
+const outAt = (t: number, seconds: number): number => Math.min(smooth(t / 0.3), smooth((seconds - t) / 0.6));
+
 /** A turn by `angle` around the line through `pivot`, then a move, as a column-major matrix. */
 export function turnAndMove(out: Float32Array, o: number, pivot: Vec3, axis: Vec3, angle: number, move: Vec3): void {
   const c = Math.cos(angle);
@@ -188,6 +191,8 @@ export class WorldTouch {
   /** Lamps a person switched: how bright they should be, or null when the hour decides. */
   private readonly switched: [number | null, number | null] = [null, null];
   private readonly lampsNow: [number, number] = [0, 0];
+  /** Groups of lamps that are out for a while, and since when. */
+  private dark: { group: 0 | 1; seconds: number; from: number }[] = [];
   private readonly began = new Float64Array(WORLD_LIMITS.bursts).fill(-1);
   private rings: { at: Vec3; from: number }[] = [];
   private due: { act: WorldAct; at: number }[] = [];
@@ -224,7 +229,7 @@ export class WorldTouch {
     if (this.moved || this.clock - this.movedAt < SETTLE_S) return true;
     const flipping = [...this.flipped].some(([act, f]) => this.clock - f.from < act.seconds);
     const lamps = this.switched.some((v, i) => v !== null && Math.abs(v - this.lampsNow[i]) > 0.01);
-    return this.running.length > 0 || this.due.some((d) => d.at - this.clock < SOON_S) || this.rings.length > 0 || flipping || lamps || this.began.some((t, i) => t >= 0 && this.clock - t < (this.header.bursts[i]?.seconds ?? 0));
+    return this.running.length > 0 || this.due.some((d) => d.at - this.clock < SOON_S) || this.rings.length > 0 || this.dark.length > 0 || flipping || lamps || this.began.some((t, i) => t >= 0 && this.clock - t < (this.header.bursts[i]?.seconds ?? 0));
   }
 
   private ray(eye: Eye): Vec3 {
@@ -289,6 +294,8 @@ export class WorldTouch {
     if (act.do === "lamps") {
       const lit = (this.switched[act.group] ?? base[act.group]) > 0.3;
       this.switched[act.group] = lit ? 0 : Math.max(0.9, base[act.group]);
+    } else if (act.do === "dim") {
+      this.dark = [...this.dark, { group: act.group, seconds: act.seconds, from: now }];
     } else if (act.do === "burst") {
       this.began[act.burst] = now;
     } else if (act.do === "flip") {
@@ -338,6 +345,8 @@ export class WorldTouch {
     this.due = this.due.filter((d) => d.at > now);
     this.running = this.running.filter((r) => actAt(r.act, now - r.from));
     this.rings = this.rings.filter((r) => now - r.from < RING_S);
+    this.dark = this.dark.filter((d) => now - d.from < d.seconds);
+    const lit = (group: 0 | 1) => this.dark.reduce((on, d) => (d.group === group ? on * (1 - outAt(now - d.from, d.seconds)) : on), this.lampsNow[group]);
 
     const date = o.date ?? new Date();
     const parts = new Float32Array(WORLD_LIMITS.parts * 16);
@@ -377,7 +386,7 @@ export class WorldTouch {
       hover: over ? [...this.spotAt, over.reach * 1.25] : [0, 0, 0, 0],
       pointer: [this.last[0], this.last[1], felt],
       lean: [this.lean[0], this.lean[1]],
-      lamps: [this.lampsNow[0], this.lampsNow[1]],
+      lamps: [lit(0), lit(1)],
     };
   }
 }

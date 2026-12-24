@@ -1,7 +1,8 @@
 import { goat } from "../animals";
 import { burstOf, gabled, leaning, person } from "../extras";
 import { Kit } from "../kit";
-import { COLOURS, LINE, land, pane, railway } from "../railway";
+import { LINE, land } from "../line";
+import { COLOURS, pane, railway } from "../railway";
 import { act, Scene, Thing } from "../sculpt";
 import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, mix, noise, pole, shape, sphere, together, uneven, type Shape, type Vec3 } from "../shapes";
 

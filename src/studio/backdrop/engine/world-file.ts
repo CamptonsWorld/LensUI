@@ -110,6 +110,8 @@ export interface WorldBurst {
 export type WorldAct = { after: number; late?: true } & (
   | { do: "swing" | "hop" | "spin" | "go" | "flip" | "pass"; part: number; turn: number; move: Vec3; seconds: number }
   | { do: "lamps"; group: 0 | 1 }
+  /** The lamps of a group are out for a while, and come back on by themselves. */
+  | { do: "dim"; group: 0 | 1; seconds: number }
   | { do: "burst"; burst: number }
 );
 
@@ -193,6 +195,7 @@ const isList = (v: unknown, max: number): v is unknown[] => Array.isArray(v) && 
 function isAct(a: WorldAct, h: WorldHeader): boolean {
   if (!a || !isNum(a.after, 0, 20) || ![undefined, true].includes(a.late)) return false;
   if (a.do === "lamps") return a.group === 0 || a.group === 1;
+  if (a.do === "dim") return (a.group === 0 || a.group === 1) && isNum(a.seconds, 0.05, 30);
   if (a.do === "burst") return isCount(a.burst, h.bursts.length - 1);
   return ["swing", "hop", "spin", "go", "flip", "pass"].includes(a.do) && isCount(a.part, h.parts.length - 1) && isNum(a.turn, -130, 130) && isVec(a.move, 3) && isNum(a.seconds, 0.05, 30);
 }
@@ -317,6 +320,12 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind; open?
   { id: "snow-pass", name: "Snow pass", kind: "Across screens", open: true, row: "railway" },
   { id: "viaduct", name: "Stone viaduct", kind: "Across screens", open: true, row: "railway" },
   { id: "grand-station", name: "Grand station", kind: "Across screens", open: true, row: "railway" },
+  { id: "kelp-forest", name: "Kelp forest", kind: "Across screens", row: "sea-floor" },
+  { id: "sunken-galleon", name: "Sunken galleon", kind: "Across screens", row: "sea-floor" },
+  { id: "sea-floor-station", name: "Sea floor station", kind: "Across screens", row: "sea-floor" },
+  { id: "book-town", name: "Book town", kind: "Across screens", row: "shelf" },
+  { id: "potted-jungle", name: "Potted jungle", kind: "Across screens", row: "shelf" },
+  { id: "toy-shelf", name: "Toy shelf", kind: "Across screens", row: "shelf" },
   { id: "lighthouse", name: "Lighthouse", kind: "Sea", open: true },
   { id: "coral-reef", name: "Coral reef", kind: "Sea" },
   { id: "storm-ship", name: "Ship in a storm", kind: "Sea", open: true },

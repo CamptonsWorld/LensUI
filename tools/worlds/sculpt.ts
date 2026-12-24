@@ -178,6 +178,8 @@ export const act = {
   late: (a: WorldAct): WorldAct => ({ ...a, late: true }),
   /** Lamps of a group go on or off. */
   lamps: (group: 0 | 1, after = 0): WorldAct => ({ do: "lamps", group, after }),
+  /** Lamps of a group are out for `seconds`, and come back on by themselves. */
+  dim: (group: 0 | 1, seconds: number, after = 0): WorldAct => ({ do: "dim", group, seconds, after }),
   /** Throws a burst (`Scene.burst`). */
   burst: (burst: number, after = 0): WorldAct => ({ do: "burst", burst, after }),
 };

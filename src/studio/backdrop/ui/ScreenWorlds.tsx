@@ -28,7 +28,7 @@ export const ScreenWorlds: React.FC<{
     const { [key]: had, ...rest } = given;
     if (chosen) onGive?.(had === chosen ? rest : { ...rest, [key]: chosen });
   };
-  const hint = !onGive ? "The line carries on to your other screens, and the trains run through all of them." : chosen ? "Press a screen to give it the world open in the Lab. Press it again and Lens picks." : "Pick a world, then press the screen it goes on.";
+  const hint = !onGive ? "This place carries on across your other screens. Whatever leaves one screen comes in on the next." : chosen ? "Press a screen to give it the world open in the Lab. Press it again and Lens picks." : "Pick a world, then press the screen it goes on.";
   return (
     <div className="wps">
       <div className="wps-map bd-desk" ref={vars({ "--bd-shape": `${box.w} / ${box.h}` })} role="group" aria-label="Your screens">

@@ -63,18 +63,25 @@ Every world has at least three things that answer: a lamp goes on, a train leave
 
 With several screens, every screen is a window onto the same place. There is nothing to set up.
 
-- **A railway runs through all of them.** Some worlds are places along one line (`row` in the list of worlds, kind **Across screens**). With one of them on the main screen, the screens beside it show the places before and after it, under one sky. A train that leaves a screen on the right comes in on the next one from the left. With one screen, the trains pass through it.
+- **Some places run through all of them.** Worlds of the kind **Across screens** are places along one line (`row` in the list of worlds). With one of them on the main screen, the screens beside it show the places before and after it, under one sky. What leaves a screen on the right comes in on the next one from the left. With one screen, it passes through that one. There are three lines:
+
+  | Line | Places | What passes |
+  |---|---|---|
+  | The railway | Snow pass, Stone viaduct, Grand station | A steam train and an express |
+  | The sea floor | Kelp forest, Sunken galleon, Sea floor station | A whale with her calf, and a submarine |
+  | The long shelf | Book town, Potted jungle, Toy shelf | A cat after a wind-up mouse, and a toy plane with a banner |
+
 - **Any other world is seen from its own side on each screen**: from the left on the left screen, from the right on the right one, at the same moment. What is touched on one happens on all.
 - **A different world on each screen** stays a choice of its own.
 
 How it works, all in the interface:
 
-- Each wallpaper page knows where its screen stands (`desk`, `surfaces/screenNumber.ts`, from `wallpaper_screens_cmd`). It turns the world by its place (`setDesk`). On a line, all screens share one sky: each shows it from top to bottom and its own part from left to right, and a click anywhere on a track sends its train.
+- Each wallpaper page knows where its screen stands (`desk`, `surfaces/screenNumber.ts`, from `wallpaper_screens_cmd`). It turns the world by its place (`setDesk`). On a line, all screens share one sky: each shows it from top to bottom and its own part from left to right, and a click anywhere along the path of something that passes sends it.
 - The pages follow the PC's clock. One that was covered for a while runs a quarter faster until it is back in step, so nothing jumps.
-- A page tells the others what was touched, on this PC only (`BroadcastChannel`). In a row, something that passes waits until it gets there: `pass` in a world's file, and `late` for what goes with it, such as a barrier.
-- Every place on a line has the same height, camera and scale, and the same tracks at both ends, so any two fit together (`tools/worlds/railway.ts`).
+- A page tells the others what was touched, on this PC only (`BroadcastChannel`). In a row, something that passes waits until it gets there: `pass` in a world's file, and `late` for what goes with it, such as a barrier, or the lights that go out while the cat runs by (`dim`).
+- Every place on a line has the same height, camera and scale, and the same ground or tracks at both ends, so any two fit together (`tools/worlds/line.ts`, and one file for each line).
 
-**Something happens by itself**, too: on a line a train every 45 seconds, in other worlds one of the things a touch does every two and a half minutes. All screens work it out from the clock, so they agree without asking each other. It never picks something that stays as it was left, such as a lamp. **Things happen by themselves** in the World section turns it off.
+**Something happens by itself**, too: on a line, one of the two that pass goes by every 45 seconds. In other worlds, one of the things a touch does happens every two and a half minutes. All screens work it out from the clock, so they agree without asking each other. It never picks something that stays as it was left, such as a lamp. **Things happen by themselves** in the World section turns it off.
 
 ### The saved backdrop
 
@@ -97,7 +104,7 @@ With reduced motion it is one still picture. While the wallpaper is paused (cove
 
 ### Light, weather and seasons
 
-Every world can be shown by night, at dusk and by day. A world that is open to the sky also has a **Weather**: its own, rain, snow, mist, blossom, autumn or fireflies. So 139 scenes become more than a thousand, and no file grows: the weather is made on the PC, from the discs that are there.
+Every world can be shown by night, at dusk and by day. A world that is open to the sky also has a **Weather**: its own, rain, snow, mist, blossom, autumn or fireflies. So 145 scenes become more than a thousand, and no file grows: the weather is made on the PC, from the discs that are there.
 
 - **The sky goes with the light.** Its colours turn to night, dusk or day (`skyColours` in `engine/world-colours.ts`), and rain, snow and mist take colour out of it. In the light it was made for, a world has the sky it was made for. **From the sky** does it the other way round: the look behind the world decides its light.
 
@@ -113,13 +120,13 @@ Every world can be shown by night, at dusk and by day. A world that is open to t
 
 `src/__tests__/backdropWorlds.test.ts` and `tools/parity/backdrop/` hold them:
 
-| Limit | Value | The 139 worlds today |
+| Limit | Value | The 145 worlds today |
 |---|---|---|
 | Discs | 110,000 (a file may hold 150,000) | 19,755 to 107,415 |
 | File | 2 MB, about 400 KB packed | at most 1.7 MB, 381 KB packed |
 | Changes in one step | 6% of the picture, in every weather | at most 4.8% (Fairground in the rain) |
 | Loop | the last frame meets the first | no difference |
-| Things to touch | at least 3 | 6 to 12, 1,280 in all |
+| Things to touch | at least 3 | 6 to 12, 1,350 in all |
 
 ### Where it is
 
@@ -131,7 +138,7 @@ Every world can be shown by night, at dusk and by day. A world that is open to t
 
 | Kind | Worlds |
 |---|---|
-| Across screens | Snow pass, Stone viaduct, Grand station |
+| Across screens | Snow pass, Stone viaduct, Grand station, Kelp forest, Sunken galleon, Sea floor station, Book town, Potted jungle, Toy shelf |
 | Sea | Lighthouse, Coral reef, Ship in a storm, Penguin bay, Volcano, Fishing harbour, Deep sea, Pirate cove, Longship fjord, Sandcastle, Big wave, Inside the submarine, Sunken city, Castaway, Icebreaker |
 | Country | Windmill, Snowed-in cabin, Blossom shrine, Night train, Oasis, Zen garden, Hot-air balloons, Treehouse, Ski slope, Desert diner, Hot spring, Christmas Eve, Mini golf, Savanna waterhole, Rice terraces, Bee garden, Pyramid, Camp by the lake, Bamboo grove, Pumpkin farm, Ant hill, Garden pond, Peacock palace, Loch monster, Hedge maze, Midnight swamp |
 | Town | Food stall, Clock tower, Corner café, Neon block, Fairground, Holiday market, Rooftop court, Pool day, On stage, Old arcade, Circus, Roller coaster, Sushi bar, Bowling night, Penalty kick, Building site, Fire station, Western town, Metro station, Bookshop in the rain, Puppet theatre, Little airport, Drive-in cinema, Skate park, Canal city, Claw machine, Ice rink, Tailor's shop, Clockmaker's shop, Jazz club, Dragon dance, Orchestra, Hill tram, Museum after hours, Grand hotel, Night of the marigolds |
@@ -139,9 +146,9 @@ Every world can be shown by night, at dusk and by day. A world that is open to t
 | Fantasy | Dragon keep, Mushroom hollow, Crystal cave, Haunted house, Dinosaur valley, Sky whale, Wizard's study, Jungle temple, Candy land, Robot workshop, Castle in the clouds, Gem mine, Hut on chicken legs, Airship dock, Mountain forge, Knights' tournament, Mouse bakery, Monster lab, Ice castle, Four seasons, Phoenix's nest, Beanstalk, Weather factory |
 | Space | Observatory, Moon base, Space station, Visitors at the farm, Neon planet, Planet model, Mars rover, Alien garden, Black hole, Launch day, Star factory, Tiny planets, Comet village, Cheese moon, Saucer wash |
 
-Ideas for more: a birthday party, a skyscraper, a wedding, a fossil dig, a carnival parade, a river ride, a farmyard, a café in space, a mammoth camp, a chocolate works. More lines that run across the screens: the seaside, a city on stilts, a long river, a race track.
+Ideas for more: a birthday party, a skyscraper, a wedding, a fossil dig, a carnival parade, a river ride, a farmyard, a café in space, a mammoth camp, a chocolate works. More lines that run across the screens: a neon street at night, a long river, a race track, a city on stilts, a dinosaur valley.
 
-**What they weigh.** All 139 are 128 MB on disk and 27 MB packed, next to an installer of 34 MB. Before the switch comes off, decide which ones come with Lens and which are fetched when someone picks them, and build those once more: the sculpting tool has since learned to close small gaps along edges and in flat floors, which the older files still have.
+**What they weigh.** All 145 are 135 MB on disk and 29 MB packed, next to an installer of 34 MB. Before the switch comes off, decide which ones come with Lens and which are fetched when someone picks them, and build those once more: the sculpting tool has since learned to close small gaps along edges and in flat floors, which the older files still have.
 
 ## Release gate
 
@@ -159,7 +166,7 @@ On that day: a section in `docs/BACKDROP_LAB.md`, a line in `docs/network.md` an
 
 ## Steps
 
-- [x] **Step 1: the engine and the first worlds, hidden.** Drawing, placing, the calm sky, both sets of colours, the still picture, touch in the Lab and on the desktop, 139 worlds.
+- [x] **Step 1: the engine and the first worlds, hidden.** Drawing, placing, the calm sky, both sets of colours, the still picture, touch in the Lab and on the desktop, 145 worlds.
 - [x] **Step 2: at home in the Lab.** Search by what is in a scene, worlds from the prompt box, "Surprise me", a new world every day or hour, light from the real Sun, weather and seasons.
 - [ ] **Step 3: shared.** A world for each screen and one place across all of them (both done), a full turn and a sprite sheet as exports, a line that says so when a shared look needs a world this Lens doesn't have.
 - [ ] **Step 4: alive.** Growth over weeks, music, notices (the lamps brighten once), worlds on the new tab page.

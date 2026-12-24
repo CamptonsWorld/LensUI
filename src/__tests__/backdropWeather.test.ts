@@ -37,6 +37,11 @@ import { changeOf, findWorlds, sayAs, worldFor, type WorldCards } from "../studi
 
 const file = (path: string) => readFileSync(join(import.meta.dir, "../../public", path));
 const world = (id: string): World => readWorld(Uint8Array.from(file(worldUrl(id))).buffer);
+/** What a world's file says about it, without reading its discs: that takes a while for all of them. */
+const headerOf = (id: string): World["header"] => {
+  const bytes = file(worldUrl(id));
+  return JSON.parse(bytes.toString("utf8", 8, 8 + bytes.readUInt32LE(4)));
+};
 const windmill = world("windmill");
 const cards: WorldCards = JSON.parse(file("worlds/index.json").toString());
 const WEATHERS = WORLD_WEATHERS.map((w) => w.id).filter((id): id is Weather => id !== "outside");
@@ -97,7 +102,7 @@ describe("light in a world", () => {
   test("a sky gets darker from day to dusk to night, whatever its colours are", () => {
     const average = (stops: { color: string }[]) => stops.reduce((sum, s) => sum + srgbToOklch(hexToRgb(s.color))[0], 0) / stops.length;
     for (const { id } of WORLDS) {
-      const { stops } = normaliseState(world(id).header.sky);
+      const { stops } = normaliseState(headerOf(id).sky);
       const [night, dusk, day] = (["night", "dusk", "day"] as const).map((l) => skyColours(stops, l, null));
       expect([id, average(night) < average(dusk) - 0.1, average(dusk) < average(day) - 0.05]).toEqual([id, true, true]);
       expect(night.map((s) => s.pos)).toEqual(stops.map((s) => s.pos));

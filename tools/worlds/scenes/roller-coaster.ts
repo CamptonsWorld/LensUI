@@ -35,7 +35,7 @@ export function rollerCoaster(): Scene {
     act.bow(train, out * 0.52, [0.74, 0, 0], loopAt - out * 0.52),
     act.bow(train, out * 0.1, [-0.14, 0, 0], loopAt),
   ];
-  const back = there.map((a) => ("seconds" in a ? { ...a, after: T - a.after - a.seconds, turn: a.do === "spin" ? -a.turn : a.turn } : a)) as WorldAct[];
+  const back = there.map((a) => ("turn" in a ? { ...a, after: T - a.after - a.seconds, turn: a.do === "spin" ? -a.turn : a.turn } : a)) as WorldAct[];
   const up = T - out * 1.48;
   const ride: WorldAct[] = [act.go(train, T, { move: [END - S[0], 0, 0.3] }), act.go(train, up, { move: [0, SPIKE, 0], turn: 1.5, after: out * 0.74 })];
   const rough = pathOf(scene, train, S, [...ride, ...there], [0, out * 0.74 + up * 0.38], 280);

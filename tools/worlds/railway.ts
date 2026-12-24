@@ -1,22 +1,20 @@
 /**
- * A railway line that runs across several screens (docs/plans/splat-worlds.md, "Across your screens").
- *
- * Each place on it is a world of its own. All of them have the same camera, the same sky and the same two
- * tracks, and are flat where they begin and end, so any place fits next to any other. A steam train goes
- * to the right on the near track, an express to the left on the far one.
+ * A railway across several screens (line.ts). Every place on it has the same two tracks: a steam train
+ * goes to the right on the near one, an express to the left on the far one.
  */
 import type { WorldAct } from "../../src/studio/backdrop/engine/world-file";
 import type { Kit } from "./kit";
-import { act, type Paint, type Scene, Thing } from "./sculpt";
-import { box, cylinder, ellipsoid, flat, fract, melted, mix, noise, pole, shape, sphere, tipped, together, uneven, type Shape, type Vec3 } from "./shapes";
+import { LINE, stage } from "./line";
+import { act, type Scene, Thing } from "./sculpt";
+import { box, cylinder, ellipsoid, flat, fract, melted, mix, pole, shape, sphere, tipped, together, uneven, type Shape, type Vec3 } from "./shapes";
 import { skyLike } from "./skies";
 
 /** What every place on the line is made of, so that a train keeps its colours from one screen to the next. A
  *  place may give `grass`, `roof` and `bloom` other colours: no train has any of those. */
 export const COLOURS = { rock: "#878AA3", grass: "#86B45C", wall: "#FFF1DC", roof: "#B0533F", wood: "#94603F", water: "#5AA6DE", light: "#FFC75E", pine: "#2E7C5C", cloth: "#D9423E", bloom: "#E684B4", metal: "#98A1B4", snow: "#F0F4FF" } as const;
 
-/** Half of a place from end to end, its back and front edge, and where the middle of each track lies. */
-export const LINE = { half: 5.8, back: -1.9, front: 1.5, steam: 0.36, express: 0 } as const;
+/** Where the middle of each track lies. */
+export const TRACK = { steam: 0.36, express: 0 } as const;
 /** How high the rails lie. */
 const RAIL = 0.062;
 /** The trains start and stop this far from the middle, out of sight. */
@@ -165,9 +163,7 @@ export interface Line {
  * and wires at `masts`, and the two trains.
  */
 export function railway(scene: Scene, kit: Kit, o: { bed?: (x: number) => boolean; masts?: number[]; wires?: (x: number) => boolean } = {}): Line {
-  scene.view = { yaw: 0, pitch: 0.3, distance: 17, target: [0, 0.32, 0] };
-  scene.shows = { below: 1.3, above: 1.9 };
-  scene.turn = 0.16;
+  stage(scene, 0.3);
   scene.key = [0.4, 0.56, 0.62];
   scene.light = "dusk";
   scene.lampColour = "#FFCB7D";
@@ -179,27 +175,27 @@ export function railway(scene: Scene, kit: Kit, o: { bed?: (x: number) => boolea
   });
   const [stone, wood, rail, iron] = [kit.mat("ballast", { surface: "rock", gain: 0.92, grain: 0.34 }), kit.mat("dark"), kit.mat("metal", { gain: 1.2, glow: 0.12 }), kit.mat("iron")];
   const bed = o.bed ?? (() => true);
-  const middle = (LINE.steam + LINE.express) / 2;
+  const middle = (TRACK.steam + TRACK.express) / 2;
   scene.add(
     shape((x, y, z) => Math.max(Math.abs(x) - LINE.half, (Math.abs(z - middle) - 0.37 + (y > 0 ? y * 0.9 : 0)) * 0.75, y - 0.045, -0.06 - y), [0, 0, middle], LINE.half + 0.5),
     (x, y, z) => {
       if (!bed(x)) return null;
-      const across = Math.min(Math.abs(z - LINE.steam), Math.abs(z - LINE.express));
+      const across = Math.min(Math.abs(z - TRACK.steam), Math.abs(z - TRACK.express));
       return y > 0.02 && across < 0.135 && fract(x / 0.14) < 0.44 ? { mat: wood, tone: 0.95 } : stone;
     }
   );
-  for (const track of [LINE.steam, LINE.express])
+  for (const track of [TRACK.steam, TRACK.express])
     for (const side of [-0.078, 0.078]) for (let x = -LINE.half; x <= LINE.half; x += 0.021) scene.disc({ at: [x, RAIL, track + side], faces: [0, 1, 0.35], r: 0.0145, mat: rail });
   // Only the express needs a wire. Its masts stand behind it and throw no shadow, so that they stay thin.
   for (const x of o.masts ?? [-5.2, -3.4, -1.6, 0.2, 2.0, 3.8, 5.6]) {
     scene.add(pole([x, -0.03, MAST], [x, WIRE + 0.13, MAST], 0.021, 0.015), iron, { shadow: false });
-    for (let k = 0; k <= 12; k++) scene.disc({ at: [x, WIRE + 0.09 - 0.05 * (k / 12) ** 2, mix(MAST, LINE.express, k / 12)], faces: [0, 0.4, 1], r: 0.012, mat: iron });
+    for (let k = 0; k <= 12; k++) scene.disc({ at: [x, WIRE + 0.09 - 0.05 * (k / 12) ** 2, mix(MAST, TRACK.express, k / 12)], faces: [0, 0.4, 1], r: 0.012, mat: iron });
   }
-  for (let x = -LINE.half; x <= LINE.half; x += 0.0145) if (o.wires?.(x) ?? true) scene.disc({ at: [x, WIRE, LINE.express], faces: [0, 0.3, 1], r: 0.0095, mat: iron });
+  for (let x = -LINE.half; x <= LINE.half; x += 0.0145) if (o.wires?.(x) ?? true) scene.disc({ at: [x, WIRE, TRACK.express], faces: [0, 0.3, 1], r: 0.0095, mat: iron });
 
   const [puffing, fast] = [scene.part({ away: true }), scene.part({ away: true })];
-  scene.put(steamTrain(kit), [0, 0, LINE.steam], { part: puffing });
-  scene.put(express(kit), [0, 0, LINE.express], { part: fast });
+  scene.put(steamTrain(kit), [0, 0, TRACK.steam], { part: puffing });
+  scene.put(express(kit), [0, 0, TRACK.express], { part: fast });
   const pace = { steam: (2 * OUT) / STEAM_S, express: (2 * OUT) / EXPRESS_S };
   return {
     steamAt: (x) => (x + OUT - HALF.steam) / pace.steam,
@@ -213,34 +209,8 @@ export function railway(scene: Scene, kit: Kit, o: { bed?: (x: number) => boolea
     light: kit.mat("lamplight", LAMPLIGHT),
     calls(steam, back) {
       const spot = (name: string, z: number, pass: WorldAct, acts: WorldAct[]) => scene.spot(name, [[-LINE.half, 0.16, z], [LINE.half, 0.16, z]], 0.32, pass, ...acts.map(act.late));
-      spot("Send the steam train through", LINE.steam, act.pass(puffing, STEAM_S, [OUT, 0, 0]), steam);
-      spot("Send the express back", LINE.express, act.pass(fast, EXPRESS_S, [-OUT, 0, 0]), back);
+      spot("Send the steam train through", TRACK.steam, act.pass(puffing, STEAM_S, [OUT, 0, 0]), steam);
+      spot("Send the express back", TRACK.express, act.pass(fast, EXPRESS_S, [-OUT, 0, 0]), back);
     },
   };
-}
-
-export interface LandOptions {
-  /** How high the land is. */
-  hill?: (x: number, z: number) => number;
-  /** How far down its front goes. At both ends of a place that is half a unit, so that it fits the next one. */
-  deep?: (x: number) => number;
-  /** What is taken out of it: below 0 there is nothing. */
-  cut?: (x: number, y: number, z: number) => number;
-  /** `up` is 1 where it faces the sky, `below` how far a point lies under the top. */
-  paint: (x: number, y: number, z: number, up: number, below: number) => Paint | null;
-}
-
-/** The land of a place: a long block, open at the front. Gives back how high it is. */
-export function land(scene: Scene, { hill = () => 0, deep = () => 0.5, cut = () => 9, paint }: LandOptions): (x: number, z: number) => number {
-  const { half, back, front } = LINE;
-  const middle = (back + front) / 2;
-  scene.add(
-    shape(
-      (x, y, z) => Math.max(Math.abs(x) - half, (Math.abs(z - middle) - (front - back) / 2), (y - hill(x, z)) * 0.55, (-deep(x) - 0.08 * noise(x * 1.6, 0, z * 1.6) - y) * 0.8, -cut(x, y, z)),
-      [0, 0, middle],
-      half + 2
-    ),
-    (x, y, z, _nx, up) => paint(x, y, z, up, hill(x, z) - y)
-  );
-  return hill;
 }

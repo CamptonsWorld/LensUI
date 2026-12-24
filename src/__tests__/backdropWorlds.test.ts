@@ -56,6 +56,8 @@ const worlds: World[] = WORLDS.map((w) => readWorld(Uint8Array.from(readFileSync
 const world = (id: string) => worlds.find((w) => w.header.id === id)!;
 const lighthouse = world("lighthouse");
 const cards: WorldCards = JSON.parse(read("public/worlds/index.json"));
+/** The lines that run across several screens, each with its places from left to right. */
+const lines = [...new Set(WORLDS.flatMap((w) => w.row ?? []))].map((row) => ({ row, ids: WORLDS.filter((w) => w.row === row).map((w) => w.id) }));
 
 /** A world on a wallpaper, with a pointer to put on it. */
 const start = (w = lighthouse) => {
@@ -141,6 +143,7 @@ describe("the worlds that come with Lens", () => {
     expect(changed((h) => ((h.lamps as { part?: number }[])[0].part = 99))).toThrow("lamp");
     expect(changed((h) => ((h.view as { distance: number }).distance = Number.NaN))).toThrow("view");
     expect(changed((h) => ((h.spots as { acts: unknown[] }[])[0].acts = [{ do: "run", after: 0 }]))).toThrow("touch");
+    expect(changed((h) => ((h.spots as { acts: unknown[] }[])[0].acts = [{ do: "dim", group: 2, seconds: 1, after: 0 }]))).toThrow("touch");
   });
 
   test("ids are short and plain, since a share code can bring one from anywhere", () => {
@@ -345,6 +348,20 @@ describe("touching a world", () => {
     expect(carried(pose(2.5).parts, undefined, lamp.at)).toEqual(lamp.at);
   });
 
+  test("lamps that are out for a while come back on by themselves", () => {
+    const town = world("book-town");
+    const cat = town.header.spots.find((s) => s.acts.some((a) => a.do === "dim"))!;
+    const { group, seconds, after } = cat.acts.find((a) => a.do === "dim")!;
+    const { touch, pose } = start(town);
+    const lit = (now: number, which = group) => pose(now).lamps[which];
+    expect(lit(0)).toBe(1);
+    touch.play(cat, 0);
+    expect(lit(after - 0.05)).toBe(1);
+    expect(lit(after + seconds / 2)).toBe(0);
+    expect(lit(after + seconds / 2, group === 1 ? 0 : 1)).toBe(1);
+    expect(lit(after + seconds + 0.05)).toBe(1);
+  });
+
   test("a click beside the world does nothing", () => {
     const { touch, pose } = start();
     touch.point([0.01, 0.02]);
@@ -354,85 +371,102 @@ describe("touching a world", () => {
 });
 
 describe("a line that runs across several screens", () => {
-  const line = rowOf("viaduct")!;
-  const places = line.map(world);
-  const trains = places[0].header.spots.filter((s) => s.acts.some((a) => a.do === "pass"));
   const now = new Date(2026, 11, 24, 15, 30);
+  const passes = (w: World) => w.header.spots.filter((s) => s.acts.some((a) => a.do === "pass"));
 
-  test("the screens beside the main one show the places before and after it", () => {
-    expect(line.length).toBeGreaterThanOrEqual(3);
+  test("a world that is no place on a line stands on every screen, each looking at it from its own side", () => {
     expect(rowOf("lighthouse")).toBeNull();
-    expect(line.map((id) => besideWorld(id, 1))).toEqual([...line.slice(1), line[0]]);
-    expect(besideWorld(line[0], -1)).toBe(line[line.length - 1]);
-    const shows = (id: string, more = {}) => [0, 1, 2].map((at) => worldOfNow({ preset: "custom", code: code(id), followTheme: false, worlds: "off", desk: deskOf(at), ...more }, now, true));
-    expect(shows(line[1])).toEqual([line[0], null, line[2]]);
-    // Any other world stands on every screen, and each looks at it from its own side.
-    expect(shows("lighthouse")).toEqual([null, null, null]);
-    expect(shows(line[1], { worldsEach: true })[0]).toBe(worldAt(0, line[1], 1));
+    expect([0, 1, 2].map((at) => worldOfNow({ preset: "custom", code: code("lighthouse"), followTheme: false, worlds: "off", desk: deskOf(at) }, now, true))).toEqual([null, null, null]);
   });
 
-  test("the same trains run through every place", () => {
-    expect(trains).toHaveLength(2);
-    for (const { header } of places) {
-      for (const { name, at, to, acts } of trains) {
-        const here = header.spots.find((s) => s.name === name)!;
-        expect([here.at, here.to]).toEqual([at, to]);
-        const pass = (list: typeof acts) => list.filter((a) => a.do === "pass").map((a) => [a.move, a.seconds]);
-        expect(pass(here.acts)).toEqual(pass(acts));
+  test("each line has three places or more, all of them in the kind that says so", () => {
+    expect(lines.map((l) => l.row)).toEqual(["railway", "sea-floor", "shelf"]);
+    for (const { ids } of lines) expect(ids.length).toBeGreaterThanOrEqual(3);
+    for (const w of WORLDS) expect([w.id, w.kind === "Across screens"]).toEqual([w.id, !!w.row]);
+  });
+
+  for (const { row, ids } of lines) {
+    const places = ids.map(world);
+    const passing = passes(places[0]);
+
+    test(`${row}: the screens beside the main one show the places before and after it`, () => {
+      expect(rowOf(ids[0])).toEqual(ids);
+      expect(ids.map((id) => besideWorld(id, 1))).toEqual([...ids.slice(1), ids[0]]);
+      expect(besideWorld(ids[0], -1)).toBe(ids[ids.length - 1]);
+      const shows = (more = {}) => [0, 1, 2].map((at) => worldOfNow({ preset: "custom", code: code(ids[1]), followTheme: false, worlds: "off", desk: deskOf(at), ...more }, now, true));
+      expect(shows()).toEqual([ids[0], null, ids[2]]);
+      expect(shows({ worldsEach: true })[0]).toBe(worldAt(0, ids[1], 1));
+    });
+
+    test(`${row}: the same two pass through every place`, () => {
+      expect(passing).toHaveLength(2);
+      for (const { header } of places) {
+        for (const { name, at, to, acts } of passing) {
+          const here = header.spots.find((s) => s.name === name)!;
+          expect([here.at, here.to]).toEqual([at, to]);
+          const pass = (list: typeof acts) => list.filter((a) => a.do === "pass").map((a) => [a.move, a.seconds]);
+          expect(pass(here.acts)).toEqual(pass(acts));
+        }
       }
-    }
-  });
+    });
 
-  test("a click anywhere on a track sends its train", () => {
-    for (const w of places) {
-      for (const x of [-4, -2.2, 0.4, 2.6]) {
+    test(`${row}: a click on its way sends it, on the left, in the middle and on the right`, () => {
+      const sends = (w: World, name: string, at: [number, number, number]) => {
         const { touch, pose, over } = start(w);
-        over([x, 0.12, trains[0].at[2]]);
+        over(at);
         pose(0);
-        expect([w.header.id, x, touch.press(0.1)?.name]).toEqual([w.header.id, x, trains[0].name]);
+        return touch.press(0.1)?.name === name;
+      };
+      // Something else to touch may stand in front of the way here and there.
+      for (const w of places) {
+        for (const { name, at } of passing) {
+          for (const side of [-1, 0, 1]) expect([w.header.id, name, side, [-1, -0.5, 0, 0.5, 1].some((x) => sends(w, name, [side * 2.4 + x, at[1], at[2]]))]).toEqual([w.header.id, name, side, true]);
+        }
       }
-    }
-  });
+    });
 
-  test("it is one train: where a screen lets it go, the next one has it", () => {
-    const pitch = screenWidth(places[0].header, defaultWorld(line[0]).size);
-    for (const { name } of trains) {
-      const screens = places.slice(0, 3).map((w, at) => {
-        const { touch, pose } = start(w);
-        touch.row = { at, of: 3, pitch };
-        const spot = w.header.spots.find((s) => s.name === name)!;
-        const train = spot.acts.find((a) => a.do === "pass")!.part;
-        touch.play(spot, 0);
-        // Where it is on the whole line, or nothing while this screen doesn't have it.
-        return (t: number) => {
-          const { parts } = pose(t);
-          return parts[train * 16 + 13] < -100 ? null : parts[train * 16 + 12] + at * pitch;
-        };
-      });
-      let together = 0;
-      const seen = new Set<number>();
-      for (let t = 0; t < 40; t += 0.1) {
-        const there = screens.map((s) => s(t));
-        there.forEach((x, i) => x !== null && seen.add(i));
-        const known = there.filter((x) => x !== null);
-        if (known.length > 1) together++;
-        for (const x of known) expect(x).toBeCloseTo(known[0], 1);
+    test(`${row}: where a screen lets go of what passes, the next one has it`, () => {
+      const pitch = screenWidth(places[0].header, defaultWorld(ids[0]).size);
+      for (const { name } of passing) {
+        const screens = places.slice(0, 3).map((w, at) => {
+          const { touch, pose } = start(w);
+          touch.row = { at, of: 3, pitch };
+          const spot = w.header.spots.find((s) => s.name === name)!;
+          const part = spot.acts.find((a) => a.do === "pass")!.part;
+          touch.play(spot, 0);
+          // Where it is on the whole line, or nothing while this screen doesn't have it.
+          return (t: number) => {
+            const { parts } = pose(t);
+            return parts[part * 16 + 13] < -100 ? null : parts[part * 16 + 12] + at * pitch;
+          };
+        });
+        let together = 0;
+        const seen = new Set<number>();
+        for (let t = 0; t < 70; t += 0.1) {
+          const there = screens.map((s) => s(t));
+          there.forEach((x, i) => x !== null && seen.add(i));
+          const known = there.filter((x) => x !== null);
+          if (known.length > 1) together++;
+          for (const x of known) expect(x).toBeCloseTo(known[0], 1);
+        }
+        expect([name, seen.size]).toEqual([name, 3]);
+        expect(together).toBeGreaterThan(10);
       }
-      expect(seen.size).toBe(3);
-      expect(together).toBeGreaterThan(10);
-    }
-  });
+    });
+  }
 });
 
 describe("things that happen by themselves", () => {
   const long = 6000;
   const happens = (w: World) => Array.from({ length: long }, (_, s) => byItself(w.header, 1e6 + s, 1e6 + s - 1)).filter((h) => h !== null);
 
-  test("a train every 45 seconds, both in turns, and the same on every screen", () => {
-    const [first, ...others] = rowOf("viaduct")!.map((id) => happens(world(id)));
-    expect(first.length).toBeWithin(Math.floor(long / 45), Math.ceil(long / 45) + 1);
-    expect(first.slice(1).every((h, i) => h.name !== first[i].name)).toBe(true);
-    for (const list of others) expect(list).toEqual(first);
+  test("on a line something passes every 45 seconds, both in turns, and the same on every screen", () => {
+    for (const { ids } of lines) {
+      const [first, ...others] = ids.map((id) => happens(world(id)));
+      expect(first.length).toBeWithin(Math.floor(long / 45), Math.ceil(long / 45) + 1);
+      expect(first.slice(1).every((h, i) => h.name !== first[i].name)).toBe(true);
+      for (const list of others) expect(list).toEqual(first);
+    }
   });
 
   test("elsewhere something now and then, and never what stays the way a touch left it", () => {

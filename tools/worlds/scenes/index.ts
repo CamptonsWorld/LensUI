@@ -12,6 +12,7 @@ import { bigWave } from "./big-wave";
 import { blackHole } from "./black-hole";
 import { blossomShrine } from "./blossom-shrine";
 import { bonsai } from "./bonsai";
+import { bookTown } from "./book-town";
 import { bookshopRain } from "./bookshop-rain";
 import { bowling } from "./bowling";
 import { breakfast } from "./breakfast";
@@ -60,6 +61,7 @@ import { iceRink } from "./ice-rink";
 import { icebreaker } from "./icebreaker";
 import { jazzClub } from "./jazz-club";
 import { jungleTemple } from "./jungle-temple";
+import { kelpForest } from "./kelp-forest";
 import { knightsTournament } from "./knights-tournament";
 import { lakeCamp } from "./lake-camp";
 import { lighthouse } from "./lighthouse";
@@ -97,6 +99,7 @@ import { planetDrive } from "./planet-drive";
 import { planetModel } from "./planet-model";
 import { poolDay } from "./pool-day";
 import { popUpBook } from "./pop-up-book";
+import { pottedJungle } from "./potted-jungle";
 import { pumpkinFarm } from "./pumpkin-farm";
 import { puppetTheatre } from "./puppet-theatre";
 import { pyramid } from "./pyramid";
@@ -111,6 +114,7 @@ import { rooftopCourt } from "./rooftop-court";
 import { sandcastle } from "./sandcastle";
 import { saucerWash } from "./saucer-wash";
 import { savanna } from "./savanna";
+import { seaFloorStation } from "./sea-floor-station";
 import { shipInBottle } from "./ship-in-bottle";
 import { skatePark } from "./skate-park";
 import { skiSlope } from "./ski-slope";
@@ -123,9 +127,11 @@ import { starFactory } from "./star-factory";
 import { stormShip } from "./storm-ship";
 import { submarine } from "./submarine";
 import { sunkenCity } from "./sunken-city";
+import { sunkenGalleon } from "./sunken-galleon";
 import { sushiBar } from "./sushi-bar";
 import { tailorsShop } from "./tailors-shop";
 import { tinyPlanets } from "./tiny-planets";
+import { toyShelf } from "./toy-shelf";
 import { toyTrain } from "./toy-train";
 import { treehouse } from "./treehouse";
 import { ufoFarm } from "./ufo-farm";
@@ -280,4 +286,10 @@ export const SCENES: Record<string, { scene: () => Scene; cell: number }> = {
   "midnight-swamp": { scene: midnightSwamp, cell: 0.034 },
   "saucer-wash": { scene: saucerWash, cell: 0.034 },
   "marigold-night": { scene: marigoldNight, cell: 0.034 },
+  "kelp-forest": { scene: kelpForest, cell: 0.034 },
+  "sunken-galleon": { scene: sunkenGalleon, cell: 0.034 },
+  "sea-floor-station": { scene: seaFloorStation, cell: 0.034 },
+  "book-town": { scene: bookTown, cell: 0.034 },
+  "potted-jungle": { scene: pottedJungle, cell: 0.034 },
+  "toy-shelf": { scene: toyShelf, cell: 0.034 },
 };

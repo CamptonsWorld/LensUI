@@ -1,4 +1,5 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
+import { type MouseOptions, mouseOf } from "../animals";
 import { burstOf, leaning } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -70,22 +71,7 @@ export function mouseBakery(): Scene {
   // ── a mouse on its hind legs, 0.3 high ──
   const grey = kit.mat("mouse grey", { surface: "metal", gain: 1.3, glow: 0.62 });
   const brown = kit.mat("mouse brown", { surface: "wood", gain: 1.5, glow: 0.55 });
-  const mouse = (coat: number, o: { hat?: boolean; apron?: boolean; scarf?: number; cap?: boolean; tail?: number } = {}): Thing => {
-    const t = new Thing()
-      .add(melted(0.02, ellipsoid(0, 0.105, 0, 0.074, 0.1, 0.068), ellipsoid(0, 0.235, 0.015, 0.06, 0.056, 0.062), ellipsoid(0, 0.222, 0.078, 0.028, 0.024, 0.036), capsule([-0.06, 0.15, 0.03], [-0.045, 0.125, 0.1], 0.019), capsule([0.06, 0.15, 0.03], [0.045, 0.125, 0.1], 0.019)), (x, y, z) => {
-        if (o.scarf !== undefined && Math.abs(y - 0.185) < 0.02) return { mat: o.scarf, tone: 1.1 };
-        if (o.apron && z > 0.02 && y < 0.17 && Math.abs(x) < 0.056) return { mat: white, tone: 1 };
-        return { mat: coat, tone: !o.apron && z > 0.045 && y < 0.16 && Math.abs(x) < 0.04 ? 1.35 : 1 };
-      })
-      .add(together(ellipsoid(-0.062, 0.302, -0.01, 0.048, 0.05, 0.018), ellipsoid(0.062, 0.302, -0.01, 0.048, 0.05, 0.018)), (x, y, z) => ({ mat: z > -0.004 && flat(Math.abs(x) - 0.062, y - 0.302) < 0.032 ? pink : coat, tone: 1 }))
-      .add(together(sphere(-0.031, 0.25, 0.068, 0.015), sphere(0.031, 0.25, 0.068, 0.015), sphere(0, 0.226, 0.116, 0.014)), black)
-      .add(together(ellipsoid(-0.036, 0.013, 0.03, 0.026, 0.016, 0.044), ellipsoid(0.036, 0.013, 0.03, 0.026, 0.016, 0.044)), pink);
-    const s = o.tail ?? 1;
-    if (s) t.add(together(capsule([0, 0.04, -0.06], [s * 0.05, 0.03, -0.14], 0.014), capsule([s * 0.05, 0.03, -0.14], [s * 0.13, 0.05, -0.17], 0.013), capsule([s * 0.13, 0.05, -0.17], [s * 0.17, 0.11, -0.17], 0.012)), pink);
-    if (o.hat) t.add(cylinder(0, 0.312, 0, 0.04, 0.03), white).add(melted(0.02, sphere(-0.025, 0.37, 0, 0.038), sphere(0.028, 0.366, 0.01, 0.038), sphere(0, 0.385, -0.01, 0.038)), { mat: white, tone: 1.1 });
-    if (o.cap) t.add(cone(0, 0.33, -0.01, 0.062, 0.012, 0.06), (_x, y) => ({ mat: fract(y / 0.05) < 0.5 ? red : white, tone: 1 })).add(sphere(0, 0.4, -0.01, 0.022), white);
-    return t;
-  };
+  const mouse = (coat: number, o: MouseOptions = {}) => mouseOf({ white, pink, black }, coat, o);
 
   // ── the bakehouse: an oven of bricks with a macaroni for a chimney, and a table ──
   const O: Vec3 = [-1.44, 0.14, -0.48];
@@ -167,7 +153,7 @@ export function mouseBakery(): Scene {
   scene.add(shape((x, y, z) => Math.max(ellipsoid(A[0] + 0.13, A[1] + 0.08, A[2], 0.22, 0.13, 0.17).dist(x, y, z), A[1] + 0.05 - y), [A[0] + 0.13, A[1] + 0.12, A[2]], 0.3), (x, _y, z) => ({ mat: [pink, white, gold, mint][(Math.floor((x + 9) / 0.1) + 2 * Math.floor((z + 9) / 0.1)) % 4], tone: 1 }));
   const HIP: Vec3 = [A[0] + 0.12, A[1] + 0.16, A[2]];
   const sleeper = scene.part({ pivot: HIP, axis: [0, 0, 1] });
-  scene.put(leaning(mouse(grey, { cap: true, tail: 0 }), [0, 0, 1], Math.PI / 2), HIP, { size: 1.5, part: sleeper });
+  scene.put(leaning(mouse(grey, { cap: red, tail: 0 }), [0, 0, 1], Math.PI / 2), HIP, { size: 1.5, part: sleeper });
   const sack = (): Thing => new Thing().add(melted(0.03, ellipsoid(0, 0.095, 0, 0.1, 0.1, 0.08), cylinder(0, 0.2, 0, 0.03, 0.02), ellipsoid(0, 0.235, 0, 0.055, 0.022, 0.04)), (x, y, z) => (Math.abs(y - 0.19) < 0.014 ? { mat: red, tone: 1 } : { mat: z > 0.04 && flat(x, y - 0.1) < 0.036 ? gold : cream, tone: 0.98 }));
   scene.put(sack(), [0.08, A[1], -0.56], { yaw: 0.2, size: 1.3 });
   scene.put(sack(), [-0.22, A[1], -0.6], { yaw: 0.5, size: 1.3 });
