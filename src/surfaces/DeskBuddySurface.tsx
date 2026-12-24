@@ -313,7 +313,13 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   }, [open]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape") {
+        // Words go into the talk box from wherever the keyboard is. A key of the bubble that was just clicked
+        // has it, or had it and is gone. Ctrl and Alt together are AltGr, which types.
+        const types = (e.key.length === 1 && e.key !== " ") || e.key === "Dead";
+        if (types && !e.metaKey && e.ctrlKey === e.altKey && document.activeElement !== box.current) box.current?.focus();
+        return;
+      }
       if (menuNow.current) setMenu(false);
       else if (talkNow.current.state.phase !== "idle" || talkNow.current.state.together) talkNow.current.stop();
       else toggle(false);

@@ -172,6 +172,8 @@ describe("its life on the desktop", () => {
     expect(s.life.timers([tea, { ...eggs, done: true }])).toBe("Eggs: time's up.");
     expect(s.life.timers([tea, { ...eggs, done: true }])).toBeNull();
     expect(s.did).toEqual(["jump"]);
+    // "Remind me to stretch in ten minutes" names its timer by what was said.
+    expect(timerLine("stretch")).toBe("Stretch: time's up.");
     expect(timerLine("Timer")).toBe("Time's up.");
     expect(timerLine("")).toBe("Time's up.");
   });

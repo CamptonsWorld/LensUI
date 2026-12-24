@@ -152,7 +152,7 @@ export function voicePhase(v: { phase?: string; armed?: boolean; speaking?: bool
 /** One line for a timer that has just ended. */
 export const timerLine = (label: string): string => {
   const name = label.replace(/\s+/g, " ").trim().slice(0, 40);
-  return name && !/^timer$/i.test(name) ? `${name}: time's up.` : "Time's up.";
+  return name && !/^timer$/i.test(name) ? `${name[0].toUpperCase()}${name.slice(1)}: time's up.` : "Time's up.";
 };
 
 /** Its sign said that they were away, and they are back. */
