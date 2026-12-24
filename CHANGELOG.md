@@ -53,7 +53,8 @@ up and migrates `%APPDATA%\LensUI` where it can.
   longer resizes the sand brush; its slider does. Not yet checked on a real PC.
 
 ### Fixed
-- **Locking the PC no longer says "Undo available".** The card that asks first did.
+- **"Lock my PC" can be allowed.** The card that asks first said that Lens never lets an AI do it, had no
+  Allow key and promised an Undo.
 - **Show me points at the setting itself.** It opens the section or tab the setting is in, scrolls to it
   and draws one ring round it. Most of the time it had only ringed the page's name in the sidebar, and
   it could draw two rings, or none the first time.

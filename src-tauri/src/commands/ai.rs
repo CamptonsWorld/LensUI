@@ -59,6 +59,23 @@ impl AiSink for TauriSink {
     }
 }
 
+/// The card for a step only Lens itself takes, such as restarting the PC (`control::lens` knows what
+/// other apps are offered).
+fn own_card(tool: &str, args: &serde_json::Value, summary: &str) -> serde_json::Value {
+    serde_json::json!({
+        "question": format!("{}?", summary.trim_end_matches(['.', '?'])),
+        "reason": ai::everyday::beforehand(tool, args),
+        "noUndoLine": matches!(tool, "power" | "lock_screen" | "when_ask"),
+        "verb": "Allow",
+        "kind": "none",
+        "details": [],
+        "reversible": true,
+        "risk": "low",
+        "holdToConfirm": false,
+        "capabilities": [],
+    })
+}
+
 /// The shared approval card's data for a step the assistant proposed.
 fn proposal_preview(app: &AppHandle, ev: &ToolProposalEvent) -> serde_json::Value {
     use serde_json::json;
@@ -80,20 +97,7 @@ fn proposal_preview(app: &AppHandle, ev: &ToolProposalEvent) -> serde_json::Valu
             "capabilities": [],
         })
     } else {
-        crate::control::lens::preview(app, "internal", &ev.tool, &ev.args).unwrap_or_else(|_| {
-            json!({
-                "question": format!("{}?", ev.summary.trim_end_matches(['.', '?'])),
-                "reason": ai::everyday::beforehand(&ev.tool, &ev.args),
-                "noUndoLine": matches!(ev.tool.as_str(), "power" | "lock_screen" | "when_ask"),
-                "verb": "Allow",
-                "kind": "none",
-                "details": [],
-                "reversible": true,
-                "risk": "low",
-                "holdToConfirm": false,
-                "capabilities": [],
-            })
-        })
+        crate::control::lens::preview(app, "internal", &ev.tool, &ev.args).unwrap_or_else(|_| own_card(&ev.tool, &ev.args, &ev.summary))
     };
     if !ev.safety.is_empty() {
         pv["safetyReasons"] = json!(ev.safety);
@@ -676,6 +680,22 @@ pub(crate) fn ai_local_pull(app: AppHandle, model: Option<String>) -> Result<Str
         emit(if last_error.is_none() { "success" } else { "" }, 0, 0, true, last_error);
     });
     Ok(model)
+}
+
+#[cfg(test)]
+mod card_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_step_of_lenss_own_says_what_happens_and_can_be_allowed() {
+        let shutdown = json!({ "do": "shutdown" });
+        let card = own_card("power", &shutdown, "Shut down the PC.");
+        assert_eq!((card["question"].as_str(), card["verb"].as_str(), card["risk"].as_str()), (Some("Shut down the PC?"), Some("Allow"), Some("low")));
+        assert_eq!(card["reason"], "An app with unsaved work asks you first.");
+        let later = json!({ "when": { "what": "download" }, "do": [{ "tool": "power", "args": shutdown }] });
+        assert!(own_card("when_ask", &later, "Shut down the PC when the download is done")["reason"].as_str().unwrap().contains("a minute's notice"));
+    }
 }
 
 #[cfg(test)]

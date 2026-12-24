@@ -834,13 +834,7 @@ pub fn preview(app: &AppHandle, client: &str, tool: &str, args: &Value) -> Resul
         super::safety::attach(&mut a.preview, &super::safety::check_call(client, &call, a.site.as_deref(), granted));
         (a.capabilities, a.preview)
     } else {
-        let (caps, risk) = legacy_needs(tool);
-        let text = crate::ai::tools::describe(tool, args);
-        let mut pv = json!({
-            "question": format!("{}?", text), "reason": format!("{} wants to {}.", super::grants::client_label(super::grants::client_kind(client)), text.to_lowercase()),
-            "verb": "Allow", "kind": "none", "details": [], "reversible": tool != "close_app", "risk": risk,
-            "holdToConfirm": risk == Risk::Confirm, "capabilities": caps.iter().map(|c| c.id()).collect::<Vec<_>>()
-        });
+        let (caps, risk, mut pv) = legacy_preview(client, tool, args)?;
         let granted = matches!(grants().lock().unwrap_or_else(|e| e.into_inner()).decide(client, &caps, risk), Decision::Run);
         super::safety::attach(&mut pv, &super::safety::check_legacy(client, tool, granted));
         (caps, pv)
@@ -855,10 +849,38 @@ pub fn preview(app: &AppHandle, client: &str, tool: &str, args: &Value) -> Resul
     Ok(pv)
 }
 
-/// Capabilities and risk of the pre-existing MCP / AI tools, so grants cover them too.
+/// The card for one of the pre-existing tools. An error for a step of Lens's own that no other app is
+/// ever offered, such as restarting the PC: its registry (`ai::tools`) has already said it may be
+/// asked about, and the caller has its card.
+fn legacy_preview(client: &str, tool: &str, args: &Value) -> Result<(Vec<Capability>, Risk, Value), String> {
+    let kind = super::grants::client_kind(client);
+    if kind == "internal" && legacy_capability(tool).is_none() {
+        return Err(format!("{tool} isn't offered to other apps."));
+    }
+    let (caps, risk) = legacy_needs(tool);
+    let text = crate::ai::tools::describe(tool, args);
+    let pv = json!({
+        "question": format!("{}?", text), "reason": format!("{} wants to {}.", super::grants::client_label(kind), text.to_lowercase()),
+        "verb": "Allow", "kind": "none", "details": [], "reversible": tool != "close_app", "risk": risk,
+        "holdToConfirm": risk == Risk::Confirm, "capabilities": caps.iter().map(|c| c.id()).collect::<Vec<_>>()
+    });
+    Ok((caps, risk, pv))
+}
+
+/// Capabilities and risk of the pre-existing MCP / AI tools, so grants cover them too. Any other is
+/// refused.
 pub fn legacy_needs(tool: &str) -> (Vec<Capability>, Risk) {
+    let risk = match (tool, legacy_capability(tool)) {
+        (_, None) => Risk::Blocked,
+        ("close_app" | "create_note" | "run_action", _) => Risk::Confirm,
+        _ => Risk::Low,
+    };
+    (vec![legacy_capability(tool).unwrap_or(Capability::Destructive)], risk)
+}
+
+fn legacy_capability(tool: &str) -> Option<Capability> {
     use Capability as C;
-    let cap = match tool {
+    Some(match tool {
         "list_windows" | "search" | "get_action_status" | "search_files" => C::ReadSettings,
         "focus_window" | "tile_windows" | "switch_workspace" | "focus_app" | "snap_window" | "arrange_windows" | "show_desktop" => C::ArrangeWindows,
         "apply_theme_pack" | "set_theme_pack" | "set_color_mode" | "set_accent" => C::ChangeLook,
@@ -867,14 +889,8 @@ pub fn legacy_needs(tool: &str) -> (Vec<Capability>, Risk) {
         "close_app" => C::CloseApps,
         "create_note" => C::UseShelf,
         "run_action" => C::ChangeSettings,
-        _ => C::Destructive,
-    };
-    let risk = match tool {
-        "close_app" | "create_note" | "run_action" => Risk::Confirm,
-        _ if cap == C::Destructive => Risk::Blocked,
-        _ => Risk::Low,
-    };
-    (vec![cap], risk)
+        _ => return None,
+    })
 }
 
 /// Grants decision for a pre-existing tool (MCP gating for non-`lens_*` tools).
@@ -957,4 +973,40 @@ pub fn read_resource(app: &AppHandle, client: &str, uri: &str) -> Result<Value, 
     };
     log(client, "resources/read", uri, "ran", None);
     Ok(json!({ "contents": [{ "uri": uri, "mimeType": "application/json", "text": body.to_string() }] }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ai::{everyday, tools as own};
+
+    /// Every step of Lens's own that waits for an OK: its card must have an Allow on it.
+    #[test]
+    fn a_step_that_asks_can_be_agreed_to() {
+        let args = json!({ "name": "Notepad", "do": "restart" });
+        let asks: Vec<&str> = own::REGISTRY.iter().chain(everyday::TOOLS).filter(|t| t.risk == Risk::Confirm).map(|t| t.name).collect();
+        for tool in ["close_app", "lock_screen", "hide_taskbar", "power", "when_ask"] {
+            assert!(asks.contains(&tool), "{tool}");
+        }
+        for tool in asks {
+            // Without a preview of its own the card is the one in commands/ai.rs, which can be agreed to.
+            if let Ok((_, risk, pv)) = legacy_preview("internal", tool, &args) {
+                assert_ne!(risk, Risk::Blocked, "{tool}");
+                assert_ne!(pv["risk"], "blocked", "{tool}");
+            }
+        }
+    }
+
+    #[test]
+    fn another_app_never_gets_a_step_it_isnt_offered() {
+        for client in ["Claude Desktop", "claude-code", "voice", "Some app", "Lens assistant (unverified)"] {
+            for tool in ["power", "when_ask", "lock_screen", "hide_taskbar", "delete_file", "made_up"] {
+                assert_eq!(legacy_needs(tool), (vec![Capability::Destructive], Risk::Blocked), "{tool}");
+                if super::super::grants::client_kind(client) != "internal" {
+                    assert_eq!(legacy_preview(client, tool, &json!({})).unwrap().2["risk"], "blocked", "{client} {tool}");
+                }
+                assert!(matches!(legacy_decision(client, tool), Decision::Block(_)), "{client} {tool}");
+            }
+        }
+    }
 }
