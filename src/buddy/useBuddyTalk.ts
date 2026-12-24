@@ -8,6 +8,7 @@ import type { TalkPorts } from "./talk/ports";
 import { TEMPER_HELLO } from "./temper";
 import { useTalk, type Talk } from "./talk/useTalk";
 import type { BuddySettingsHandle } from "./useBuddySettings";
+import { wearNow } from "./wear";
 import type { DeskSwitch } from "./useDesk";
 
 /**
@@ -31,7 +32,7 @@ export function useBuddyTalk(
   };
   return useTalk(engine, ports, {
     name: nameNow(settings), brain, speak, voice, acts, followUp, temper, onKept, desk,
-    dress: { now: styleNow(settings), saved: settings.saved, level, change: dress },
+    dress: { now: styleNow(settings), saved: settings.saved, level, shown: () => wearNow(styleNow(settings), engine), change: dress },
     memory: { now: settings.memory, change: (memory) => patch({ memory }) },
   });
 }

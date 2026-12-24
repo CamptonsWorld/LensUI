@@ -4,9 +4,12 @@
 import React, { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { GuidePanel, type GuideContext } from "./GuidePanel";
-import { GUIDE_EVENTS, type GuideAsk } from "./coach";
+import { GUIDE_EVENTS, sayReading, type GuideAsk } from "./coach";
 import { loadProgress, updateProgress } from "./progress";
 import "./guide.css";
+
+/** How often an open Guide says it is still open, in case the window it is in goes without a word. */
+const SAY_MS = 4 * 60_000;
 
 export interface GuideDrawerProps {
   config?: unknown;
@@ -56,6 +59,20 @@ export const GuideDrawer: React.FC<GuideDrawerProps> = ({ config, context, aiEna
     };
   }, []);
 
+  const reading = open && !!enabled;
+  useEffect(() => {
+    if (!reading) return;
+    const say = () => void sayReading(!document.hidden);
+    say();
+    const still = window.setInterval(say, SAY_MS);
+    document.addEventListener("visibilitychange", say);
+    return () => {
+      window.clearInterval(still);
+      document.removeEventListener("visibilitychange", say);
+      void sayReading(false);
+    };
+  }, [reading]);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -70,7 +87,7 @@ export const GuideDrawer: React.FC<GuideDrawerProps> = ({ config, context, aiEna
 
   return (
     <>
-      {open && enabled && (
+      {reading && (
         <aside className="guide-drawer" aria-label="Guide" data-guide-id="guide">
           <GuidePanel config={config} context={context} aiEnabled={aiEnabled} initialQuery={ask.query} initialLesson={ask.lesson} onClose={() => setOpen(false)} />
         </aside>

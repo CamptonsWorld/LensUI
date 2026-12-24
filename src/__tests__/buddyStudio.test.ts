@@ -39,7 +39,7 @@ import {
   type BuddyRig, type BuddyStyle, type MagicState,
 } from "../buddy/types";
 import type { MicStatus } from "../buddy/voice";
-import { AUTO_COPY, AUTO_WEAR, NO_WEAR, SLOT_COPY, WEAR, WEAR_COLOUR, inHand, noWear, noWearColour, putOn, wearById, wearFor, wearable, wearingWords } from "../buddy/wear";
+import { AUTO_COPY, AUTO_WEAR, NO_WEAR, SLOT_COPY, WEAR, WEAR_COLOUR, autoCopy, inHand, noWear, noWearColour, putOn, startWear, wearById, wearFor, wearable, wearingWords } from "../buddy/wear";
 import { noShape } from "../buddy/render/shape";
 import { BUDDY_ON } from "../features";
 import { withoutHidden } from "../guide/hidden";
@@ -381,8 +381,8 @@ describe("looks: what it is made of, and its colours", () => {
 describe("a style: one Buddy's whole look", () => {
   test("both bodies start in Nebula; the slender one starts with hair and lashes, and anyone can have either", () => {
     expect([...BUDDY_WHO]).toEqual(["ray", "iris"]);
-    expect(DEFAULT_STYLE.ray).toEqual({ who: "ray", material: "glass", palette: "lens", own: null, eyes: "pill", lashes: false, mouth: true, hair: "none", hairColour: "look", wear: noWear(), wearColour: noWearColour(), shape: noShape() });
-    expect(DEFAULT_STYLE.iris).toEqual({ who: "iris", material: "glass", palette: "lens", own: null, eyes: "pill", lashes: true, mouth: true, hair: "waves", hairColour: "look", wear: noWear(), wearColour: noWearColour(), shape: noShape() });
+    expect(DEFAULT_STYLE.ray).toEqual({ who: "ray", material: "glass", palette: "lens", own: null, eyes: "pill", lashes: false, mouth: true, hair: "none", hairColour: "look", wear: startWear(), wearColour: noWearColour(), shape: noShape() });
+    expect(DEFAULT_STYLE.iris).toEqual({ who: "iris", material: "glass", palette: "lens", own: null, eyes: "pill", lashes: true, mouth: true, hair: "waves", hairColour: "look", wear: startWear(), wearColour: noWearColour(), shape: noShape() });
     expect(BODY_COPY.ray.name).toBe("Broad");
     expect(BODY_COPY.iris.name).toBe("Slender");
     expect(BUDDY_NAME).toBe("Buddy");
@@ -391,8 +391,8 @@ describe("a style: one Buddy's whole look", () => {
     // A fresh style each time: dressing one Buddy never dresses the default.
     const mine = styleFor("ray");
     mine.wear.head = "cap";
-    expect(DEFAULT_STYLE.ray.wear.head).toBe(NO_WEAR);
-    expect(styleFor("ray").wear.head).toBe(NO_WEAR);
+    expect(DEFAULT_STYLE.ray.wear.head).toBe(AUTO_WEAR);
+    expect(styleFor("ray").wear.head).toBe(AUTO_WEAR);
   });
 
   test("a ready-made look changes what it is made of and its colours, and the eyes only when it has a say", () => {
@@ -424,9 +424,11 @@ describe("a style: one Buddy's whole look", () => {
 
   test("it can only wear a thing in the place that thing goes", () => {
     const worn = readStyle({ wear: { head: "glasses", face: "cap", neck: "auto", back: "wand", hand: "cape", feet: "boots" } }).wear;
-    expect(worn).toEqual(noWear());
+    expect(worn).toEqual(startWear());
     expect(readStyle({ wear: { hand: "auto" } }).wear.hand).toBe(AUTO_WEAR);
-    expect(readStyle({ wear: "everything" }).wear).toEqual(noWear());
+    // Nothing is a choice too, and stays one.
+    expect(readStyle({ wear: { head: "none", hand: "none" } }).wear).toEqual(noWear());
+    expect(readStyle({ wear: "everything" }).wear).toEqual(startWear());
   });
 });
 
@@ -458,7 +460,7 @@ describe("what it wears", () => {
   });
 
   test("a thing comes in its own colour, and a colour the person picked for that place stays", () => {
-    const bare = styleFor("ray");
+    const bare = { ...styleFor("ray"), wear: noWear() };
     const santa = putOn(bare, "head", "santa");
     expect([santa.wear.head, santa.wearColour.head]).toEqual(["santa", "red"]);
     // The next hat has no colour of its own, so the red goes with the Santa hat.
@@ -475,26 +477,22 @@ describe("what it wears", () => {
     expect(bare.wearColour).toEqual(noWearColour());
   });
 
-  test("every place can go bare; only the hand can follow Lens", () => {
+  test("every place can go bare; the head and the hand can follow Lens, and start that way", () => {
     for (const slot of WEAR_SLOTS) {
       expect(wearable(slot, NO_WEAR)).toBe(true);
-      expect(wearable(slot, AUTO_WEAR)).toBe(slot === "hand");
+      expect(wearable(slot, AUTO_WEAR)).toBe(slot === "head" || slot === "hand");
+      expect(autoCopy(slot) !== null).toBe(slot === "head" || slot === "hand");
       expect(wearable(slot, "boots")).toBe(false);
     }
     expect(wearable("head", "glasses")).toBe(false);
     expect(Object.values(noWear())).toEqual(["none", "none", "none", "none", "none"]);
+    expect(startWear()).toEqual({ ...noWear(), head: AUTO_WEAR, hand: AUTO_WEAR });
   });
 
-  test("'Follows Lens' puts a magnifier in its hand while Lens thinks, a wand while it works, and nothing otherwise", () => {
-    const auto = { wear: { ...noWear(), hand: AUTO_WEAR } };
-    const got: Record<MagicState, string | null> = { idle: null, thinking: "magnifier", acting: "wand", waiting: null, done: null, error: null };
-    for (const [state, want] of Object.entries(got) as [MagicState, string | null][]) expect(inHand(auto, state)?.id ?? null).toBe(want);
-    // The line under the choice says the same thing.
-    expect(AUTO_COPY.hand.line).toBe("A magnifier while Lens thinks, a wand while it works.");
-    // A thing the person picked stays in the hand whatever Lens does.
-    for (const state of Object.keys(got) as MagicState[]) expect(inHand({ wear: { ...noWear(), hand: "mug" } }, state)?.id).toBe("mug");
-    expect(inHand({ wear: noWear() }, "thinking")).toBeNull();
-    expect(inHand({ wear: { ...noWear(), hand: "cap" } }, "thinking")).toBeNull();
+  test("what is in its hand is a thing for the hand, or nothing", () => {
+    expect(inHand({ wear: { ...noWear(), hand: "mug" } })?.id).toBe("mug");
+    // What follows Lens is looked up first (`wearNow`, buddyFollows.test.ts).
+    for (const hand of [NO_WEAR, AUTO_WEAR, "cap"]) expect(inHand({ wear: { ...noWear(), hand } })).toBeNull();
   });
 
   test("what is at the neck, on the back and in the hand is a mesh too, made once for both bodies", () => {
@@ -1834,7 +1832,7 @@ describe("what is remembered", () => {
     expect(nameNow(d)).toBe("Buddy");
     // A fresh note each time.
     d.style.wear.head = "cap";
-    expect(defaultSettings().style.wear.head).toBe(NO_WEAR);
+    expect(defaultSettings().style.wear.head).toBe(AUTO_WEAR);
   });
 
   test("every choice survives being stored, and anything damaged falls back one choice at a time", () => {
@@ -1861,7 +1859,7 @@ describe("what is remembered", () => {
   });
 
   test("a note of two Buddies becomes one: the one that was out, with its look and name; the other is kept if it was changed", () => {
-    expect(SETTINGS_EDITION).toBe(3);
+    expect(SETTINGS_EDITION).toBe(4);
     const written = JSON.parse(writeSettings(defaultSettings())) as Record<string, unknown>;
     expect(written.edition).toBe(SETTINGS_EDITION);
     expect(Object.keys(written).sort()).toEqual([...Object.keys(defaultSettings()), "edition"].sort());
@@ -2098,7 +2096,7 @@ describe("the studio's words", () => {
     expect(wearing({ face: "shades", back: "wings" })).toBe("shades and wings");
     // "Follows Lens" is a rule, not a thing: it is not read out as something worn.
     expect(wearing({ hand: AUTO_WEAR })).toBe("");
-    expect(wornCount({ wear: { ...noWear(), head: "cap", hand: AUTO_WEAR } })).toBe(2);
+    expect(wornCount({ wear: { ...noWear(), head: "cap", hand: AUTO_WEAR } })).toBe(1);
     expect(wornCount({ wear: noWear() })).toBe(0);
     for (const w of WEAR) expect(wearLine(w.id, AUTO_COPY.hand.line)).toBe(w.line);
     expect(wearLine(NO_WEAR, AUTO_COPY.hand.line)).toBe("");
@@ -2233,7 +2231,7 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
     const reaches = sources().filter((f) => CALLS.test(f.text)).map((f) => f.rel).sort();
     expect(reaches).toEqual([
       "src/buddy/keepNote.ts", "src/buddy/phoneLink.ts", "src/buddy/talk/lensPorts.ts", "src/buddy/talk/lensTell.ts", "src/buddy/talk/planPort.ts", "src/buddy/useDesk.ts",
-      "src/buddy/wallpaper.ts", "src/settings/pages/BuddyPage.tsx", "src/surfaces/DeskBuddySurface.tsx",
+      "src/buddy/useLensDoing.ts", "src/buddy/wallpaper.ts", "src/settings/pages/BuddyPage.tsx", "src/surfaces/DeskBuddySurface.tsx",
     ]);
     // Small questions about right now: each of these only reads.
     expect([...new Set(called(read("src/buddy/talk/lensTell.ts")))].sort()).toEqual([
@@ -2244,8 +2242,10 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
     expect(called(read("src/buddy/keepNote.ts")).sort()).toEqual(["buddy_note", "buddy_note_set"]);
     expect(called(read("src/buddy/useDesk.ts")).sort()).toEqual(["buddy_desk", "buddy_desk_film", "buddy_desk_rest", "buddy_desk_set"]);
     expect(called(read("src/surfaces/DeskBuddySurface.tsx")).sort()).toEqual([
-      "buddy_desk_drag", "buddy_desk_hit", "buddy_desk_typing", "coreapp_timers", "get_media_now_playing_cmd", "get_notification_center_cmd", "open_surface",
+      "buddy_desk_drag", "buddy_desk_hit", "buddy_desk_typing", "coreapp_timers", "get_notification_center_cmd", "open_surface",
     ]);
+    // What else is going on, for what follows Lens on it: whether something plays, and the timers. Both only read.
+    expect(called(read("src/buddy/useLensDoing.ts")).sort()).toEqual(["coreapp_timers", "get_media_now_playing_cmd"]);
     // The desktop's picture, for its colours: where it is, or a copy of Windows' own. Read, never changed.
     expect(called(read("src/buddy/wallpaper.ts"))).toEqual(["get_wallpaper_state_cmd", "snapshot_windows_wallpaper_cmd"]);
     // The phone is handed the name and the look, as the same line a shared Buddy uses. Nothing else.

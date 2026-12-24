@@ -59,8 +59,8 @@ export function lookLine(style: Pick<BuddyStyle, "material" | "palette">): strin
   return made ? made.line : `Your own mix: ${MATERIAL_COPY[style.material].label.toLowerCase()} in ${PALETTE_COPY[style.palette].label}.`;
 }
 
-/** How many things it has on. "Follows Lens" counts as one. */
-export const wornCount = (style: Pick<BuddyStyle, "wear">): number => Object.values(style.wear).filter((id) => id !== NO_WEAR).length;
+/** How many things the person has put on it. A place that follows Lens has none of its own. */
+export const wornCount = (style: Pick<BuddyStyle, "wear">): number => Object.values(style.wear).filter((id) => wearById(id) !== null).length;
 
 /** The line under one place's choices: what the chosen thing is. */
 export function wearLine(id: string, auto: string): string {

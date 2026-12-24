@@ -8,6 +8,7 @@
 // the person turns it on, CAMPTON_PHILOSOPHY §7.4). About the person it keeps only the lines they told
 // it to (talk/remember.ts); each is on show in its Voice panel, where it can be taken out.
 import { BODY_COPY, BUDDY_NAME, styleFor, readStyle } from "./style";
+import { AUTO_WEAR, NO_WEAR } from "./wear";
 import type { BuddyBrain } from "./talk/brains";
 import { BUDDY_BRAINS } from "./talk/brains";
 import { readMemory } from "./talk/remember";
@@ -106,8 +107,11 @@ export const OLD_SETTINGS_KEY = "lens.buddy.v1";
  *   3  One Buddy, named by the person. A note of two Buddies keeps the one that was out, with its
  *      look and its name; the other, where it had been changed from how it came, is kept among the
  *      kept Buddies, so nothing is lost.
+ *   4  The head and the hand follow Lens (wear.ts, `wearNow`) until the person puts something there,
+ *      or picks Nothing. A place that still holds the old start, nothing, follows it too: before
+ *      this, nothing on the head was what put headphones on with music.
  */
-export const SETTINGS_EDITION = 3;
+export const SETTINGS_EDITION = 4;
 
 const oneOf = <T extends string>(all: readonly T[], v: unknown, otherwise: T): T =>
   typeof v === "string" && (all as readonly string[]).includes(v) ? (v as T) : otherwise;
@@ -138,6 +142,12 @@ function oldName(value: unknown, who: string): string {
   return name === FIRST_NAMES[who] ? BUDDY_NAME : name;
 }
 
+/** A look from before the head and the hand followed Lens (edition 4). */
+function following(style: BuddyStyle): BuddyStyle {
+  const { head, hand } = style.wear;
+  return { ...style, wear: { ...style.wear, head: head === NO_WEAR ? AUTO_WEAR : head, hand: hand === NO_WEAR ? AUTO_WEAR : hand } };
+}
+
 /** Whether a look is still exactly how that body came. */
 function asItCame(style: BuddyStyle): boolean {
   return JSON.stringify(style) === JSON.stringify(styleFor(style.who));
@@ -164,14 +174,15 @@ export function readSettings(raw: string | null | undefined, old?: string | null
     };
   }
   const edition = typeof got.edition === "number" ? got.edition : 1;
+  const forward = (s: BuddyStyle): BuddyStyle => (edition < 4 ? following(s) : s);
   let name: string, style: BuddyStyle;
-  let saved = readSaved(got.saved);
+  let saved = readSaved(got.saved).map((b) => ({ ...b, style: forward(b.style) }));
   if (edition < 3 || (got.styles && typeof got.styles === "object" && !got.style)) {
     // A note of two Buddies: the one that was out stays, the other is kept if it was changed.
     const styles = (got.styles && typeof got.styles === "object" ? got.styles : {}) as Record<string, unknown>;
     const names = (got.names && typeof got.names === "object" ? got.names : {}) as Record<string, unknown>;
     const old = (who: "ray" | "iris"): BuddyStyle => {
-      const s = { ...readStyle({ ...(styles[who] as object | undefined), who }, who), who };
+      const s = forward({ ...readStyle({ ...(styles[who] as object | undefined), who }, who), who });
       // A note from before Waves: the bob Iris started with becomes the hair she started with after.
       if (who === "iris" && edition < 2 && s.hair === "bob") s.hair = styleFor("iris").hair;
       return s;
@@ -187,7 +198,7 @@ export function readSettings(raw: string | null | undefined, old?: string | null
     }
   } else {
     name = tidyName(got.name);
-    style = readStyle(got.style);
+    style = forward(readStyle(got.style));
   }
   return {
     name,

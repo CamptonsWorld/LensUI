@@ -87,6 +87,22 @@ export interface BuddyStyle {
   shape: BuddyShape;
 }
 
+/**
+ * What else is going on around it, besides what Lens itself is doing (MagicState). What it wears where
+ * a place "follows Lens" goes by this (src/buddy/wear.ts, `wearNow`).
+ */
+export interface Around {
+  /** Music is playing. */
+  music: boolean;
+  /** Lens's Guide is open. */
+  guide: boolean;
+  /** A Focus session is running. */
+  focus: boolean;
+  /** Something long has just gone well. */
+  party: boolean;
+}
+export const NOTHING_AROUND: Around = { music: false, guide: false, focus: false, party: false };
+
 /** How it carries itself, whatever its look and however lively it is (src/buddy/temper.ts). */
 export type BuddyTemper = "calm" | "curious" | "sleepy" | "playful";
 export const BUDDY_TEMPERS: readonly BuddyTemper[] = ["calm", "curious", "sleepy", "playful"];

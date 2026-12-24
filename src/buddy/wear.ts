@@ -4,7 +4,7 @@
 //
 // Everything is a small mesh (render/wearMeshes.ts): what is on the head and the face turns with the
 // head, the rest turns with the body.
-import type { BuddyStyle, MagicState, WearColour, WearSlot } from "./types";
+import type { Around, BuddyStyle, MagicState, WearColour, WearSlot } from "./types";
 
 /** How the arm is held while the hand has something in it. Angles as BuddyPose has them. */
 export interface Hold {
@@ -35,7 +35,7 @@ const RAISED: Hold = { arm: 0.14, fore: 2.5, front: 1, grip: 1 };
 const ON_HAND: Hold = { arm: 0.34, fore: -1.9, front: 1, grip: 0 };
 
 export const NO_WEAR = "none";
-/** In the hand: whatever fits what Lens is doing. */
+/** "Follows Lens": whatever fits what is going on (`wearNow`). How the head and the hand start out. */
 export const AUTO_WEAR = "auto";
 
 export const WEAR: readonly WearItem[] = [
@@ -146,7 +146,8 @@ export const SLOT_COPY: Record<WearSlot, { label: string; none: string }> = {
 
 /** The places that can follow Lens, and the line under that choice in each. */
 export const AUTO_COPY = {
-  hand: { label: "Follows Lens", line: "A magnifier while Lens thinks, a wand while it works." },
+  head: { label: "Follows Lens", line: "Headphones with music, a nightcap asleep, a party hat when something long is done." },
+  hand: { label: "Follows Lens", line: "A magnifier while Lens thinks, a wand while it works, a book with the Guide, a mug in a Focus session." },
 } as const satisfies Partial<Record<WearSlot, { label: string; line: string }>>;
 /** What "Follows Lens" says for a place, or null where a place can't follow it. */
 export const autoCopy = (slot: WearSlot): { label: string; line: string } | null => (slot in AUTO_COPY ? AUTO_COPY[slot as keyof typeof AUTO_COPY] : null);
@@ -209,8 +210,14 @@ export function putOn<S extends Pick<BuddyStyle, "wear" | "wearColour">>(style: 
   return { ...style, wear: { ...style.wear, [slot]: id }, wearColour: { ...style.wearColour, [slot]: colour } };
 }
 
+/** Nothing on at all, whatever happens. */
 export function noWear(): Record<WearSlot, string> {
   return { head: NO_WEAR, face: NO_WEAR, neck: NO_WEAR, back: NO_WEAR, hand: NO_WEAR };
+}
+
+/** What a Buddy has on before anyone dresses it: nothing of its own, and what fits what is going on. */
+export function startWear(): Record<WearSlot, string> {
+  return { ...noWear(), head: AUTO_WEAR, hand: AUTO_WEAR };
 }
 
 /** One thing in a sentence: "a cap", "an antenna", "glasses". */
@@ -226,13 +233,32 @@ export function wearingWords(style: Pick<BuddyStyle, "wear">): string {
   return worn.length === 1 ? worn[0] : `${worn.slice(0, -1).join(", ")} and ${worn[worn.length - 1]}`;
 }
 
-/**
- * What is in the hand right now. "Follows Lens" picks by what Lens is doing: a magnifier while it
- * thinks, a wand while it works, nothing otherwise.
- */
-export function inHand(style: Pick<BuddyStyle, "wear">, magic: MagicState): WearItem | null {
-  const id = style.wear.hand;
-  if (id === AUTO_WEAR) return magic === "thinking" ? BY_ID.get("magnifier")! : magic === "acting" ? BY_ID.get("wand")! : null;
-  const item = BY_ID.get(id);
+/** What "Follows Lens" goes by. The engine is one of these (engine.ts). */
+export interface Doing {
+  readonly magic: MagicState;
+  readonly asleep: boolean;
+  readonly around: Around;
+}
+
+/** What each place that follows Lens has on now. The first that fits wins; nothing does, most of the time. */
+const FOLLOWS: Record<keyof typeof AUTO_COPY, (now: Doing) => string> = {
+  head: ({ asleep, around }) => (asleep ? "nightcap" : around.party ? "party" : around.music ? "headphones" : NO_WEAR),
+  hand: ({ magic, asleep, around }) =>
+    asleep ? NO_WEAR : magic === "thinking" ? "magnifier" : magic === "acting" ? "wand" : around.guide ? "book" : around.focus ? "mug" : NO_WEAR,
+};
+
+/** Everything a place that follows Lens may have in it at some time. */
+export const FOLLOWING_THINGS: readonly string[] = ["nightcap", "party", "headphones", "magnifier", "wand", "book", "mug"];
+
+/** A style as it is on the stage right now: every place that follows Lens has in it what fits, or nothing. */
+export function wearNow<S extends Pick<BuddyStyle, "wear">>(style: S, now: Doing): S {
+  const wear = { ...style.wear };
+  for (const slot of Object.keys(FOLLOWS) as (keyof typeof FOLLOWS)[]) if (wear[slot] === AUTO_WEAR) wear[slot] = FOLLOWS[slot](now);
+  return { ...style, wear };
+}
+
+/** What is in its hand, of a style as it is on the stage (`wearNow`). */
+export function inHand(style: Pick<BuddyStyle, "wear">): WearItem | null {
+  const item = BY_ID.get(style.wear.hand);
   return item && item.slot === "hand" ? item : null;
 }

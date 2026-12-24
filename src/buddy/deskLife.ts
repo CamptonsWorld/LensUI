@@ -3,8 +3,9 @@
 // of it shows is the person's own choice of how lively it is, and Do Not Disturb, a meeting or
 // Battery saver keeps it still. Pure: no window, no events, so all of it is tested as it ships.
 //
-// Everything here is decoration. It never opens, says or changes anything by itself; the one line it
-// can show is for a timer the person set.
+// Everything here is decoration. It never opens or changes anything by itself. The only lines it shows
+// are for a timer the person set, and for something long that is done (around.ts).
+import { DONE_LINE, type JobKind } from "./around";
 import type { MoveId } from "./moves";
 import { Pointer } from "./pointing";
 import { REST_ARM } from "./render/body";
@@ -120,6 +121,8 @@ export class DeskLife {
   private time = 0;
   private awayAt = 0;
   private playing = false;
+  /** What was done while the person was away. */
+  private missedLine: string | null = null;
   private groove = 0;
   private readonly pointer = new Pointer();
   private glance: { way: Vec2; at: number } | null = null;
@@ -132,20 +135,35 @@ export class DeskLife {
 
   constructor(private readonly body: DeskBody) {}
 
-  /** Playing now, and lively enough to show it: it can put its headphones on. */
-  get listening(): boolean {
-    return this.playing && !this.now.quiet && (this.body.level === "lively" || this.body.level === "showtime");
+  /** Quiet hours, or nobody there: nothing moves for its own sake. */
+  get hushed(): boolean {
+    return this.now.quiet || this.now.away;
   }
 
-  /** How the PC is now. */
-  pc(next: DeskPc): void {
+  /** How the PC is now. Gives back a line that waited for the person to come back, or null. */
+  pc(next: DeskPc): string | null {
     const was = this.now;
     this.now = next;
-    if (next.away === was.away) return;
-    if (next.away) this.awayAt = this.time;
-    this.body.nap(next.away);
+    if (next.away === was.away) return null;
+    if (next.away) {
+      this.awayAt = this.time;
+      this.body.nap(true);
+      return null;
+    }
+    this.body.nap(false);
+    const line = this.missedLine;
+    this.missedLine = null;
     const missed = this.time - this.awayAt >= MISSED_S;
-    if (!next.away && missed && !next.quiet && this.body.level !== "resting") this.body.perform("hello");
+    if (missed && !next.quiet && this.body.level !== "resting") this.body.perform("hello");
+    return next.quiet ? null : line;
+  }
+
+  /** Something long is done. Gives back the line to say now, or null: in quiet hours it says nothing, and while you are away it keeps the last one for you. */
+  done(kind: JobKind): string | null {
+    if (this.now.quiet) return null;
+    if (!this.now.away) return DONE_LINE[kind];
+    this.missedLine = DONE_LINE[kind];
+    return null;
   }
 
   music(playing: boolean): void {

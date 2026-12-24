@@ -18,8 +18,8 @@ import { BuddyView } from "../../../src/buddy/BuddyView";
 import { LOOKS, PALETTE_COPY } from "../../../src/buddy/looks";
 import type { MoveId } from "../../../src/buddy/moves";
 import { styleFor, withLook } from "../../../src/buddy/style";
-import { BUDDY_HAIR, BUDDY_PALETTES, WEAR_SLOTS, type BuddyHair, type BuddyShot, type BuddyStyle, type BuddyTemper, type MagicState, type TalkPhase } from "../../../src/buddy/types";
-import { WEAR, inHand, putOn, wearFor } from "../../../src/buddy/wear";
+import { BUDDY_HAIR, BUDDY_PALETTES, WEAR_SLOTS, type Around, type BuddyHair, type BuddyShot, type BuddyStyle, type BuddyTemper, type MagicState, type TalkPhase } from "../../../src/buddy/types";
+import { WEAR, inHand, putOn, wearFor, wearNow } from "../../../src/buddy/wear";
 import { useLensState } from "../../../src/hooks/useLensState";
 import "./harness.css";
 
@@ -38,6 +38,9 @@ interface Cell {
   /** How far round the figure is turned, in degrees. */
   spin?: number;
   temper?: BuddyTemper;
+  /** What else is going on, for what follows Lens on it. */
+  around?: Partial<Omit<Around, "party">>;
+  party?: boolean;
 }
 
 const ray = (over: Partial<BuddyStyle> = {}): BuddyStyle => ({ ...styleFor("ray"), ...over });
@@ -215,6 +218,17 @@ const SHEETS: Record<string, Cell[]> = {
     { label: "Listening to you", style: ray(), talk: "listening" },
     { label: "Speaking", style: iris(), talk: "speaking" },
   ],
+  // What a Buddy that nobody has dressed puts on by itself.
+  follows: [
+    { label: "Nothing going on", style: ray() },
+    { label: "Lens is thinking", style: iris(), magic: "thinking" },
+    { label: "Lens is working", style: ray(), magic: "acting" },
+    { label: "The Guide is open", style: iris(), around: { guide: true } },
+    { label: "A Focus session", style: ray(), around: { focus: true } },
+    { label: "Music", style: iris(), around: { music: true } },
+    { label: "Something long is done", style: ray(), party: true, move: ["cheer", 0.9] },
+    { label: "Asleep", style: iris(), move: ["sleep", 2.4] },
+  ],
   hats: hats(),
   things: things(),
   around: around(),
@@ -225,11 +239,15 @@ function posed(cell: Cell): BuddyEngine {
   const engine = new BuddyEngine({ seed: 7 });
   engine.level = "lively";
   if (cell.temper) engine.temper = cell.temper;
-  engine.hold = inHand(cell.style, cell.magic ?? "idle")?.hold ?? null;
+  if (cell.around) engine.notice(cell.around);
+  if (cell.party) engine.celebrate(true);
   engine.settle();
   if (cell.spin) engine.turn = { x: (cell.spin * Math.PI) / 180, y: 0 };
   const run = (seconds: number) => {
-    for (let t = 0; t < seconds; t += 1 / 60) engine.step(1 / 60);
+    for (let t = 0; t < seconds; t += 1 / 60) {
+      engine.hold = inHand(wearNow(cell.style, engine))?.hold ?? null;
+      engine.step(1 / 60);
+    }
   };
   run(0.6);
   if (cell.look) engine.attend(cell.look, "pad");

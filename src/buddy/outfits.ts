@@ -3,7 +3,7 @@
 // is, and nothing is ever put on by itself: the ones for this time of year are only shown first.
 import type { BuddyStyle, WearColour, WearSlot } from "./types";
 import { WEAR_SLOTS } from "./types";
-import { NO_WEAR, noWear, noWearColour, putOn } from "./wear";
+import { noWearColour, putOn, startWear, wearById } from "./wear";
 
 /** A season, or two dates it runs between: month and day, both counted from 1, and both days in it. */
 export type OutfitTime = "winter" | "spring" | "summer" | "autumn" | readonly [from: readonly [number, number], to: readonly [number, number]];
@@ -56,9 +56,9 @@ export const OUTFITS: readonly Outfit[] = [
 const BY_ID = new Map(OUTFITS.map((o) => [o.id, o]));
 export const outfitById = (id: string): Outfit | null => BY_ID.get(id) ?? null;
 
-/** The Buddy in an outfit. It takes the place of everything that was on. */
+/** The Buddy in an outfit. It takes the place of everything that was on. A place it leaves empty is as it came: the head and the hand follow Lens. */
 export function dressIn<S extends Pick<BuddyStyle, "wear" | "wearColour">>(style: S, outfit: Outfit): S {
-  let next: S = { ...style, wear: noWear(), wearColour: noWearColour() };
+  let next: S = { ...style, wear: startWear(), wearColour: noWearColour() };
   for (const slot of WEAR_SLOTS) {
     const id = outfit.wear[slot];
     if (id) next = putOn(next, slot, id);
@@ -68,7 +68,7 @@ export function dressIn<S extends Pick<BuddyStyle, "wear" | "wearColour">>(style
 
 /** The outfit it has on, thing for thing, whatever colours it is in now. Null when it is a mix of the person's own. */
 export function outfitOn(style: Pick<BuddyStyle, "wear">): Outfit | null {
-  return OUTFITS.find((o) => WEAR_SLOTS.every((slot) => style.wear[slot] === (o.wear[slot] ?? NO_WEAR))) ?? null;
+  return OUTFITS.find((o) => WEAR_SLOTS.every((slot) => (o.wear[slot] ? style.wear[slot] === o.wear[slot] : wearById(style.wear[slot]) === null))) ?? null;
 }
 
 // ── The time of year ───────────────────────────────────────────────────────────────────────────

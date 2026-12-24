@@ -142,7 +142,7 @@ export function portraitFor(style: BuddyStyle, light: boolean, accent: RGB, shot
   const size = b.rig.size * headScale(style.shape);
   const fitted = fitFigure(shot, SHOTS[shot], soleY(buildFor(style.who, style.shape)));
   const frame = withHeadroom(fitted, riseOver(HEADS[style.who], style.hair, style.wear.head), px, px, size);
-  const held = inHand(style, "idle");
+  const held = inHand(style);
   const stand = held?.hold ? poseFor(held.hold) : { pose: b.pose, rig: b.rig };
   b.renderer.draw({ pose: stand.pose, rig: stand.rig, style, paint: paintFor(style, light, accent), light, frame, held });
   const url = b.canvas.toDataURL("image/png");

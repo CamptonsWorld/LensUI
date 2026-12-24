@@ -7,6 +7,7 @@ import type { ActPlan, ActPort } from "../buddy/talk/act";
 import { MAX_SAY, bubbleOf } from "../buddy/talk/machine";
 import { deskAsked, keepAsked, withoutName, wordFor } from "../buddy/talk/quick";
 import type { ListenHandlers, ListenMore, TalkPorts } from "../buddy/talk/ports";
+import { startWear } from "../buddy/wear";
 import { TalkRunner, type TalkOptions } from "../buddy/talk/runner";
 import { routineLine } from "../buddy/talk/lensPorts";
 
@@ -97,7 +98,8 @@ describe("dressing it by saying so", () => {
     const dressed = { ...now, wear: { ...now.wear, head: "crown", neck: "scarf" } };
     expect(dressAsked("take off the hat", dressed)?.to.style?.wear).toMatchObject({ head: "none", neck: "scarf" });
     expect(dressAsked("take your scarf off", dressed)?.to.style?.wear).toMatchObject({ head: "crown", neck: "none" });
-    expect(dressAsked("take everything off", dressed)?.to.style?.wear).toMatchObject({ head: "none", neck: "none" });
+    // Bare is how it came: the head and the hand go back to following Lens.
+    expect(dressAsked("take everything off", dressed)?.to.style?.wear).toEqual(startWear());
     expect(dressAsked("take off the hat", now)).toEqual({ to: {}, line: "I'm not wearing one." });
   });
 

@@ -42,7 +42,7 @@ import { useDesk } from "../../../src/buddy/useDesk";
 import { SHAPE_PRESETS } from "../../../src/buddy/render/shape";
 import { readStyle, withLook } from "../../../src/buddy/style";
 import type { MagicState } from "../../../src/buddy/types";
-import { AUTO_WEAR, inHand, wearById } from "../../../src/buddy/wear";
+import { AUTO_WEAR, inHand, wearById, wearNow } from "../../../src/buddy/wear";
 import { WindowButtons } from "../../../src/browser/WindowButtons";
 import { useLensState } from "../../../src/hooks/useLensState";
 import { ControlCenterSurface } from "../../../src/surfaces/ControlCenterSurface";
@@ -178,7 +178,7 @@ function posed(name: string): BuddyEngine {
   const style = styleNow(loadSettings());
   const run = (seconds: number) => {
     for (let t = 0; t < seconds; t += 1 / 60) {
-      engine.hold = inHand(style, engine.magic)?.hold ?? null;
+      engine.hold = inHand(wearNow(style, engine))?.hold ?? null;
       engine.step(1 / 60);
     }
   };

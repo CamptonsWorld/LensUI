@@ -28,11 +28,11 @@ import { useBuddySettings } from "../buddy/useBuddySettings";
 import { useBuddyTalk } from "../buddy/useBuddyTalk";
 import { useDesk } from "../buddy/useDesk";
 import { useLensDoing } from "../buddy/useLensDoing";
-import { NO_WEAR } from "../buddy/wear";
+import { wearNow } from "../buddy/wear";
 import { logFail, quiet } from "../failsafe/calls";
 import { GUIDE_EVENTS, type PlaceShown } from "../guide/coach";
 import { EVT_STEP, type PresenceEvent } from "../presence/types";
-import type { MediaNowPlaying, NotificationCenterState } from "../types/generated";
+import type { NotificationCenterState } from "../types/generated";
 import { IconButton } from "../ui";
 import { oops } from "../ui/oops";
 import { VOICE_EVENTS, type VoiceResultEvent, type VoiceStateEvent } from "../voice/contract";
@@ -115,19 +115,22 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   const name = nameNow(settings);
   const desk = useDesk();
   useKeptNote();
-  useLensDoing(engine);
-
   const life = useMemo(() => new DeskLife(engine), [engine]);
 
   const [open, setOpen] = useState(startOpen);
   const [menu, setMenu] = useState(startMenu);
   const [pc, setPc] = useState<DeskPc>({ shown: true, away: false, quiet: false });
-  /** Playing now, and it is lively enough to show it. */
-  const [music, setMusic] = useState(false);
-  /** One line of its own, for a timer that rang. */
+  /** One line of its own, for a timer that rang or something long that is done. */
   const [note, setNote] = useState("");
   const [typed, setTyped] = useState("");
   const [hidden, setHidden] = useState(-1);
+  useLensDoing(engine, {
+    quiet: () => life.hushed,
+    onLong: (kind) => {
+      const line = life.done(kind);
+      if (line) setNote(line);
+    },
+  });
   const box = useRef<HTMLInputElement>(null);
   const figure = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -222,18 +225,16 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   // ── Its life there: what Lens is on, the PC, music, timers and notifications ──
   useEffect(() => {
     if (still) return;
-    life.pc(pc);
-    setMusic(life.listening);
-  }, [life, pc, settings.level, still]);
+    const line = life.pc(pc);
+    if (line) setNote(line);
+  }, [life, pc, still]);
+  const { music } = engine.around;
+  useEffect(() => life.music(music), [life, music]);
   useEffect(() => {
     if (still) return;
     const news = async () => {
       const [all, way] = await Promise.all([invoke<NotificationCenterState>("get_notification_center_cmd"), wayToNotices()]);
       life.notices(all.items.map((n) => n.id), way);
-    };
-    const media = (m: MediaNowPlaying | null) => {
-      life.music(!!m?.isPlaying);
-      setMusic(life.listening);
     };
     const timers = (all: DeskTimer[] | null) => {
       const line = life.timers(all ?? []);
@@ -241,13 +242,11 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
     };
     const missed = logFail("Lens Buddy", "follow what the PC is doing");
     news().catch(missed);
-    invoke<MediaNowPlaying | null>("get_media_now_playing_cmd").then(media, missed);
     invoke<DeskTimer[] | null>("coreapp_timers").then(timers, missed);
     const offs = [
       listen<DeskPc>("lens://buddy/desk-pc", (e) => setPc(e.payload)),
       listen("lens://buddy/desk-dropped", () => life.drop()),
       listen("lens://notifications-changed", () => void news().catch(missed)),
-      listen<MediaNowPlaying>("lens://media-now", (e) => media(e.payload)),
       listen<DeskTimer[]>("lens://coreapp-timers", (e) => timers(e.payload)),
       // Lens Voice listening somewhere else in Lens ("Hey Lens"): it looks up and listens too.
       listen<VoiceStateEvent>(VOICE_EVENTS.state, (e) => {
@@ -312,8 +311,6 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
     else desk?.set(false);
   };
 
-  // Its headphones, while music plays and nothing else is on its head.
-  const wearing = useMemo(() => (music && style.wear.head === NO_WEAR ? { ...style, wear: { ...style.wear, head: "headphones" } } : style), [music, style]);
   const status = statusOf({
     asleep: engine.asleep, magic: engine.magic, attention: "idle", level: settings.level, reel: false, talk: phase, doing: talk.state.doing, waits: talk.state.waits,
   });
@@ -351,10 +348,10 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
         {pc.shown && desk?.on !== false ? (
           <BuddyView
             engine={engine}
-            style={wearing}
+            style={style}
             shot="full"
             follow={settings.follow}
-            label={pictureLabel(name, wearing, status)}
+            label={pictureLabel(name, wearNow(style, engine), status)}
             maxFps={pc.quiet || pc.away ? QUIET_FPS : LEVEL_FPS[settings.level]}
             paused={still}
             onFrame={onFrame}

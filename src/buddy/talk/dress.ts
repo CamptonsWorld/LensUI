@@ -9,7 +9,7 @@ import { rollStyle } from "../share";
 import { withLook } from "../style";
 import { NAME_MAX, defaultSettings, withSaved, type SavedBuddy } from "../store";
 import { WEAR_COLOURS, type BuddyLevel, type BuddyStyle, type BuddyTemper, type WearColour } from "../types";
-import { NO_WEAR, WEAR, noWear, noWearColour, putOn, wearById, wearingWords, type WearItem } from "../wear";
+import { AUTO_WEAR, FOLLOWING_THINGS, NO_WEAR, WEAR, noWearColour, putOn, startWear, wearById, wearingWords, type WearItem } from "../wear";
 import { brainAnswers, type BuddyBrain } from "./brains";
 import { mannerAsked } from "./manner";
 import { restyleAsked } from "./restyle";
@@ -120,7 +120,7 @@ const ANY_OUTFIT = new RegExp(
 const THE_SEASON = /^(?:season|today|time of year|weather|day)$/;
 
 /** A whole outfit by its name, or any that suits the time of year. */
-function outfitAsked(s: string, now: BuddyStyle, today: Date): { to: Dressing; line: string } | null {
+function outfitAsked(s: string, now: BuddyStyle, today: Date, shown: BuddyStyle): { to: Dressing; line: string } | null {
   const wearIt = (o: Outfit) => ({ to: { style: dressIn(now, o) }, line: `${o.label}. ${o.line}` });
   const suits = (): Outfit => {
     const on = outfitOn(now);
@@ -136,7 +136,7 @@ function outfitAsked(s: string, now: BuddyStyle, today: Date): { to: Dressing; l
     return { to: {}, line: `${OUTFITS.length} outfits and ${WEAR.length} things. Say "dress up", "wear the ${one.label} outfit" or "wear the ${two.label} outfit".` };
   }
   if (/^what are you (?:wearing|dressed as)$/.test(s)) {
-    const worn = wearingWords(now), on = outfitOn(now);
+    const worn = wearingWords(shown), on = outfitOn(now);
     return { to: {}, line: worn ? `${on ? `The ${on.label} outfit: ` : "I'm wearing "}${worn}.` : 'Nothing at all. Say "dress up" and I will.' };
   }
   const asked = IN_OUTFIT.exec(s) ?? DRESS_AS.exec(s) ?? /^wear something (.+)$/.exec(s);
@@ -152,18 +152,21 @@ function outfitAsked(s: string, now: BuddyStyle, today: Date): { to: Dressing; l
 }
 
 /** A new colour for something it has on: "make your hat red". */
-function tinted(s: string, now: BuddyStyle): { to: Dressing; line: string } | null {
+function tinted(s: string, now: BuddyStyle, shown: BuddyStyle): { to: Dressing; line: string } | null {
   const said = /^(?:make|turn|paint|change|colou?r) (?:the|your) (.+?) (?:to )?([a-z]+)$/.exec(s);
   const colour = said && colourOf(said[2]);
   if (!said || !colour) return null;
   // Only what it is wearing: "make the light red" may be about the room.
-  const on = onNow(said[1], now);
+  const on = onNow(said[1], shown);
   if (!on) return null;
   return { to: { style: { ...now, wearColour: { ...now.wearColour, [on.slot]: colour } } }, line: `${on.many ? "They are" : "It is"} ${said[2]} now.` };
 }
 
-/** What the person asked it to wear, look like or be, and what it says as it changes. */
-export function dressAsked(say: string, now: BuddyStyle, me?: Itself, today: Date = new Date()): { to: Dressing; line: string } | null {
+/**
+ * What the person asked it to wear, look like or be, and what it says as it changes. `shown` is what is
+ * on it this moment: a place that follows Lens may have something in it that nobody chose.
+ */
+export function dressAsked(say: string, now: BuddyStyle, me?: Itself, today: Date = new Date(), shown: BuddyStyle = now): { to: Dressing; line: string } | null {
   const plain = say.replace(/\s+/g, " ").trim().replace(/[.!?]+$/, "").replace(/^(?:please|can you|could you|now) /i, "").replace(/,? (?:please|for me)$/i, "");
   const s = plain.toLowerCase();
 
@@ -177,16 +180,31 @@ export function dressAsked(say: string, now: BuddyStyle, me?: Itself, today: Dat
   }
   if (/^(surprise me|dress yourself|pick (a|your own) (new )?look)$/.test(s)) return { to: { style: rollStyle() }, line: "How is this?" };
   if (/^(?:take (?:everything|it all) off|take off everything|wear nothing|take (?:the|your) (?:outfit|costume|clothes) off|take off (?:the|your) (?:outfit|costume|clothes))$/.test(s)) {
-    return { to: { style: { ...now, wear: noWear(), wearColour: noWearColour() } }, line: "Back to plain me." };
+    return { to: { style: { ...now, wear: startWear(), wearColour: noWearColour() } }, line: "Back to plain me." };
   }
-  const outfit = outfitAsked(s, now, today) ?? tinted(s, now);
+  // Its head and its hand can go by what Lens is doing, or not.
+  if (/^(?:stop following|don't follow|do not follow) lens$/.test(s)) {
+    const plain = (["head", "hand"] as const).reduce((style, slot) => (style.wear[slot] === AUTO_WEAR ? putOn(style, slot, NO_WEAR) : style), now);
+    return plain === now ? { to: {}, line: "I don't, as it is." } : { to: { style: plain }, line: "I won't. I only wear what you give me." };
+  }
+  if (/^(?:follow (?:along with )?lens|follow what lens (?:is doing|does)|dress for what lens is doing)$/.test(s)) {
+    const both = now.wear.head === AUTO_WEAR && now.wear.hand === AUTO_WEAR;
+    if (both) return { to: {}, line: "I do. Headphones with music, a wand while Lens works." };
+    return { to: { style: putOn(putOn(now, "head", AUTO_WEAR), "hand", AUTO_WEAR) }, line: "I will. Headphones with music, a wand while Lens works." };
+  }
+  const outfit = outfitAsked(s, now, today, shown) ?? tinted(s, now, shown);
   if (outfit) return outfit;
 
   const off = /^(?:take off|put away|drop|lose) (?:the|your|that) (.+)$/.exec(s) ?? /^take (?:the|your|that) (.+) off$/.exec(s);
   if (off) {
-    const on = onNow(off[1], now);
-    if (on) return { to: { style: putOn(now, on.slot, NO_WEAR) }, line: `The ${named(on)} ${on.many ? "are" : "is"} off.` };
     const item = thing(off[1]);
+    // A place that follows Lens has things in it that come and go. Told to take one off, it stops following.
+    const on = onNow(off[1], shown) ?? (item && now.wear[item.slot] === AUTO_WEAR && FOLLOWING_THINGS.includes(item.id) ? item : null);
+    if (on) {
+      const gone = `The ${named(on)} ${on.many ? "are" : "is"} ${on.slot === "hand" ? "away" : "off"}`;
+      const line = now.wear[on.slot] === AUTO_WEAR ? `${gone} for good. Say "follow Lens" and ${on.many ? "they" : "it"} can come back.` : `${gone}.`;
+      return { to: { style: putOn(now, on.slot, NO_WEAR) }, line };
+    }
     if (item) return { to: {}, line: `I'm not ${item.slot === "hand" ? "holding" : "wearing"} ${item.many ? "any" : "one"}.` };
   }
 

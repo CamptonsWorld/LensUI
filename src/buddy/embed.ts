@@ -2,6 +2,7 @@
 // the Lens website both show the same figure, drawn by the same renderer and moved by the same
 // engine as the studio's. This is the small plain-script way in: hand it a box and it keeps a
 // Buddy in it. No React, and nothing here asks for anything from the network.
+import { Wardrobe } from "./changing";
 import { BuddyEngine } from "./engine";
 import { paintFor, type RGB } from "./looks";
 import type { MoveId } from "./moves";
@@ -94,13 +95,14 @@ export function mountBuddy(host: HTMLElement, opts: MountOptions): Mounted {
   const sized = typeof ResizeObserver === "function" ? new ResizeObserver(fit) : null;
   sized?.observe(host);
 
+  const wardrobe = new Wardrobe(style, engine);
   let frame: Frame = SHOTS[shot];
   let paint = paintFor(style, light, accent);
   let raf = 0, last = 0, taps = 0, alive = true, paused = false;
   const frameNow = (): Frame => {
     const size = engine.rig.size * headScale(style.shape);
     const fitted = opts.frame && shot === (opts.shot ?? "bust") ? opts.frame : fitFigure(shot, SHOTS[shot], soleY(buildFor(style.who, style.shape)));
-    return withHeadroom(fitted, riseOver(HEADS[style.who], style.hair, style.wear.head), canvas.width, canvas.height, size);
+    return withHeadroom(fitted, riseOver(HEADS[style.who], style.hair, wardrobe.shown.wear.head), canvas.width, canvas.height, size);
   };
   const tick = (now: number): void => {
     if (!alive) return;
@@ -114,11 +116,12 @@ export function mountBuddy(host: HTMLElement, opts: MountOptions): Mounted {
     if (opts.maxFps && last && since < 1 / opts.maxFps - 0.003) return;
     const dt = Math.min(0.25, since);
     last = now;
-    const held = inHand(style, engine.magic);
+    wardrobe.step(style, engine, dt, engine.calm);
+    const held = inHand(wardrobe.shown);
     engine.hold = held?.hold ?? null;
     const pose = engine.step(dt);
     frame = frameNow();
-    renderer.draw({ pose, rig: engine.rig, style, paint, light, frame, held });
+    renderer.draw({ pose, rig: engine.rig, style: wardrobe.shown, paint, light, frame, held, sizes: wardrobe.size });
   };
   const run = (): void => {
     if (document.hidden || paused) {

@@ -9,7 +9,7 @@ import { Button } from "../../ui";
 import { dressIn, outfitById, outfitOn, outfitsFor, type Outfit } from "../outfits";
 import { WEAR_SLOTS, type BuddyStyle, type WearColour, type WearSlot } from "../types";
 import { useLensLook } from "../useLensLook";
-import { AUTO_WEAR, NO_WEAR, SLOT_COPY, WEAR_COLOUR_COPY, autoCopy, noWear, noWearColour, putOn, wearFor, wearingWords } from "../wear";
+import { AUTO_WEAR, NO_WEAR, SLOT_COPY, WEAR_COLOUR_COPY, autoCopy, noWear, noWearColour, putOn, startWear, wearById, wearFor, wearingWords } from "../wear";
 import { Choices } from "./Choices";
 import { Dots } from "./Dots";
 import { OUTFIT_COPY, PLACE_COPY, placeName, wearLine, wornCount, type OutfitPlace } from "./model";
@@ -100,7 +100,7 @@ const Outfits: React.FC<Required<Pick<WearTabProps, "style" | "onOutfit">> & Pic
           name={on ? `${on.label}.` : OUTFIT_COPY.own}
           line={on ? on.line : sentence(wearingWords(style))}
           end={
-            <Button size="sm" icon={<Shirt {...ICON} />} onClick={() => onOutfit({ wear: noWear(), wearColour: noWearColour() })}>
+            <Button size="sm" icon={<Shirt {...ICON} />} onClick={() => onOutfit({ wear: startWear(), wearColour: noWearColour() })}>
               Take everything off
             </Button>
           }
@@ -177,7 +177,7 @@ export const WearTab: React.FC<WearTabProps> = ({ style, onStyle, onOutfit = onS
           <>
             {PLACE_ICON[o.id]}
             <span className="bst-rail-name">{PLACE_COPY[o.id]}</span>
-            {o.id !== "outfits" && style.wear[o.id] !== NO_WEAR ? <i className="bst-place-worn" aria-hidden="true" /> : null}
+            {o.id !== "outfits" && wearById(style.wear[o.id]) ? <i className="bst-place-worn" aria-hidden="true" /> : null}
           </>
         )}
       />

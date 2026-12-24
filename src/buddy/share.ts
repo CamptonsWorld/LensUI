@@ -10,7 +10,7 @@ import { SHAPE_PRESETS } from "./render/shape";
 import { readStyle, styleFor, withLook } from "./style";
 import { tidyName } from "./store";
 import { BUDDY_EYES, BUDDY_HAIR, BUDDY_WHO, WEAR_COLOURS, WEAR_SLOTS, type BuddyStyle } from "./types";
-import { NO_WEAR, wearFor } from "./wear";
+import { wearFor } from "./wear";
 
 export const BUDDY_FILE_EXT = ".lensbuddy";
 /** What the pasted line starts with. */
@@ -102,7 +102,7 @@ export function rollStyle(rand: () => number = Math.random): BuddyStyle {
   for (const slot of WEAR_SLOTS) {
     // About half the places stay bare, so a rolled Buddy is dressed, not buried.
     if (rand() < 0.5) continue;
-    style.wear[slot] = pick(wearFor(slot))?.id ?? NO_WEAR;
+    style.wear[slot] = pick(wearFor(slot)).id;
     style.wearColour[slot] = rand() < 0.5 ? "look" : pick(WEAR_COLOURS);
   }
   return style;

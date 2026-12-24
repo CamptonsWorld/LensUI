@@ -6,6 +6,7 @@
 // renderer's. The view only passes along what the pointer does over it.
 import React, { useEffect, useRef, useState } from "react";
 import { reducedMotion } from "../ui/motion";
+import { Wardrobe } from "./changing";
 import type { BuddyEngine } from "./engine";
 import { paintFor, samePaint, type LookPaint } from "./looks";
 import type { MoveId } from "./moves";
@@ -130,7 +131,8 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
       onZoom(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoomBy * Math.exp(-e.deltaY * 0.0016))));
     };
     host.addEventListener("wheel", onWheel, { passive: false });
-    const first = frameFor(live.current.shot, live.current.style);
+    const wardrobe = new Wardrobe(live.current.style, engine);
+    const first = frameFor(live.current.shot, wardrobe.shown);
     const zoom = new Spring(first.zoom);
     const aim = new Spring(first.aim);
     let paint: LookPaint | null = null;
@@ -156,12 +158,15 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
       engine.calm = calm;
       const step = paused ? 0 : dt;
       onFrame?.(step);
-      // What is in its hand decides how that arm is held, so the engine hears of it before it steps.
-      const held = inHand(style, engine.magic);
+      // What is on it now: the person's choices, and where a place follows Lens, what fits. What is in
+      // its hand decides how that arm is held, so the engine hears of it before it steps.
+      wardrobe.step(style, engine, dt, calm || paused);
+      const { shown } = wardrobe;
+      const held = inHand(shown);
       engine.hold = held?.hold ?? null;
       const pose = engine.step(step);
       // The view glides from one shot to the next. With motion reduced, it cuts.
-      const want = frameFor(shot, style);
+      const want = frameFor(shot, shown);
       if (calm || paused) {
         zoom.set(want.zoom);
         aim.set(want.aim);
@@ -174,7 +179,7 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
         paint = paintFor(style, theme.light, theme.accent);
         paintOf = { style, theme };
       }
-      r.draw({ pose, rig: engine.rig, style, paint, light: theme.light, frame: frameNow.current, held });
+      r.draw({ pose, rig: engine.rig, style: shown, paint, light: theme.light, frame: frameNow.current, held, sizes: wardrobe.size });
       figureShown();
       const blur = pose.presence < 0.985 && !calm ? `blur(${((1 - pose.presence) * 7).toFixed(1)}px)` : "";
       if (blur !== blurNow) {

@@ -119,20 +119,36 @@ describe("its life on the desktop", () => {
     expect(s.asks()).toBeNull();
   });
 
-  test("not in quiet hours, not with animations off, and headphones only from Lively", () => {
+  test("not in quiet hours, and not with animations off", () => {
     const quiet = stand();
     quiet.life.music(true);
     quiet.life.pc({ ...CALM, quiet: true });
     expect(most(quiet.run(3))).toBe(0);
-    expect(quiet.life.listening).toBe(false);
     const still = stand("lively", true);
     still.life.music(true);
     expect(most(still.run(3))).toBe(0);
-    for (const [level, on] of [["passive", false], ["lively", true], ["showtime", true]] as const) {
-      const s = stand(level);
-      s.life.music(true);
-      expect(s.life.listening).toBe(on);
-    }
+  });
+
+  test("it says when something long is done: at once, or when you are back; never in quiet hours", () => {
+    const s = stand();
+    expect(s.life.hushed).toBe(false);
+    expect(s.life.done("download")).toBe("Your download is done.");
+    // While you are away it keeps the last one, and says it once.
+    expect(s.life.pc({ ...CALM, away: true })).toBeNull();
+    expect(s.life.hushed).toBe(true);
+    expect([s.life.done("app"), s.life.done("transcript")]).toEqual([null, null]);
+    expect(s.life.pc(CALM)).toBe("Your transcript is ready.");
+    s.life.pc({ ...CALM, away: true });
+    expect(s.life.pc(CALM)).toBeNull();
+    // Do Not Disturb, a meeting or Battery saver: not a word, then or later.
+    s.life.pc({ ...CALM, quiet: true });
+    expect(s.life.hushed).toBe(true);
+    expect(s.life.done("answer")).toBeNull();
+    expect(s.life.pc(CALM)).toBeNull();
+    s.life.pc({ ...CALM, away: true });
+    s.life.done("move");
+    expect(s.life.pc({ ...CALM, quiet: true })).toBeNull();
+    expect(s.life.pc(CALM)).toBeNull();
   });
 
   test("it sleeps when you step away, wakes when you are back, and waves if you were gone a while", () => {

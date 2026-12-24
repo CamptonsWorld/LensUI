@@ -7,7 +7,7 @@
 // come in front of the face. Seen from behind, the back's things come last instead. Meshes are built
 // the first time they are needed and kept; nothing is read back from the GPU.
 import { cloudAt, type LookPaint, type RGB } from "../looks";
-import type { BuddyPose, BuddyRig, BuddyStyle, BuddyWho } from "../types";
+import type { BuddyPose, BuddyRig, BuddyStyle, BuddyWho, WearSlot } from "../types";
 import { wearMain, type WearItem } from "../wear";
 import { DEPTH, J, bodyRig, jointDepths, newBodyRig } from "./body";
 import { LIVELY } from "./bodyWear";
@@ -31,6 +31,8 @@ export interface Scene {
   frame: Frame;
   /** What is in its hand right now (wear.ts `inHand`), or null. */
   held: WearItem | null;
+  /** How big what is in each place is drawn, while it comes or goes (changing.ts). Full size without it. */
+  sizes?: Readonly<Record<WearSlot, number>>;
 }
 
 /** The canvas cannot draw the Buddy: no WebGL 2, or the graphics driver refused the shaders. */
@@ -292,9 +294,14 @@ export class BuddyRenderer {
     const headShape = this.headOf(style.who);
     // A hat sits on the hair, and a hat that covers the crown has the bun tucked under it.
     const hair = this.hairOf(style.who, style.hair, COVERS_CROWN.includes(style.wear.head) && STANDS_UP.includes(style.hair));
+    // A thing on its way on or off is drawn smaller, about the middle of what it is on.
+    const sized = (slot: WearSlot, m: Mat4): Mat4 => {
+      const k = scene.sizes?.[slot] ?? 1;
+      return k === 1 ? m : chain(m, scaling(k, k, k));
+    };
     const onHead = (["head", "face"] as const).flatMap((slot): Worn[] => {
       const shape = this.wearOf(style.who, style.wear[slot], style.hair);
-      return shape ? [{ shape, main: wearMain(style, slot, paint.wear[0]), see, turn, away, part: [0, 1], melt: 0 }] : [];
+      return shape ? [{ shape, main: wearMain(style, slot, paint.wear[0]), see: sized(slot, see), turn: sized(slot, turn), away, part: [0, 1], melt: 0 }] : [];
     });
     /** What is on the head and goes round the neck as well (a helmet): its far side is behind the neck. */
     const roundNeck = ROUND_NECK.includes(style.wear.head) ? onHead.slice(0, 1) : [];
@@ -330,7 +337,7 @@ export class BuddyRenderer {
         const [ax, ay, az] = life.at;
         own.push(translation(ax, ay, az), life.does === "folds" ? scaling(1 - Math.abs(life.far) + way, 1, 1) : life.does === "swings" ? rotationZ(way) : rotationY(way), translation(-ax, -ay, -az));
       }
-      const placed = chain(...own, scaling(...wearScale(whole, slot)));
+      const placed = sized(slot, chain(...own, scaling(...wearScale(whole, slot))));
       return { shape, main: wearMain(style, slot, paint.wear[0]), see: chain(flat, placed), turn: chain(translation(0, 0, -FAR_OFF), placed), away: FAR_OFF, part, melt: 1 - full };
     };
     const back = onBody("back", style.wear.back);

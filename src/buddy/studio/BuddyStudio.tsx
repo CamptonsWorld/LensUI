@@ -32,6 +32,7 @@ import { useBuddySettings } from "../useBuddySettings";
 import { useBuddyTalk } from "../useBuddyTalk";
 import type { DeskSwitch } from "../useDesk";
 import { MicError, VoiceReactor, openMic, type Mic as OpenMic, type MicStatus } from "../voice";
+import { wearNow } from "../wear";
 import { Choices } from "./Choices";
 import { NameField } from "./NameField";
 import { ColourTab, FaceTab } from "./LookTab";
@@ -399,7 +400,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
             style={style}
             shot={settings.shot}
             follow={settings.follow}
-            label={pictureLabel(name, style, status)}
+            label={pictureLabel(name, wearNow(style, engine), status)}
             paused={still}
             onFrame={onFrame}
             turnable

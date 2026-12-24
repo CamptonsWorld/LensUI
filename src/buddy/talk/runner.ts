@@ -33,8 +33,8 @@ export interface TalkOptions {
   followUp?: boolean;
   /** How it is (temper.ts): the manner it answers in. */
   temper?: BuddyTemper;
-  /** How it looks now, and how to change that, so it can be dressed by saying so. With `saved`, it can also be one of those, and be told to be calmer or livelier. */
-  dress?: { now: BuddyStyle; saved?: Itself["saved"]; level?: BuddyLevel; change: (to: Dressing) => void };
+  /** How it looks now, and how to change that, so it can be dressed by saying so. `shown` is how it is on the stage this moment. With `saved`, it can also be one of those, and be told to be calmer or livelier. */
+  dress?: { now: BuddyStyle; saved?: Itself["saved"]; level?: BuddyLevel; shown?: () => BuddyStyle; change: (to: Dressing) => void };
   /** What the person asked it to remember, and how to change that. */
   memory?: { now: readonly string[]; change: (to: readonly string[]) => void };
   /** The switch that puts it on the desktop, where there is one. */
@@ -263,7 +263,7 @@ export class TalkRunner {
       return { text: "Now we match.", back: () => (this.options.dress?.change({ style }), "Back to how I was.") };
     }
     const me: Itself | undefined = dress?.saved && { name, voice, brain: this.options.brain, temper, level: dress.level ?? "passive", saved: dress.saved };
-    const dressing = dress ? dressAsked(say, dress.now, me) : null;
+    const dressing = dress ? dressAsked(say, dress.now, me, new Date(), dress.shown?.()) : null;
     if (dress && dressing) {
       const { to, line } = dressing;
       const was: Dressing = { ...me, style: dress.now, name, voice };

@@ -10,12 +10,12 @@ import { frameAround, fullness, layoutFor, type Box } from "../buddy/render/layo
 import { buildFor } from "../buddy/render/shape";
 import { heldBox, wearScale } from "../buddy/render/wearMeshes";
 import { styleFor } from "../buddy/style";
-import { OUTFIT_COPY, PLACE_COPY, placeName } from "../buddy/studio/model";
+import { OUTFIT_COPY, PLACE_COPY, placeName, type OutfitPlace } from "../buddy/studio/model";
 import { heldFrame } from "../buddy/studio/thumbs";
 import { WearTab } from "../buddy/studio/WearTab";
 import { dressAsked } from "../buddy/talk/dress";
 import { BUDDY_WHO, WEAR_SLOTS, type BuddyStyle } from "../buddy/types";
-import { AUTO_WEAR, NO_WEAR, WEAR, WEAR_COLOUR, noWear, noWearColour, putOn, wearById, wearFor } from "../buddy/wear";
+import { AUTO_COPY, AUTO_WEAR, NO_WEAR, WEAR, WEAR_COLOUR, noWear, noWearColour, putOn, wearById, wearFor } from "../buddy/wear";
 
 const bare = styleFor("ray");
 const day = (month: number, date: number, year = 2026) => new Date(year, month - 1, date);
@@ -119,7 +119,7 @@ describe("the Outfit panel", () => {
     if (had) Object.defineProperty(globalThis, "document", had);
     else Reflect.deleteProperty(globalThis, "document");
   });
-  const page = (style: BuddyStyle, at?: "outfits" | "head" | "hand") => renderToStaticMarkup(<WearTab style={style} onStyle={() => {}} today={day(12, 23)} at={at} />);
+  const page = (style: BuddyStyle, at?: OutfitPlace) => renderToStaticMarkup(<WearTab style={style} onStyle={() => {}} today={day(12, 23)} at={at} />);
   const keys = (html: string) => [...html.matchAll(/data-choice="([^"]+)"/g)].map((m) => m[1]);
 
   test("a row of places, whole outfits first, and one of them shown at a time", () => {
@@ -128,9 +128,11 @@ describe("the Outfit panel", () => {
     expect(outfits.slice(6)).toHaveLength(OUTFITS.length);
     expect(outfits.slice(6, 8)).toEqual(["holidays", "winter"]);
     const head = keys(page(bare, "head"));
-    expect(head.slice(6)).toEqual([NO_WEAR, ...ids(wearFor("head"))]);
+    const hats = ids(wearFor("head"));
+    expect(head.slice(6, 8 + hats.length)).toEqual([NO_WEAR, AUTO_WEAR, ...hats]);
     // Only a place that can follow Lens offers it.
     expect(keys(page(bare, "hand")).slice(6, 8)).toEqual([NO_WEAR, AUTO_WEAR]);
+    for (const slot of ["face", "neck", "back"] as const) expect(keys(page(bare, slot)).slice(6)).toEqual([NO_WEAR, ...ids(wearFor(slot))]);
   });
 
   test("each place says what is on there", () => {
@@ -142,7 +144,9 @@ describe("the Outfit panel", () => {
     expect(placeName("outfits", dressed)).toBe("Outfits");
     expect(placeName("outfits", dressIn(bare, outfitById("cat")!))).toBe("Outfits. Cat is on.");
     expect(new Set(Object.values(PLACE_COPY)).size).toBe(6);
-    expect(page(dressed).match(/bst-place-worn/g)).toHaveLength(3);
+    // The dot is for a thing someone picked. What follows Lens comes and goes.
+    expect(page(dressed).match(/bst-place-worn/g)).toHaveLength(2);
+    expect(page(bare)).not.toContain("bst-place-worn");
   });
 
   test("what is on stays at the foot: an outfit's line, or the person's own mix, and the way to take it off", () => {
@@ -156,7 +160,11 @@ describe("the Outfit panel", () => {
   });
 
   test("in one place the foot holds the colours, and is not there with nothing on", () => {
-    expect(page(bare, "head")).not.toContain("bst-dots-row");
+    expect(page({ ...bare, wear: noWear() }, "head")).not.toContain("bst-dots-row");
+    // Following Lens says what comes when, and what comes can have a colour too.
+    const follows = page(bare, "head");
+    expect(follows).toContain(AUTO_COPY.head.line);
+    expect(follows).toContain("bst-dots-row");
     const cap = page({ ...bare, wear: { ...noWear(), head: "cap" } }, "head");
     expect(cap).toContain("bst-dots-row");
     expect(cap).toContain("A plain cap.");

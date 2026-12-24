@@ -10,8 +10,8 @@ import { DEG, Spring, clamp, mix, seeded, smooth } from "./spring";
 import { ENTER_SECONDS, STATE_FACE, enterGrow, mouthOpen, stateFor, stateLayer, type BuddyState } from "./states";
 import { TEMPER_FEEL, type TemperFeel } from "./temper";
 import {
-  DEFAULT_RIG, addDelta, noDelta,
-  type AttentionSource, type BuddyLevel, type BuddyPose, type BuddyRig, type BuddyTemper, type MagicState, type PoseDelta, type TalkPhase, type Vec2,
+  DEFAULT_RIG, NOTHING_AROUND, addDelta, noDelta,
+  type Around, type AttentionSource, type BuddyLevel, type BuddyPose, type BuddyRig, type BuddyTemper, type MagicState, type PoseDelta, type TalkPhase, type Vec2,
 } from "./types";
 import type { Hold } from "./wear";
 
@@ -59,6 +59,9 @@ export const SWAY_MAX = 0.09;
 export const HOP_MAX = HOP_HIGH;
 /** A layer that moves an arm this much (angles and reach, added up) has taken that arm for itself. */
 const ARM_TAKEN = 0.35;
+/** The party hat stays on for this long of being seen in it, and is not worth putting on after this long. */
+export const PARTY_S = 25;
+export const PARTY_STALE_MS = 30 * 60_000;
 /** Lids that hang lift this far of the way open for someone: a pointer, a talk, or Lens asking for them. */
 const LIDS_LIFT = 0.65;
 
@@ -126,6 +129,10 @@ export class BuddyEngine {
   private nextBlink = 1.6;
   private nextDart = 0.9;
   private nextWhim = 0;
+  private _around: Around = NOTHING_AROUND;
+  /** How much longer the party hat stays on, and when it was put on (ms, by `clock`). */
+  private partyLeft = 0;
+  private partyAt = 0;
   /** Where it is in a breath, in radians: kept, so a breath never jumps when its length changes. */
   private breathing = 0;
   private readonly rand: () => number;
@@ -170,6 +177,10 @@ export class BuddyEngine {
   /** Where a conversation is, as the Buddy is showing it. */
   get talk(): TalkPhase {
     return this._talk;
+  }
+  /** What else is going on, for what follows Lens on it. The same object until something changes. */
+  get around(): Around {
+    return this._around;
   }
   /** Which state shows now: loading, idle, searching or its entrance (states.ts). */
   get state(): BuddyState {
@@ -257,6 +268,29 @@ export class BuddyEngine {
     this.magicAt = this.time;
     if (state === "waiting" && this._asleep) this.wake();
     this.changed();
+  }
+
+  /** Tells it what else is going on (src/buddy/useLensDoing.ts): what follows Lens on it goes by this. */
+  notice(news: Partial<Omit<Around, "party">>): void {
+    this.know(news);
+  }
+  private know(news: Partial<Around>): void {
+    const next = { ...this._around, ...news };
+    if ((Object.keys(next) as (keyof Around)[]).every((k) => next[k] === this._around[k])) return;
+    this._around = next;
+    this.changed();
+  }
+
+  /**
+   * Something long has just gone well. The party hat goes on, where the head follows Lens, for a
+   * while of being seen in it: asleep, or not on the screen, it waits. Lively, it cheers as well,
+   * unless it should be `still`.
+   */
+  celebrate(still = false): void {
+    this.partyLeft = PARTY_S;
+    this.partyAt = this.clock();
+    this.know({ party: true });
+    if (!still && LEVEL_FEEL[this._level].whim && !this.calm && !this._asleep && this._talk === "idle") this.perform("cheer");
   }
 
   /** What the voice asks for right now (src/buddy/voice.ts), or null when nobody is listening. */
@@ -366,6 +400,11 @@ export class BuddyEngine {
     if (oneShotOver || stuck) {
       this._magic = "idle";
       this.changed();
+    }
+
+    if (this._around.party) {
+      if (!this._asleep) this.partyLeft -= dt;
+      if (this.partyLeft <= 0 || this.clock() - this.partyAt > PARTY_STALE_MS) this.know({ party: false });
     }
 
     this.idleLife(now, feel, temper, motion);

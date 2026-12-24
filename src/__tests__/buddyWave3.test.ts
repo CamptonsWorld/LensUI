@@ -14,7 +14,7 @@ import { BUDDY_CODE_START, BUDDY_FILE_MAX, buddyCode, buddyFileName, readBuddyCo
 import { SAVED_MAX, defaultSettings, nameNow, readSettings, styleNow, withBuddy, withKept, withSaved, withoutSaved, writeSettings } from "../buddy/store";
 import { DEFAULT_STYLE, readStyle, styleFor } from "../buddy/style";
 import { BUDDY_WHO, SHAPE_KEYS, WEAR_COLOURS, WEAR_SLOTS, type BuddyShape } from "../buddy/types";
-import { WEAR_COLOUR, WEAR_COLOUR_COPY, noWearColour, wearMain, wearable } from "../buddy/wear";
+import { AUTO_WEAR, WEAR_COLOUR, WEAR_COLOUR_COPY, noWearColour, wearMain, wearable } from "../buddy/wear";
 import { seeded } from "../buddy/spring";
 
 const standing = () => {
@@ -238,7 +238,8 @@ describe("keeping and sharing a Buddy", () => {
     expect(got.name.length).toBeLessThanOrEqual(20);
     expect(Object.keys(got.style).sort()).toEqual(["eyes", "hair", "hairColour", "lashes", "material", "mouth", "own", "palette", "shape", "wear", "wearColour", "who"]);
     expect(got.style.material).toBe(DEFAULT_STYLE.iris.material);
-    expect(got.style.wear.head).toBe("none");
+    // What isn't a hat is dropped, and the head is as every Buddy's starts.
+    expect(got.style.wear.head).toBe(AUTO_WEAR);
     expect(got.style.wear.hand).toBe("book");
     for (const slot of WEAR_SLOTS) expect(wearable(slot, got.style.wear[slot])).toBe(true);
     // Not a Buddy at all.

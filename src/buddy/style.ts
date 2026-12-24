@@ -12,7 +12,7 @@ import {
 } from "./types";
 import { noShape, readShape } from "./render/shape";
 import { readOwn } from "./own";
-import { NO_WEAR, noWear, noWearColour, wearable } from "./wear";
+import { noWearColour, startWear, wearable } from "./wear";
 
 /** What the Buddy is called until the person gives it a name of their own. */
 export const BUDDY_NAME = "Buddy";
@@ -25,8 +25,8 @@ export const BODY_COPY: Record<BuddyWho, { name: string; line: string }> = {
 
 /** How each body starts out. Both begin in Nebula, the Lens look; the Buddy starts on the broad one. */
 export const DEFAULT_STYLE: Record<BuddyWho, BuddyStyle> = {
-  ray: { who: "ray", material: "glass", palette: "lens", own: null, eyes: "pill", lashes: false, mouth: true, hair: "none", hairColour: "look", wear: noWear(), wearColour: noWearColour(), shape: noShape() },
-  iris: { who: "iris", material: "glass", palette: "lens", own: null, eyes: "pill", lashes: true, mouth: true, hair: "waves", hairColour: "look", wear: noWear(), wearColour: noWearColour(), shape: noShape() },
+  ray: { who: "ray", material: "glass", palette: "lens", own: null, eyes: "pill", lashes: false, mouth: true, hair: "none", hairColour: "look", wear: startWear(), wearColour: noWearColour(), shape: noShape() },
+  iris: { who: "iris", material: "glass", palette: "lens", own: null, eyes: "pill", lashes: true, mouth: true, hair: "waves", hairColour: "look", wear: startWear(), wearColour: noWearColour(), shape: noShape() },
 };
 
 export function styleFor(who: BuddyWho): BuddyStyle {
@@ -46,10 +46,10 @@ export function readStyle(value: unknown, fallback: BuddyWho = "ray"): BuddyStyl
   const who = pick(BUDDY_WHO, v.who, fallback);
   const base = DEFAULT_STYLE[who];
   const worn = (v.wear && typeof v.wear === "object" ? v.wear : {}) as Record<string, unknown>;
-  const wear = noWear();
+  const wear = startWear();
   for (const slot of WEAR_SLOTS) {
     const id = worn[slot];
-    wear[slot] = typeof id === "string" && wearable(slot, id) ? id : NO_WEAR;
+    if (typeof id === "string" && wearable(slot, id)) wear[slot] = id;
   }
   const tints = (v.wearColour && typeof v.wearColour === "object" ? v.wearColour : {}) as Record<string, unknown>;
   const wearColour = noWearColour();

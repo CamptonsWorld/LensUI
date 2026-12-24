@@ -18,6 +18,8 @@ export const GUIDE_EVENTS = {
   open: "lens://guide/open",
   /** Payload: PlaceShown. The window with the ring says where on the screen it is. */
   shown: "lens://guide/shown",
+  /** Payload: boolean. The Guide is open in front of someone, or has been closed. Said again every few minutes while it is open. */
+  reading: "lens://guide/reading",
 } as const;
 
 /** What the Guide is opened on. Empty: its first page. */
@@ -221,6 +223,11 @@ export async function sayShown(el: HTMLElement): Promise<void> {
   if (!r.width || !r.height) return;
   const at: PlaceShown = await screenPoint(r.left + r.width / 2, r.top + r.height / 2);
   await emit(GUIDE_EVENTS.shown, at).catch(logFail("guide", "say where the ring is"));
+}
+
+/** Says that the Guide is open in front of someone, or no longer is, for anything in Lens that shows it. */
+export async function sayReading(on: boolean): Promise<void> {
+  await emit(GUIDE_EVENTS.reading, on).catch(logFail("guide", "say the Guide is open"));
 }
 
 /** Open the Guide (in the Settings window's drawer), optionally with a question or a lesson. */
