@@ -198,7 +198,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
     if (went && to) setSent(talkNow.current.state.ask);
     return went;
   };
-  const talk = useBuddyTalk(engine, ports, choices, giveBack, { desk: desk && { ...desk, peek } });
+  const talk = useBuddyTalk(engine, ports, choices, giveBack, { desk: desk && { ...desk, peek }, copying: "studio" });
   const talkNow = useRef(talk);
   talkNow.current = talk;
   const { phase, ask } = talk.state;
@@ -349,8 +349,9 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
         setHeld(false);
         life.drop();
       }),
-      // The pointer is off it. Its window can move from under the pointer, and then no page hears that.
-      listen("lens://buddy/desk-left", () => setNear(false)),
+      // The pointer is on it, or off it. A page only hears of a pointer that moves, and one thrown to the
+      // edge where it peeks out is still by then.
+      listen<boolean>("lens://buddy/desk-over", (e) => setNear(e.payload)),
       listen("lens://notifications-changed", () => void news().catch(missed)),
       listen<DeskTimer[]>("lens://coreapp-timers", (e) => timers(e.payload)),
       // "Tell me when the download is done", and it is.

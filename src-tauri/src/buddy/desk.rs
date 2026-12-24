@@ -27,8 +27,9 @@ const EVT_DESK: &str = "lens://buddy/desk";
 const EVT_PC: &str = "lens://buddy/desk-pc";
 /// The person let go of it after dragging it, sent to its own window.
 const EVT_DROPPED: &str = "lens://buddy/desk-dropped";
-/// The pointer went off it, or it moved from under the pointer.
-const EVT_LEFT: &str = "lens://buddy/desk-left";
+/// Whether the pointer is on it. Its page can't tell by itself: a pointer thrown to the edge where it
+/// peeks out is still by the time its window takes the pointer, and the window can leave from under one.
+const EVT_OVER: &str = "lens://buddy/desk-over";
 /// The gap it keeps from the edges of the screen when it first comes out, in logical px.
 const GAP: f64 = 12.0;
 /// The page says where the Buddy is at least once a second. Older than this, it takes no pointer.
@@ -316,6 +317,15 @@ fn say(app: &AppHandle, change: impl FnOnce(&mut DeskPc)) {
     let _ = app.emit_to(LABEL, EVT_PC, now);
 }
 
+/// Lets clicks through its window to what is behind it, or not, and tells its page.
+fn lets_through(app: &AppHandle, win: &tauri::WebviewWindow, through: bool) -> bool {
+    let done = crate::app::place::set_click_through(win, through);
+    if done {
+        let _ = app.emit_to(LABEL, EVT_OVER, !through);
+    }
+    done
+}
+
 /// Runs while it is out. False when its window couldn't be built.
 fn run(app: &AppHandle) -> bool {
     let Some(win) = build(app) else { return false };
@@ -352,7 +362,7 @@ fn run(app: &AppHandle) -> bool {
             if now.shown && !shown {
                 platform::show_noactivate(&win);
             } else if !now.shown && (shown || win.fast_is_visible().unwrap_or(false)) {
-                through = crate::app::place::set_click_through(&win, true) || through;
+                through = lets_through(app, &win, true) || through;
                 if typing {
                     typing = false;
                     platform::activates(&win, false);
@@ -394,11 +404,8 @@ fn run(app: &AppHandle) -> bool {
                 // Held, it keeps the pointer until the button is up. While Lens presses something in
                 // an app its clicks go through, so it can never press the Buddy by mistake.
                 let take = (over && !crate::presence::pressing()) || (!through && down);
-                if through == take && crate::app::place::set_click_through(&win, !take) {
+                if through == take && lets_through(app, &win, !take) {
                     through = !take;
-                    if through {
-                        let _ = app.emit_to(LABEL, EVT_LEFT, ());
-                    }
                 }
                 let (w, h) = size_at(scale, stands.big());
                 (c.0 - p.x - w / 2).abs() < w && (c.1 - p.y - h / 2).abs() < h
