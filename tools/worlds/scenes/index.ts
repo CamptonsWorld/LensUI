@@ -24,6 +24,7 @@ import { clawMachine } from "./claw-machine";
 import { clockShop } from "./clock-shop";
 import { clockTower } from "./clock-tower";
 import { cloudCastle } from "./cloud-castle";
+import { cometVillage } from "./comet-village";
 import { coralReef } from "./coral-reef";
 import { cornerCafe } from "./corner-cafe";
 import { crystalCave } from "./crystal-cave";
@@ -45,6 +46,7 @@ import { gemMine } from "./gem-mine";
 import { greenhouse } from "./greenhouse";
 import { handheldGame } from "./handheld-game";
 import { hauntedHouse } from "./haunted-house";
+import { hillTram } from "./hill-tram";
 import { holidayMarket } from "./holiday-market";
 import { hotSpring } from "./hot-spring";
 import { iceCastle } from "./ice-castle";
@@ -55,6 +57,7 @@ import { knightsTournament } from "./knights-tournament";
 import { lakeCamp } from "./lake-camp";
 import { lighthouse } from "./lighthouse";
 import { littleAirport } from "./little-airport";
+import { lochMonster } from "./loch-monster";
 import { madLab } from "./mad-lab";
 import { marbleRun } from "./marble-run";
 import { marsRover } from "./mars-rover";
@@ -73,13 +76,17 @@ import { observatory } from "./observatory";
 import { oldArcade } from "./old-arcade";
 import { oldComputer } from "./old-computer";
 import { onStage } from "./on-stage";
+import { orchestra } from "./orchestra";
+import { peacockPalace } from "./peacock-palace";
 import { penaltyKick } from "./penalty-kick";
 import { penguinBay } from "./penguin-bay";
+import { phoenixNest } from "./phoenix-nest";
 import { pinball } from "./pinball";
 import { pirateCove } from "./pirate-cove";
 import { planetDrive } from "./planet-drive";
 import { planetModel } from "./planet-model";
 import { poolDay } from "./pool-day";
+import { popUpBook } from "./pop-up-book";
 import { pumpkinFarm } from "./pumpkin-farm";
 import { puppetTheatre } from "./puppet-theatre";
 import { pyramid } from "./pyramid";
@@ -102,6 +109,7 @@ import { spaceStation } from "./space-station";
 import { starFactory } from "./star-factory";
 import { stormShip } from "./storm-ship";
 import { submarine } from "./submarine";
+import { sunkenCity } from "./sunken-city";
 import { sushiBar } from "./sushi-bar";
 import { tailorsShop } from "./tailors-shop";
 import { tinyPlanets } from "./tiny-planets";
@@ -232,4 +240,12 @@ export const SCENES: Record<string, { scene: () => Scene; cell: number }> = {
   submarine: { scene: submarine, cell: 0.031 },
   "star-factory": { scene: starFactory, cell: 0.031 },
   "tiny-planets": { scene: tinyPlanets, cell: 0.031 },
+  "sunken-city": { scene: sunkenCity, cell: 0.036 },
+  "comet-village": { scene: cometVillage, cell: 0.035 },
+  "phoenix-nest": { scene: phoenixNest, cell: 0.035 },
+  "peacock-palace": { scene: peacockPalace, cell: 0.034 },
+  "pop-up-book": { scene: popUpBook, cell: 0.035 },
+  orchestra: { scene: orchestra, cell: 0.034 },
+  "hill-tram": { scene: hillTram, cell: 0.034 },
+  "loch-monster": { scene: lochMonster, cell: 0.036 },
 };

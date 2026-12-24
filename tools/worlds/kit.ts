@@ -297,6 +297,11 @@ export class Kit {
     return t;
   }
 
+  /** Palms and cacti keep their green in blossom and in autumn: only leaves lighter than this change colour. */
+  private evergreen(): number {
+    return this.mat("evergreen", { surface: "grass", gain: 0.95, grain: 0.3 });
+  }
+
   palm(h: number, o: { lean?: number; fronds?: number; nuts?: boolean } = {}): Thing {
     const t = new Thing();
     const lean = o.lean ?? 0.5;
@@ -307,7 +312,7 @@ export class Kit {
       t.add(pole(along(i / 9), along((i + 1.05) / 9), thick * 0.88, thick * 1.12), { mat: bark, tone: i & 1 ? 0.9 : 1.08 });
     }
     const top = along(1);
-    const leaf = this.mat("leaf");
+    const leaf = this.evergreen();
     const n = o.fronds ?? 9;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU + this.rnd() * 0.3;
@@ -363,7 +368,7 @@ export class Kit {
 
   cactus(h: number, arms = 2): Thing {
     const t = new Thing();
-    const mat = this.mat("leaf");
+    const mat = this.evergreen();
     const ribs = (s: Shape): Shape => shape((x, y, z) => s.dist(x, y, z) + 0.012 * Math.sin(Math.atan2(z, x) * 9), s.centre, s.reach + 0.02);
     const parts = [capsule([0, 0, 0], [0, h, 0], h * 0.13)];
     for (let i = 0; i < arms; i++) {

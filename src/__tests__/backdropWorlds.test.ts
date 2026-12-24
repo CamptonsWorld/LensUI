@@ -146,7 +146,8 @@ describe("finding a world by what is in it", () => {
     expect(names("cat in the rain")[0]).toBe("Bookshop in the rain");
     expect(names("CAFE")[0]).toBe("Corner café");
     expect(names("robot dog")).toEqual(["Robot workshop"]);
-    expect(names("dinosaurs")).toEqual(["Dinosaur valley", "Clockmaker's shop"]);
+    expect(names("dinosaurs")[0]).toBe("Dinosaur valley");
+    expect(names("dinosaurs")).toContain("Clockmaker's shop");
     expect(names("zzz")).toEqual([]);
   });
 
