@@ -1,7 +1,7 @@
 // Lens Buddy: what it can answer with no AI at all. Two things: its own moves ("wave", "dance"), and
 // a few plain words when the built-in brain is the one chosen, which knows commands and sums and
 // can't hold a talk.
-import type { ClipPick, ClipWish } from "../clip";
+import type { ClipKind, ClipPick, ClipWish } from "../clip";
 import type { DeskSide } from "../deskLife";
 import { DESK_SIZES, type DeskSize, nextSize } from "../deskSize";
 import type { MoveId } from "../moves";
@@ -163,7 +163,7 @@ const YOU = "(?:of|with) (?:you|yourself)";
 const ALL = "(?:of|with) (?:you all|all of you|you lot|yourselves|everyone|everybody|(?:you and )?(?:all )?(?:your (?:friends|buddies)|(?:my|the) (?:other )?buddies|the others)|the (?:whole )?(?:group|gang|family))";
 const CLIPS = new RegExp(`^${MAKES}(?:(group) clip|clip(?: (${ALL})| (${YOU}))?)(?: (.+))?$`);
 /** "A video" alone could be one of the screen. Of the Buddy, it is a clip. */
-const FILMS = new RegExp(`^(?:${MAKES}(?:(group )?(?:video|movie|film|gif|animation)) (?:(${ALL})|${YOU})|(?:film|record) (?:(yourselves|all of you)|yourself))(?: (.+))?$`);
+const FILMS = new RegExp(`^(?:${MAKES}(?:(group )?(?:video|movie|film|animation)) (?:(${ALL})|${YOU})|(?:film|record) (?:(yourselves|all of you)|yourself))(?: (.+))?$`);
 /** "A picture" alone could be one of the screen as well, or of anything. */
 const PICTURE = "(?:picture|photo|photograph|pic|portrait|snapshot|selfie)";
 const PICTURES = new RegExp(`^(?:(?:${MAKES})?(group) ${PICTURE}(?: (?:${ALL}|${YOU}))?|${MAKES}(?:selfie(?: (${ALL}))?|${PICTURE} (?:(${ALL})|${YOU})))(?: (.+))?$`);
@@ -178,29 +178,79 @@ const DOING: readonly (readonly [RegExp, ClipPick])[] = [
   [/^((turn|spin)(ning|ing)?( (a)?round)?|from (every|all) sides?)$/, "round"],
 ];
 
-/** "Make a clip of you dancing", "take a group picture": what was asked for, or null where it wasn't that. */
+const actIn = (doing: string | undefined): ClipPick | null => DOING.find(([said]) => doing && said.test(doing))?.[1] ?? null;
+
+const STICKERS = new RegExp(`^(?:(?:make|create|save|export|copy)(?: me)? (?:(?:an?|another|some) )?(?:(.+) )?(stickers?|emojis?|emotes?|gifs?)(?: (?:(${ALL})|(${YOU})))?(?: (.+))?|turn (?:(yourselves|all of you)|yourself) into an? (?:(.+) )?(sticker|emoji|emote|gif))$`);
+/** What is on a sticker: everything after "that says". */
+const SAYS = /^(.*?),?\s+(?:(?:that|which) (?:says|reads)|saying|with(?: the)? words?)[:,]?\s+(.+)$/i;
+/** Where one goes. Slack and Teams have no stickers of their own, so there it is pasted. */
+const GOES = /\b(?:for|on|in|to use in) (discord|slack|teams|(?:a|the|my) chat)\b/;
+/** As many letters as fit on one: WORDS_MAX in clip.ts, which would bring all of the drawing along. */
+const WORDS = 60;
+/** What people put on one, said before the word itself: "a thank you sticker". */
+const GREETS = /^(?:thanks|thank you|sorry|welcome|congratulations|congrats|well done|good job|good luck|happy birthday|happy new year|merry christmas|good morning|good night|hello|hi|bye|goodbye|see you|lol|yes|no)$/;
+/** What it does with its words, where nobody said. */
+const FITS: readonly (readonly [RegExp, ClipPick])[] = [
+  [/\b(thanks?|sorry|you'?re welcome|no problem)\b/, "bow"],
+  [/\b(ha(ha)+|lol)\b/, "laugh"],
+  [/\b(congrat\w*|well done|good job|nice work|bravo)\b/, "clap"],
+  [/\b(happy|merry|yes|yay|hooray|did it|let'?s go|party|good luck)\b/, "cheer"],
+];
+
+/** "Make a sticker of you clapping that says well done", "make an emoji", "turn yourself into a GIF". */
+function stickerAsked(say: string): ClipWish | null {
+  const [, head = say, said = ""] = SAYS.exec(say.trim()) ?? [];
+  const s = bare(head), where = GOES.exec(s)?.[1], m = STICKERS.exec(s.replace(GOES, "").replace(/ {2,}/g, " ").trim());
+  if (!m) return null;
+  const what = m[2] ?? m[8], everyone = !!(m[3] || m[6]), itself = everyone || !!(m[4] || !m[2]);
+  // "A moving sticker", "a Discord sticker", "a thank you sticker", "a waving emoji". "A cat sticker" is about something else.
+  const how = (m[1] ?? m[7] ?? "").replace(/\b(?:moving|animated|little|small|discord|slack|teams|new)\b ?/g, "").trim();
+  const greets = GREETS.test(how) ? how : "", act = actIn(m[5]) ?? actIn(how);
+  if ((how && !greets && !actIn(how)) || (m[5] && !actIn(m[5]) && !itself)) return null;
+  // A GIF alone could be one of anything.
+  if (/^gif/.test(what) && !itself && !act && !greets) return null;
+  const words = (said || greets).replace(/^["“'‘]|["”'’]$/g, "").trim().slice(0, WORDS);
+  return {
+    kind: "sticker",
+    act: act ?? FITS.find(([fits]) => fits.test(words.toLowerCase()))?.[1] ?? null,
+    everyone,
+    goes: /^emo/.test(what) ? "emoji" : /^sticker/.test(what) && (where === "discord" || /\bdiscord\b/.test(m[1] ?? m[7] ?? "")) ? "discord" : "chat",
+    ...(words ? { words: words.charAt(0).toUpperCase() + words.slice(1) } : {}),
+  };
+}
+
+/** "Make a clip of you dancing", "take a group picture", "make a sticker": what was asked for, or null where it wasn't that. */
 export function clipAsked(say: string): ClipWish | null {
+  const sticker = stickerAsked(say);
+  if (sticker) return sticker;
   const s = bare(say);
-  const actIn = (doing: string | undefined): ClipPick | null => DOING.find(([said]) => doing && said.test(doing))?.[1] ?? null;
   const clip = CLIPS.exec(s);
   if (clip) {
     const [, group, all, you, doing] = clip, act = actIn(doing);
     // "Make a clip of the match" is about something else.
-    return doing && !act && !(group || all || you) && !/^(to|for) /.test(doing) ? null : { act, picture: false, everyone: !!(group || all) };
+    return doing && !act && !(group || all || you) && !/^(to|for) /.test(doing) ? null : { kind: "clip", act, everyone: !!(group || all) };
   }
   const film = FILMS.exec(s);
-  if (film) return { act: actIn(film[4]), picture: false, everyone: !!(film[1] || film[2] || film[3]) };
+  if (film) return { kind: "clip", act: actIn(film[4]), everyone: !!(film[1] || film[2] || film[3]) };
   const picture = PICTURES.exec(s);
   // "Take a selfie with me" can't be done: it has no camera.
   if (!picture || /^with me\b/.test(picture[4] ?? "")) return null;
-  return { act: actIn(picture[4]), picture: true, everyone: !!(picture[1] || picture[2] || picture[3]) };
+  return { kind: "picture", act: actIn(picture[4]), everyone: !!(picture[1] || picture[2] || picture[3]) };
 }
 
+const KEY_FOR: Record<ClipKind, string> = { clip: "Make a clip", picture: "Save a picture", sticker: "Make a sticker" };
+const STICKER_LINES = {
+  chat: "Copy it, then paste it in a chat.",
+  discord: "Save it, then add it to your server in Discord.",
+  emoji: "Save it, then add it as an emoji in Slack, Teams or Discord.",
+} as const;
+
 /** What it says to that. `others`: there is someone else to be in it. `here`: the panel for it is open now. */
-export function clipLineFor({ picture, everyone }: ClipWish, others: boolean, here: boolean): string {
-  if (!here) return `Open my studio for that. It's under Your Buddies and sharing › ${everyone && others ? "Group picture" : picture ? "Save a picture" : "Make a clip"}.`;
+export function clipLineFor({ kind, everyone, goes = "chat" }: ClipWish, others: boolean, here: boolean): string {
+  if (!here) return `Open my studio for that. It's under Your Buddies and sharing › ${everyone && others && kind !== "sticker" ? "Group picture" : KEY_FOR[kind]}.`;
   if (everyone && !others) return "It's only me so far. Keep another Buddy, and we'll both be in it.";
-  return everyone ? "Here we all are. Pick what's behind us, then save it." : "Here it is. Pick what's behind me, then save it.";
+  const lead = everyone ? "Here we all are." : "Here it is.";
+  return `${lead} ${kind === "sticker" ? STICKER_LINES[goes] : `Pick what's behind ${everyone ? "us" : "me"}, then save it.`}`;
 }
 
 /** "remember that as morning": the name to keep what was just done under. `last`: only the last thing. */

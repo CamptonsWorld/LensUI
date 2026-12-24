@@ -81,7 +81,9 @@ closed studio.
 - [x] The real models in Chrome, on a drawn face that turns, nods, winks, smiles and talks, handed over as a camera's
   stream. Turns of 30 degrees came out as 28, a tip of 20 as 16, and every wink on its own side
 - [x] The camera with made-up devices: unplugged, taken, blocked, called off while opening, a picked one that is gone
-- [ ] It closes for each reason in the table, on GitHub's Windows PC with a stand-in camera
+- [x] On GitHub's Windows PC with a stand-in camera (`tests/e2e/buddy.mjs`, studio-sees): it opens, the chip says so, it
+  looks 16 times a second without a graphics card, the chip closes it, and Lens does when nobody can see the studio
+- [ ] The other reasons in the table: a call, a game, a locked PC, Battery saver
 - [x] No picture leaves the page: a test counts the files that may touch a frame, and what they may do with it
   (`src/__tests__/buddyStudio.test.ts`)
 - [x] A taught move: learnt, kept, played, renamed, taken away and put back

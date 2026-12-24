@@ -20,6 +20,17 @@ export function saveFile(name: string, what: BlobPart, type: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
+/** Puts a picture on the clipboard, a PNG. False when it can't be reached. */
+export async function copyPicture(picture: Blob): Promise<boolean> {
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": picture })]);
+    return true;
+  } catch (e) {
+    logFail("Lens Buddy", "reach the clipboard")(e);
+    return false;
+  }
+}
+
 /** Puts text on the clipboard. False when it can't be reached: a window that isn't in front may not. */
 export async function copyText(text: string): Promise<boolean> {
   try {

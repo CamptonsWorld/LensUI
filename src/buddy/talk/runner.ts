@@ -60,7 +60,7 @@ export interface TalkOptions {
   copying?: CopyPort;
   /** The moves they taught it. */
   taught?: TaughtPort;
-  /** Opens the panel that makes a clip or a picture of it, on what was asked for. Left out where there is no such panel. */
+  /** Opens the panel that makes a clip, a picture or a sticker of it, on what was asked for. Left out where there is no such panel. */
   clip?: ((wish: ClipWish) => void) | null;
   /** May do things on this PC, where the place it runs in can (ports.act). */
   acts?: boolean;

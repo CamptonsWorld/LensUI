@@ -1,12 +1,13 @@
 // Lens Buddy studio: the words and the choices. Pure, so a test can read every label without a
 // window. What is remembered between visits lives in src/buddy/store.ts.
-import type { ClipAct, ClipBehind, ClipShape } from "../clip";
+import type { ClipAct, ClipBehind, ClipKind, ClipShape } from "../clip";
 import { MATERIAL_COPY, PALETTE_COPY, lookFor } from "../looks";
 import { MOVES, moveById, type MoveGroup } from "../moves";
 import { outfitOn } from "../outfits";
 import { skyLine } from "../outside";
 import type { Drawing } from "../render/drawing";
 import { BUDDY_FILE_EXT, buddyFileName } from "../share";
+import { STICKERS, type StickerEdge, type StickerFor } from "../sticker";
 import type { StudioTab } from "../store";
 import type { Bubble, TalkState } from "../talk/machine";
 import { moveAsked } from "../talk/quick";
@@ -410,30 +411,42 @@ export const backInBox = (typed: string, unanswered: string): string => (typed.t
 
 /** The words on the panel that makes one (ClipMaker.tsx). */
 export const CLIP_COPY = {
-  make: "Make a clip",
-  makePicture: "Make a picture",
+  make: { clip: "Make a clip", picture: "Make a picture", sticker: "Make a sticker" } satisfies Record<ClipKind, string>,
   group: "Group picture",
   back: "Back to sharing",
   kind: "What to make",
-  kinds: { clip: "Clip", picture: "Picture" },
+  kinds: { clip: "Clip", picture: "Picture", sticker: "Sticker" } satisfies Record<ClipKind, string>,
   who: "Who is in it",
   everyone: "Everyone",
   only: (name: string): string => `Only ${name}`,
   act: (many: boolean): string => (many ? "What they do" : "What it does"),
   behind: (many: boolean): string => (many ? "Behind them" : "Behind it"),
-  grounds: { colour: "Colour", dark: "Dark", light: "Light", wallpaper: "Wallpaper" } satisfies Record<ClipBehind, string>,
+  grounds: { colour: "Colour", dark: "Dark", light: "Light", wallpaper: "Wallpaper", none: "Nothing" } satisfies Record<ClipBehind, string>,
   shape: "Shape",
   shapes: { square: "Square", tall: "Tall", wide: "Wide" } satisfies Record<ClipShape, string>,
+  goes: "Where it goes",
+  places: { chat: "A chat", discord: "Discord sticker", emoji: "Emoji" } satisfies Record<StickerFor, string>,
+  edge: "Edge",
+  edges: { white: "White", black: "Black", none: "None" } satisfies Record<StickerEdge, string>,
   words: "Words over it",
+  wordsOn: "Words on it",
   wordsLike: "Happy birthday, Sam",
-  save: "Save the clip",
-  savePicture: "Save the picture",
+  save: "Save",
+  copy: "Copy",
   making: "Making it",
   stop: "Stop",
   stopped: "Stopped. Nothing was saved.",
   saved: (file: string): string => `Saved as ${file}.`,
-  failed: "The clip couldn't be made this time. Try again, or save a picture instead.",
-  failedPicture: "The picture couldn't be made this time. Try again.",
+  /** Where to add it once it is saved, in the app's own words. */
+  addIt: { chat: "", discord: " Add it in Discord under Server Settings › Stickers.", emoji: " Add it where your chat app keeps its emoji." } satisfies Record<StickerFor, string>,
+  copied: { clip: "Copied. Paste it in a chat.", picture: "Copied. Paste it anywhere.", sticker: "Copied. Paste it in a chat, and it moves." } satisfies Record<ClipKind, string>,
+  notCopied: "Lens couldn't put it on the clipboard. Save it instead.",
+  failed: {
+    clip: "The clip couldn't be made this time. Try again, or save a picture instead.",
+    picture: "The picture couldn't be made this time. Try again.",
+    sticker: "The sticker couldn't be made this time. Try again.",
+  } satisfies Record<ClipKind, string>,
+  tooLarge: "It comes out larger than that app takes. Pick a shorter move, or fewer of them in it.",
   noEncoder: "This browser can't make an MP4. Save a picture instead.",
   noWallpaper: "Your wallpaper couldn't be opened. Pick another one.",
   notDrawn: "The Buddy can't be drawn here, so there is nothing to save.",
@@ -450,9 +463,23 @@ export const clipLine = (seconds: number, [w, h]: readonly [number, number]): st
 export const pictureLine = ([w, h]: readonly [number, number], act: ClipAct): string =>
   `${w} × ${h}${act === "round" ? "." : ", at the best moment of the move."}`;
 
-/** "pip-wave-hello.mp4", "pip-and-friends-cheer.png" */
-export const clipFileName = (name: string, act: ClipAct, { picture = false, others = false } = {}): string =>
-  buddyFileName(name).replace(BUDDY_FILE_EXT, `${others ? "-and-friends" : ""}-${actLabel(act, picture).toLowerCase().replace(/ /g, "-")}.${picture ? "png" : "mp4"}`);
+/** "3.5 seconds, 320 × 320, 1.2 MB. A GIF, so it moves wherever you paste it." Its size once it is made. */
+export function stickerLine(goes: StickerFor, seconds: number, bytes: number | null): string {
+  const { size } = STICKERS[goes];
+  const what = {
+    chat: "A GIF, so it moves wherever you paste it.",
+    discord: "Inside the 512 KB Discord takes.",
+    emoji: "Inside what Slack, Teams and Discord take.",
+  }[goes];
+  return `${seconds.toFixed(1)} seconds, ${size} × ${size}${bytes === null ? "" : `, ${bytes < 1e6 ? `${Math.round(bytes / 1000)} KB` : `${(bytes / 1e6).toFixed(1)} MB`}`}. ${what}`;
+}
+
+/** "pip-wave-hello.mp4", "pip-and-friends-cheer.png", "pip-clap.gif" */
+export const clipFileName = (name: string, act: ClipAct, { kind = "clip", goes = "chat", others = false }: { kind?: ClipKind; goes?: StickerFor; others?: boolean } = {}): string =>
+  buddyFileName(name).replace(
+    BUDDY_FILE_EXT,
+    `${others ? "-and-friends" : ""}-${actLabel(act, kind === "picture").toLowerCase().replace(/ /g, "-")}.${kind === "clip" ? "mp4" : kind === "picture" ? "png" : STICKERS[goes].file}`,
+  );
 
 /** Who is in it, and what they do, for anyone who can't see it: "Pip and Nova: Wave hello". */
 export const clipName = (names: readonly string[], act: ClipAct, picture = false): string =>

@@ -126,6 +126,8 @@ export interface TalkPorts {
   wallpaper?: (() => Promise<OwnColours | null>) | null;
   /** Where that picture can be opened, to stand in front of in a clip. Left out where there is no desktop. */
   wallpaperPicture?: (() => Promise<string | null>) | null;
+  /** Puts a file made here on the clipboard, to paste where a copied file can be: a clip, a moving sticker. False when it couldn't. Left out where there is no PC. */
+  copyFile?: ((name: string, file: Blob) => Promise<boolean>) | null;
   /** Puts text on the clipboard. False when it couldn't. Left out where there is none. */
   copy?: ((text: string) => Promise<boolean>) | null;
   /** The day and time in words, for a brain that can't know them. */

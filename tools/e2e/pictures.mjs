@@ -21,5 +21,8 @@ for (const raw of readFileSync(log, "utf8").split(/\r?\n/)) {
   found.set(name, parts);
   if (Number(n) === Number(of)) console.log(`(picture: ${name}.jpg)`);
 }
-for (const [name, parts] of found) writeFileSync(join(folder, `${name.replace(/[^\w-]/g, "_")}.jpg`), Buffer.from(parts.join(""), "base64"));
+for (const [name, parts] of found) {
+  const data = Buffer.from(parts.join(""), "base64");
+  writeFileSync(join(folder, `${name.replace(/[^\w-]/g, "_")}.${data.subarray(0, 3).toString("latin1") === "GIF" ? "gif" : "jpg"}`), data);
+}
 console.error(`${found.size} pictures in ${folder}`);

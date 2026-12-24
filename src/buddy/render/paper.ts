@@ -613,9 +613,9 @@ export class Paper {
       within = there * mix(1 - clear, 1, solidity);
       shape *= this.armShows * (this.armWhole ? mix(there * clear, 1, solidity) : 1);
     } else {
-      // The top of the neck is behind the jaw: it fades there, unless an arm is the nearest part.
+      // The top of the neck is behind the jaw: it fades there, unless an arm is the nearest part. The line round it reaches further out than the arm does.
       const under = at[Y] - this.figure.neckY;
-      if (under < 0.1) shape *= Math.max(smooth(0.02, 0.1, under), 1 - smooth(0, 0.03, at[ARM] - at[EDGE]));
+      if (under < 0.1) shape *= Math.max(smooth(0.02, 0.1, under), 1 - smooth(0, 0.03, at[ARM] - at[EDGE] - this.lineOut));
     }
     if (shape <= 0.002) return;
     // A mirror and flat colour turn sooner: one to show anything, the other for a wide band of shade.

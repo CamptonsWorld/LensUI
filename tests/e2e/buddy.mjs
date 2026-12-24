@@ -336,6 +336,31 @@ try {
     if (out.some((l) => /\((none|trouble)/.test(l))) throw new Error("a sentence went unanswered");
   });
 
+  await part("sticker", "\"make a sticker\" opens its panel with your words on it, and Copy leaves a file on the clipboard that moves", async () => {
+    const asked = await ask(studio, "make a sticker of you jumping that says Yes");
+    note(`${asked.ms} ms: ${asked.text}`);
+    const panel = studio.locator(".bst-clip");
+    await panel.waitFor({ timeout: 8000 });
+    const words = await panel.locator("input").inputValue();
+    if (words !== "Yes") throw new Error(`it has "${words}" on it`);
+    // It plays once all it does has been looked at.
+    await sleep(6000);
+    await shot(studio, "sticker-plays");
+    await panel.getByRole("button", { name: "Copy", exact: true }).evaluate((b) => b.click());
+    const { ms, last } = await until("it is made", () => panel.locator("[role=status]").innerText(), Boolean, 300000, 250);
+    note(`${ms} ms: ${last}`);
+    if (!last.startsWith("Copied")) throw new Error(`it says: ${last}`);
+    await sleep(800);
+    await shot(studio, "sticker");
+    const path = (await powershell("Get-Clipboard -Format FileDropList | ForEach-Object { $_.FullName }")).trim();
+    if (!/\\LensUI-buddy\\[^\\]+\.gif$/.test(path)) throw new Error(`the clipboard has: ${path || "no file"}`);
+    const file = readFileSync(path);
+    if (file.subarray(0, 6).toString("latin1") !== "GIF89a") throw new Error("the file is not a GIF");
+    emit("sticker-file", file);
+    note(`${path.split("\\").at(-1)}: ${file.length} bytes`);
+    await studio.locator("body").press("Escape");
+  });
+
   await part("settings-by-words", "a setting changes by saying so, and goes back", async () => {
     const all = async () => JSON.stringify(await invoke(dock, "get_config"));
     const before = await all();

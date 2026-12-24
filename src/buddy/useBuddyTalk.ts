@@ -19,8 +19,8 @@ const birthdayIsToday = (memory: readonly string[]): boolean => dayNow(birthdayF
 
 /**
  * `onKept` gets words that were not answered. `onDress` is called just before its look changes. With
- * `desk`, it stands on the desktop or goes from it by saying so. With `clip`, asking for a clip of it
- * opens the panel that makes one. With `copying`, "copy me" does.
+ * `desk`, it stands on the desktop or goes from it by saying so. With `clip`, asking for a clip or a
+ * sticker of it opens the panel that makes one. With `copying`, "copy me" does.
  */
 export function useBuddyTalk(
   engine: BuddyEngine,

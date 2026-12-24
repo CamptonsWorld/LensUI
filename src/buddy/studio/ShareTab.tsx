@@ -1,9 +1,9 @@
 // Lens Buddy studio: the Share panel. Keep the Buddy you made, bring a kept one back out, take a picture
-// of them all, send one to someone as a small file or a line of text, save its picture or a clip of it,
+// of them all, send one to someone as a small file or a line of text, save its picture, a clip or a sticker of it,
 // or start over.
 // A shared Buddy is a name and a look, and nothing else (src/buddy/share.ts).
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Bookmark, Camera, Clapperboard, ClipboardPaste, Copy, Download, RotateCcw, Trash2, Upload, Users } from "lucide-react";
+import { Bookmark, Camera, Clapperboard, ClipboardPaste, Copy, Download, RotateCcw, Sticker, Trash2, Upload, Users } from "lucide-react";
 import { Button, IconButton } from "../../ui";
 import type { ClipWish } from "../clip";
 import { copyText, saveAs, saveFile } from "../save";
@@ -30,9 +30,11 @@ export const ShareTab: React.FC<{
   onStartOver?: () => void;
   /** Where the picture on the desktop can be opened, to put behind a clip. */
   wallpaper?: (() => Promise<string | null>) | null;
-  /** Asked for a clip or a picture in words: it opens on that. */
+  /** Puts a file on the clipboard. Left out where there is no PC. */
+  copyFile?: ((name: string, file: Blob) => Promise<boolean>) | null;
+  /** Asked for a clip, a picture or a sticker in words: it opens on that. */
   clip?: ClipWish | null;
-}> = ({ settings, onSettings, onReplace = onSettings, onStartOver, wallpaper = null, clip = null }) => {
+}> = ({ settings, onSettings, onReplace = onSettings, onStartOver, wallpaper = null, copyFile = null, clip = null }) => {
   const id = useId();
   const theme = useLensLook();
   const style = styleNow(settings);
@@ -40,14 +42,15 @@ export const ShareTab: React.FC<{
   const [said, setSaid] = useState("");
   const [pasted, setPasted] = useState("");
   const file = useRef<HTMLInputElement>(null);
-  // The panel that makes a clip or a picture takes this one's place, and hands the keyboard back to the key it came from.
+  // The panel that makes one takes this one's place, and hands the keyboard back to the key it came from.
   const [wish, setWish] = useState<ClipWish | null>(clip);
   const clipKey = useRef<HTMLButtonElement>(null);
   const groupKey = useRef<HTMLButtonElement>(null);
+  const stickerKey = useRef<HTMLButtonElement>(null);
   const back = useRef<ClipWish | null>(null);
   useEffect(() => {
     if (wish) back.current = wish;
-    else if (back.current) ((back.current.everyone && groupKey.current) || clipKey.current)?.focus();
+    else if (back.current) ((back.current.kind === "sticker" ? stickerKey : back.current.everyone && groupKey.current ? groupKey : clipKey).current)?.focus();
   }, [wish]);
   useEffect(() => void (clip && setWish(clip)), [clip]);
   const others = useMemo(() => settings.saved.filter((b) => b.name.toLowerCase() !== name.toLowerCase()), [settings.saved, name]);
@@ -93,7 +96,7 @@ export const ShareTab: React.FC<{
     setSaid("Picture saved, with nothing behind it.");
   };
 
-  if (wish) return <ClipMaker name={name} style={style} temper={settings.temper} others={others} wallpaper={wallpaper} asked={wish} onBack={() => setWish(null)} />;
+  if (wish) return <ClipMaker name={name} style={style} temper={settings.temper} others={others} wallpaper={wallpaper} copyFile={copyFile} asked={wish} onBack={() => setWish(null)} />;
 
   return (
     <div className="bst-tab">
@@ -135,7 +138,7 @@ export const ShareTab: React.FC<{
             Keep {name}
           </Button>
           {others.length ? (
-            <Button ref={groupKey} icon={<Users {...ICON} />} onClick={() => setWish({ act: null, picture: true, everyone: true })}>
+            <Button ref={groupKey} icon={<Users {...ICON} />} onClick={() => setWish({ kind: "picture", act: null, everyone: true })}>
               {CLIP_COPY.group}
             </Button>
           ) : null}
@@ -163,8 +166,11 @@ export const ShareTab: React.FC<{
           <Button icon={<Camera {...ICON} />} onClick={picture}>
             Save a picture
           </Button>
-          <Button ref={clipKey} icon={<Clapperboard {...ICON} />} onClick={() => setWish({ act: null, picture: false, everyone: false })}>
-            {CLIP_COPY.make}
+          <Button ref={clipKey} icon={<Clapperboard {...ICON} />} onClick={() => setWish({ kind: "clip", act: null, everyone: false })}>
+            {CLIP_COPY.make.clip}
+          </Button>
+          <Button ref={stickerKey} icon={<Sticker {...ICON} />} onClick={() => setWish({ kind: "sticker", act: null, everyone: false })}>
+            {CLIP_COPY.make.sticker}
           </Button>
         </div>
         <p className="bst-line">A shared Buddy is its name and its look. Nothing about you, your chats or your AI goes with it.</p>

@@ -1296,13 +1296,51 @@ html.lens-buddy-page body {
   place-items: center;
   height: 300px;
 }
-.bst-clip-stage canvas {
+.bst-clip-stage :is(canvas, img) {
   display: block;
   /* Twice as sharp on a sharp screen, and no larger. */
   max-width: min(100%, 300px);
   max-height: 300px;
   border-radius: 14px;
   box-shadow: 0 0 0 1px var(--lens-border);
+}
+/* With nothing behind it: half on a dark chat, half on a light one. */
+.bst-clip-stage.is-clear :is(canvas, img) {
+  background: linear-gradient(90deg, #313338 50%, #ffffff 50%);
+}
+/* An emoji on both, as large as it is, and as small as in a line of text. */
+.bst-clip-stage.is-emoji {
+  grid-template-columns: 1fr 1fr;
+  height: 200px;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--lens-border);
+}
+.bst-clip-stage.is-emoji > span {
+  /* The colours of a chat, not of the theme. */
+  forced-color-adjust: none;
+  display: grid;
+  gap: 12px;
+  align-content: center;
+  justify-items: center;
+  width: 100%;
+  height: 100%;
+}
+.bst-clip-stage.is-emoji > .is-dark {
+  background: #313338;
+}
+.bst-clip-stage.is-emoji > .is-light {
+  background: #ffffff;
+}
+.bst-clip-stage.is-emoji :is(canvas, img) {
+  width: 128px;
+  height: 128px;
+  border-radius: 0;
+  box-shadow: none;
+}
+.bst-clip-stage.is-emoji .is-small {
+  width: 32px;
+  height: 32px;
 }
 .bst-clip-set {
   flex: 1 1 270px;
@@ -1327,8 +1365,11 @@ html.lens-buddy-page body {
   gap: 10px;
   min-height: 36px;
 }
-.bst-clip-foot > .lens-btn.is-primary {
+.bst-clip-foot > .lens-btn {
   flex: 1;
+}
+.bst-clip-bar + .lens-btn {
+  flex: none;
 }
 .bst-clip-bar {
   flex: 1;

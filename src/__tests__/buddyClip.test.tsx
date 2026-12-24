@@ -250,9 +250,9 @@ describe("the panel", () => {
 
   test("it takes the Share panel's place, from its key or because it was asked for in words", () => {
     const share = (clip: ClipWish | null) => renderToStaticMarkup(<ShareTab settings={defaultSettings()} onSettings={() => undefined} clip={clip} />);
-    expect(share(null)).toContain(CLIP_COPY.make);
+    expect(share(null)).toContain(CLIP_COPY.make.clip);
     expect(share(null)).not.toContain(CLIP_COPY.back);
-    const dancing: ClipWish = { act: "dance", picture: false, everyone: false };
+    const dancing: ClipWish = { kind: "clip", act: "dance", everyone: false };
     expect(share(dancing)).toContain(CLIP_COPY.back);
     expect(share(dancing)).toMatch(/aria-checked="true"[^>]*data-choice="dance"/);
   });
@@ -283,9 +283,9 @@ describe("asked for in words", () => {
   test("a clip of it, and what it does in it", () => {
     for (const [say, act] of [
       ["make a clip", null], ["Make a short clip of you.", null], ["make a clip of you dancing", "dance"], ["film yourself waving", "hello"], ["record yourself", null],
-      ["can you make a video of yourself taking a bow", "bow"], ["create a gif of you jumping for me", "jump"], ["make me a clip of you turning round", "round"],
+      ["can you make a video of yourself taking a bow", "bow"], ["create a movie of you jumping for me", "jump"], ["make me a clip of you turning round", "round"],
       ["make a clip to post", null], ["take a video of you reading", null], ["save a quick clip of you cheering", "cheer"],
-    ] as const) expect({ say, got: clipAsked(say) }).toEqual({ say, got: { act, picture: false, everyone: false } });
+    ] as const) expect({ say, got: clipAsked(say) }).toEqual({ say, got: { kind: "clip", act, everyone: false } });
   });
 
   test("a clip of anything else is not for it", () => {
@@ -303,7 +303,7 @@ describe("asked for in words", () => {
       for (let i = 0; i < 30; i++) await Promise.resolve();
       return bubbleOf(runner.now())?.text;
     };
-    const dancing: ClipWish = { act: "dance", picture: false, everyone: false };
+    const dancing: ClipWish = { kind: "clip", act: "dance", everyone: false };
     expect(await say("make a clip of you dancing", { clip: (wish) => void opened.push(wish) })).toBe("Here it is. Pick what's behind me, then save it.");
     expect(opened).toEqual([dancing]);
     expect(await say("film yourself", {})).toContain("Your Buddies and sharing › Make a clip");

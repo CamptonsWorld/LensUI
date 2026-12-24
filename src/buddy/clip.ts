@@ -19,6 +19,7 @@ import { benchFor, type Drawer } from "./render/drawer";
 import { buildFor, headScale } from "./render/shape";
 import { heldBox, riseOver, wearScale } from "./render/wearMeshes";
 import { smooth } from "./spring";
+import type { StickerFor } from "./sticker";
 import { TEMPER_FEEL } from "./temper";
 import { NOTHING_AROUND, type BuddyPose, type BuddyRig, type BuddyStyle, type BuddyTemper } from "./types";
 import { inHand, wearNow } from "./wear";
@@ -28,14 +29,19 @@ export type ClipAct = MoveId | "round";
 export const CLIP_ACTS = ["hello", "dance", "cheer", "jump", "clap", "bow", "laugh", "round"] as const satisfies readonly ClipAct[];
 /** What there is to choose from when one is made. */
 export type ClipPick = (typeof CLIP_ACTS)[number];
-/** What was asked for: a picture or a clip, with everyone in it or only the one that is out, and what they do where that was said. */
+/** What is made: a clip, one picture, or a moving sticker with nothing behind it (sticker.ts). */
+export type ClipKind = "clip" | "picture" | "sticker";
+/** What was asked for, with everyone in it or only the one that is out, and what they do where that was said. */
 export interface ClipWish {
+  kind: ClipKind;
   act: ClipPick | null;
-  picture: boolean;
   everyone: boolean;
+  /** Where a sticker goes, and what is on it. */
+  goes?: StickerFor;
+  words?: string;
 }
-/** What is behind it: next to black, next to white, the look's own colours, or the person's wallpaper, out of focus. */
-export type ClipBehind = "dark" | "light" | "colour" | "wallpaper";
+/** What is behind it: next to black, next to white, the look's own colours, the person's wallpaper, out of focus, or nothing. */
+export type ClipBehind = "dark" | "light" | "colour" | "wallpaper" | "none";
 export type ClipShape = "square" | "tall" | "wide";
 export const CLIP_SIZE: Record<ClipShape, readonly [number, number]> = { square: [1080, 1080], tall: [1080, 1920], wide: [1920, 1080] };
 /** A picture is twice as large each way: a wide one fills a 4K screen, and everyone in a group can be seen up close. */
@@ -61,11 +67,26 @@ export interface ClipAsk extends ClipOne {
   others?: readonly ClipOne[];
   act: ClipAct;
   behind: ClipBehind;
+  /** Whether it is drawn for a light place, where there is nothing behind it to go by. */
+  light?: boolean;
   /** Lens's accent, for a look that follows it. */
   accent: RGB;
   picture?: ClipPicture | null;
   /** The person's own words, written over it. */
   words?: string;
+  /** Pictures a second, where that isn't CLIP_FPS. */
+  fps?: number;
+  /** What is left free round it, where that isn't what a clip leaves. With this it stands on nothing: there is no light on a floor. */
+  air?: Air;
+  /** What of it is to fill the picture, where that was measured (sticker.ts). */
+  box?: Box;
+}
+
+/** What is left free round it, each as a part of the picture. */
+export interface Air {
+  over: number;
+  under: number;
+  side: number;
 }
 /** As many letters as still read well over a clip. */
 export const WORDS_MAX = 60;
@@ -74,14 +95,15 @@ export const WORDS_MAX = 60;
 const BEFORE_S = 0.35;
 const AFTER_S = 0.8;
 const ROUND_S = 4.4;
-/** The last frames, which melt into the ones before the first. */
+/** The last frames of a clip, which melt into the ones before the first. */
 export const MELT = 10;
+const MELT_S = MELT / CLIP_FPS;
 /** How long it has stood when the clip begins: long enough for what it holds to be up. */
-const STOOD = CLIP_FPS * 2;
-/** Of several, each starts this many frames after the one before it, so the move goes through them like a wave. */
-const LATE = 2;
-const LATE_MOST = 16;
-const lateBy = (i: number): number => Math.min(LATE_MOST, i * LATE);
+const STOOD_S = 2;
+/** Of several, each starts this much after the one before it, so the move goes through them like a wave. */
+const LATE_S = 1 / 15;
+const LATE_MOST_S = 8 / 15;
+const lateBy = (i: number, fps = CLIP_FPS): number => Math.round(Math.min(LATE_MOST_S, i * LATE_S) * fps);
 /** The moment of each move that makes the best picture, in seconds. From every side, it is the first: its face. */
 const STILL_S: Record<ClipPick, number> = { hello: 1.1, dance: 1.5, cheer: 0.9, jump: 0.72, clap: 1.2, bow: 1.1, laugh: 0.9, round: 0 };
 
@@ -90,14 +112,14 @@ const WAITS = 14;
 const BLINKS = 0.2;
 
 /** How many frames a clip has. */
-export function clipFrames(act: ClipAct, temper: BuddyTemper): number {
+export function clipFrames(act: ClipAct, temper: BuddyTemper, fps = CLIP_FPS): number {
   const long = act === "round" ? ROUND_S : moveById(act).seconds / TEMPER_FEEL[temper].tempo;
-  return Math.round((BEFORE_S + long + AFTER_S) * CLIP_FPS);
+  return Math.round((BEFORE_S + long + AFTER_S) * fps);
 }
 
 /** The frame a picture of a move is taken at. */
-export const stillFrame = ({ act, temper }: Pick<ClipAsk, "act" | "temper">): number =>
-  act === "round" ? 0 : Math.round((BEFORE_S + (act in STILL_S ? STILL_S[act as ClipPick] : moveById(act).seconds / 2) / TEMPER_FEEL[temper].tempo) * CLIP_FPS);
+export const stillFrame = ({ act, temper, fps = CLIP_FPS }: Pick<ClipAsk, "act" | "temper" | "fps">): number =>
+  act === "round" ? 0 : Math.round((BEFORE_S + (act in STILL_S ? STILL_S[act as ClipPick] : moveById(act).seconds / 2) / TEMPER_FEEL[temper].tempo) * fps);
 
 /** A part in a clip with others: how long all of it is, how late this one starts, and what makes its blinks its own. */
 interface Part {
@@ -110,27 +132,29 @@ interface Part {
 class Actor {
   private readonly engine: BuddyEngine;
   private readonly style: BuddyStyle;
+  private readonly fps: number;
   private frame: number;
 
   constructor(private readonly ask: ClipAsk, from: number, private readonly part: Pick<Part, "late" | "seed">) {
+    this.fps = ask.fps ?? CLIP_FPS;
     const engine = (this.engine = new BuddyEngine({ seed: part.seed }));
     engine.temper = ask.temper;
     engine.settle();
     this.style = wearNow(ask.style, engine);
     engine.hold = inHand(this.style)?.hold ?? null;
-    this.frame = -STOOD;
+    this.frame = -Math.round(STOOD_S * this.fps);
     while (this.frame < from) this.step();
   }
 
   step(): void {
     this.frame++;
-    const { engine, ask } = this;
+    const { engine, ask, fps } = this;
     const frame = this.frame - this.part.late;
-    if (ask.act === "round") engine.turn = { x: Math.PI * 2 * smooth(0, ROUND_S, frame / CLIP_FPS - BEFORE_S), y: 0 };
-    else if (frame === Math.round(BEFORE_S * CLIP_FPS)) engine.perform(ask.act);
-    // Twice for each picture: the springs are at their best at sixty a second.
-    engine.step(1 / CLIP_FPS / 2);
-    engine.step(1 / CLIP_FPS / 2);
+    if (ask.act === "round") engine.turn = { x: Math.PI * 2 * smooth(0, ROUND_S, frame / fps - BEFORE_S), y: 0 };
+    else if (frame === Math.round(BEFORE_S * fps)) engine.perform(ask.act);
+    // Twice or more for each picture: the springs are at their best at sixty a second.
+    const times = Math.max(2, Math.ceil(60 / fps));
+    for (let i = 0; i < times; i++) engine.step(1 / fps / times);
   }
 
   get now(): { pose: BuddyPose; rig: BuddyRig } {
@@ -150,12 +174,15 @@ export class Take {
   private next: Actor | null = null;
   private at = 0;
   private readonly part: Part;
+  /** How many of its last frames melt into the first ones. */
+  private readonly melt: number;
 
   constructor(readonly ask: ClipAsk, part?: Part) {
-    const { act, temper, others = [] } = ask;
-    this.frames = part?.frames ?? Math.max(clipFrames(act, temper), ...others.map((o, i) => clipFrames(act, o.temper) + lateBy(i + 1)));
+    const { act, temper, others = [], fps = CLIP_FPS } = ask;
+    this.frames = part?.frames ?? Math.max(clipFrames(act, temper, fps), ...others.map((o, i) => clipFrames(act, o.temper, fps) + lateBy(i + 1, fps)));
     this.part = part ?? { frames: this.frames, late: 0, seed: 7 };
-    this.others = others.map((o, i) => new Take({ ...ask, ...o, others: undefined }, { frames: this.frames, late: lateBy(i + 1), seed: 8 + i }));
+    this.melt = Math.max(1, Math.round(MELT_S * fps));
+    this.others = others.map((o, i) => new Take({ ...ask, ...o, others: undefined }, { frames: this.frames, late: lateBy(i + 1, fps), seed: 8 + i }));
     this.reach = reachOf(ask, this.part);
     this.actor = new Actor(ask, 0, this.part);
   }
@@ -189,7 +216,7 @@ export class Take {
 
   /** 0…1: how much of the next time round shows. */
   get melting(): number {
-    return Math.max(0, (this.at - (this.frames - MELT) + 1) / (MELT + 1));
+    return Math.max(0, (this.at - (this.frames - this.melt) + 1) / (this.melt + 1));
   }
 
   /** Who is on stage: one, or the one that ends and the one that begins. */
@@ -210,25 +237,35 @@ function grow(was: Reach | null, ask: ClipAsk, pose: BuddyPose): Reach {
   const style = wearNow(ask.style, STILL);
   const build = buildFor(style.who, style.shape);
   const crown = (1 + riseOver(HEADS[style.who], style.hair, style.wear.head)) * HEAD_H * headScale(style.shape);
-  const held = inHand(style);
-  const [k] = wearScale(build, "hand");
-  const box = held ? heldBox(held.id) : null;
   const all: Reach = was ?? { x0: 0, x1: 0, y0: -crown, y1: soleY(build), hands: soleY(build) };
-  const { joints, headY } = bodyRig(pose, build);
-  all.y0 = Math.min(all.y0, headY - crown);
-  for (const hand of [J.handL, J.handR]) {
-    const x = joints[hand * 2], y = joints[hand * 2 + 1];
-    all.x0 = Math.min(all.x0, x - build.hand);
-    all.x1 = Math.max(all.x1, x + build.hand);
-    all.hands = Math.min(all.hands, y - build.hand);
-    all.y0 = Math.min(all.y0, all.hands);
-    if (!box || hand !== J.handL) continue;
-    all.x0 = Math.min(all.x0, x + box.x0 * k);
-    all.x1 = Math.max(all.x1, x + box.x1 * k);
-    all.y0 = Math.min(all.y0, y + box.y0 * k);
+  all.y0 = Math.min(all.y0, bodyRig(pose, build).headY - crown);
+  const { hands, held } = armsOf(ask.style, pose);
+  all.hands = Math.min(all.hands, ...hands.map((hand) => hand.y0));
+  for (const { x0, x1, y0 } of [...hands, ...held]) {
+    all.x0 = Math.min(all.x0, x0);
+    all.x1 = Math.max(all.x1, x1);
+    all.y0 = Math.min(all.y0, y0);
   }
   return all;
 }
+
+/** Where its hands and its elbows are in a pose, and what it holds, in block units. */
+export function armsOf(from: BuddyStyle, pose: BuddyPose): { hands: Box[]; elbows: Box[]; held: Box[] } {
+  const style = wearNow(from, STILL), build = buildFor(style.who, style.shape), thing = inHand(style);
+  const { joints } = bodyRig(pose, build);
+  const round = (joint: number, r: number): Box => {
+    const x = joints[joint * 2], y = joints[joint * 2 + 1];
+    return { x0: x - r, x1: x + r, y0: y - r, y1: y + r };
+  };
+  const at = round(J.handL, 0), box = thing ? heldBox(thing.id) : null, [k] = wearScale(build, "hand");
+  return {
+    hands: [round(J.handL, build.hand), round(J.handR, build.hand)],
+    elbows: [round(J.elbowL, ELBOW), round(J.elbowR, ELBOW)],
+    held: box ? [{ x0: at.x0 + box.x0 * k, x1: at.x0 + box.x1 * k, y0: at.y0 + box.y0 * k, y1: at.y0 + box.y1 * k }] : [],
+  };
+}
+/** Half as wide as an arm is at its elbow, sleeve and all. */
+const ELBOW = 0.075;
 
 /** Everything it reaches in a take. */
 function reachOf(ask: ClipAsk, part: Part): Reach {
@@ -240,32 +277,49 @@ function reachOf(ask: ClipAsk, part: Part): Reach {
 
 /** Where a picture from the waist up ends, in block units: just under its hips. */
 const WAIST = HEAD_H * 2.6;
+
 /** Whether a clip shows it from the waist up: what it does with its face is seen closer. */
 const closer = (act: ClipAct): boolean => act !== "round" && moveById(act).group !== "body";
 
-/** How much of the picture is left over the highest of it, for the words where there are any, and under its feet. */
-const overOf = (ask: Pick<ClipAsk, "words">, w: number, h: number): number => (ask.words?.trim() ? (h > w ? 0.21 : 0.24) : 0.08);
-const UNDER = 0.075;
+/** What a clip leaves free: over the highest of it, more where there are words, under its feet, and to its sides. */
+const airOf = ({ words, others }: Pick<ClipAsk, "words" | "others">, w: number, h: number): Air => ({
+  over: words?.trim() ? (h > w ? 0.21 : 0.24) : 0.08, under: 0.075, side: others?.length ? 0.04 : 0.05,
+});
+
+/** What a picture shows: how large a block is, in px, and what is in its middle, in block units. */
+export interface View {
+  unit: number;
+  x: number;
+  y: number;
+}
+
+/** The view in which this box fills what is free. What is left over goes to both sides, or above and below, alike. */
+function viewOf(box: Box, { over, under, side }: Air, w: number, h: number): View {
+  const room = h * (1 - over - under);
+  const unit = Math.min(room / (box.y1 - box.y0), (w * (1 - 2 * side)) / (box.x1 - box.x0));
+  return { unit, x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 + (h / 2 - over * h - room / 2) / unit };
+}
 
 /**
- * Where a clip looks: so that everything it reaches is in the picture, with air round it and room
- * for the words over it. It never moves, so the clip can go round without a jump.
+ * Where a clip of one looks: so that everything it reaches is in the picture, with air round it and
+ * room for the words over it. It never moves, so the clip can go round without a jump.
  */
-export function clipFrame({ ask, reach }: Pick<Take, "ask" | "reach">, w: number, h: number): Frame {
-  const over = overOf(ask, w, h), under = UNDER;
-  const wide = 2 * Math.max(-reach.x0, reach.x1, 0.5);
-  /** How large a block is where everything down to `bottom` has `room` of the height. */
-  const fit = (bottom: number, room: number) => Math.min((h * room) / (bottom - reach.y0), (w * 0.9) / wide);
-  let unit = fit(WAIST, 1 - over), spare = 0;
-  // In a narrow picture there is so much of its legs that the rest of them may as well show.
-  if (!closer(ask.act) || reach.y0 + (h * (1 - over)) / unit > reach.y1 - 0.6) {
-    unit = fit(reach.y1, 1 - over - under);
-    // What is left over goes above and below alike.
-    spare = Math.max(0, (h * (1 - over - under)) / unit - (reach.y1 - reach.y0)) / 2;
+function viewOfOne({ ask, reach }: Pick<Take, "ask" | "reach">, w: number, h: number): View {
+  const air = ask.air ?? airOf(ask, w, h), room = h * (1 - air.over);
+  const wide = Math.max(-reach.x0, reach.x1, 0.5);
+  if (!ask.air && closer(ask.act)) {
+    // From the waist up it runs out of the picture below.
+    const unit = Math.min(room / (WAIST - reach.y0), (w * (1 - 2 * air.side)) / (2 * wide));
+    // In a narrow picture there is so much of its legs that the rest of them may as well show.
+    if (reach.y0 + room / unit <= reach.y1 - 0.6) return { unit, x: 0, y: reach.y0 + (h / 2 - air.over * h) / unit };
   }
-  // As the renderer counts it: how large a block is at zoom 1.
-  const zoom = unit / layoutFor(w, h, { zoom: 1, aim: 0 }).unit;
-  return { zoom, aim: reach.y0 - (over * h) / unit - spare + h / 2 / unit, whole: true };
+  return viewOf(ask.box ?? { x0: -wide, x1: wide, y0: reach.y0, y1: reach.y1 }, air, w, h);
+}
+
+/** The same for the renderer, which counts in how large a block is at zoom 1. */
+export function clipFrame(take: Pick<Take, "ask" | "reach">, w: number, h: number): Frame {
+  const { unit, x, y } = viewOfOne(take, w, h);
+  return { zoom: unit / layoutFor(w, h, { zoom: 1, aim: 0 }).unit, aim: y, side: x, whole: true };
 }
 
 /** Air round one of several, for the light it throws: to the sides, over it and under its feet, in block units. */
@@ -280,24 +334,34 @@ export interface Spot {
   frame: Frame;
 }
 
-/** Where each of several is, the one that is out first, so that all they reach is in the picture. They are drawn from the last to the first. */
-export function groupSpots(take: Take, w: number, h: number): Spot[] {
+/** Where each of several stands, in block units. */
+function places(take: Take, w: number, h: number) {
   const everyone = [take, ...take.others].map(({ reach }) => reach);
-  const places = standing(everyone.length, w, h, {
+  const stands = standing(everyone.length, w, h, {
     aside: Math.max(...everyone.map(({ x0, x1 }) => Math.max(-x0, x1))),
     over: Math.max(...everyone.map(({ hands }) => -hands - HEAD_H)),
   });
   // Their feet are on the floor of their row, however tall each one is.
-  const all = everyone.map((reach, i) => {
-    const { x, up, k } = places[i], y = -up - k * reach.y1;
+  return everyone.map((reach, i) => {
+    const { x, up, k } = stands[i], y = -up - k * reach.y1;
     return { x, y, k, x0: x + k * reach.x0, x1: x + k * reach.x1, y0: y + k * reach.y0, y1: -up };
   });
-  const x0 = Math.min(...all.map((a) => a.x0)), x1 = Math.max(...all.map((a) => a.x1)), y0 = Math.min(...all.map((a) => a.y0));
-  const over = overOf(take.ask, w, h), room = h * (1 - over - UNDER);
-  const unit = Math.min(room / -y0, (w * 0.92) / (x1 - x0));
-  // What is left over goes above and below alike.
-  const top = over * h + Math.max(0, room + y0 * unit) / 2;
-  const across = (x: number) => w / 2 + (x - (x0 + x1) / 2) * unit, down = (y: number) => top + (y - y0) * unit;
+}
+
+/** All that several of them reach. */
+export function everyoneIn(take: Take, w: number, h: number): Box {
+  const all = places(take, w, h);
+  return { x0: Math.min(...all.map((a) => a.x0)), x1: Math.max(...all.map((a) => a.x1)), y0: Math.min(...all.map((a) => a.y0)), y1: 0 };
+}
+
+/** Where a picture looks, of one or of several, so that all they reach is in it. */
+export const clipView = (take: Take, w: number, h: number): View =>
+  take.others.length ? viewOf(take.ask.box ?? everyoneIn(take, w, h), take.ask.air ?? airOf(take.ask, w, h), w, h) : viewOfOne(take, w, h);
+
+/** The part of the picture each of several is drawn in, the one that is out first. They are drawn from the last to the first. */
+export function groupSpots(take: Take, w: number, h: number): Spot[] {
+  const all = places(take, w, h), { unit, x: midX, y: midY } = clipView(take, w, h);
+  const across = (x: number) => w / 2 + (x - midX) * unit, down = (y: number) => h / 2 + (y - midY) * unit;
   const wide = Math.ceil(Math.max(...all.map((a) => (a.x1 - a.x0 + 2 * ROUND_ONE.side * a.k) * unit)));
   const high = Math.ceil(Math.max(...all.map((a) => (a.y1 - a.y0 + (ROUND_ONE.over + ROUND_ONE.under) * a.k) * unit)));
   return all.map((a) => {
@@ -309,8 +373,8 @@ export function groupSpots(take: Take, w: number, h: number): Spot[] {
 }
 
 /** Whether the glass is the light kind here. */
-export const clipLight = ({ behind, picture }: Pick<ClipAsk, "behind" | "picture">): boolean =>
-  behind === "light" || (behind === "wallpaper" && picture?.light === true);
+export const clipLight = ({ behind, picture, light }: Pick<ClipAsk, "behind" | "picture" | "light">): boolean =>
+  behind === "light" || (behind === "wallpaper" && picture?.light === true) || (behind === "none" && light === true);
 
 /** Where a picture goes to fill w × h with nothing left over: its middle shows. */
 export function cover(pw: number, ph: number, w: number, h: number): { x: number; y: number; w: number; h: number } {
@@ -368,6 +432,7 @@ export function paintBehind(g: CanvasRenderingContext2D, ask: ClipAsk, paint: Lo
 function paintGround(g: CanvasRenderingContext2D, ask: ClipAsk, paint: LookPaint): void {
   const { width: w, height: h } = g.canvas;
   const { behind, picture } = ask;
+  if (behind === "none") return g.clearRect(0, 0, w, h);
   const glow = (x: number, y: number, r: number, colour: string, none: string) => {
     const soft = g.createRadialGradient(x * w, y * h, 0, x * w, y * h, r * Math.max(w, h));
     soft.addColorStop(0, colour);
@@ -408,11 +473,12 @@ function paintGround(g: CanvasRenderingContext2D, ask: ClipAsk, paint: LookPaint
   glow(0.5, 0.45, 0.6, css(paint.floor, 0.16), css(paint.floor, 0));
 }
 
-const flat = (w: number, h: number): CanvasRenderingContext2D => {
+/** A canvas of its own. `read`: its pixels are read back each time. */
+export const flat = (w: number, h: number, read = false): CanvasRenderingContext2D => {
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
-  return c.getContext("2d")!;
+  return c.getContext("2d", { willReadFrequently: read })!;
 };
 
 /** The longest a file waits for the solid body: some graphics cards never build it. */
@@ -438,6 +504,11 @@ export class ClipBench {
     return this.renderer.mostFps / (this.renderer.byProcessor ? 1 + others.length : 1);
   }
 
+  /** There is nothing to see until the graphics driver is ready, and it takes its time. */
+  async up(signal: AbortSignal): Promise<void> {
+    while (!this.renderer.ready && !signal.aborted) await new Promise((go) => setTimeout(go, 40));
+  }
+
   /** The solid body takes a little longer than the flat one that stands in for it. A file waits for it, but not for ever. */
   async solid(signal: AbortSignal): Promise<void> {
     const until = performance.now() + SOLID_MS;
@@ -453,15 +524,16 @@ export class ClipBench {
 
   /**
    * Draws the frame a take is at. `fine` is how many times finer than the picture the figure is drawn, before it
-   * is made smaller: for a picture that is kept, not for one that plays.
+   * is made smaller: for a picture that is kept, not for one that plays. `solid`: only where it is, for a look
+   * that can be seen through.
    */
-  draw(g: CanvasRenderingContext2D, take: Take, fine = 0): void {
-    const steps = this.steps(g, take, fine);
+  draw(g: CanvasRenderingContext2D, take: Take, fine = 0, solid = false): void {
+    const steps = this.steps(g, take, fine, solid);
     while (!steps.next().done);
   }
 
   /** The same, one figure at a time: a group takes a processor a while, and the window needs its turn. */
-  *steps(g: CanvasRenderingContext2D, take: Take, fine = 0): Generator<void> {
+  *steps(g: CanvasRenderingContext2D, take: Take, fine = 0, solid = false): Generator<void> {
     const { ask } = take;
     const { width: w, height: h } = g.canvas;
     const light = clipLight(ask);
@@ -472,23 +544,25 @@ export class ClipBench {
     }
     const { canvas, spots } = this.scene;
     g.globalAlpha = 1;
-    g.globalCompositeOperation = "source-over";
+    g.globalCompositeOperation = "copy";
     g.drawImage(canvas, 0, 0);
+    g.globalCompositeOperation = "source-over";
     // The furthest back first.
     const all = [take, ...take.others];
     for (let i = all.length - 1; i >= 0; i--) {
-      this.one(g, all[i], spots[i], light, fine);
+      this.one(g, all[i], spots[i], light, fine, solid);
       yield;
     }
   }
 
   /** Draws one of them, in its part of the picture. */
-  private one(g: CanvasRenderingContext2D, { ask, cast }: Take, { x, y, w, h, frame }: Spot, light: boolean, fine: number): void {
+  private one(g: CanvasRenderingContext2D, { ask, cast }: Take, { x, y, w, h, frame }: Spot, light: boolean, fine: number, solid: boolean): void {
     // The processor draws an outline a quarter finer than the picture and no more: twice as fine is four times the wait.
     const by = this.renderer.byProcessor ? 1 : fine || 1, kept = fine ? Math.min(1.25, fine) : undefined;
     if (this.glass.width !== w * by) this.glass.width = w * by;
     if (this.glass.height !== h * by) this.glass.height = h * by;
-    const style = { ...ask.style, wear: wearNow(ask.style, STILL).wear }, paint = paintFor(style, light, ask.accent);
+    const style: BuddyStyle = { ...ask.style, material: solid ? "matte" : ask.style.material, wear: wearNow(ask.style, STILL).wear };
+    const usual = paintFor(style, light, ask.accent), paint = ask.air || ask.behind === "none" ? { ...usual, floorStrength: 0 } : usual;
     const show = (to: CanvasRenderingContext2D, left: number, top: number) =>
       cast.forEach(({ pose, rig, share }, i) => {
         this.renderer.draw({ pose, rig, style, paint, light, frame, held: inHand(style) }, kept);
@@ -547,7 +621,7 @@ async function encoderFor(width: number, height: number): Promise<VideoEncoderCo
 }
 
 /** Gives the window its turn. A timer would be held back to one a second with the window out of sight. */
-const breathe = (): Promise<void> =>
+export const breathe = (): Promise<void> =>
   new Promise((go) => {
     const { port1, port2 } = new MessageChannel();
     port1.onmessage = () => {

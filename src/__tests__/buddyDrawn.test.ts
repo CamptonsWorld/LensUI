@@ -194,6 +194,25 @@ describe("the processor's picture of them", () => {
     expect(hair).toBeGreaterThan(all * 0.03);
   });
 
+  test("a hand held up beside the head is as solid as the rest of it, however wide the line is there", () => {
+    const solid = (material: BuddyStyle["material"]): boolean[] => {
+      const style: BuddyStyle = { ...styleFor("ray"), material };
+      const engine = new BuddyEngine({ seed: 3 });
+      engine.settle();
+      for (let i = 0; i < 60; i++) engine.step(1 / 60);
+      engine.perform("cheer");
+      for (let i = 0; i < 50; i++) engine.step(1 / 60);
+      // Small, so that the line is wide against the figure.
+      paper.draw({ pose: { ...engine.pose }, rig: { ...engine.rig }, style, paint: paintFor(style, true, ACCENTS[0]), light: true, frame: SHOTS.full, held: null }, 150, 150);
+      return Array.from({ length: 150 * 150 }, (_, i) => paper.pixels[i * 4 + 3] > 250);
+    };
+    const usual = solid("matte");
+    for (const material of ["cartoon", "pencil"] as const) {
+      const drawn = solid(material);
+      expect(usual.filter((there, i) => there && !drawn[i]).length).toBeLessThan(usual.filter(Boolean).length * 0.01);
+    }
+  });
+
   test("a pencil leaves paper showing between its strokes, and chalk leaves the board", () => {
     const paint = draw({ material: "pencil", palette: "tide", hair: "none" }, true);
     // Between a stroke and the paper: many shades of one colour, none of them the colour at full strength.

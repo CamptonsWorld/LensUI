@@ -36,6 +36,24 @@ import { voiceboxName, voiceboxSay, voiceboxVoices } from "./voicebox";
 import { copyText } from "../save";
 import { lensWallpaper, lensWallpaperPicture } from "../wallpaper";
 
+/** A clip or a sticker, as a file to paste: Lens Core keeps it for a day and puts it on the clipboard (src-tauri/src/buddy/sticker.rs). */
+async function copyFile(name: string, file: Blob): Promise<boolean> {
+  try {
+    const bytes = await new Promise<string>((got, failed) => {
+      const reader = new FileReader();
+      reader.onload = () => got(String(reader.result).replace(/^[^,]*,/, ""));
+      reader.onerror = () => failed(reader.error);
+      reader.readAsDataURL(file);
+    });
+    // Lens Core gives it the ending that goes with what it is.
+    await invoke("buddy_copy_file", { name: name.replace(/\.\w+$/, ""), bytes });
+    return true;
+  } catch (e) {
+    logFail("Lens Buddy", "put a file on the clipboard")(e);
+    return false;
+  }
+}
+
 /** How long to wait for Windows speech to report a word before showing the words by a guess. */
 export const SPEECH_WAIT_MS = 1500;
 const NOTHING_HEARD = "I didn't catch that. Try again.";
@@ -429,6 +447,7 @@ export function lensTalkPorts(): TalkPorts {
     wallpaper: lensWallpaper,
     wallpaperPicture: lensWallpaperPicture,
     copy: copyText,
+    copyFile,
     now: () => new Date().toLocaleString([], { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" }),
     speak,
     voices: [],

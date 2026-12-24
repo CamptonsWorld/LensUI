@@ -239,7 +239,7 @@ describe("a picture", () => {
 // ── The panel ──────────────────────────────────────────────────────────────────────────────────
 
 const kept = (...names: string[]): SavedBuddy[] => names.map((name, i) => ({ id: `k${i}`, name, style: styleFor(i % 2 ? "iris" : "ray"), voice: "", brain: "lens", temper: "playful" }));
-const GROUP: ClipWish = { act: null, picture: true, everyone: true };
+const GROUP: ClipWish = { kind: "picture", act: null, everyone: true };
 
 describe("the panel", () => {
   const had = Object.getOwnPropertyDescriptor(globalThis, "document");
@@ -270,9 +270,11 @@ describe("the panel", () => {
     expect(pressed(html)).toEqual([["Nova", true], ["Mochi", true]]);
     expect(html).toContain(">Only Pip</button>");
     expect(html).toContain('aria-label="Pip, Nova and Mochi: Wave hello"');
-    expect(html).toContain(CLIP_COPY.makePicture);
-    expect(html).toContain(CLIP_COPY.savePicture);
-    expect(html).not.toContain(CLIP_COPY.save);
+    expect(html).toContain(`>${CLIP_COPY.make.picture}</h2>`);
+    expect(html).toContain(`>${CLIP_COPY.save}</button>`);
+    // A picture goes on the clipboard from the page itself, so there is always a key for it, and it can have nothing behind it.
+    expect(html).toContain(`>${CLIP_COPY.copy}</button>`);
+    expect(html).toContain('data-choice="none"');
     expect(html).toContain(CLIP_COPY.act(true));
     expect(html).toContain("2160 × 2160");
     // Once round shows it from every side in a clip. A picture has one side.
@@ -291,13 +293,13 @@ describe("the panel", () => {
   test("its words", () => {
     expect(clipName(["Pip"], "hello")).toBe("Pip: Wave hello");
     expect(clipName(["Pip", "Nova"], "round", true)).toBe("Pip and Nova: Stand still");
-    expect(clipFileName("Pip", "cheer", { picture: true, others: true })).toBe("pip-and-friends-cheer.png");
-    expect(clipFileName("Pip", "round", { picture: true })).toBe("pip-stand-still.png");
+    expect(clipFileName("Pip", "cheer", { kind: "picture", others: true })).toBe("pip-and-friends-cheer.png");
+    expect(clipFileName("Pip", "round", { kind: "picture" })).toBe("pip-stand-still.png");
     expect(clipFileName("Pip", "round", { others: true })).toBe("pip-and-friends-turn-round.mp4");
     expect(pictureLine([2160, 3840], "dance")).toBe("2160 × 3840, at the best moment of the move.");
     expect(pictureLine([2160, 3840], "round")).toBe("2160 × 3840.");
     expect(new Set(CLIP_ACTS.map((a) => actLabel(a, true))).size).toBe(CLIP_ACTS.length);
-    const said = [CLIP_COPY.who, CLIP_COPY.group, CLIP_COPY.only("Pip"), CLIP_COPY.failedPicture, CLIP_COPY.makePicture, ...[true, false].flatMap((m) => [CLIP_COPY.act(m), CLIP_COPY.behind(m)])].join(" ");
+    const said = [CLIP_COPY.who, CLIP_COPY.group, CLIP_COPY.only("Pip"), CLIP_COPY.failed.picture, CLIP_COPY.make.picture, ...[true, false].flatMap((m) => [CLIP_COPY.act(m), CLIP_COPY.behind(m)])].join(" ");
     expect(said).not.toMatch(/[!—]|\b(please|simply|just|oops|seamless|companion|assistant|helper|powerful|magical|smart)\b/i);
   });
 });
@@ -313,7 +315,7 @@ describe("asked for in words", () => {
       ["take a selfie", null, true, false], ["take a picture of yourself", null, true, false], ["save a picture of you waving", "hello", true, false],
       ["make a group clip", null, false, true], ["make a clip of all of you dancing", "dance", false, true], ["make a clip of everyone taking a bow", "bow", false, true],
       ["film yourselves dancing", "dance", false, true], ["make a video of you all clapping", "clap", false, true], ["make a group video of you", null, false, true],
-    ] as const) expect({ say, got: clipAsked(say) }).toEqual({ say, got: { act, picture, everyone } });
+    ] as const) expect({ say, got: clipAsked(say) }).toEqual({ say, got: { kind: picture ? "picture" : "clip", act, everyone } });
   });
 
   test("a picture of anything else is not for it", () => {
@@ -339,9 +341,9 @@ describe("asked for in words", () => {
     expect(opened).toEqual([GROUP, GROUP]);
     expect(await say("take a group picture", kept("Nova"), {})).toContain("Your Buddies and sharing › Group picture.");
     expect(await say("take a picture of yourself", [], {})).toContain("Your Buddies and sharing › Save a picture.");
-    for (const picture of [true, false]) {
+    for (const kind of ["clip", "picture", "sticker"] as const) {
       for (const everyone of [true, false]) {
-        for (const others of [true, false]) for (const here of [true, false]) expect(clipLineFor({ act: null, picture, everyone }, others, here)).not.toMatch(/[!—]|\b(please|just|simply)\b/i);
+        for (const others of [true, false]) for (const here of [true, false]) expect(clipLineFor({ kind, act: null, everyone }, others, here)).not.toMatch(/[!—]|\b(please|just|simply)\b/i);
       }
     }
   });

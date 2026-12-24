@@ -523,7 +523,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
           className="bst-share-pop"
           trigger={(t) => <IconButton size="sm" label="Your Buddies and sharing" icon={<Share2 {...ICON} />} {...t} />}
         >
-          <ShareTab settings={settings} onSettings={patch} onReplace={replace} onStartOver={startOver} wallpaper={ports.wallpaperPicture} clip={clip} />
+          <ShareTab settings={settings} onSettings={patch} onReplace={replace} onStartOver={startOver} wallpaper={ports.wallpaperPicture} copyFile={ports.copyFile} clip={clip} />
         </Pop>
         <Pop
           open={pop === "gear"}

@@ -2266,8 +2266,8 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
     // where the pointer may touch it, where it is held to drag it, and when its talk box is open.
     expect(called(read("src/buddy/keepNote.ts")).sort()).toEqual(["buddy_note", "buddy_note_set"]);
     expect(called(read("src/buddy/useDesk.ts")).sort()).toEqual(["buddy_desk", "buddy_desk_film", "buddy_desk_peek", "buddy_desk_rest", "buddy_desk_set", "buddy_desk_size"]);
-    // What was said to it by name in search or to Lens Voice, taken once.
-    expect(called(read("src/buddy/talk/lensPorts.ts")).filter((c) => c.startsWith("buddy"))).toEqual(["buddy_called"]);
+    // A file made here, put on the clipboard; and what was said to it by name in search or to Lens Voice, taken once.
+    expect(called(read("src/buddy/talk/lensPorts.ts")).filter((c) => c.startsWith("buddy"))).toEqual(["buddy_copy_file", "buddy_called"]);
     // The studio's camera and microphone: whether Lens says yes to them.
     expect(called(read("src/buddy/lensSense.ts"))).toEqual(["buddy_sense"]);
     expect(called(read("src/surfaces/DeskBuddySurface.tsx")).sort()).toEqual([
