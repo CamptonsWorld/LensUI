@@ -76,6 +76,9 @@ export function carried(t: number, pull: Vec2, k: number): PoseDelta {
   d.wide = 0.2 * k;
   d.sway = -0.07 * pull.x * k;
   d.roll = 9 * DEG * pull.x * k;
+  // Down on the screen is a positive px. What hangs on it streams behind.
+  d.gustX = pull.x * k;
+  d.gustY = -pull.y * k;
   d.look = { x: 0.7 * pull.x, y: -0.35 };
   d.lookWeight = k;
   return d;

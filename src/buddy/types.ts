@@ -213,6 +213,17 @@ export interface BuddyPose {
   inner: number;
   /** 0…1: how far the mouth is open: it moves with each word it says. */
   mouth: number;
+  /**
+   * What hangs loose on it (render/loose.ts: long hair, a cape, a balloon) comes after it when it
+   * moves. How far behind the loose end is: across and up in block units, and round in radians, for
+   * the head's turn and for the body's. The last two are for what its left hand holds.
+   */
+  trailX: number;
+  trailY: number;
+  trailYaw: number;
+  trailTurn: number;
+  trailHandX: number;
+  trailHandY: number;
   time: number;
 }
 
@@ -243,6 +254,9 @@ export interface PoseDelta {
   crouch: number;
   /** 0…1: the mouth open. */
   mouth: number;
+  /** How fast it is carried through the air, −1…1 across and up: what hangs loose on it streams the other way. */
+  gustX: number;
+  gustY: number;
   /** A place to look that wins over the pointer, by `lookWeight` (0…1). */
   look: Vec2 | null;
   lookWeight: number;
@@ -252,7 +266,7 @@ export function noDelta(): PoseDelta {
   return {
     yaw: 0, pitch: 0, roll: 0, lift: 0, lean: 0, blinkL: 0, blinkR: 0, smile: 0, squint: 0, wide: 0, glow: 0,
     energy: 0, iris: 0, armL: 0, foreL: 0, armR: 0, foreR: 0, handL: 0, handR: 0, hop: 0, sway: 0, crouch: 0,
-    mouth: 0, look: null, lookWeight: 0,
+    mouth: 0, gustX: 0, gustY: 0, look: null, lookWeight: 0,
   };
 }
 
@@ -281,6 +295,8 @@ export function addDelta(a: PoseDelta, b: PoseDelta): PoseDelta {
   a.sway += b.sway;
   a.crouch = Math.max(a.crouch, b.crouch);
   a.mouth = Math.max(a.mouth, b.mouth);
+  a.gustX += b.gustX;
+  a.gustY += b.gustY;
   if (b.look && b.lookWeight >= a.lookWeight) {
     a.look = b.look;
     a.lookWeight = b.lookWeight;

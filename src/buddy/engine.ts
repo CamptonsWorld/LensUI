@@ -4,7 +4,7 @@
 // behaviour can be replayed in tests without a canvas. The renderer only reads `pose`.
 import { MAGIC_STALE_MS } from "../pets/life/magicLink";
 import { MOOD_SECONDS, MOVES, mood, moveById, sampleMove, sleeping, stroked, talking, type MoveId } from "./moves";
-import { HOP_HIGH, REST_ARM, REST_FORE } from "./render/body";
+import { BUILDS, CROUCH_DROP, HOP_HIGH, J, REST_ARM, REST_FORE, bodyRig, newBodyRig } from "./render/body";
 import { TURN_UP } from "./render/shape";
 import { DEG, Spring, clamp, mix, seeded, smooth } from "./spring";
 import { ENTER_SECONDS, STATE_FACE, enterGrow, mouthOpen, stateFor, stateLayer, type BuddyState } from "./states";
@@ -66,6 +66,11 @@ export const PARTY_STALE_MS = 30 * 60_000;
 export const PET_LAPSE_S = 0.7;
 /** Stroked for this long without a break, something may come of it (temper.ts `petted`). */
 export const PET_LONG_S = 6;
+/**
+ * How far what hangs loose falls behind at the very most: to the side, up or down, and round
+ * (block units and radians). A cape is only so long, however hard it is swung.
+ */
+export const TRAIL_MOST = { x: 0.16, y: 0.1, turn: 0.6 } as const;
 /** Lids that hang lift this far of the way open for someone: a pointer, a talk, or Lens asking for them. */
 const LIDS_LIFT = 0.65;
 
@@ -80,7 +85,8 @@ const startPose = (): BuddyPose => ({
   yaw: 0, pitch: 0, roll: 0, lift: 0, lean: 0, eyeX: 0, eyeY: 0, blinkL: 0, blinkR: 0, smile: 0, squint: 0,
   eyeScale: 1, glow: DEFAULT_RIG.glow, glowWidth: DEFAULT_RIG.glowWidth, bodyShift: 0, bodyTurn: 0, breath: 0,
   armL: REST_ARM, foreL: REST_FORE, armR: REST_ARM, foreR: REST_FORE, handL: 0, handR: 0, hop: 0, sway: 0, crouch: 0,
-  cloud: 0, energy: 0.6, iris: 0, presence: 0, grow: 1, face: 1, inner: 0, mouth: 0, time: 0,
+  cloud: 0, energy: 0.6, iris: 0, presence: 0, grow: 1, face: 1, inner: 0, mouth: 0,
+  trailX: 0, trailY: 0, trailYaw: 0, trailTurn: 0, trailHandX: 0, trailHandY: 0, time: 0,
 });
 
 export class BuddyEngine {
@@ -155,7 +161,12 @@ export class BuddyEngine {
     presence: new Spring(), turnX: new Spring(), turnY: new Spring(), face: new Spring(1), inner: new Spring(), mouth: new Spring(),
     armL: new Spring(REST_ARM), foreL: new Spring(REST_FORE), armR: new Spring(REST_ARM), foreR: new Spring(REST_FORE),
     handL: new Spring(), handR: new Spring(), sway: new Spring(), crouch: new Spring(), lids: new Spring(), pet: new Spring(),
+    // Where the loose end of what hangs on it is.
+    looseX: new Spring(), looseY: new Spring(), looseYaw: new Spring(), looseTurn: new Spring(), looseHandX: new Spring(), looseHandY: new Spring(),
   };
+  private readonly body = newBodyRig();
+  /** What hangs on it hangs still when it is first seen. */
+  private hung = false;
 
   /** `seed` replays the idle life; `clock` (ms) is the wall clock a stuck "thinking" is measured against. */
   constructor(opts: { seed?: number; clock?: () => number } = {}) {
@@ -573,8 +584,32 @@ export class BuddyEngine {
     // The billow runs faster while Lens works and slower asleep. Integrated, so changing speed never
     // makes the colours jump (the rule lens-cloud.css keeps for the orb). Still under reduced motion.
     if (!this.calm) p.cloud += dt * clamp(0.4 + p.energy, 0.3, 2);
+    this.trail(p, d.gustX, d.gustY, dt);
     p.time = now;
     return p;
+  }
+
+  /**
+   * What hangs loose on it comes after it, the further behind the quicker it moves, and settles where
+   * it hangs. Up and to the side is where the body is, round is where it faces, and what is in its
+   * hand goes by the hand. Carried through the air, all of it streams behind.
+   */
+  private trail(p: BuddyPose, gustX: number, gustY: number, dt: number): void {
+    const { s } = this;
+    const behind = (loose: Spring, at: number, omega: number, most: number, gust = 0): number => {
+      if (!this.hung) loose.set(at);
+      const far = loose.step(at - gust * most, dt, omega) - at;
+      return this.calm ? 0 : most * Math.tanh(far / most);
+    };
+    const { x, y, turn } = TRAIL_MOST;
+    p.trailX = behind(s.looseX, p.sway + 0.5 * p.bodyShift, 7, x, gustX);
+    p.trailY = behind(s.looseY, p.hop - CROUCH_DROP * p.crouch, 11, y, gustY);
+    p.trailYaw = behind(s.looseYaw, p.yaw, 6.5, turn);
+    p.trailTurn = behind(s.looseTurn, p.bodyTurn, 5.5, turn);
+    const { joints } = bodyRig(p, BUILDS.ray, this.body);
+    p.trailHandX = behind(s.looseHandX, joints[J.handL * 2], 6, x, gustX);
+    p.trailHandY = behind(s.looseHandY, -joints[J.handL * 2 + 1], 9, y, gustY);
+    this.hung = true;
   }
 
   // ── Inside ───────────────────────────────────────────────────────────────────────────────────

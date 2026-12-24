@@ -837,12 +837,30 @@ export function roundFragment(): string {
   return BODY_FRAGMENT.slice(0, BODY_FRAGMENT.indexOf("void main() {")) + ROUND_PARTS;
 }
 
+/**
+ * What hangs loose bends (render/loose.ts): not at all where it is held, and all the way at its loose
+ * end, which is behind the body when that moves. A stiff thing has uHang at zero and stays as it is.
+ */
+const LOOSE = /* glsl */ `
+uniform vec4 uHang;    // how loose a place is: so much for each of its x, y and z, from w on
+uniform vec4 uTrail;   // where the loose end goes (x, y, z), and how far round (radians)
+float looseAt(vec3 p) {
+  float l = clamp(dot(uHang.xyz, p) + uHang.w, 0.0, 1.3);
+  return 1.25 * l * l / (l + 0.25);
+}
+vec3 roundBy(vec3 p, float a) {
+  float c = cos(a), s = sin(a);
+  return vec3(c * p.x + s * p.z, p.y, c * p.z - s * p.x);
+}
+`;
+
 export const HEAD_VERTEX = /* glsl */ `#version 300 es
 layout(location = 0) in vec3 aPlace;
 layout(location = 1) in vec3 aNormal;
 layout(location = 2) in float aCover;   // hair only: 1 where there is hair, 0 where the skin shows
 uniform mat4 uSee;    // head space to the canvas
 uniform mat4 uTurn;   // head space to the viewer's space
+${LOOSE}
 out vec3 vHead;
 out vec3 vNormal;
 out vec3 vSeen;
@@ -850,10 +868,12 @@ out float vCover;
 void main() {
   vHead = aPlace;
   vCover = aCover;
-  vec4 seen = uTurn * vec4(aPlace, 1.0);
+  float loose = looseAt(aPlace);
+  vec4 at = vec4(roundBy(aPlace, uTrail.w * loose) + uTrail.xyz * loose, 1.0);
+  vec4 seen = uTurn * at;
   vSeen = seen.xyz;
-  vNormal = mat3(uTurn) * aNormal;
-  gl_Position = uSee * vec4(aPlace, 1.0);
+  vNormal = mat3(uTurn) * roundBy(aNormal, uTrail.w * loose);
+  gl_Position = uSee * at;
 }
 `;
 
@@ -1065,17 +1085,19 @@ layout(location = 2) in float aSlot;   // what this part is made of (mesh.ts SLO
 uniform mat4 uSee;
 uniform mat4 uTurn;
 uniform float uCloud;
+${LOOSE}
 out vec3 vNormal;
 out vec3 vSeen;
 out float vSlot;
 void main() {
   vSlot = aSlot;
-  vec4 at = vec4(aPlace, 1.0);
+  float loose = looseAt(aPlace);
+  vec4 at = vec4(roundBy(aPlace, uTrail.w * loose) + uTrail.xyz * loose, 1.0);
   // Steam winds as it rises.
   if (int(aSlot + 0.5) == ${SLOT.mist}) at.x += 0.007 * sin(aPlace.y * 46.0 - uCloud * 1.9 + aPlace.x * 60.0);
   vec4 seen = uTurn * at;
   vSeen = seen.xyz;
-  vNormal = mat3(uTurn) * aNormal;
+  vNormal = mat3(uTurn) * roundBy(aNormal, uTrail.w * loose);
   gl_Position = uSee * at;
 }
 `;

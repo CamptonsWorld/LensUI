@@ -15,6 +15,7 @@ import { TURN_SIDE, buildFor, headScale, turnedBuild } from "./shape";
 import { STANDS_UP, buildHair } from "./hair";
 import { EYE_SHAPES, HEAD, HEADS, HEAD_RINGS, HEAD_SEGMENTS, buildHead } from "./head";
 import { HEAD_H, fullness, layoutFor, type Frame, type Layout } from "./layout";
+import { HAIR_LOOSE, WEAR_LOOSE, bendOf, trailOf, type Loose } from "./loose";
 import { chain, identity, project, rotationX, rotationY, rotationZ, scaling, translation, type Mat4 } from "./mat4";
 import { BODY_VERTEX, bodyFragment, HEAD_FRAGMENT, HEAD_VERTEX, roundFragment, WEAR_FRAGMENT, WEAR_VERTEX } from "./shaders";
 import { COVERS_CROWN, HEAD_WEAR, ROUND_NECK, buildBodyWear, buildWear, wearScale } from "./wearMeshes";
@@ -78,9 +79,9 @@ export const ROUND_UNIFORMS = [...BODY_UNIFORMS, "uJz", "uSpin", "uDepth"] as co
 export const ROUND_FADE_MS = 300;
 
 export const HEAD_UNIFORMS = [
-  ...COMMON_UNIFORMS, "uSee", "uTurn", "uEyeShape", "uEye", "uLids", "uEyeCol", "uHalo", "uHair", "uPart", "uHaloReach", "uFace",
+  ...COMMON_UNIFORMS, "uSee", "uTurn", "uEyeShape", "uEye", "uLids", "uEyeCol", "uHalo", "uHair", "uPart", "uHaloReach", "uFace", "uHang", "uTrail",
 ] as const;
-export const WEAR_UNIFORMS = ["uSee", "uTurn", "uOrb", "uOrbCol", "uWearCol", "uRim", "uPiece", "uPresence", "uCloud"] as const;
+export const WEAR_UNIFORMS = ["uSee", "uTurn", "uHang", "uTrail", "uOrb", "uOrbCol", "uWearCol", "uRim", "uPiece", "uPresence", "uCloud"] as const;
 
 /** How far off the eye is from what is on the body, in block units. The body is seen straight on, so it is far. */
 const FAR_OFF = 40;
@@ -108,6 +109,8 @@ interface Worn {
   part: readonly [number, number];
   /** How much of it melts away below the shoulders, as the body does close in: 0 none, 1 with the body, more for sooner. */
   melt: number;
+  /** What it bends by where it hangs loose (loose.ts `bendOf`). */
+  bend: Float32Array;
 }
 
 interface MeshData {
@@ -299,9 +302,13 @@ export class BuddyRenderer {
       const k = scene.sizes?.[slot] ?? 1;
       return k === 1 ? m : chain(m, scaling(k, k, k));
     };
+    // Long hair, a cape and a balloon come after what they hang from.
+    const trailing = trailOf.head(pose, 1 / (HEAD_H * rig.size));
     const onHead = (["head", "face"] as const).flatMap((slot): Worn[] => {
-      const shape = this.wearOf(style.who, style.wear[slot], style.hair);
-      return shape ? [{ shape, main: wearMain(style, slot, paint.wear[0]), see: sized(slot, see), turn: sized(slot, turn), away, part: [0, 1], melt: 0 }] : [];
+      const id = style.wear[slot], shape = this.wearOf(style.who, id, style.hair);
+      return shape
+        ? [{ shape, main: wearMain(style, slot, paint.wear[0]), see: sized(slot, see), turn: sized(slot, turn), away, part: [0, 1], melt: 0, bend: bendOf(WEAR_LOOSE[id], turn, trailing) }]
+        : [];
     });
     /** What is on the head and goes round the neck as well (a helmet): its far side is behind the neck. */
     const roundNeck = ROUND_NECK.includes(style.wear.head) ? onHead.slice(0, 1) : [];
@@ -338,7 +345,8 @@ export class BuddyRenderer {
         own.push(translation(ax, ay, az), life.does === "folds" ? scaling(1 - Math.abs(life.far) + way, 1, 1) : life.does === "swings" ? rotationZ(way) : rotationY(way), translation(-ax, -ay, -az));
       }
       const placed = sized(slot, chain(...own, scaling(...wearScale(whole, slot))));
-      return { shape, main: wearMain(style, slot, paint.wear[0]), see: chain(flat, placed), turn: chain(translation(0, 0, -FAR_OFF), placed), away: FAR_OFF, part, melt: 1 - full };
+      const bend = bendOf(WEAR_LOOSE[id], spun, slot === "hand" ? trailOf.hand(pose) : trailOf.body(pose));
+      return { shape, main: wearMain(style, slot, paint.wear[0]), see: chain(flat, placed), turn: chain(translation(0, 0, -FAR_OFF), placed), away: FAR_OFF, part, melt: 1 - full, bend };
     };
     const back = onBody("back", style.wear.back);
     const atNeck = onBody("neck", style.wear.neck);
@@ -384,8 +392,11 @@ export class BuddyRenderer {
      * see-through, then for real. `side` is which faces: the head only has an outside; hair is seen
      * from both (the inside of a bob shows beside the jaw).
      */
-    const drawHead = (shapes: readonly Shape[], isHair: boolean, side: "outside" | "inside" = "outside"): void => {
+    const drawHead = (shapes: readonly Shape[], isHair: boolean, side: "outside" | "inside" = "outside", loose?: Loose): void => {
       const u = this.head!.at;
+      const bend = bendOf(loose, turn, trailing);
+      gl.uniform4fv(u.uHang, bend, 0, 4);
+      gl.uniform4fv(u.uTrail, bend, 4, 4);
       gl.uniform4f(u.uPart, isHair ? 1 : 0, style.lashes ? 1 : 0, 0.16 * rig.size, style.mouth ? 1 : 0);
       gl.enable(gl.CULL_FACE);
       gl.cullFace(side === "inside" ? gl.FRONT : gl.BACK);
@@ -403,14 +414,15 @@ export class BuddyRenderer {
       gl.cullFace(gl.BACK);
     };
 
+    const hangs = HAIR_LOOSE[style.hair];
     // Hair that hangs behind the shoulders: its inside, then its outside, so a soft edge on the
     // outside always has the inside behind it, whatever order the mesh is in.
     const hairBehind = (): void => {
       if (!hair.back.length) return;
       gl.enable(gl.DEPTH_TEST);
       headUniforms();
-      drawHead(hair.back, true, "inside");
-      drawHead(hair.back, true, "outside");
+      drawHead(hair.back, true, "inside", hangs?.back);
+      drawHead(hair.back, true, "outside", hangs?.back);
     };
     const x0 = Math.max(0, Math.floor(l.x - 1.25 * l.unit)), x1 = Math.min(w, Math.ceil(l.x + 1.25 * l.unit));
     const y0 = Math.max(0, Math.floor(l.y - 1.05 * l.unit)), y1 = Math.min(h, Math.ceil(l.y + (at.ground[1] + 0.18) * l.unit));
@@ -446,6 +458,8 @@ export class BuddyRenderer {
         gl.uniformMatrix4fv(u.uSee, false, thing.see);
         gl.uniformMatrix4fv(u.uTurn, false, thing.turn);
         gl.uniform4f(u.uPiece, half * thing.part[0], half * thing.part[1], thing.away, thing.melt);
+        gl.uniform4fv(u.uHang, thing.bend, 0, 4);
+        gl.uniform4fv(u.uTrail, thing.bend, 4, 4);
         this.wearCol.set(thing.main, 0);
         gl.uniform3fv(u.uWearCol, this.wearCol);
         gl.bindVertexArray(thing.shape.vao);
@@ -540,9 +554,9 @@ export class BuddyRenderer {
     headUniforms();
     // The inside of the hair goes down before the head: the head's soft outline then has hair
     // behind it wherever hair shows past the far cheek, not a gap.
-    if (hair.front.length) drawHead(hair.front, true, "inside");
+    if (hair.front.length) drawHead(hair.front, true, "inside", hangs?.front);
     drawHead([headShape], false);
-    if (hair.front.length) drawHead(hair.front, true, "outside");
+    if (hair.front.length) drawHead(hair.front, true, "outside", hangs?.front);
 
     // 4. What the head wears. What has been drawn already is not drawn again.
     if (fromFront) {
