@@ -142,6 +142,12 @@ function faceAsked(s: string, now: BuddyStyle): Restyled | null {
 const MATERIALS: Record<string, BuddyMaterial> = {
   glass: "glass", matte: "matte", matt: "matte", clay: "clay", plasticine: "clay", chrome: "chrome", metal: "chrome", mirror: "chrome", hologram: "hologram", light: "hologram", line: "line", lines: "line", "one line": "line",
 };
+/** What it can be drawn as, in the words people use for each. */
+const DRAWN: Record<string, BuddyMaterial> = {
+  cartoon: "cartoon", cartoonish: "cartoon", toon: "cartoon", comic: "cartoon", "comic book": "cartoon", "cartoon character": "cartoon", ink: "cartoon",
+  pencil: "pencil", pencils: "pencil", "pencil drawing": "pencil", "pencil sketch": "pencil", sketch: "pencil", sketched: "pencil", drawing: "pencil", crayon: "pencil", crayons: "pencil", chalk: "pencil", "coloured pencil": "pencil", "colored pencil": "pencil", "coloured pencils": "pencil", "colored pencils": "pencil",
+  pixel: "pixel", pixels: "pixel", "pixel art": "pixel", pixelated: "pixel", "8 bit": "pixel", "8-bit": "pixel", "16 bit": "pixel", "16-bit": "pixel", "old game": "pixel", "old video game": "pixel", "game character": "pixel", "video game character": "pixel",
+};
 /** "Be short" is left out: it is how people ask for a shorter answer. */
 const BUILDS: Record<string, string> = {
   small: "small", little: "small", tiny: "small", tall: "tall", taller: "tall", sturdy: "sturdy", strong: "sturdy", muscular: "sturdy", buff: "sturdy", slim: "slim", thin: "slim", skinny: "slim", round: "round", chubby: "round", cuddly: "round",
@@ -158,6 +164,9 @@ function buildAsked(s: string, now: BuddyStyle): Restyled | null {
   const made = /^(?:be|become|turn into|turn yourself into|change into|change to) (?:made (?:out )?of |out of )?(.+)$/.exec(s);
   if (made && / of /.test(s) && Object.hasOwn(MATERIALS, made[1])) return material(now, MATERIALS[made[1]]);
   if (made && /^(?:glass|matte|matt|clay|metal)$/.test(made[1])) return material(now, MATERIALS[made[1]]);
+
+  const drawn = /^(?:(?:be )?drawn (?:as|in|like)|draw yourself (?:as|in|like)|(?:be |become )?made (?:out )?of|be|become|go|turn into|turn yourself into|change into|change to|look like|make yourself(?: into)?) (?:a |an |from an? |something from an? )?(.+)$/.exec(s);
+  if (drawn && Object.hasOwn(DRAWN, drawn[1])) return material(now, DRAWN[drawn[1]]);
 
   if (/^(?:go back to|have|be back in) (?:your (?:own|normal|usual) (?:shape|body|build|size)|normal size)$|^(?:put|change) your (?:shape|body) back$/.test(s)) {
     return { style: { ...now, shape: { ...SHAPE_PRESETS[0].shape } }, line: "Back in my own shape." };

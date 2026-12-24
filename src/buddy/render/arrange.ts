@@ -206,7 +206,7 @@ export function arrange(
     return k === 1 ? m : chain(m, scaling(k, k, k));
   };
   // A contrast theme has one colour for all of it, whatever colours the person gave each thing.
-  const mainOf = (slot: WearSlot): RGB => (paint.line > 1 ? paint.wear[0] : wearMain(style, slot, paint.wear[0]));
+  const mainOf = (slot: WearSlot): RGB => (paint.plain ? paint.wear[0] : wearMain(style, slot, paint.wear[0]));
   // Long hair, a cape and a balloon come after what they hang from.
   const trailing = trailOf.head(pose, 1 / (HEAD_H * rig.size));
   const onHead = (["head", "face"] as const).flatMap((slot): Worn[] => {

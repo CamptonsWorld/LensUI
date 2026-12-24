@@ -2,6 +2,8 @@
 //
 //   Made of   glass (a cloud of colour floating inside it), matte, clay (soft and lit), chrome,
 //             hologram (see-through, with scan lines) and line (only its outline, drawn in light).
+//             Three are drawn by hand (render/byHand.ts): cartoon (flat colour in a bold line), pencil
+//             (coloured strokes on paper, chalk on a dark desktop) and pixel (big squares).
 //   Colours   ten sets of six hues. "lens" is the Lens cloud itself, hue for hue what the orb shows
 //             (src/styles/lens-cloud.css); "accent" is built around the person's accent colour; "mono"
 //             has no colour at all. An eleventh, "own", is six the person picked (src/buddy/own.ts).
@@ -242,8 +244,22 @@ export interface LookPaint {
   chrome: number;
   /** 0…1: see-through, with scan lines. */
   holo: number;
-  /** 0…1: only the outline is drawn. Over 1: that outline that much wider, round a solid figure (`contrastPaint`). */
+  /** 0…1: only the outline is drawn. Over 1: that outline that much wider, round a solid figure. */
   line: number;
+  /** 0…1: light and shade in two flat steps, the way a cartoon is coloured. */
+  cel: number;
+  /** 0…1: pencil strokes on paper in place of flat colour, drawn again a few times a second. */
+  pencil: number;
+  /** The line goes round its hair and what it wears as well. */
+  inked: boolean;
+  /** 0…1: a small white light in each eye. */
+  glint: number;
+  /** How many squares it is drawn in to one block unit (render/layout.ts), or 0 for as fine as the screen. */
+  squares: number;
+  /** How many pictures a second it is drawn, or 0 for as many as the screen shows: a sketch and an old game move in steps. */
+  fps: number;
+  /** What it wears is all in one colour, whatever colours the person gave each thing (a contrast theme). */
+  plain: boolean;
   /** 0…1: a soft highlight where the light lands. */
   gloss: number;
   /** 0…1: soft light from the upper left that this material always has (added to the Shading knob). */
@@ -260,6 +276,13 @@ export interface LookPaint {
   floorStrength: number;
 }
 
+/** The looks that are drawn by hand (render/byHand.ts): in flat colour, with a colour for its hair and one for its clothes. */
+export const drawnByHand = (material: BuddyMaterial): boolean => material === "cartoon" || material === "pencil" || material === "pixel";
+/** The size of the pixel look's squares: a head about this many tall, times 0.4. */
+const PIXEL_SQUARES = 60;
+/** Which of a set's six the looks that are drawn by hand put on what it wears: one that is not the body's own. */
+const SECOND: Record<Exclude<BuddyPalette, "accent" | "own">, number> = { lens: 1, aurora: 1, tide: 1, dusk: 1, rose: 2, ember: 3, gold: 3, moss: 2, mono: 0 };
+
 const WHITE: RGB = [1, 1, 1];
 const BLACK: RGB = [0, 0, 0];
 const INK: RGB = [0.09, 0.09, 0.11];
@@ -271,6 +294,8 @@ const INK: RGB = [0.09, 0.09, 0.11];
  */
 function stands(c: RGB, light: boolean, material: BuddyMaterial): RGB {
   const b = brightness(c);
+  // A line in ink shows where a white one ends.
+  if (light && (material === "cartoon" || material === "pixel")) return c;
   const thin = material === "line" || material === "hologram";
   if (light) {
     // A pale pink on a pale page is seen by its pink; a white needs to be a grey.
@@ -326,7 +351,7 @@ export function paintFor(look: PaintedFrom, light: boolean, accent: RGB = grey(0
     ? [grey(light ? 0.96 : 0.93), grey(light ? 0.46 : 0.4), grey(light ? 0.56 : 0.52)]
     : [[0.95, 0.955, 0.97], [0.6, 0.41, 0.26], [0.3, 0.6, 0.34]];
   const base = {
-    hues, stars: 0, chrome: 0, holo: 0, line: 0, gloss: 0, shade: 0, wear, natural,
+    hues, stars: 0, chrome: 0, holo: 0, line: 0, cel: 0, pencil: 0, inked: false, glint: 0, squares: 0, fps: 0, plain: false, gloss: 0, shade: 0, wear, natural,
     // Dark hair on a pale desktop; on a dark one it has to be seen against black, so it keeps its colour.
     hair: hairColour !== "look" ? HAIR_COLOUR[hairColour] : mono ? grey(light ? 0.28 : 0.5) : lerp(stops[0], BLACK, light ? 0.42 : 0.38),
     hairCover: hairColour !== "look" ? OWN_HAIR_COVER : light ? 0.62 : 0.56,
@@ -427,6 +452,32 @@ export function paintFor(look: PaintedFrom, light: boolean, accent: RGB = grey(0
     };
   }
 
+  if (drawnByHand(material)) {
+    // One colour from head to toe, and what it wears in another of the set, so a hat is told from the
+    // head it is on. With no colour at all, a white figure in a black hat. The person's own three are
+    // the body's, the hair's and the clothes', as they picked them.
+    const pencil = material === "pencil", chalk = pencil && !light;
+    // Paint and pencils are not lit from behind: the sets' colours, a little quieter.
+    const quiet = ([h, s, l]: HSL): RGB => hsl(h, s * 0.86, l + 3);
+    const set = palette === "accent" || theirs ? null : { body: quiet(hues[5]), other: quiet(hues[SECOND[palette === "own" ? "lens" : palette]]) };
+    const body = mono ? grey(chalk ? 0.72 : pencil ? 0.5 : 0.95) : lerp(set?.body ?? stops[1], WHITE, chalk ? 0.16 : pencil || theirs ? 0 : 0.08);
+    const ink: RGB = mono ? grey(chalk ? 0.9 : pencil ? 0.2 : 0.07) : chalk ? lerp(body, WHITE, 0.45) : lerp(body, BLACK, pencil ? 0.5 : light ? 0.84 : 0.7);
+    const other: RGB = mono ? grey(chalk ? 0.97 : 0.26) : set?.other ?? (theirs ? stops[2] : lerp(accent, WHITE, 0.72));
+    return {
+      ...base, nebula: 0, cel: 1, pencil: pencil ? 1 : 0, inked: material !== "pixel",
+      line: pencil ? 1.05 : material === "cartoon" ? 1.4 : 0,
+      squares: material === "pixel" ? PIXEL_SQUARES : 0,
+      fps: pencil ? 12 : material === "pixel" ? 15 : 0,
+      tint: [body, body, body, body],
+      rim: ink, rimStrength: 0,
+      ...(chalk || (!pencil && brightness(body) < 0.34) ? { eye: WHITE, glint: 0 } : { eye: pencil ? lerp(ink, BLACK, 0.3) : ink, glint: pencil ? 0 : 1 }),
+      halo: BLACK, haloStrength: 0,
+      edge: 0.02, gloss: pencil ? 0 : 0.8, shade: pencil ? 0 : 0.85,
+      wear: [other, grey(chalk ? 0.6 : 0.78), grey(chalk ? 0.5 : 0.2), mono ? WHITE : lerp(other, WHITE, 0.6)],
+      hair: hairColour !== "look" ? base.hair : mono ? grey(chalk ? 0.6 : 0.16) : lerp(stops[0], BLACK, chalk || theirs ? 0 : 0.4), hairCover: 1,
+    };
+  }
+
   // Line: only the outline, in light on a dark desktop and in ink on a pale one.
   const stroke = light ? (mono ? INK : lerp(key, BLACK, 0.3)) : mono ? LENS_SILVER : lerp(key, WHITE, 0.3);
   const fill = light ? lerp(stroke, WHITE, 0.8) : lerp(stroke, BLACK, 0.82);
@@ -454,7 +505,7 @@ export interface ContrastColours {
 export function contrastPaint({ back, text, mark }: ContrastColours): LookPaint {
   const pale = brightness(back) > 0.5;
   return {
-    nebula: 0, hues: PALETTE_HUES.mono, stars: 0, chrome: 0, holo: 0, line: 1.6, gloss: 0, shade: 0,
+    nebula: 0, hues: PALETTE_HUES.mono, stars: 0, chrome: 0, holo: 0, line: 1.6, cel: 0, pencil: 0, inked: false, glint: 0, squares: 0, fps: 0, plain: true, gloss: 0, shade: 0,
     tint: [back, back, back, back],
     rim: text, rimStrength: 0,
     eye: text, halo: back, haloStrength: 0,
@@ -485,9 +536,12 @@ export const MATERIAL_COPY: Record<BuddyMaterial, { label: string; line: string 
   chrome: { label: "Chrome", line: "A mirror finish." },
   hologram: { label: "Hologram", line: "See-through, with scan lines." },
   line: { label: "Line", line: "Only its outline." },
+  cartoon: { label: "Cartoon", line: "Flat colour inside a bold line." },
+  pencil: { label: "Pencil", line: "Sketched, and drawn again as it moves." },
+  pixel: { label: "Pixel", line: "Big squares, like an old game." },
 };
 
-/** Named pairs of a material and a set of colours. The first three are the looks wave 1 shipped. Twenty, so the panel's rows of five are full. */
+/** Named pairs of a material and a set of colours. The first three are the looks wave 1 shipped. Twenty-five, so the panel's rows of five are full. */
 export const LOOKS: readonly LookPreset[] = [
   { id: "nebula", label: "Nebula", line: "The Lens cloud, in the shape of a body.", material: "glass", palette: "lens" },
   { id: "obsidian", label: "Obsidian", line: "Matte and monochrome. Only the eyes are lit.", material: "matte", palette: "mono" },
@@ -509,6 +563,11 @@ export const LOOKS: readonly LookPreset[] = [
   { id: "ghost", label: "Ghost", line: "A projection, in white.", material: "hologram", palette: "mono" },
   { id: "blueprint", label: "Blueprint", line: "Drawn in one blue line.", material: "line", palette: "tide" },
   { id: "neon", label: "Neon", line: "Drawn in one pink line.", material: "line", palette: "dusk", eyes: "wide" },
+  { id: "comic", label: "Comic", line: "Flat blue in a bold line.", material: "cartoon", palette: "tide", eyes: "round" },
+  { id: "candy", label: "Candy", line: "A pink cartoon.", material: "cartoon", palette: "rose", eyes: "round" },
+  { id: "sketch", label: "Sketch", line: "Pencil on paper, or chalk in the dark.", material: "pencil", palette: "mono" },
+  { id: "crayon", label: "Crayon", line: "Coloured in by hand.", material: "pencil", palette: "gold", eyes: "round" },
+  { id: "retro", label: "Retro", line: "Green squares, from an old game.", material: "pixel", palette: "moss" },
 ];
 
 export const lookById = (id: string): LookPreset | null => LOOKS.find((l) => l.id === id) ?? null;

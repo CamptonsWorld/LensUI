@@ -16,8 +16,8 @@ export type BuddyWho = "ray" | "iris";
 export const BUDDY_WHO: readonly BuddyWho[] = ["ray", "iris"];
 
 /** What the Buddy is made of (src/buddy/looks.ts). */
-export type BuddyMaterial = "glass" | "matte" | "clay" | "chrome" | "hologram" | "line";
-export const BUDDY_MATERIALS: readonly BuddyMaterial[] = ["glass", "matte", "clay", "chrome", "hologram", "line"];
+export type BuddyMaterial = "glass" | "matte" | "clay" | "chrome" | "hologram" | "line" | "cartoon" | "pencil" | "pixel";
+export const BUDDY_MATERIALS: readonly BuddyMaterial[] = ["glass", "matte", "clay", "chrome", "hologram", "line", "cartoon", "pencil", "pixel"];
 
 /** Its colours. "lens" is the Lens cloud itself; "accent" follows the person's accent; "own" is six colours the person picked. */
 export type BuddyPalette = "lens" | "aurora" | "tide" | "dusk" | "rose" | "ember" | "gold" | "moss" | "mono" | "accent" | "own";

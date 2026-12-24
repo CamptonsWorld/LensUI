@@ -76,6 +76,12 @@ export class Face {
     this.mouth = this.hasMouth ? this.lips(x - this.lookX * 0.8, y - (HEAD.eyeY - 0.135) - this.lookY * 0.8) : 1e4;
   }
 
+  /** After `at`: how far that place is from the small light in the eye, where a look has one. It is no smaller than `least` across. */
+  glint(least: number): number {
+    const x = (this.u + 0.28) * this.w0, y = (this.v + 0.42) * this.h0;
+    return Math.sqrt(x * x + y * y) - Math.max(0.3 * this.w0, least);
+  }
+
   private oneEye(x: number, y: number, side: 0 | 1): number {
     const { w0, h0, squint } = this, shut = this.shut[side];
     // A lid closing turns the upright pill into a lying one, and a squint brings both lids in flat.

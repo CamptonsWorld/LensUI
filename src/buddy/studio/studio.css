@@ -555,10 +555,13 @@ html.lens-buddy-page body {
   width: 24px;
   height: 24px;
 }
-.bst-own.is-two {
+.bst-own.is-2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.bst-own.is-two .bst-choice {
+.bst-own.is-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.bst-own.is-few .bst-choice {
   grid-auto-flow: column;
   justify-content: center;
   align-items: center;

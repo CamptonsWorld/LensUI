@@ -11,8 +11,9 @@
 // outline is worked out on a grid a few pixels wide and read off in between, the cloud on a coarser
 // one, and what is worn is lit at the corners of its triangles.
 import { LENS_BLACK, type RGB } from "../looks";
-import { arrange, plainHead, type Arranged, type MeshData, type Scene, type Worn } from "./arrange";
+import { FAR_OFF, arrange, plainHead, type Arranged, type MeshData, type Scene, type Worn } from "./arrange";
 import { newBodyRig } from "./body";
+import { INK_COPIES, STROKE, WIRE, beatOf, lineOut, lineWide } from "./byHand";
 import { Face, innerLight } from "./face";
 import { Figure, clamp01, mix, smooth } from "./figure";
 import { HAIR_LOOSE, bendOf, type Loose } from "./loose";
@@ -45,6 +46,47 @@ const EDGE = 19, LIT = 20, ARM = 21, DX = 22, DY = 23;
 const BEHIND = 24, BEFORE = 25;
 const at = new Float64Array(26);
 
+/** Light as a cartoon has it: all of it, or none (shaders.ts flatLight). */
+const flatLight = (lambert: number): number => (lambert >= 0.03 ? 1 : lambert <= -0.02 ? 0 : smooth(-0.02, 0.03, lambert));
+/** How much a highlight with an edge shows, from how much a place faces halfway between the light and the viewer: `pow(up, 30)` past a half. */
+const flatShine = (up: number): number => (up <= 0.9772 ? 0 : smooth(0.9772, 0.9809, up));
+/** A sine, read off a table: a pencil asks for four at every pixel. */
+const WAVE = Float32Array.from({ length: 1024 }, (_, i) => Math.sin((i / 1024) * 2 * Math.PI));
+const wave = (t: number): number => WAVE[(t * (1024 / (2 * Math.PI))) & 1023];
+/** The weight each stroke has this time round, those one way and those across them: found once, not at every pixel. */
+const weights = [new Float32Array(1024), new Float32Array(1024)] as const;
+let weighedAt = NaN;
+const weigh = (beat: number): void => {
+  if (beat === weighedAt) return;
+  weighedAt = beat;
+  for (let c = -512; c < 512; c++) {
+    weights[0][c & 1023] = hash(c, beat) * 40;
+    weights[1][c & 1023] = hash(c, beat + 7) * 40;
+  }
+};
+/** Strokes side by side along x, each with a weight of its own that comes and goes on its way along y (shaders.ts strokes). */
+const strokes = (x: number, y: number, way: 0 | 1): number => {
+  const cell = Math.floor(x), off = Math.abs(x - cell - 0.5);
+  return (off <= 0.12 ? 1 : smooth(0.5, 0.12, off)) * (0.62 + 0.38 * wave(y * 0.55 + weights[way][cell & 1023]));
+};
+/** How much of its colour something in pencil has at a place: thin all over, under strokes, with others across them (shaders.ts pencil). */
+const pencilled = (x: number, y: number, wide: number, lit: number, beat: number, light: boolean): number => {
+  const px = (x + 0.004 * wave(y * 29 + beat * 2.4)) / wide, py = (y + 0.004 * wave(x * 29 + beat * 1.7)) / wide;
+  const across = light ? 1 - lit : 0.6 * lit;
+  let much = 0.36 + 0.5 * strokes(px * 0.5 + py, px - py * 0.5, 0);
+  if (across > 0) much += across * (0.12 + 0.5 * strokes(py * 0.4 - px, py + px * 0.4, 1));
+  return much > 1 ? 1 : much;
+};
+/** What it is drawn on: paper on a pale desktop, a blackboard on a dark one. */
+const PAPER = 0.985, BOARD = 0.09;
+/**
+ * How many numbers each corner of something worn has: its colour, how solid it is and which half it is
+ * in. Then, for flat colour, how it faces the light and the highlight, how much brighter it is in the
+ * light (under 0 for what is seen through, which has neither) and in the highlight, and how solid the
+ * line round it is.
+ */
+const LIT_BY = 10;
+
 /** How many cells of the figure's grid are looked at together, to leave out what is nowhere near it. */
 const BLOCK = 4;
 /** A head this many pixels tall or less is drawn from a mesh with fewer corners: nobody could tell. */
@@ -53,8 +95,6 @@ const SMALL_HEAD = 170;
 const CLOUD_STEP = [0.05, 0.08] as const;
 /** How wide the cells are that hold a star each (shaders.ts starsAt). */
 const STAR_CELL = 0.085;
-/** Half as wide as a string is drawn at least, in pixels: enough that one with five sides leaves no gap. */
-const WIRE = 0.58;
 /** Each time everything drawn so far must no longer cover anything, what comes next is this much nearer. */
 const NEARER = 4;
 /** What `field` does with each place: paint it, or throw a shadow on what is there. */
@@ -93,7 +133,18 @@ export class Paper {
   private here = 1;
   private soft = 0.1;
   private shade = 0;
+  /** How wide the line round it is (block units), as a rule and at the place being painted: a pencil's is uneven. */
   private line = 0;
+  /** How far that line is outside the figure's outline. */
+  private lineOut = 0;
+  private lineHere = 0;
+  /** Light in two flat steps; in pencil; in big squares, where nothing is soft (looks.ts). And which time it is being drawn by hand. */
+  private cel = false;
+  private pencil = false;
+  private sharp = false;
+  private beat = 0;
+  /** How far apart a pencil's strokes are, block units. */
+  private stroke = 0.02;
   private tints = new Float32Array(0);
   private bands = new Float32Array(0);
   private cloud = new Float32Array(0);
@@ -123,6 +174,9 @@ export class Paper {
   private vnz = new Float32Array(0);
   private vf = new Float32Array(0);
   private lit = new Float32Array(0);
+  /** The one thing that is about to get a line round it: how near it is at each pixel, and how solid its line is there. */
+  private maskZ = new Float32Array(0);
+  private maskA = new Float32Array(0);
   /** How much of a string is left there once it is drawn as wide as a pixel: 1 for anything that is wide enough. */
   private vs = new Float32Array(0);
   /** The mesh being drawn, and whether it is hair. */
@@ -162,7 +216,14 @@ export class Paper {
     this.here = smooth(0, 0.75, pose.presence);
     this.soft = paint.edge + (1 - pose.presence) * 0.55;
     this.shade = Math.min(1, a.rig.shading + paint.shade);
-    this.line = paint.line > 0 ? Math.max(0.0095, 1.7 * this.px) * Math.max(paint.line, 1) : 0;
+    this.line = this.lineHere = lineWide(paint, this.unit) * this.px;
+    this.lineOut = lineOut(paint) * this.line;
+    this.cel = paint.cel > 0;
+    this.pencil = paint.pencil > 0;
+    this.sharp = paint.squares > 0;
+    this.beat = beatOf(pose.cloud);
+    if (this.pencil) weigh(this.beat);
+    this.stroke = Math.max(STROKE[0], STROKE[1] * this.px);
     this.blur = (1 - pose.presence) * 0.03;
     this.halo = paint.haloStrength * pose.glow * pose.face;
     this.haloReach = 0.006 + pose.glowWidth * 0.05 + this.blur;
@@ -170,7 +231,8 @@ export class Paper {
     this.solidity = 1 - Math.max(paint.holo, Math.min(paint.line, 1));
     this.figure.set(a.build, a.at, pose.bodyTurn, a.neckX, a.neckY, pose.handL, pose.handR, held?.hold?.grip ?? 0, a.full);
     // Past this far the eyes' light is too faint to see.
-    this.face.set(pose, style, this.haloReach * Math.log(Math.max(this.halo, 0.004) / 0.003));
+    // In big squares lashes would be specks.
+    this.face.set(pose, this.sharp ? { ...style, lashes: false } : style, this.haloReach * Math.log(Math.max(this.halo, 0.004) / 0.003));
     this.rows();
     this.billow();
     this.sprinkle();
@@ -178,6 +240,7 @@ export class Paper {
     const { facing, inHand, handSeen, behindBody, roundNeck, onHead, neckAndBack, back, hair } = a;
     const hangs = HAIR_LOOSE[style.hair];
     const behind = (): void => {
+      if (paint.inked) this.inkHair(hair.back, hangs?.back);
       for (const side of ["inside", "outside"] as const) this.solid(hair.back, true, side, hangs?.back);
     };
     const handsAfter = (held !== null || pose.handL > 0.004 || pose.handR > 0.004) && facing > 0.15;
@@ -199,6 +262,7 @@ export class Paper {
     }
     this.solid(hair.front, true, "inside", hangs?.front);
     this.solid([0.4 * a.l.unit * a.rig.size > SMALL_HEAD ? a.head : plainHead(style.who)], false, "outside");
+    if (paint.inked) this.inkHair(hair.front, hangs?.front);
     this.solid(hair.front, true, "outside", hangs?.front);
     if (fromFront) {
       this.worn(onHead.filter((t) => !roundNeck.includes(t)), 0, false);
@@ -434,16 +498,27 @@ export class Paper {
       b = mix(b, metal(2), paint.chrome);
     }
     // Soft light from the upper left, and the shine of a glossy look.
+    let lambert = Math.min(Math.max(nx * LX + ny * LY + nz * LZ, -0.4), 1);
+    if (this.cel) {
+      lambert = flatLight(lambert);
+      if (this.pencil) {
+        const k = pencilled(at[X], at[Y], this.stroke, lambert, this.beat, light), on = light ? PAPER : BOARD;
+        r = mix(on, r, k);
+        g = mix(on, g, k);
+        b = mix(on, b, k);
+      }
+      lambert *= 0.77;
+    }
     if (this.shade > 0) {
-      const k = mix(1, 0.6 + 0.52 * Math.min(Math.max(nx * LX + ny * LY + nz * LZ, -0.4), 1), this.shade);
+      const k = mix(1, 0.6 + 0.52 * lambert, this.shade);
       r *= k;
       g *= k;
       b *= k;
     }
-    if (paint.gloss > 0) {
+    if (paint.gloss > 0 && (head || !this.cel)) {
       const up = nx * SX + ny * SY + nz * SZ;
       if (up > 0.8) {
-        const k = pow26(up) * paint.gloss * (light ? 0.3 : 0.5);
+        const k = (this.cel ? smooth(0.5, 0.56, pow26(up)) : pow26(up)) * paint.gloss * (light ? 0.3 : 0.5);
         r += k;
         g += k;
         b += k;
@@ -467,7 +542,7 @@ export class Paper {
       keeps = mix(1, clamp01(0.3 + 0.7 * Math.pow(1 - facing, 1.6) + 0.1 * scan + 0.2 * band), paint.holo);
     }
     if (paint.line > 0) {
-      const drawn = Math.min(paint.line, 1), stroke = 1 - smooth(this.line, this.line + Math.max(0.004, 1.3 * this.px), at[INSIDE]);
+      const drawn = Math.min(paint.line, 1), stroke = 1 - smooth(this.lineHere, this.lineHere + Math.max(0.004, 1.3 * this.px), at[INSIDE]);
       r = mix(r, rim[0], stroke * drawn);
       g = mix(g, rim[1], stroke * drawn);
       b = mix(b, rim[2], stroke * drawn);
@@ -478,6 +553,12 @@ export class Paper {
     at[B] = b;
     at[SOLID] = (facing >= this.soft ? 1 : smooth(0, this.soft, facing)) * this.here;
     at[KEEPS] = keeps;
+  }
+
+  /** How wide the line is at the place being painted (shaders.ts lineWide). */
+  private ruled(): void {
+    const { beat } = this;
+    if (this.pencil) this.lineHere = this.line * (1 + 0.5 * wave(at[X] * 27 + beat * 3.1) * wave(at[Y] * 33 - beat * 1.3));
   }
 
   // ── The figure ────────────────────────────────────────────────────────────────────────────────
@@ -497,7 +578,7 @@ export class Paper {
     for (let y = y0; y < y1; y++) {
       const v = ((y + 0.5 - l.y) * this.px - gy) / tall, down = Math.exp(-v * v * 1.5) * most;
       for (let x = x0; x < x1; x++) {
-        const u = ((x + 0.5 - l.x) * this.px - gx) / wide, a = down * Math.exp(-u * u * 1.5);
+        const u = ((x + 0.5 - l.x) * this.px - gx) / wide, pool = down * Math.exp(-u * u * 1.5), a = this.cel ? most * smooth(0.36, 0.42, pool / most) : pool;
         if (a > 0.002) this.lay(y * this.w + x, a);
       }
     }
@@ -516,13 +597,13 @@ export class Paper {
   private shows(): number {
     const gone = 1 - this.a.full;
     if (gone <= 0) return 1;
-    const f = this.figure, far = at[X] - f.shoulderX;
-    return 1 - smooth(0.22, 0.45, at[Y] - f.drop + 0.9 * far * far) * gone;
+    const f = this.figure, far = at[X] - f.shoulderX, melts = smooth(0.22, 0.45, at[Y] - f.drop + 0.9 * far * far);
+    return 1 - (this.sharp ? (melts >= 0.4 ? 1 : 0) : melts) * gone;
   }
 
   /** One place on the figure: a soft slab that turns away from the viewer only close to its outline (shaders.ts soft). */
   private flesh(row: number, col: number, arm: boolean): void {
-    const cover = clamp01(0.5 - at[EDGE] * this.unit);
+    const cover = clamp01(0.5 - at[EDGE] * this.unit * (this.sharp ? 10 : 1));
     if (cover <= 0.002) return;
     let shape = cover * this.shows();
     // How much of what is behind an arm it lies against: its edge there is no edge of the figure.
@@ -537,34 +618,35 @@ export class Paper {
       if (under < 0.1) shape *= Math.max(smooth(0.02, 0.1, under), 1 - smooth(0, 0.03, at[ARM] - at[EDGE]));
     }
     if (shape <= 0.002) return;
-    const { chrome } = this.s.paint, turn = clamp01(-at[LIT] / (0.042 + 0.058 * chrome));
+    // A mirror and flat colour turn sooner: one to show anything, the other for a wide band of shade.
+    const { chrome } = this.s.paint, { cel } = this, deep = cel ? 1 : chrome, turn = clamp01(-at[LIT] / (0.042 + 0.058 * deep));
     let facing = Math.sqrt(turn);
     if (chrome > 0) facing = mix(facing, Math.sin(1.5708 * turn), chrome);
     if (facing < 0.75 * within) facing = 0.75 * within;
-    // A look that is only a line is as clear at its edge as anywhere: the light has no say there.
-    if (this.line > 0) facing = 1;
     let nx = 0, ny = 0, nz = 1;
     if (facing < 1) {
       const sx = at[DX], sy = at[DY], len = Math.sqrt(sx * sx + sy * sy) || 0.000001;
       // Along the middle of a thin part its two sides meet: a mirror would show a crease there, so its slope fades out.
       const rounded = chrome > 0 ? mix(1, Math.min(len, 1), chrome) : 1;
-      const lean = (Math.sqrt(1 - facing * facing) * rounded * (0.55 + 0.25 * chrome)) / len;
+      const lean = (Math.sqrt(1 - facing * facing) * rounded * (0.55 + 0.25 * deep)) / len;
       nx = sx * lean;
       ny = -sy * lean;
-      nz = facing + 0.3;
+      nz = facing + (cel ? 0 : 0.3);
       const k = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz);
       nx *= k;
       ny *= k;
       nz *= k;
     }
-    at[FACING] = facing;
+    // A look that is only a line is as clear at its edge as anywhere: the light has no say there.
+    at[FACING] = this.line > 0 ? 1 : facing;
     at[NX] = nx;
     at[NY] = ny;
     at[NZ] = nz;
     if (this.line > 0) {
+      this.ruled();
       // 1 on the line round the figure, or round an arm well in front of it, and 0 on what it goes round (shaders.ts ROUND_PARTS).
-      const on = clamp01((this.line + at[EDGE]) * this.unit) * (1 - within);
-      at[INSIDE] = this.line + (1 - on) * Math.max(0.004, 1.3 * this.px);
+      const on = clamp01((this.lineHere + at[EDGE]) * this.unit) * (1 - within);
+      at[INSIDE] = this.lineHere + (1 - on) * Math.max(0.004, 1.3 * this.px);
     }
     this.paint(row, false);
     this.lay(row * this.w + col, at[SOLID] * shape);
@@ -574,7 +656,9 @@ export class Paper {
   private darken(pixel: number): void {
     const { ink } = this, k = pixel * 4, a = ink[k + 3];
     if (a <= 0.002) return;
-    const dark = smooth(0.08, 0, at[EDGE]) * smooth(0.01, -0.01, at[BEHIND]) * at[BEFORE] * this.armShows * this.shows();
+    let dark = smooth(0.08, 0, at[EDGE]) * smooth(0.01, -0.01, at[BEHIND]) * at[BEFORE] * this.armShows * this.shows();
+    // In flat colour it is flat as well.
+    if (this.cel) dark = dark >= 0.5 ? 1.5 : 0;
     if (dark <= 0.004) return;
     for (let n = k; n < k + 3; n++) {
       const c = Math.min(ink[n] / a, 1);
@@ -637,7 +721,7 @@ export class Paper {
     for (let j = 0; j < bh; j++) {
       for (let i = 0; i < bw; i++) {
         ask(ox + (i + 0.5) * across, oy + (j + 0.5) * across);
-        const there = f.edge < near;
+        const there = f.edge < near + this.lineOut;
         gBlock[j * bw + i] = there ? 1 : 0;
         if (!there) continue;
         for (let n = j * BLOCK; n <= (j + 1) * BLOCK + 2; n++) gThere.fill(1, n * nw + i * BLOCK, n * nw + (i + 1) * BLOCK + 3);
@@ -674,14 +758,14 @@ export class Paper {
       for (let i = 0; i < bw * BLOCK && X0 + i * g < X1; i++) {
         if (gBlock[(j >> 2) * bw + (i >> 2)] === 0) continue;
         const n = (j + 1) * nw + i + 1;
-        if (Math.min(gEdge[n], gEdge[n + 1], gEdge[n + nw], gEdge[n + nw + 1]) <= most) this.cell(X0 + i * g, Y0 + j * g, g, n, nw, X1, Y1, most, doing);
+        if (Math.min(gEdge[n], gEdge[n + 1], gEdge[n + nw], gEdge[n + nw + 1]) - this.lineOut <= most) this.cell(X0 + i * g, Y0 + j * g, g, n, nw, X1, Y1, most, doing);
       }
     }
   }
 
   /** One cell of the grid: every pixel in it, read off its four corners. */
   private cell(col0: number, row0: number, g: number, n: number, nw: number, right: number, bottom: number, most: number, doing: Doing): void {
-    const { gEdge, gLit, gArm, gSlopeX, gSlopeY, px } = this, { l } = this.a, m = n + nw;
+    const { gEdge, gLit, gArm, gSlopeX, gSlopeY, px, lineOut } = this, { l } = this.a, m = n + nw;
     const e0 = gEdge[n], e1 = gEdge[n + 1], e2 = gEdge[m], e3 = gEdge[m + 1], l0 = gLit[n], l1 = gLit[n + 1], l2 = gLit[m], l3 = gLit[m + 1];
     // For the body how far the nearest arm is, for an arm how far what is behind it.
     const body = doing === "body", far = body ? gArm : this.gBehind, slot = body ? ARM : BEHIND, { gBefore } = this;
@@ -693,7 +777,7 @@ export class Paper {
       at[Y] = (row + 0.5 - l.y) * px;
       for (let col = col0; col < end; col++) {
         const fu = (col - col0 + 0.5) / g, k3 = fu * fv, k1 = fu - k3, k2 = fv - k3, k0 = 1 - fu - k2;
-        const edge = e0 * k0 + e1 * k1 + e2 * k2 + e3 * k3;
+        const edge = e0 * k0 + e1 * k1 + e2 * k2 + e3 * k3 - lineOut;
         if (edge > most) continue;
         at[X] = (col + 0.5 - l.x) * px;
         at[EDGE] = edge;
@@ -722,7 +806,7 @@ export class Paper {
     const p = mesh.positions, q = mesh.normals, kind = each ? mesh.extra : undefined, count = p.length / 3, { w, h } = this, away = this.nearer * NEARER;
     if (this.vx.length < count) {
       for (const k of ["vx", "vy", "vz", "vnx", "vny", "vnz", "vf", "vs"] as const) this[k] = new Float32Array(count);
-      this.lit = new Float32Array(count * 5);
+      this.lit = new Float32Array(count * LIT_BY);
     }
     this.mesh = mesh;
     const { vx, vy, vz, vnx, vny, vnz, vf, vs } = this, t = this.s.pose.cloud, thin = each ? mesh.thin : undefined;
@@ -760,9 +844,9 @@ export class Paper {
       vs[i] = 1;
       if (thin && thin[i] > 0 && thin[i] * size < WIRE) {
         // A string or the wire of a pair of glasses is thinner than a pixel, and would come and go along
-        // its way: it is drawn as wide as one, and as much fainter.
+        // its way: it is drawn as wide as one, and as much fainter. In big squares it is one square wide.
         const more = WIRE - thin[i] * size;
-        vs[i] = (thin[i] * size) / WIRE;
+        if (!this.sharp) vs[i] = (thin[i] * size) / WIRE;
         vx[i] += vnx[i] * more;
         vy[i] -= vny[i] * more;
       }
@@ -802,7 +886,7 @@ export class Paper {
     const z0 = vz[i], zu = vz[j] - z0, zv = vz[k] - z0, f0 = vf[i], fu = vf[j] - f0, fv = vf[k] - f0;
     const n0 = vnx[i], nu = vnx[j] - n0, nv = vnx[k] - n0, m0 = vny[i], mu = vny[j] - m0, mv = vny[k] - m0, o0 = vnz[i], ou = vnz[j] - o0, ov = vnz[k] - o0;
     // How fast the hair's own edge goes by from pixel to pixel: it is drawn as a soft line that wide.
-    const soften = cover ? Math.abs(cu * ax + cv * bx) + Math.abs(cu * ay + cv * by) + 0.0001 : 0;
+    const soften = cover ? (Math.abs(cu * ax + cv * bx) + Math.abs(cu * ay + cv * by)) * (this.sharp ? 0.1 : 1) + 0.0001 : 0;
     const { l } = this.a;
     for (let row = top; row <= bottom; row++) {
       let u = (left + 0.5 - x0) * ax + (row + 0.5 - y0) * ay, v = (left + 0.5 - x0) * bx + (row + 0.5 - y0) * by;
@@ -828,6 +912,7 @@ export class Paper {
         at[NZ] = nz * len;
         // How far in from the outline, for a ball this size seen from the front.
         at[INSIDE] = this.ball * (1 - Math.sqrt(1 - facing * facing));
+        if (this.pencil) this.ruled();
         this.paint(row, true);
         if (isHair) this.comb(i, j, k, u, v);
         else this.look(i * 3, j * 3, k * 3, u, v);
@@ -839,6 +924,15 @@ export class Paper {
   /** Hair: the same glass or clay as the body, with its own colour laid over. */
   private comb(i: number, j: number, k: number, u: number, v: number): void {
     const { paint } = this.s, { streak } = this, own = paint.hair, keep = paint.hairCover;
+    if (this.cel) {
+      // Drawn by hand: light in two flat steps, as on the body.
+      const flat = flatLight(at[NX] * LX + at[NY] * LY + at[NZ] * LZ), { light } = this.s;
+      if (this.pencil) {
+        const much = pencilled(at[X], at[Y], this.stroke, flat, this.beat, light) * keep, on = (light ? PAPER : BOARD) * (keep - much);
+        for (let n = 0; n < 3; n++) at[R + n] = at[R + n] * (1 - keep) + own[n] * much + on;
+      } else for (let n = 0; n < 3; n++) at[R + n] = mix(at[R + n], own[n] * (0.66 + 0.34 * flat), keep);
+      return;
+    }
     const lit = 0.84 + 0.34 * Math.min(Math.max(at[NX] * LX + at[NY] * LY + at[NZ] * LZ, -0.2), 1);
     const s = (streak[i] * (1 - u - v) + streak[j] * u + streak[k] * v) * smooth(0.7, 0.9, keep), by = lit * (1 + 0.12 * s), plus = 0.1 * s;
     at[R] = mix(at[R], own[0] * by + plus, keep);
@@ -881,7 +975,7 @@ export class Paper {
       at[KEEPS] = Math.max(at[KEEPS], Math.min(h * 0.8, 0.8));
     }
     // A pixel's width on the face there: what a soft edge is wide.
-    const aa = (0.95 * this.px) / (0.4 * this.a.rig.size * Math.max(facing, 0.35)) + this.blur;
+    const pixel = this.px / (0.4 * this.a.rig.size * Math.max(facing, 0.35)), aa = pixel * (this.sharp ? 0.06 : 0.95) + this.blur;
     let core = 0;
     if (d < aa) {
       core = (1 - smooth(-aa, aa, d)) * front;
@@ -894,10 +988,16 @@ export class Paper {
           const own = paint.eye[n], cloud = 1 - (1 - LENS_BLACK[n]) * (1 - clamp01(at[C + n] * this.a.cloud.bright * 1.5));
           at[R + n] = mix(at[R + n], mix(own, mix(mix(at[R + n], cloud, paint.nebula), own, ring), pose.iris), k3);
         }
-      } else for (let n = 0; n < 3; n++) at[R + n] = mix(at[R + n], paint.eye[n], k3);
+      } else {
+        // Eyes in ink have a small light in them, towards where the light comes from.
+        const spot = paint.glint > 0 ? (1 - smooth(-aa, aa, face.glint(this.sharp ? 0.56 * pixel : 0))) * paint.glint : 0;
+        for (let n = 0; n < 3; n++) at[R + n] = mix(at[R + n], mix(paint.eye[n], 1, spot), k3);
+      }
     }
-    if (dm < aa) {
-      const m = (1 - smooth(-aa, aa, dm)) * front;
+    // In big squares a line thinner than one is as wide as one.
+    const lips = this.sharp ? dm - 0.42 * pixel : dm;
+    if (lips < aa) {
+      const m = (1 - smooth(-aa, aa, lips)) * front;
       for (let n = 0; n < 3; n++) at[R + n] = mix(at[R + n], paint.eye[n], m * this.bright);
       core = Math.max(core, m);
     }
@@ -921,9 +1021,10 @@ export class Paper {
       const { mesh, part } = thing;
       this.place(mesh, thing.see, thing.turn, thing.bend, (i, x, y, z) => this.corner(thing, i, x, y, half * (part[0] * x + part[1] * (z + thing.away))));
       const { vx, vy, lit } = this, index = mesh.indices;
+      if (this.s.paint.inked) this.inkWorn(thing, half);
       for (let n = 0; n < index.length; n += 3) {
         const i = index[n], j = index[n + 1], k = index[n + 2];
-        if (half !== 0 && lit[i * 5 + 4] < 0 && lit[j * 5 + 4] < 0 && lit[k * 5 + 4] < 0) continue;
+        if (half !== 0 && lit[i * LIT_BY + 4] < 0 && lit[j * LIT_BY + 4] < 0 && lit[k * LIT_BY + 4] < 0) continue;
         const area = (vx[j] - vx[i]) * (vy[k] - vy[i]) - (vx[k] - vx[i]) * (vy[j] - vy[i]);
         if (area > 1e-6 || area < -1e-6) this.scrap(i, j, k, area, half !== 0);
       }
@@ -938,9 +1039,13 @@ export class Paper {
     // Thin things (a brim, a crown) are seen from both sides: light whichever side is being looked at.
     const within = this.vf[i] < 0, flip = within ? -1 : 1, facing = Math.min(Math.abs(this.vf[i]), 1);
     const nx = this.vnx[i] * flip, ny = this.vny[i] * flip, nz = this.vnz[i] * flip;
-    const lambert = Math.min(Math.max(nx * LX + ny * LY + nz * LZ, -0.3), 1), up = nx * SX + ny * SY + nz * SZ;
-    const shine = up > 0.8 ? Math.pow(up, 30) : 0, edge = Math.pow(1 - facing, 2.5), k = i * 5;
-    let alpha = this.here;
+    const facingLight = nx * LX + ny * LY + nz * LZ, up = nx * SX + ny * SY + nz * SZ, k = i * LIT_BY;
+    // What is seen through, or is only light: it has no line round it and is not in flat colour.
+    const clear = slot === SLOT.darkGlass || slot === SLOT.clearGlass || slot === SLOT.tint || slot >= SLOT.cloudGlass, { cel } = this;
+    // In flat colour the light and the highlight are added pixel by pixel (scrap), or their edges would follow the triangles.
+    const lambert = cel ? 0 : Math.min(Math.max(facingLight, -0.3), 1);
+    const shine = cel ? (clear ? flatShine(up) : 0) : up > 0.8 ? Math.pow(up, 30) : 0, edge = cel && !clear ? 0 : Math.pow(1 - facing, 2.5);
+    let alpha = this.here, more = 0.665, spot = 0.07;
     const put = (c: RGB, by: number, plus: number, plusRim = 0): void => {
       for (let n = 0; n < 3; n++) lit[k + n] = c[n] * by + plus + rim[n] * plusRim;
     };
@@ -949,10 +1054,25 @@ export class Paper {
       case SLOT.main: cloth(main); break;
       case SLOT.deep: cloth(main, 0.6); break;
       case SLOT.lined: cloth(main, within ? 0.6 : 1); break;
-      case SLOT.shine: put(main, 0.66 + 0.4 * lambert + 0.25 * edge, 0.1 * edge + 0.62 * shine); break;
-      case SLOT.metal: put(metal, 0.6 + 0.4 * lambert, 0.3 * edge + 0.55 * shine); break;
-      case SLOT.dark: put(dark, 0.7 + 0.4 * lambert, 0.12 * shine, 0.55 * edge * rimmed); break;
-      case SLOT.glow: put(glow, 0.92 + 0.08 * Math.sin(t * 2), 0); break;
+      case SLOT.shine:
+        put(main, 0.66 + 0.4 * lambert + 0.25 * edge, 0.1 * edge + 0.62 * shine);
+        more = 0.576;
+        spot = 0.62;
+        break;
+      case SLOT.metal:
+        put(metal, 0.6 + 0.4 * lambert, 0.3 * edge + 0.55 * shine);
+        more = 0.633;
+        spot = 0.55;
+        break;
+      case SLOT.dark:
+        put(dark, 0.7 + 0.4 * lambert, 0.12 * shine, 0.55 * edge * rimmed);
+        more = 0.543;
+        spot = 0.12;
+        break;
+      case SLOT.glow:
+        put(glow, 0.92 + 0.08 * Math.sin(t * 2), 0);
+        more = spot = 0;
+        break;
       case SLOT.darkGlass:
         put(dark, 0.5, 0.4 * shine, 0.35 * edge * rimmed);
         alpha *= 0.8;
@@ -970,6 +1090,8 @@ export class Paper {
         this.cloudIn(nx * 0.72, -ny * 0.72);
         for (let n = 0; n < 3; n++) lit[k + n] = 0.6 * shine + (slot === SLOT.cloud ? 1 - (1 - LENS_BLACK[n]) * (1 - clamp01(at[C + n] * 1.25)) : mix(glow[n], at[C + n], 0.55));
         if (slot === SLOT.cloudGlass) alpha *= 0.4 + 0.5 * shine;
+        more = 0;
+        spot = 0.6;
         break;
       case SLOT.mist:
         put(glow, 1, 0);
@@ -985,9 +1107,20 @@ export class Paper {
     alpha *= this.vs[i];
     if (within && (slot >= SLOT.cloud || this.vs[i] < 1)) alpha = 0;
     // Close in, what is on the body melts away with it below the shoulders.
-    if (melt > 0) alpha *= Math.max(1 - melt * smooth(0.22, 0.45, 0.9 * x * x - y), 0);
-    lit[k + 3] = alpha;
+    let left = 1;
+    if (melt > 0) {
+      const melts = smooth(0.22, 0.45, 0.9 * x * x - y);
+      left = Math.max(1 - melt * (this.sharp ? (melts >= 0.4 ? 1 : 0) : melts), 0);
+    }
+    lit[k + 3] = alpha * left;
     lit[k + 4] = near;
+    if (!cel) return;
+    lit[k + 5] = facingLight;
+    lit[k + 6] = up;
+    lit[k + 7] = clear ? -1 : more;
+    lit[k + 8] = clear ? 0 : spot;
+    // The line is gone before the thing itself is, or it would show through what is left of it.
+    lit[k + 9] = clear || (within && slot >= SLOT.cloud) ? 0 : (this.here * left) ** 3;
   }
 
   /** One triangle of something worn, its colour read off its corners. */
@@ -998,9 +1131,11 @@ export class Paper {
     const top = Math.max(0, Math.ceil(Math.min(y0, y1, y2) - 0.5)), bottom = Math.min(this.h - 1, Math.floor(Math.max(y0, y1, y2) - 0.5));
     if (left > right || top > bottom) return;
     this.reached(left, top, right + 1, bottom + 1);
-    const inv = 1 / area, ax = (y2 - y0) * inv, ay = (x0 - x2) * inv, bx = (y0 - y1) * inv, by = (x1 - x0) * inv, p = i * 5, q = j * 5, s = k * 5;
+    const inv = 1 / area, ax = (y2 - y0) * inv, ay = (x0 - x2) * inv, bx = (y0 - y1) * inv, by = (x1 - x0) * inv, p = i * LIT_BY, q = j * LIT_BY, s = k * LIT_BY;
     const z0 = vz[i], zu = vz[j] - z0, zv = vz[k] - z0, a0 = lit[p + 3], au = lit[q + 3] - a0, av = lit[s + 3] - a0, h0 = lit[p + 4], hu = lit[q + 4] - h0, hv = lit[s + 4] - h0;
     const r0 = lit[p], ru = lit[q] - r0, rv = lit[s] - r0, g0 = lit[p + 1], gu = lit[q + 1] - g0, gv = lit[s + 1] - g0, b0 = lit[p + 2], bu = lit[q + 2] - b0, bv = lit[s + 2] - b0;
+    const { cel, px } = this, more = lit[p + 7], spot = lit[p + 8], drawn = this.pencil && more >= 0, { light } = this.s;
+    const l0 = lit[p + 5], lu = lit[q + 5] - l0, lv = lit[s + 5] - l0, s0 = lit[p + 6], su = lit[q + 6] - s0, sv = lit[s + 6] - s0;
     for (let row = top; row <= bottom; row++) {
       let u = (left + 0.5 - x0) * ax + (row + 0.5 - y0) * ay, v = (left + 0.5 - x0) * bx + (row + 0.5 - y0) * by;
       for (let col = left; col <= right; col++, u += ax, v += bx) {
@@ -1011,10 +1146,137 @@ export class Paper {
         if (a < 0.002) continue;
         depth[pixel] = z;
         const n = pixel * 4, rest = 1 - a;
-        ink[n] = ink[n] * rest + Math.min(r0 + u * ru + v * rv, 1) * a;
-        ink[n + 1] = ink[n + 1] * rest + Math.min(g0 + u * gu + v * gv, 1) * a;
-        ink[n + 2] = ink[n + 2] * rest + Math.min(b0 + u * bu + v * bv, 1) * a;
+        let r = r0 + u * ru + v * rv, g = g0 + u * gu + v * gv, b = b0 + u * bu + v * bv;
+        if (cel && more >= 0) {
+          const flat = flatLight(l0 + u * lu + v * lv), by_ = 1 + more * flat, plus = spot > 0 ? spot * flatShine(s0 + u * su + v * sv) : 0;
+          r = r * by_ + plus;
+          g = g * by_ + plus;
+          b = b * by_ + plus;
+          if (drawn) {
+            const much = pencilled((col + 0.5) * px, (row + 0.5 - this.h) * px, this.stroke, flat, this.beat, light), on = light ? PAPER : BOARD;
+            r = mix(on, Math.min(r, 1), much);
+            g = mix(on, Math.min(g, 1), much);
+            b = mix(on, Math.min(b, 1), much);
+          }
+        }
+        ink[n] = ink[n] * rest + Math.min(r, 1) * a;
+        ink[n + 1] = ink[n + 1] * rest + Math.min(g, 1) * a;
+        ink[n + 2] = ink[n + 2] * rest + Math.min(b, 1) * a;
         ink[n + 3] = ink[n + 3] * rest + a;
+      }
+    }
+  }
+
+  // ── The line round hair and what is worn ──────────────────────────────────────────────────────
+
+  /**
+   * The line round something worn, in the looks that are drawn by hand (`corner` has been round it). The
+   * graphics card draws the thing eight times a little to each side and then over those; here it is put
+   * on a sheet of its own once, and every pixel beside it is asked whether it is near enough.
+   */
+  private inkWorn(thing: Worn, half: -1 | 0 | 1): void {
+    const { vx, vy, lit } = this, index = thing.mesh.indices, [px, pz] = thing.part;
+    // Where a thing is parted in two, neither half has a line along the cut.
+    const cut = half === 0 ? -Infinity : (1.5 * this.line * Math.hypot(px, pz)) / (thing.away === FAR_OFF ? 1 : 0.4 * this.a.rig.size);
+    this.mask();
+    for (let n = 0; n < index.length; n += 3) {
+      const i = index[n], j = index[n + 1], k = index[n + 2], a = lit[i * LIT_BY + 9], b = lit[j * LIT_BY + 9], c = lit[k * LIT_BY + 9];
+      if (a + b + c <= 0) continue;
+      const p = lit[i * LIT_BY + 4], q = lit[j * LIT_BY + 4], s = lit[k * LIT_BY + 4];
+      if (half !== 0 && p < 0 && q < 0 && s < 0) continue;
+      this.stamp(i, j, k, a, half !== 0 && Math.min(p, q, s) < cut, (vx[j] - vx[i]) * (vy[k] - vy[i]) - (vx[k] - vx[i]) * (vy[j] - vy[i]));
+    }
+    this.ring();
+  }
+
+  /** The same round hair. */
+  private inkHair(meshes: readonly MeshData[], loose?: Loose): void {
+    const { a } = this;
+    for (const mesh of meshes) {
+      this.place(mesh, a.see, a.turn, bendOf(loose, a.turn, a.trailing));
+      const { vx, vy } = this, index = mesh.indices, cover = mesh.extra;
+      this.mask();
+      for (let n = 0; n < index.length; n += 3) {
+        const i = index[n], j = index[n + 1], k = index[n + 2];
+        this.stamp(i, j, k, this.here ** 3, false, (vx[j] - vx[i]) * (vy[k] - vy[i]) - (vx[k] - vx[i]) * (vy[j] - vy[i]), cover);
+      }
+      this.ring();
+    }
+  }
+
+  /** The part of the mask that has something in it: left, top, right, bottom. */
+  private readonly stamped: [number, number, number, number] = [0, 0, 0, 0];
+
+  /** An empty mask, the size of the sheet. */
+  private mask(): void {
+    const size = this.w * this.h, b = this.stamped;
+    if (this.maskZ.length !== size) {
+      this.maskZ = new Float32Array(size).fill(Infinity);
+      this.maskA = new Float32Array(size);
+    } else for (let y = b[1]; y <= b[3]; y++) this.maskZ.fill(Infinity, y * this.w + b[0], y * this.w + b[2] + 1);
+    b[0] = this.w;
+    b[1] = this.h;
+    b[2] = b[3] = -1;
+  }
+
+  /** One triangle on the mask. `bare`: it is there, and has no line of its own. `cover` is how much of the hair is there at each corner. */
+  private stamp(i: number, j: number, k: number, solid: number, bare: boolean, area: number, cover?: Float32Array): void {
+    if (area < 1e-6 && area > -1e-6) return;
+    const c0 = cover ? cover[i] : 1, cu = cover ? cover[j] - c0 : 0, cv = cover ? cover[k] - c0 : 0;
+    if (c0 < 0.5 && c0 + cu < 0.5 && c0 + cv < 0.5) return;
+    const { vx, vy, vz, maskZ, maskA, w } = this, x0 = vx[i], y0 = vy[i], x1 = vx[j], y1 = vy[j], x2 = vx[k], y2 = vy[k], b = this.stamped;
+    const left = Math.max(0, Math.ceil(Math.min(x0, x1, x2) - 0.5)), right = Math.min(w - 1, Math.floor(Math.max(x0, x1, x2) - 0.5));
+    const top = Math.max(0, Math.ceil(Math.min(y0, y1, y2) - 0.5)), bottom = Math.min(this.h - 1, Math.floor(Math.max(y0, y1, y2) - 0.5));
+    if (left > right || top > bottom) return;
+    if (left < b[0]) b[0] = left;
+    if (top < b[1]) b[1] = top;
+    if (right > b[2]) b[2] = right;
+    if (bottom > b[3]) b[3] = bottom;
+    const inv = 1 / area, ax = (y2 - y0) * inv, ay = (x0 - x2) * inv, bx = (y0 - y1) * inv, by = (x1 - x0) * inv;
+    const z0 = vz[i], zu = vz[j] - z0, zv = vz[k] - z0, line = bare ? 0 : solid;
+    for (let row = top; row <= bottom; row++) {
+      let u = (left + 0.5 - x0) * ax + (row + 0.5 - y0) * ay, v = (left + 0.5 - x0) * bx + (row + 0.5 - y0) * by;
+      for (let pixel = row * w + left, end = row * w + right; pixel <= end; pixel++, u += ax, v += bx) {
+        if (u < 0 || v < 0 || u + v > 1 || c0 + u * cu + v * cv < 0.5) continue;
+        const z = z0 + u * zu + v * zv;
+        if (z >= maskZ[pixel]) continue;
+        maskZ[pixel] = z;
+        maskA[pixel] = line;
+      }
+    }
+  }
+
+  /** The line round what is on the mask: every pixel it does not cover itself, where it is this near and nothing drawn so far is in front of it. */
+  private ring(): void {
+    const { w, h, maskZ, maskA, depth, ink, beat } = this, [bx0, by0, bx1, by1] = this.stamped, wide = this.line * this.unit, [r, g, b] = this.s.paint.rim;
+    if (bx1 < bx0 || wide <= 0) return;
+    // Eight ways round, all the way out and, for a thing thinner than the line, halfway (shaders.ts inkAt).
+    const ways: number[] = [];
+    for (let i = 0; i < INK_COPIES; i++) {
+      const a = (i * 2 * Math.PI) / 8, far = wide * (i < 8 ? 1 : 0.5) * (1 - (this.pencil ? 0.5 + 0.5 * Math.sin(a * 5 + beat * 2.4) : 0));
+      const dx = Math.round(Math.cos(a) * far), dy = Math.round(-Math.sin(a) * far);
+      if (dx !== 0 || dy !== 0) ways.push(dx, dy);
+    }
+    const out = Math.ceil(wide), x0 = Math.max(0, bx0 - out), x1 = Math.min(w - 1, bx1 + out), y0 = Math.max(0, by0 - out), y1 = Math.min(h - 1, by1 + out);
+    this.reached(x0, y0, x1 + 1, y1 + 1);
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0, pixel = y * w + x0; x <= x1; x++, pixel++) {
+        const there = depth[pixel];
+        // The thing itself goes here.
+        if (maskZ[pixel] <= there && maskZ[pixel] !== Infinity) continue;
+        let a = 0;
+        for (let n = 0; n < ways.length; n += 2) {
+          const mx = x - ways[n], my = y - ways[n + 1];
+          if (mx < 0 || my < 0 || mx >= w || my >= h) continue;
+          const from = my * w + mx;
+          if (maskZ[from] <= there && maskZ[from] !== Infinity && maskA[from] > a) a = maskA[from];
+        }
+        if (a < 0.004) continue;
+        const k = pixel * 4, rest = 1 - a;
+        ink[k] = ink[k] * rest + r * a;
+        ink[k + 1] = ink[k + 1] * rest + g * a;
+        ink[k + 2] = ink[k + 2] * rest + b * a;
+        ink[k + 3] = ink[k + 3] * rest + a;
       }
     }
   }

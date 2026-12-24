@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { HAIR_COLOUR, brightness, colourfulness, paintFor, paletteStops, toHsl, type RGB } from "../buddy/looks";
+import { HAIR_COLOUR, brightness, colourfulness, drawnByHand, paintFor, paletteStops, toHsl, type RGB } from "../buddy/looks";
 import { OWN_COUNT, colourWords, hexOf, mixSix, ownParts, readOwn, rgbOf, sixAround, sixFrom, sixOf } from "../buddy/own";
 import { noShape } from "../buddy/render/shape";
 import { rollStyle } from "../buddy/share";
@@ -63,7 +63,7 @@ describe("six colours of its own", () => {
     expect(matte.hair[2]).toBeGreaterThan(0.4);
     const glass = paintFor({ material: "glass", palette: "own", own: SIX }, true);
     expect(glass.hues.map(([h]) => Math.round(h)).sort()).toEqual(SIX.map((c) => Math.round(toHsl(rgbOf(c))[0])).sort());
-    for (const m of BUDDY_MATERIALS) expect(ownParts(m).length).toBe(m === "glass" || m === "hologram" ? OWN_COUNT : 2);
+    for (const m of BUDDY_MATERIALS) expect(ownParts(m).length).toBe(m === "glass" || m === "hologram" ? OWN_COUNT : drawnByHand(m) ? 3 : 2);
   });
 
   test("the eyes on frosted glass turn to ink when the colours over the face are pale", () => {
@@ -160,7 +160,7 @@ describe("hair in a colour of its own", () => {
         const paints = [false, true].map((light) => paintFor({ material, palette: "tide", hairColour: colour }, light));
         for (const p of paints) {
           expect(p.hair).toEqual(HAIR_COLOUR[colour]);
-          expect(p.hairCover).toBe(0.9);
+          expect(p.hairCover).toBe(drawnByHand(material) ? 1 : 0.9);
         }
       }
     }

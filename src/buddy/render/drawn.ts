@@ -6,9 +6,10 @@
 // figure is drawn follows how long the last pictures took: twice as fine as the canvas where that is
 // quick, which is what keeps its edges smooth, and coarser where it is not. The rest is time between
 // pictures (`mostFps`): a Buddy that moves in fewer steps, on a PC that stays quick.
-import { layoutFor, type Layout } from "./layout";
 import type { Scene } from "./arrange";
+import { arrived, inSquares, squareOf } from "./byHand";
 import type { Drawer } from "./drawer";
+import { layoutFor, type Layout } from "./layout";
 import { Paper } from "./paper";
 import { BuddyRenderError } from "./renderer";
 
@@ -49,6 +50,8 @@ export class DrawnBuddy implements Drawer {
   /** Holds the picture at the size it was drawn, on its way to the canvas. */
   private readonly sheet: CanvasRenderingContext2D;
   private image: ImageData | null = null;
+  /** The pixel look, laid out in squares: one pixel for each. */
+  private squares = new Uint8ClampedArray(0);
   private fine = FINENESS.indexOf(1);
   private readonly took: number[] = [];
   private spare: number = DRAWN_FPS[1];
@@ -71,20 +74,23 @@ export class DrawnBuddy implements Drawer {
   draw(scene: Scene, fine?: number): void {
     const { width, height } = this.canvas;
     if (width < 2 || height < 2) return;
-    const by = fine ?? FINENESS[this.fine];
-    const w = Math.max(2, Math.round(width * by)), h = Math.max(2, Math.round(height * by));
-    const since = performance.now(), { paper, page, sheet } = this;
+    const by = fine ?? FINENESS[this.fine], square = squareOf(scene.paint, this.layout(scene).unit), large = square > 1;
+    const size = (px: number): number => Math.max(2, large ? Math.ceil(px / square) : Math.round(px * by));
+    const w = size(width), h = size(height), since = performance.now(), { paper, page, sheet } = this;
     paper.draw(scene, w, h);
-    if (!this.image || this.image.data !== paper.pixels) {
-      this.image = new ImageData(paper.pixels, w, h);
+    if (large && this.squares.length !== paper.pixels.length) this.squares = new Uint8ClampedArray(paper.pixels.length);
+    const pixels = large ? inSquares(paper.pixels, w, h, scene.paint, arrived(scene.pose.presence), this.squares) : paper.pixels;
+    if (!this.image || this.image.data !== pixels || this.image.width !== w) {
+      this.image = new ImageData(pixels, w, h);
       sheet.canvas.width = w;
       sheet.canvas.height = h;
     }
     sheet.putImageData(this.image, 0, 0);
     page.clearRect(0, 0, width, height);
-    page.imageSmoothingEnabled = true;
+    page.imageSmoothingEnabled = !large;
     page.imageSmoothingQuality = by > 1 ? "high" : "medium";
-    page.drawImage(sheet.canvas, 0, 0, w, h, 0, 0, width, height);
+    if (large) page.drawImage(sheet.canvas, 0, 0, w, h, 0, 0, w * square, h * square);
+    else page.drawImage(sheet.canvas, 0, 0, w, h, 0, 0, width, height);
     if (fine === undefined) this.time(performance.now() - since);
   }
 

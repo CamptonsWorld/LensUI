@@ -54,7 +54,7 @@ export const ColourTab: React.FC<ColourTabProps> = ({ style, onStyle, onOwn = (o
   const [said, setSaid] = useState("");
   const file = useRef<HTMLInputElement>(null);
 
-  const six = sixOf(style.palette, theme.accent, style.own);
+  const six = sixOf(style.palette, theme.accent, style.own, style.material);
   const parts = ownParts(style.material);
   // The dot whose colour is being changed. The wheel is not there until one is pressed.
   const [picked, setPicked] = useState<number | null>(null);
@@ -161,7 +161,7 @@ export const ColourTab: React.FC<ColourTabProps> = ({ style, onStyle, onOwn = (o
       <section className="bst-sec" aria-labelledby={`${id}-own`}>
         <h2 id={`${id}-own`}>{OWN_COPY.each}</h2>
         <Choices
-          className={`bst-own${parts.length === 2 ? " is-two" : ""}`}
+          className={`bst-own${parts.length <= 3 ? ` is-few is-${parts.length}` : ""}`}
           labelledBy={`${id}-own`}
           value={at === null ? "" : String(at)}
           options={parts.map((part, i) => ({ id: String(i), name: `${part}: ${colourWords(rgbOf(six[i]))}` }))}
@@ -169,7 +169,7 @@ export const ColourTab: React.FC<ColourTabProps> = ({ style, onStyle, onOwn = (o
           render={(o) => (
             <>
               <Dot colour={rgbOf(six[Number(o.id)])} />
-              {parts.length === 2 ? <span className="bst-opt-name">{parts[Number(o.id)]}</span> : null}
+              {parts.length <= 3 ? <span className="bst-opt-name">{parts[Number(o.id)]}</span> : null}
             </>
           )}
         />

@@ -6,7 +6,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import {
   LENS_BLACK, LENS_CLOUD, LENS_CLOUD_BLOBS, LENS_CLOUD_HSL, LENS_CLOUD_LOOPS, LOOKS, MATERIAL_COPY, PALETTE_COPY,
-  brightness, cloudAt, colourfulness, hsl, lookById, lookFor, paintFor, paletteHues, paletteStops, parseColour, toHsl,
+  brightness, cloudAt, colourfulness, drawnByHand, hsl, lookById, lookFor, paintFor, paletteHues, paletteStops, parseColour, toHsl,
   type PaintedFrom, type RGB,
 } from "../buddy/looks";
 import { MOOD_LABEL, MOVES, MOVE_GROUPS, moveById } from "../buddy/moves";
@@ -18,8 +18,8 @@ import { HEAD_H, HEAD_Y, SHOTS, SHOT_COPY, blendFrame, fullness, layoutFor, look
 import { chain, identity, mul, perspective, project, rotationX, rotationY, rotationZ, scaling, translation } from "../buddy/render/mat4";
 import { MeshBuilder, SLOT, meshProblems, smoothPath, spin, type Mesh } from "../buddy/render/mesh";
 import { CLOUD_KEPT, CLOUD_KEPT_FULL } from "../buddy/render/arrange";
-import { afterFirstFigure, BODY_UNIFORMS, figureShown, figureWasShown, HEAD_UNIFORMS, WEAR_UNIFORMS } from "../buddy/render/renderer";
-import { BODY_FRAGMENT, BODY_VERTEX, bodyFragment, HEAD_FRAGMENT, HEAD_VERTEX, roundFragment, WEAR_FRAGMENT, WEAR_VERTEX } from "../buddy/render/shaders";
+import { afterFirstFigure, BODY_UNIFORMS, figureShown, figureWasShown, HEAD_UNIFORMS, SQUARES_UNIFORMS, WEAR_UNIFORMS } from "../buddy/render/renderer";
+import { BODY_FRAGMENT, BODY_VERTEX, bodyFragment, HEAD_FRAGMENT, HEAD_VERTEX, roundFragment, SQUARES_FRAGMENT, WEAR_FRAGMENT, WEAR_VERTEX } from "../buddy/render/shaders";
 import { LIVELY } from "../buddy/render/bodyWear";
 import { BODY_WEAR, COVERS_CROWN, FACE_WEAR, HEAD_WEAR, buildBodyWear, buildWear, riseOver, wearScale } from "../buddy/render/wearMeshes";
 import { seeded } from "../buddy/spring";
@@ -211,8 +211,8 @@ describe("looks: what it is made of, and its colours", () => {
     }
   };
 
-  test("six materials and ten ready sets of colours, each with a name and one plain line", () => {
-    expect([...BUDDY_MATERIALS]).toEqual(["glass", "matte", "clay", "chrome", "hologram", "line"]);
+  test("nine materials and ten ready sets of colours, each with a name and one plain line", () => {
+    expect([...BUDDY_MATERIALS]).toEqual(["glass", "matte", "clay", "chrome", "hologram", "line", "cartoon", "pencil", "pixel"]);
     expect(BUDDY_PALETTES.length).toBe(10);
     expect(BUDDY_PALETTES[0]).toBe("lens");
     expect(BUDDY_PALETTES).toContain("accent");
@@ -231,10 +231,13 @@ describe("looks: what it is made of, and its colours", () => {
       for (const c of [...p.tint, ...p.wear, p.rim, p.eye, p.halo, p.hair, p.floor]) {
         if (!inUnit(c)) throw new Error(`${name}: a colour is outside 0…1.`);
       }
-      for (const v of [p.nebula, p.rimStrength, p.haloStrength, p.stars, p.chrome, p.holo, p.line, p.gloss, p.shade, p.hairCover, p.floorStrength]) {
+      for (const v of [p.nebula, p.rimStrength, p.haloStrength, p.stars, p.chrome, p.holo, p.cel, p.pencil, p.glint, p.gloss, p.shade, p.hairCover, p.floorStrength]) {
         expect(v).toBeGreaterThanOrEqual(0);
         expect(v).toBeLessThanOrEqual(1);
       }
+      // Over 1 the line goes round a solid figure (buddyDrawn.test.ts).
+      expect(p.line).toBeGreaterThanOrEqual(0);
+      expect(p.line).toBeLessThan(2);
       expect(p.edge).toBeGreaterThan(0);
       expect(p.edge).toBeLessThan(0.5);
       for (const [h, s, l] of p.hues) {
@@ -253,12 +256,13 @@ describe("looks: what it is made of, and its colours", () => {
       for (const light of [false, true]) {
         const of = (material: (typeof BUDDY_MATERIALS)[number]) => paintFor({ material, palette }, light, ACCENTS.blue);
         expect(of("glass").nebula).toBe(1);
-        for (const m of ["matte", "clay", "chrome", "line"] as const) expect(of(m).nebula).toBe(0);
+        for (const m of ["matte", "clay", "chrome", "line", "cartoon", "pencil", "pixel"] as const) expect(of(m).nebula).toBe(0);
         expect(of("hologram").nebula).toBe(palette === "mono" ? 0 : 0.45);
         for (const m of BUDDY_MATERIALS) {
           expect(of(m).chrome).toBe(m === "chrome" ? 1 : 0);
           expect(of(m).holo).toBe(m === "hologram" ? 1 : 0);
-          expect(of(m).line).toBe(m === "line" ? 1 : 0);
+          if (!drawnByHand(m)) expect(of(m).line).toBe(m === "line" ? 1 : 0);
+          expect(of(m).cel).toBe(drawnByHand(m) ? 1 : 0);
         }
         // Clay is the soft, lit one; matte is flat.
         expect(of("clay").shade).toBeGreaterThan(0.5);
@@ -359,8 +363,8 @@ describe("looks: what it is made of, and its colours", () => {
     });
   });
 
-  test("twenty ready-made looks, four full rows: each has its own name and its own pair, and the first three are the ones wave 1 had", () => {
-    expect(LOOKS.length).toBe(20);
+  test("twenty-five ready-made looks, five full rows: each has its own name and its own pair, and the first three are the ones wave 1 had", () => {
+    expect(LOOKS.length).toBe(25);
     expect(LOOKS.slice(0, 3).map((l) => l.id)).toEqual(["nebula", "obsidian", "accent"]);
     expect(new Set(LOOKS.map((l) => l.id)).size).toBe(LOOKS.length);
     expect(new Set(LOOKS.map((l) => l.label)).size).toBe(LOOKS.length);
@@ -543,8 +547,10 @@ describe("what it wears", () => {
     const code = (src: string) => src.replace(/\/\/[^\n]*/g, "").replace(/\s+/g, " ").length;
     for (const src of [BODY_FRAGMENT, bodyFragment(true), roundFragment()]) {
       expect(src).not.toMatch(/uWear|backWear|neckWear|handWear/);
-      expect(code(src)).toBeLessThan(20_000);
+      expect(code(src)).toBeLessThan(16_000);
     }
+    // The round body has none of what only the flat figure is made of.
+    expect(roundFragment()).not.toMatch(/float (?:sdRound|along|seg|handAt|legAt|joinAt)\(|vec4 soft\(|<\/?flat>/);
     expect(code(WEAR_FRAGMENT)).toBeLessThan(4_500);
   });
 
@@ -922,7 +928,7 @@ describe("lashes", () => {
     expect(body).toContain("float lid = mix(h0 * 1.5, h0 * 0.02, uLids.w);");
     expect(body).toContain("float y = mix(top, arch, smile);");
     // One eye's outer corner is to the left, the other's to the right.
-    expect(HEAD_FRAGMENT).toMatch(/if \(uPart\.y > 0\.5\) \{\s+dl = min\(dl, lashAt\(pl, -1\.0, uLids\.x\)\);\s+dr = min\(dr, lashAt\(pr, 1\.0, uLids\.y\)\);\s+\}/);
+    expect(HEAD_FRAGMENT).toMatch(/if \(uPart\.y > 0\.5 && uSharp < 0\.5\) \{\s+dl = min\(dl, lashAt\(pl, -1\.0, uLids\.x\)\);\s+dr = min\(dr, lashAt\(pr, 1\.0, uLids\.y\)\);\s+\}/);
     expect(read("src/buddy/render/renderer.ts")).toContain("gl.uniform4f(u.uPart, isHair ? 1 : 0, style.lashes ? 1 : 0, 0.16 * rig.size, style.mouth ? 1 : 0);");
     // Iris has them, Ray does not, and either can be changed.
     expect(DEFAULT_STYLE.iris.lashes).toBe(true);
@@ -1459,11 +1465,12 @@ describe("the shaders", () => {
     expect(declared(BODY_VERTEX, BODY_FRAGMENT)).toEqual([...BODY_UNIFORMS].sort());
     expect(declared(HEAD_VERTEX, HEAD_FRAGMENT)).toEqual([...HEAD_UNIFORMS].sort());
     expect(declared(WEAR_VERTEX, WEAR_FRAGMENT)).toEqual([...WEAR_UNIFORMS].sort());
-    for (const list of [BODY_UNIFORMS, HEAD_UNIFORMS, WEAR_UNIFORMS]) expect(new Set(list).size).toBe(list.length);
+    expect(declared(BODY_VERTEX, SQUARES_FRAGMENT)).toEqual([...SQUARES_UNIFORMS].sort());
+    for (const list of [BODY_UNIFORMS, HEAD_UNIFORMS, WEAR_UNIFORMS, SQUARES_UNIFORMS]) expect(new Set(list).size).toBe(list.length);
   });
 
   test("each is WebGL 2 from its first line", () => {
-    for (const s of [BODY_VERTEX, BODY_FRAGMENT, HEAD_VERTEX, HEAD_FRAGMENT, WEAR_VERTEX, WEAR_FRAGMENT]) {
+    for (const s of [BODY_VERTEX, BODY_FRAGMENT, HEAD_VERTEX, HEAD_FRAGMENT, WEAR_VERTEX, WEAR_FRAGMENT, SQUARES_FRAGMENT]) {
       expect(s.startsWith("#version 300 es\n")).toBe(true);
       expect(s).toContain("void main()");
     }
@@ -1482,11 +1489,11 @@ describe("the shaders", () => {
   });
 
   test("far from the cloud the glass keeps some colour: a little close in, more for the whole figure, the most for a hand held up", () => {
-    for (const s of [BODY_FRAGMENT, HEAD_FRAGMENT]) expect(s).toMatch(/uniform vec3 uNebula;/);
+    for (const s of [BODY_FRAGMENT, HEAD_FRAGMENT]) expect(s).toMatch(/uniform vec4 uNebula;/);
     expect(CLOUD_KEPT).toBeGreaterThan(0);
     expect(CLOUD_KEPT_FULL).toBeGreaterThan(CLOUD_KEPT);
     expect(CLOUD_KEPT_FULL).toBeLessThan(0.8);
-    expect(read("src/buddy/render/renderer.ts")).toContain("gl.uniform3f(at.uNebula, paint.nebula, cloud.bright, cloud.kept);");
+    expect(read("src/buddy/render/renderer.ts")).toContain("gl.uniform4f(at.uNebula, paint.nebula, cloud.bright, cloud.kept, paint.cel);");
     expect(read("src/buddy/render/arrange.ts")).toContain("kept: lerp(CLOUD_KEPT, CLOUD_KEPT_FULL, full),");
     // Past the lens's edge it keeps at least 0.8 on dark glass and 0.85 on frosted, whatever the shot.
     expect(BODY_FRAGMENT).toContain("float beyond = smoothstep(0.8, 1.25, length(u));");

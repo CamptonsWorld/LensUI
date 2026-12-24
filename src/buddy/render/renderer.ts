@@ -8,19 +8,20 @@
 // come last instead. Nothing is read back from the GPU. Where there is no WebGL 2 the same picture is
 // drawn by the processor, in the same order (paper.ts).
 import type { RGB } from "../looks";
-import { arrange, type Arranged, type MeshData, type Scene, type Worn } from "./arrange";
+import { FAR_OFF, arrange, type Arranged, type MeshData, type Scene, type Worn } from "./arrange";
 import { DEPTH, jointDepths, newBodyRig } from "./body";
+import { INK_COPIES, WIRE, arrived, beatOf, lineWide, squareOf } from "./byHand";
 import type { Drawer } from "./drawer";
 import { EYE_SHAPES, HEAD } from "./head";
-import { layoutFor, type Layout } from "./layout";
+import { HEAD_H, layoutFor, type Layout } from "./layout";
 import { HAIR_LOOSE, bendOf, type Loose } from "./loose";
-import { BODY_VERTEX, bodyFragment, HEAD_FRAGMENT, HEAD_VERTEX, roundFragment, WEAR_FRAGMENT, WEAR_VERTEX } from "./shaders";
+import { BODY_VERTEX, bodyFragment, HEAD_FRAGMENT, HEAD_VERTEX, roundFragment, SQUARES_FRAGMENT, WEAR_FRAGMENT, WEAR_VERTEX } from "./shaders";
 
 /** The canvas cannot draw the Buddy: no WebGL 2, or the graphics driver refused the shaders. */
 export class BuddyRenderError extends Error {}
 
 const COMMON_UNIFORMS = [
-  "uRes", "uBlock", "uTint", "uOrb", "uOrbCol", "uNebMap", "uNebula", "uRim", "uFeel", "uMat", "uPresence", "uCloud", "uCut",
+  "uRes", "uBlock", "uTint", "uOrb", "uOrbCol", "uNebMap", "uNebula", "uRim", "uFeel", "uMat", "uPresence", "uCloud", "uSharp", "uCut",
 ] as const;
 /** Every value each shader is handed. A test keeps these equal to what the shaders declare. */
 export const BODY_UNIFORMS = [
@@ -36,9 +37,10 @@ export const ROUND_UNIFORMS = [...BODY_UNIFORMS, "uJz", "uSpin", "uDepth"] as co
 export const ROUND_FADE_MS = 300;
 
 export const HEAD_UNIFORMS = [
-  ...COMMON_UNIFORMS, "uSee", "uTurn", "uEyeShape", "uEye", "uLids", "uEyeCol", "uHalo", "uHair", "uPart", "uHaloReach", "uFace", "uHang", "uTrail",
+  ...COMMON_UNIFORMS, "uSee", "uTurn", "uEyeShape", "uEye", "uLids", "uEyeCol", "uHalo", "uHair", "uPart", "uHaloReach", "uFace", "uHang", "uTrail", "uInk",
 ] as const;
-export const WEAR_UNIFORMS = ["uSee", "uTurn", "uHang", "uTrail", "uOrb", "uOrbCol", "uWearCol", "uRim", "uPiece", "uPresence", "uCloud"] as const;
+export const WEAR_UNIFORMS = ["uSee", "uTurn", "uHang", "uTrail", "uInk", "uWire", "uOrb", "uOrbCol", "uWearCol", "uRim", "uPiece", "uLine", "uUnit", "uPresence", "uCloud"] as const;
+export const SQUARES_UNIFORMS = ["uPic", "uSquare", "uLine"] as const;
 
 interface Program<N extends string> {
   program: WebGLProgram;
@@ -122,6 +124,8 @@ export class BuddyRenderer implements Drawer {
   private readonly shapeFor = new Map<MeshData, Shape>();
   private buffers: WebGLBuffer[] = [];
   private shapes: WebGLVertexArrayObject[] = [];
+  /** For the pixel look: the small picture, and what lays it out in squares. Made the first time that look is drawn. */
+  private squares: { program: Program<(typeof SQUARES_UNIFORMS)[number]>; frame: WebGLFramebuffer; picture: WebGLTexture; depth: WebGLRenderbuffer; w: number; h: number } | null = null;
   private lost = false;
   /** Programs the graphics driver is still compiling, away from the page (KHR_parallel_shader_compile). */
   private linking: Linking | null = null;
@@ -182,7 +186,66 @@ export class BuddyRenderer implements Drawer {
   draw(scene: Scene): void {
     const gl = this.gl;
     const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
-    if (!this.ready || !this.body || !this.front || !this.head || !this.wear || w < 2 || h < 2) return;
+    if (!this.ready || w < 2 || h < 2) return;
+    const square = squareOf(scene.paint, this.layout(scene).unit);
+    if (square < 2) {
+      this.picture(scene, w, h);
+      return;
+    }
+    // In squares: drawn small, and laid out large.
+    const sw = Math.max(2, Math.ceil(w / square)), sh = Math.max(2, Math.ceil(h / square)), s = this.small(sw, sh);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, s.frame);
+    this.picture(scene, sw, sh);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, w, h);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    const { program, at } = s.program, [r, g, b] = scene.paint.rim;
+    gl.useProgram(program);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, s.picture);
+    gl.uniform1i(at.uPic, 0);
+    gl.uniform4f(at.uSquare, square, h, sh, arrived(scene.pose.presence));
+    gl.uniform3f(at.uLine, r, g, b);
+    gl.bindVertexArray(this.bodyShape);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindVertexArray(null);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+  }
+
+  /** Room for a picture this many squares wide and high. */
+  private small(w: number, h: number): NonNullable<BuddyRenderer["squares"]> {
+    const gl = this.gl;
+    if (!this.squares) {
+      const frame = gl.createFramebuffer(), picture = gl.createTexture(), depth = gl.createRenderbuffer();
+      if (!frame || !picture || !depth) throw new BuddyRenderError("The graphics driver would not make room for the Buddy.");
+      this.squares = { program: this.finish(this.start(BODY_VERTEX, SQUARES_FRAGMENT), SQUARES_UNIFORMS), frame, picture, depth, w: 0, h: 0 };
+    }
+    const s = this.squares;
+    if (s.w === w && s.h === h) return s;
+    s.w = w;
+    s.h = h;
+    gl.bindTexture(gl.TEXTURE_2D, s.picture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, s.depth);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, s.frame);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, s.picture, 0);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, s.depth);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return s;
+  }
+
+  /** One picture, this many pixels wide and high, on whatever is being drawn on. */
+  private picture(scene: Scene, w: number, h: number): void {
+    const gl = this.gl;
+    if (!this.body || !this.front || !this.head || !this.wear) return;
     const { pose, paint, style, held } = scene;
     // The round body at every angle; the flat figure only until it has compiled, or where it can't.
     const round = this.roundBody();
@@ -192,7 +255,9 @@ export class BuddyRenderer implements Drawer {
     this.billow(cloud);
     // A look you can see through must never show one part of the Buddy through another, so each
     // part first clears what is behind it.
-    const seeThrough = paint.holo > 0 || paint.line > 0;
+    const seeThrough = paint.holo > 0 || (paint.line > 0 && paint.line <= 1);
+    // How far to each side the line round hair and clothes goes, in halves of the canvas.
+    const line = lineWide(paint, l.unit), inkX = (2 * line) / w, inkY = (2 * line) / h, beat = beatOf(pose.cloud);
 
     gl.viewport(0, 0, w, h);
     gl.disable(gl.SCISSOR_TEST);
@@ -221,7 +286,8 @@ export class BuddyRenderer implements Drawer {
       gl.uniform4f(u.uHalo, paint.halo[0], paint.halo[1], paint.halo[2], paint.haloStrength * pose.glow);
       gl.uniform4f(u.uHair, paint.hair[0], paint.hair[1], paint.hair[2], paint.hairCover);
       gl.uniform1f(u.uHaloReach, 0.006 + pose.glowWidth * 0.05);
-      gl.uniform4f(u.uFace, pose.face, pose.mouth, 0, pose.inner);
+      gl.uniform4f(u.uFace, pose.face, pose.mouth, paint.glint, pose.inner);
+      gl.uniform4f(u.uInk, 0, 0, 0, 0);
     };
     /**
      * Draws meshes with the head's program: once to clear what is behind, when the look is
@@ -250,6 +316,25 @@ export class BuddyRenderer implements Drawer {
       }
       gl.cullFace(gl.BACK);
     };
+    /** The line round hair, in a look that is drawn by hand. What is drawn after it covers all of it but its edge, so it leaves no depth. */
+    const inkHair = (meshes: readonly MeshData[], loose?: Loose): void => {
+      const u = this.head!.at, bend = bendOf(loose, turn, trailing);
+      gl.uniform4fv(u.uHang, bend, 0, 4);
+      gl.uniform4fv(u.uTrail, bend, 4, 4);
+      gl.uniform4f(u.uPart, 1, 0, 0.16 * rig.size, 0);
+      gl.uniform4f(u.uInk, inkX, inkY, paint.pencil, beat);
+      gl.uniform1f(u.uCut, 3);
+      gl.disable(gl.CULL_FACE);
+      gl.depthMask(false);
+      for (const mesh of meshes) {
+        const shape = this.shape(mesh);
+        gl.bindVertexArray(shape.vao);
+        gl.drawElementsInstanced(gl.TRIANGLES, shape.count, gl.UNSIGNED_SHORT, 0, INK_COPIES);
+      }
+      gl.depthMask(true);
+      gl.uniform1f(u.uCut, 0);
+      gl.uniform4f(u.uInk, 0, 0, 0, 0);
+    };
 
     const hangs = HAIR_LOOSE[style.hair];
     // Hair that hangs behind the shoulders: its inside, then its outside, so a soft edge on the
@@ -258,6 +343,7 @@ export class BuddyRenderer implements Drawer {
       if (!hair.back.length) return;
       gl.enable(gl.DEPTH_TEST);
       headUniforms();
+      if (paint.inked) inkHair(hair.back, hangs?.back);
       drawHead(hair.back, true, "inside", hangs?.back);
       drawHead(hair.back, true, "outside", hangs?.back);
     };
@@ -289,6 +375,7 @@ export class BuddyRenderer implements Drawer {
       gl.uniform4f(u.uRim, paint.rim[0], paint.rim[1], paint.rim[2], scene.light ? 0.15 : 1);
       gl.uniform1f(u.uPresence, pose.presence);
       gl.uniform1f(u.uCloud, pose.cloud);
+      gl.uniform2f(u.uUnit, l.unit, paint.squares > 0 ? 1 : 0);
       gl.uniform3fv(u.uOrb, this.orb);
       gl.uniform3fv(u.uOrbCol, this.orbCol);
       for (const thing of things) {
@@ -299,8 +386,26 @@ export class BuddyRenderer implements Drawer {
         gl.uniform4fv(u.uTrail, thing.bend, 4, 4);
         this.wearCol.set(thing.main, 0);
         gl.uniform3fv(u.uWearCol, this.wearCol);
+        // In big squares a string narrower than one would come and go along its way.
+        const s = thing.see;
+        gl.uniform4f(u.uWire, paint.squares > 0 ? WIRE : 0, (Math.hypot(s[0], s[4], s[8]) * 0.5 * w) / s[15], 2 / w, 2 / h);
         const shape = this.shape(thing.mesh);
         gl.bindVertexArray(shape.vao);
+        const [r, g, b] = paint.rim;
+        if (paint.inked) {
+          // The line round it first. It leaves no depth, so the thing itself covers all of it but its
+          // edge. Where a thing is parted in two, neither half has a line along the cut.
+          const cut = (1.5 * line * Math.hypot(...thing.part)) / (Math.max(thing.part[1], 0.001) * l.unit * (thing.away === FAR_OFF ? 1 : HEAD_H * rig.size));
+          gl.uniform4f(u.uPiece, half * thing.part[0], half * thing.part[1], thing.away - half * cut, thing.melt);
+          gl.uniform4f(u.uInk, inkX, inkY, paint.pencil, beat);
+          gl.uniform4f(u.uLine, r, g, b, 1);
+          gl.depthMask(false);
+          gl.drawElementsInstanced(gl.TRIANGLES, shape.count, gl.UNSIGNED_SHORT, 0, INK_COPIES);
+          gl.depthMask(true);
+          gl.uniform4f(u.uPiece, half * thing.part[0], half * thing.part[1], thing.away, thing.melt);
+        }
+        gl.uniform4f(u.uInk, 0, 0, 0, 0);
+        gl.uniform4f(u.uLine, r, g, b, paint.pencil > 0 ? 3 : paint.cel > 0 ? 2 : 0);
         gl.drawElements(gl.TRIANGLES, shape.count, gl.UNSIGNED_SHORT, 0);
       }
       if (alone) gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -394,6 +499,10 @@ export class BuddyRenderer implements Drawer {
     // behind it wherever hair shows past the far cheek, not a gap.
     if (hair.front.length) drawHead(hair.front, true, "inside", hangs?.front);
     drawHead([head], false);
+    if (hair.front.length && paint.inked) {
+      inkHair(hair.front, hangs?.front);
+      drawHead(hair.front, true, "inside", hangs?.front);
+    }
     if (hair.front.length) drawHead(hair.front, true, "outside", hangs?.front);
 
     // 4. What the head wears. What has been drawn already is not drawn again.
@@ -435,12 +544,14 @@ export class BuddyRenderer implements Drawer {
       bodyValues(this.front);
       const b = this.front.at;
       gl.bindVertexArray(this.bodyShape);
-      // First its shadow: what is behind gets darker and no more solid.
-      gl.uniform1f(b.uCut, 2);
-      gl.blendFuncSeparate(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.uniform1f(b.uCut, 0);
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      if (!paint.cel) {
+        // First its shadow: what is behind gets darker and no more solid.
+        gl.uniform1f(b.uCut, 2);
+        gl.blendFuncSeparate(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.uniform1f(b.uCut, 0);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      }
       if (seeThrough) {
         gl.uniform1f(b.uCut, 1);
         gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
@@ -480,18 +591,19 @@ export class BuddyRenderer implements Drawer {
     const gl = this.gl;
     const { pose, rig, paint, light } = scene;
     gl.uniform2f(at.uRes, w, h);
-    gl.uniform3f(at.uBlock, l.x, l.y, l.unit);
+    gl.uniform4f(at.uBlock, l.x, l.y, l.unit, paint.pencil);
     paint.tint.forEach((c: RGB, i) => this.tint.set(c, i * 3));
     gl.uniform3fv(at.uTint, this.tint);
     gl.uniform3fv(at.uOrb, this.orb);
     gl.uniform3fv(at.uOrbCol, this.orbCol);
     gl.uniform4f(at.uNebMap, cloud.x, cloud.y, cloud.rx, cloud.ry);
-    gl.uniform3f(at.uNebula, paint.nebula, cloud.bright, cloud.kept);
+    gl.uniform4f(at.uNebula, paint.nebula, cloud.bright, cloud.kept, paint.cel);
     gl.uniform4f(at.uRim, paint.rim[0], paint.rim[1], paint.rim[2], paint.rimStrength);
     gl.uniform4f(at.uFeel, light ? 1 : 0, paint.edge, paint.stars, Math.min(1, rig.shading + paint.shade));
     gl.uniform4f(at.uMat, paint.chrome, paint.holo, paint.line, paint.gloss);
     gl.uniform1f(at.uPresence, pose.presence);
     gl.uniform1f(at.uCloud, pose.cloud);
+    gl.uniform1f(at.uSharp, paint.squares > 0 ? 1 : 0);
     gl.uniform1f(at.uCut, 0);
   }
 
@@ -524,6 +636,11 @@ export class BuddyRenderer implements Drawer {
     } else {
       gl.disableVertexAttribArray(2);
     }
+    if (mesh.thin) {
+      fill(gl.ARRAY_BUFFER, mesh.thin);
+      gl.enableVertexAttribArray(3);
+      gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 0, 0);
+    }
     fill(gl.ELEMENT_ARRAY_BUFFER, mesh.indices);
     gl.bindVertexArray(null);
     const shape = { vao, count: mesh.indices.length };
@@ -547,8 +664,9 @@ export class BuddyRenderer implements Drawer {
     };
     // The figure's triangle is made in its vertex shader, so its shape holds nothing.
     this.bodyShape = gl.createVertexArray();
-    // What a mesh without its own third attribute reads there.
+    // What a mesh without its own third and fourth attributes reads there.
     gl.vertexAttrib1f(2, 1);
+    gl.vertexAttrib1f(3, 0);
     if (!this.parallel) this.settle();
   }
 
@@ -653,6 +771,7 @@ export class BuddyRenderer implements Drawer {
     this.body = this.front = this.head = this.wear = this.round = null;
     this.linking = this.roundLinking = null;
     this.bodyShape = null;
+    this.squares = null;
     this.shapeFor.clear();
     this.buffers = [];
     this.shapes = [];
@@ -666,6 +785,12 @@ export class BuddyRenderer implements Drawer {
     for (const b of this.buffers) gl.deleteBuffer(b);
     for (const s of this.shapes) gl.deleteVertexArray(s);
     if (this.bodyShape) gl.deleteVertexArray(this.bodyShape);
+    if (this.squares) {
+      gl.deleteProgram(this.squares.program.program);
+      gl.deleteFramebuffer(this.squares.frame);
+      gl.deleteTexture(this.squares.picture);
+      gl.deleteRenderbuffer(this.squares.depth);
+    }
     this.forget();
   }
 

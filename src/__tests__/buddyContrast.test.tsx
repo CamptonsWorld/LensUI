@@ -46,14 +46,17 @@ describe("in a contrast theme's colours", () => {
     expect(p.edge).toBeLessThan(0.05);
   });
 
-  test("only there is the figure solid inside its line, and what it wears one colour", () => {
-    for (const look of LOOKS) for (const light of [false, true]) expect(paintFor(look, light).line).toBeLessThanOrEqual(1);
+  test("the figure is solid inside its line, with half of the line outside it, and what it wears is one colour only there", () => {
+    for (const look of LOOKS) for (const light of [false, true]) expect(paintFor(look, light).plain).toBe(false);
+    expect(contrastPaint(THEMES.Aquatic).plain).toBe(true);
     expect(contrastPaint(THEMES.Aquatic).line).toBeGreaterThan(1);
-    expect(read("src/buddy/render/arrange.ts")).toContain("paint.line > 1 ? paint.wear[0] : wearMain(style, slot, paint.wear[0])");
+    expect(read("src/buddy/render/arrange.ts")).toContain("paint.plain ? paint.wear[0] : wearMain(style, slot, paint.wear[0])");
     const shaders = read("src/buddy/render/shaders.ts");
     expect(shaders).toContain("bold = step(1.001, uMat.z)");
     // The line is measured by how far off a pixel is, the same on a finger as on the chest.
-    expect(shaders).toContain("float line = lined ? lineWide() : 0.0");
+    expect(shaders).toContain("float line = lined ? lineWide(q) : 0.0");
+    // A finger is thinner than two lines: with all of the line inside there would be nothing of it.
+    expect(shaders).toContain("return uMat.z > 1.0 ? 0.5 * lineWide(q) : 0.0;");
   });
 
   test("the colours are asked for by their names, where nothing recolours the answer", () => {

@@ -166,7 +166,8 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
       }
       const { style, shot, theme, paused, maxFps, onFrame } = live.current;
       const since = last ? (now - last) / 1000 : 0;
-      const most = Math.min(maxFps ?? Infinity, r.mostFps);
+      // A look that moves in steps follows a hand that turns it all the same.
+      const most = Math.min(maxFps ?? Infinity, r.mostFps, (!drag.current?.moved && paint?.fps) || Infinity);
       if (last && since < 1 / most - 0.003) return;
       // A window that was held up for a moment carries on from where it was: it never jumps ahead.
       const dt = Math.min(0.25, since);
@@ -198,7 +199,8 @@ export const BuddyView: React.FC<BuddyViewProps> = ({
       }
       r.draw({ pose, rig: engine.rig, style: shown, paint, light: theme.light, frame: frameNow.current, held, sizes: wardrobe.size });
       figureShown();
-      const blur = pose.presence < 0.985 && !calm ? `blur(${((1 - pose.presence) * 7).toFixed(1)}px)` : "";
+      // In big squares it fills in square by square instead.
+      const blur = pose.presence < 0.985 && !calm && !paint.squares ? `blur(${((1 - pose.presence) * 7).toFixed(1)}px)` : "";
       if (blur !== blurNow) {
         el.style.filter = blur;
         blurNow = blur;

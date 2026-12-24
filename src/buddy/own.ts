@@ -2,9 +2,10 @@
 // colour is changed on the Color Wheel, six new ones are mixed, or six are taken from a picture.
 //
 // They are kept as six "#rrggbb", the main one first: a solid body wears the first, with the second on
-// its crown and in its hair, and glass shows all six, side by side round the cloud in this order
-// (looks.ts). Everything here is pure: a picture is read on this PC and only its six colours are kept.
-import { brightness, colourfulness, hsl, paletteHues, parseColour, toHsl, type HSL, type RGB } from "./looks";
+// its crown and in its hair (and, drawn by hand, the third on its clothes), and glass shows all six,
+// side by side round the cloud in this order (looks.ts). Everything here is pure: a picture is read on
+// this PC and only its six colours are kept.
+import { brightness, colourfulness, drawnByHand, hsl, paintFor, paletteHues, parseColour, toHsl, type HSL, type RGB } from "./looks";
 import type { BuddyMaterial, BuddyPalette, OwnColours } from "./types";
 
 export const OWN_COUNT = 6;
@@ -22,20 +23,26 @@ const hexHsl = ([h, s, l]: HSL): string => hexOf(hsl(((h % 360) + 360) % 360, Ma
 /** One of the six as red, green and blue. */
 export const rgbOf = (hex: string): RGB => parseColour(hex) ?? [0.6, 0.6, 0.6];
 
-/** The six colours of any set, the main one first: where the person's own start from. */
-export function sixOf(palette: BuddyPalette, accent: RGB, own: OwnColours | null = null): OwnColours {
+/** The six colours of any set on a material, the main one first: where the person's own start from. */
+export function sixOf(palette: BuddyPalette, accent: RGB, own: OwnColours | null = null, material: BuddyMaterial = "glass"): OwnColours {
   if (palette === "own" && own) return own;
   const six = [...paletteHues(palette, accent, own)].reverse().map(hexHsl);
+  if (drawnByHand(material)) {
+    // Its hair and its clothes have a colour of their own there: the dots show the ones it has on.
+    const { tint, hair, wear } = paintFor({ material, palette }, true, accent);
+    return [hexOf(tint[1]), hexOf(hair), hexOf(wear[0]), ...six.slice(3)];
+  }
   // A solid body wears the accent itself, not the step beside it.
   if (palette === "accent") six[0] = hexOf(accent);
   return six;
 }
 
-/** What each of the six colours that show on a material is, for its dot. A solid body shows two. */
+/** What each of the six colours that show on a material is, for its dot. A solid body shows two, and one that is drawn by hand three. */
 export function ownParts(material: BuddyMaterial): readonly string[] {
   if (material === "glass") return ["First colour", "Second colour", "Third colour", "Fourth colour", "Fifth colour", "Sixth colour"];
   // A hologram is one colour with the cloud drifting through it.
   if (material === "hologram") return ["Body", "Second colour", "Third colour", "Fourth colour", "Fifth colour", "Sixth colour"];
+  if (drawnByHand(material)) return ["Body", "Hair", "Clothes"];
   return material === "line" ? ["Outline", "Hair"] : ["Body", "Crown and hair"];
 }
 
