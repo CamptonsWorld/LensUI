@@ -7,7 +7,7 @@ import { CHAT_CONTROLS, CHAT_GROUPS } from "../studio/editor/chatLook";
 import { changesBetween, fromAI, packChanges, packDockOffer, withChanges } from "../studio/editor/model";
 import { PARTS, SIMPLE } from "../studio/editor/parts";
 import { QUICK_ASKS, fromRecipes } from "../studio/editor/recipes";
-import { parseAnswer, settingsBrief } from "../studio/editor/magic";
+import { magicPrompt, parseAnswer, settingsBrief } from "../studio/editor/magic";
 import { deskFile, deskValues } from "../studio/editor/desks";
 import { themeParts } from "../themes/lenstheme";
 import { THEME_PACKS } from "../themes/packs";
@@ -67,12 +67,28 @@ describe("the draft", () => {
 
   test("a look never moves the Dock; it only offers one", () => {
     for (const p of THEME_PACKS) {
-      const ch = packChanges(p.id);
+      const ch = packChanges(p.id, {});
       for (const k of Object.keys(ch)) expect(["dock.style", "dock.position", "dock.iconSize"]).not.toContain(k);
       const offer = packDockOffer(p.id);
       if (offer) for (const k of Object.keys(offer)) expect(k.startsWith("dock.")).toBe(true);
     }
   });
+});
+
+test("a theme in Studio leaves Windows' own frames on other apps alone", () => {
+  const own = { "windowControls.frameStyle": "windows" };
+  for (const p of THEME_PACKS) {
+    expect(packChanges(p.id, own)["windowControls.frameStyle"], p.id).toBe("windows");
+    expect(packChanges(p.id, { "windowControls.frameStyle": "none" })["windowControls.frameStyle"], p.id).toBe(p.frameStyle);
+  }
+  for (const ask of QUICK_ASKS) {
+    const after = withChanges(own, fromRecipes(ask.toLowerCase(), own)!.changes).values;
+    expect(after["windowControls.frameStyle"], ask).toBe("windows");
+  }
+  // The AI hears the same rule, and only then.
+  expect(magicPrompt("neon night", own)).toContain("leave windowControls.frameStyle out");
+  expect(magicPrompt("neon night", {})).not.toContain("leave windowControls.frameStyle out");
+  expect(fromRecipes("neon", {})!.changes["windowControls.frameStyle"]).toBe("neon");
 });
 
 describe("Lens Magic", () => {

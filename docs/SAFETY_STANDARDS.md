@@ -61,6 +61,8 @@ Lens, its installer and every script in this repo must never:
   keyboard shortcut away from other apps (`app/hotkeys.rs`). Skipping leaves those windows that way
   for good (`skipped` in `src/setup/flow.ts`); finishing lists what they get on the Done page.
   Hiding the taskbar and start-with-Windows are off until the person picks them.
+- Whether other apps' windows have Windows' own frames is the person's choice alone. No theme, theme
+  file or day and night schedule changes it, either way (`frameWithTheme` in `src/themes/packs.ts`).
 - Every change to Windows has a row in `src-tauri/src/changes.rs` with an undo (`tools/changes/check.mjs`).
 - The taskbar is hidden only while the crash guardian is confirmed running, and the sign-in restore
   points at a copy of Lens that outlives the folder Lens was started from.

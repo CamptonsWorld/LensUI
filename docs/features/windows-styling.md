@@ -36,7 +36,7 @@ Lens restyles other apps' windows: the coloured caption buttons (close / minimis
 | Border colour | Follows accent / theme | works | `theme.rs:69` |
 | Frame style | Rounded / small round / square | works (Win 11 only) | `DWMWA_WINDOW_CORNER_PREFERENCE` |
 | Border on/off | `frame_border_enabled` | works | |
-| Windows' own frames | `frame_style: "windows"`: Lens touches a window only where a window rule or the active border asks. Skipping the first setup leaves this | works | `win_dwm_engine::does`, `frames_tests` |
+| Windows' own frames | `frame_style: "windows"`: Lens touches a window only where a window rule or the active border asks. Skipping the first setup leaves this, and only picking a frame changes it, never a theme | works | `win_dwm_engine::does`, `frames_tests`, `frameWithTheme` |
 | Restore on quit / Remove all | Reset DWM attributes | works | change registry, #76 |
 
 ### 3. Snap and tiling
@@ -48,7 +48,7 @@ Lens restyles other apps' windows: the coloured caption buttons (close / minimis
 ### 4. Windhawk mod
 | Feature | Sub | Status | Evidence |
 |---|---|---|---|
-| Mod v1.1.0 | In-process styling for people who already use Windhawk | works | `windhawk/lens-window-style.wh.cpp` |
+| Mod v1.1.0 | In-process styling for people who already use Windhawk. It always draws Lens's frames: for Windows' own, turn the mod off in Windhawk | works | `windhawk/lens-window-style.wh.cpp` |
 | Experimental DWM hook | Off by default; `win_hook_guard` keeps it out while anti-cheat or fullscreen is present | works (B-05/B-06 fixed, wave 1); B-29 open | BUGS.md |
 | Excludes synced | Uses the same exclusion list | works | #76 |
 | Install | Only on click, never automatic | works | #76 |

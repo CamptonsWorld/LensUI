@@ -230,7 +230,7 @@ function LooksPane({ values, change, set }: PaneProps) {
     <div className="lse-looks">
       <div className="lse-packs">
         {packs.map((p) => (
-          <button key={p.id} type="button" className="lse-pack" aria-pressed={p.id === current} data-weight="medium" onClick={() => change(packChanges(p.id))} data-tip={p.description}>
+          <button key={p.id} type="button" className="lse-pack" aria-pressed={p.id === current} data-weight="medium" onClick={() => change(packChanges(p.id, values))} data-tip={p.description}>
             <span className="lse-pack-swatch" style={vars({ "--sw": packSwatch(p) })} />
             <span className="lse-pack-name">{p.label}</span>
             <span className="lse-pack-sub">{p.tier === "Light" || p.scheme === "light" ? "Light" : p.tier}</span>

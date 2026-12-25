@@ -1,5 +1,5 @@
 import type { LensConfig } from "../types/lens";
-import { applyThemePack, customPackDefinition, packById, registerCustomPack } from "./packs";
+import { applyThemePack, customPackDefinition, frameWithTheme, packById, registerCustomPack } from "./packs";
 
 /**
  * `.lenstheme` — a small, shareable JSON snapshot of how Lens looks.
@@ -234,7 +234,7 @@ export function importLensTheme(config: LensConfig, raw: unknown): LensConfig {
       style: ident(w.style, cw.style),
       order: ident(w.order, cw.order),
       position: ident(w.position, cw.position),
-      frameStyle: ident(w.frameStyle, cw.frameStyle ?? "obsidian-hairline"),
+      frameStyle: frameWithTheme(cw.frameStyle, ident(w.frameStyle, cw.frameStyle ?? "obsidian-hairline")),
       frameBorderEnabled:
         typeof w.frameBorderEnabled === "boolean" ? w.frameBorderEnabled : cw.frameBorderEnabled,
     };

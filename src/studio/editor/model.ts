@@ -3,7 +3,7 @@
 // here touches the live desktop. Apply (apply.ts) sends the difference through Lens's one settings
 // writer.
 import { cleanValue, lookSetting } from "./catalogue";
-import { packById } from "../../themes/packs";
+import { frameWithTheme, packById } from "../../themes/packs";
 import { SIMPLE } from "./parts";
 
 export type Values = Record<string, unknown>;
@@ -77,12 +77,19 @@ export function fromAI(changes: Record<string, unknown>): Record<string, unknown
   return out;
 }
 
+/** The frame other apps' windows have in a draft ("windows" is Windows' own). */
+export function frameOf(values: Values): string | null {
+  const frame = values["windowControls.frameStyle"];
+  return typeof frame === "string" ? frame : null;
+}
+
 /**
  * The settings a theme pack sets together, as draft changes (the same parts as applyThemePack:
  * surface, accent, roundness, icons, folders, window frame and buttons). It never touches the
- * Dock's shape, size or place: a look may offer a Dock, never apply one (DESIGN §2.1).
+ * Dock's shape, size or place: a look may offer a Dock, never apply one (DESIGN §2.1). `values` is
+ * the draft it goes on: other apps' windows with Windows' own frames keep them.
  */
-export function packChanges(packId: string): Record<string, unknown> {
+export function packChanges(packId: string, values: Values): Record<string, unknown> {
   const pack = packById(packId);
   if (!pack) return {};
   const out: Record<string, unknown> = {
@@ -93,7 +100,7 @@ export function packChanges(packId: string): Record<string, unknown> {
     "iconStyle.theme": pack.iconTheme,
     "iconStyle.shape": pack.iconShape,
     "windowControls.style": pack.controlStyle,
-    "windowControls.frameStyle": pack.frameStyle,
+    "windowControls.frameStyle": frameWithTheme(frameOf(values), pack.frameStyle),
     "folderStyle.theme": pack.folderTheme,
   };
   if (pack.accentMode === "custom") out["theme.customAccent"] = pack.accent;

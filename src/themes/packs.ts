@@ -206,7 +206,7 @@ export function validateCustomPack(raw: unknown): ThemePack | null {
     iconTheme: pick(r.iconTheme, ICON_THEMES, light ? "native" : "obsidian-squircle"),
     iconShape: pick(r.iconShape, ICON_SHAPES, "squircle"),
     folderTheme: pick(r.folderTheme, FOLDER_THEMES.map((f) => f.id), "accent"),
-    frameStyle: pick(r.frameStyle, FRAME_STYLES.map((f) => f.id), "obsidian-hairline"),
+    frameStyle: pick(r.frameStyle, FRAME_STYLES.map((f) => f.id).filter((id) => id !== "windows"), "obsidian-hairline"),
     controlStyle: pick(r.controlStyle, CONTROL_STYLES, "traffic-classic"),
     aliases: [],
   };
@@ -328,6 +328,17 @@ export interface ApplyPackOptions {
   withFontAndShape?: boolean;
 }
 
+/**
+ * The frame a theme leaves on other apps' windows. Whether they have Windows' own frames is the
+ * person's choice (skipping setup makes it too), never a theme's: with "windows" set, a theme, a
+ * theme file and the day and night schedule leave it alone, and none of them turns it on. Only
+ * picking a frame changes it (docs/SAFETY_STANDARDS.md S4).
+ */
+export function frameWithTheme(now: string | null | undefined, theirs: string): string {
+  if (now === "windows") return now;
+  return theirs === "windows" ? now ?? "obsidian-hairline" : theirs;
+}
+
 /** Returns a new config with every part of the pack applied together (surface, accent, icons, folders, window frame). */
 export function applyThemePack(config: LensConfig, packId: string, options: ApplyPackOptions = {}): LensConfig {
   const pack = packById(packId);
@@ -352,7 +363,7 @@ export function applyThemePack(config: LensConfig, packId: string, options: Appl
     windowControls: {
       ...config.windowControls,
       style: pack.controlStyle,
-      frameStyle: pack.frameStyle,
+      frameStyle: frameWithTheme(config.windowControls.frameStyle, pack.frameStyle),
     },
     folderStyle: {
       ...(config.folderStyle ?? { theme: "accent", globalExplorerOverride: false }),

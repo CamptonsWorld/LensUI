@@ -8,6 +8,7 @@ import {
   FRAME_STYLES,
   allPacks,
   applyThemePack,
+  frameWithTheme,
   packById,
   type ThemePack,
 } from "../themes/packs";
@@ -438,7 +439,7 @@ export const CurrentThemeHero: React.FC<{
       (pack.accentMode === "windows" && config.theme.accentMode !== "windows") ||
       config.theme.borderRadius !== pack.radius ||
       (config.iconStyle?.theme ?? "") !== pack.iconTheme ||
-      (config.windowControls.frameStyle ?? "") !== pack.frameStyle);
+      (config.windowControls.frameStyle ?? "") !== frameWithTheme(config.windowControls.frameStyle, pack.frameStyle));
 
   const swatches = light ? ACCENTS_LIGHT : ACCENTS_DARK;
   const accentIsSwatch = config.theme.accentMode === "custom" && swatches.includes(config.theme.customAccent.toUpperCase());
