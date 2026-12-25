@@ -121,8 +121,8 @@ function AppWindow({ win = WIN }: { win?: LRect }) {
   );
 }
 
-function Ringed({ target, words, round = false }: { target: LRect; words: string | null; round?: boolean }) {
-  const now: Round = { show: 1, step: 0, target, monitor: null, words, round };
+function Ringed({ target, words, round = false, many = false }: { target: LRect; words: string | null; round?: boolean; many?: boolean }) {
+  const now: Round = { show: 1, step: 0, target, monitor: null, words, round, many };
   return <RingView up={{ round: now, on: true, life: 1 }} still={!p.has("live")} />;
 }
 
@@ -335,6 +335,20 @@ function Scene() {
         <>
           <AppWindow win={{ ...CORNER, h: H }} />
           <Ringed target={{ x: 0, y: 0, w: W, h: H }} words="This is Word, by Microsoft Corporation." />
+        </>
+      );
+    case "ringmany":
+      return (
+        <>
+          <AppWindow />
+          <Ringed target={{ x: 640, y: 300, w: 64, h: 64 }} words={p.get("words")} round many />
+        </>
+      );
+    case "ringnext":
+      return (
+        <>
+          <AppWindow />
+          <Ringed target={tool(2)} words={'That\'s "Insert", a menu item. Things to put in your page.'} many />
         </>
       );
     case "ringpointer":

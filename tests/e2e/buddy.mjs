@@ -500,6 +500,10 @@ try {
     await d(`move ${w.x + 6} ${w.y + 6}`); // an empty corner of its window
     await sleep(700);
     if (!(await d(`style ${PAGE}`)).transparent) throw new Error("the empty corner of its window takes clicks");
+    // Its hands hang down to its hips. Beside its shins there is nothing of it, though its box goes on there.
+    await d(`move ${w.x + Math.round(w.w / 2) + 48} ${w.y + Math.round(w.h * 0.86)}`);
+    await sleep(700);
+    if (!(await d(`style ${PAGE}`)).transparent) throw new Error("beside its legs it takes the clicks for what is behind it");
     await d(`move ${w.x + Math.round(w.w / 2)} ${w.y + Math.round(w.h * BODY)}`); // the figure
     await until("the figure takes the pointer", () => d(`style ${PAGE}`), (x) => !x.transparent, 3000);
     await d("move 800 80");
@@ -515,8 +519,9 @@ try {
   };
   /** A click on Buddy opens its talk box, and that has the keyboard. */
   const openTalk = async () => {
-    const w = await d(`win ${PAGE}`);
-    await clickDesk(w.w / 2, w.h * BODY);
+    // Its chest, wherever that is in its window: it talks over its head or under its feet.
+    const [x, y] = await desk.evaluate(() => ((r) => [(r.x + r.width / 2) * devicePixelRatio, (r.y + r.height * 0.4) * devicePixelRatio])(document.querySelector(".dbd-figure").getBoundingClientRect()));
+    await clickDesk(x, y);
     await desk.locator(".bst-talk-box").waitFor({ timeout: 6000 });
     await until("it has the keyboard", fg, (t) => t === PAGE, 4000);
   };
@@ -607,7 +612,8 @@ try {
     const through = async (is) => {
       const out = [];
       for (const up of [0.9, 0.7, 0.5, 0.3, 0.2]) {
-        const x = Math.round(is.middle), y = Math.round(is.feet - 152 * is.big * up);
+        // Between its legs there is nothing of it, so lower down it is a shin.
+        const x = Math.round(is.middle + (up < 0.4 ? 13 * is.big : 0)), y = Math.round(is.feet - 152 * is.big * up);
         await d(`move ${x} ${y}`);
         await sleep(400);
         const takes = !(await d(`style ${PAGE}`)).transparent, there = await d(`at ${x} ${y}`);
@@ -624,18 +630,7 @@ try {
         await desktop(picture);
         if (Math.abs(is.feet - usual.feet) > 2 || Math.abs(is.middle - usual.middle) > 2) wrong.push(`its feet went from ${usual.middle}, ${usual.feet} to ${is.middle}, ${is.feet}`);
         if (await desk.evaluate(() => document.querySelector(".dbd").hasAttribute("data-sizing"))) wrong.push(`${h} px high it is still faded out`);
-        const gone = await through(is);
-        wrong.push(...gone);
-        // What would cure it, for whoever reads this.
-        if (gone.length) {
-          note(`its window's layer: ${JSON.stringify(await d(`layer look ${PAGE}`))}`);
-          for (const how of ["again", "solid", "again"]) {
-            const now = await d(`layer ${how} ${PAGE}`);
-            await sleep(600);
-            note(`its layer ${how}: ${(await through(is)).length} of 5 spots let a click through ${JSON.stringify({ ...now, parts: undefined })}`);
-            await desktop(`desk-huge-${how}`);
-          }
-        }
+        wrong.push(...(await through(is)));
       }
       if (wrong.length) throw new Error(wrong.join(" | "));
     } finally {
@@ -1028,6 +1023,7 @@ try {
 
     await check("what is under the pointer", async () => {
       const edit = await d("menu Edit");
+      let first = true;
       // Said, and not typed: then the pointer is on what is meant. Those without words to look for are only noted.
       for (const [what, x, y, want] of [
         ["Edit in Notepad's menu bar", edit.x + edit.w / 2, edit.y + edit.h / 2, /\bEdit\b.*Notepad/],
@@ -1047,7 +1043,12 @@ try {
         const ms = Date.now() - t, is = answer?.news;
         note(`${ms} ms  ${what}: ${is?.words}${is?.at ? `  [${is.kind}, ${is.at}]` : ""}`);
         if (want && !want.test(is?.words ?? "")) throw new Error(`${what} is "${is?.words}"`);
-        if (want && is.at) await until(`the ring is round ${what}`, ring, (r) => near(r, is.at), 3000, 20);
+        if (want && is.at) {
+          // The first one since Lens started has to wait for its window.
+          const { ms: up } = await until(`the ring is round ${what}`, ring, (r) => near(r, is.at), first ? 12000 : 3000, 20);
+          if (first) note(`the first ring was up after another ${up} ms`);
+          first = false;
+        }
       }
       const whose = await invoke(dock, "pc_show", { say: "whose window is this?", typed: false, need: "any" });
       note(`whose window: ${whose?.news?.words}`);
@@ -1074,10 +1075,14 @@ try {
       await sleep(900);
       await desktop("shows-format");
       await leavesFree("Format", menu);
-      // Notepad is pushed aside, and the ring goes along.
-      await d(`drag ${pad.x + 520} ${pad.y + 14} ${pad.x + 640} ${pad.y + 64} 20 12`);
+      // Notepad is pushed aside by its title bar, on the other side of him, and the ring goes along.
+      const bar = `${pad.x + 900} ${pad.y + 14}`;
+      note(`on its title bar is ${JSON.stringify(await d(`at ${bar}`))}`);
+      await d(`drag ${bar} ${pad.x + 1020} ${pad.y + 64} 20 12`);
+      await sleep(300);
+      const now = await d("fg");
+      if (now.x === pad.x) throw new Error(`Notepad didn't move; in front is ${JSON.stringify(now)}`);
       const moved = await rings("Format");
-      if (moved.x === menu.x) throw new Error("Notepad didn't move");
       note(`Notepad moved by ${moved.x - menu.x}, ${moved.y - menu.y}, and the ring with it`);
       menu = moved;
       await d(`click ${menu.x + 12} ${menu.y + 9}`);
@@ -1108,6 +1113,24 @@ try {
       await until("the ring goes", ring, (r) => !r, 4000);
     });
 
+    await check("what things are, one after the other", async () => {
+      const from = (await news.read()).length;
+      await asks("tell me as I point", /^Rest your pointer on anything/);
+      for (const what of ["View", "Edit"]) {
+        const m = await d(`menu ${what}`), t = Date.now();
+        await d(`move ${m.x + 12} ${m.y + 9}`);
+        await until(`it says what "${what}" is`, says, (l) => l.includes(`"${what}"`), 5000, 20);
+        const told = Date.now() - t;
+        await until(`the ring is round ${what}`, ring, (r) => near(r, box(m)), 3000, 20);
+        note(`${told} ms after the pointer came there: ${await says()}`);
+      }
+      await sleep(600);
+      await desktop("shows-each");
+      await d("key 27");
+      await hears(from, "stopped");
+      await until("the ring goes", ring, (r) => !r, 3000);
+    });
+
     await check("what isn't there", async () => {
       await asks("where's Page Break in Notepad?", /Page Break/);
       if (await ring()) throw new Error("there is a ring for something that isn't there");
@@ -1119,7 +1142,7 @@ try {
       await studio.locator('.bst-plan[data-step="ready"]').waitFor({ timeout: 30000 });
       /** The stand-in for Claude shows a control, with these words. */
       const claude = async (on, words) => {
-        await openTalk();
+        if (!(await desk.locator(".bst-talk-box").count())) await openTalk();
         await desk.locator(".bst-talk-box").fill(`would you use lens_pc_show ${JSON.stringify({ window: "Notepad", on, say: words })} for me`);
         const t = Date.now();
         await d("key 13");

@@ -27,7 +27,8 @@ export function answerTo(body) {
   if (results.length) return { text: `It said: ${results.map((r) => words(r.content ?? "").trim()).join(" / ")}` };
   const told = users.filter((m) => plain(words(m.content)) && !parts(m).some((b) => b.type === "tool_result"));
   const asked = plain(words(last.content));
-  const [, name, input] = asked.match(/\buse (\w+) (\{.*?\})(?=\s|$)/) ?? [];
+  // The last one: what was said before that is in the prompt again once a talk had to start over.
+  const [, name, input] = [...asked.matchAll(/\buse (\w+) (\{.*?\})(?=\s|$)/g)].at(-1) ?? [];
   if (name && (body.tools ?? []).some((t) => t.name === `mcp__lens__${name}`)) return { tool: `mcp__lens__${name}`, input: JSON.parse(input) };
   // The words after the last "Person:", which is how the Buddy writes down what was said.
   const said = asked.split("Person: ").pop().split("\n")[0].trim();

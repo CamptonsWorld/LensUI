@@ -5,8 +5,8 @@ import type { ShowAsked, ShowHow, ShowNews, ShowWord } from "../../types/generat
 import { type BuddyBrain, brainAi } from "./brains";
 import { MAX_SAY, type Offer, type RingShown } from "./machine";
 
-/** The keys for something that is shown. "The next one" is a sentence that Lens Core reads. */
-export const SHOW_KEYS = { press: "Press it for me", more: "Tell me more", next: "The next one" } as const;
+/** The keys for something that is shown. "The next one" and "Tell me as I point" are sentences that Lens Core reads. */
+export const SHOW_KEYS = { press: "Press it for me", more: "Tell me more", next: "The next one", enough: "That's enough", point: "Tell me as I point" } as const;
 
 export const SHOW_SAYS = {
   buddy: "That's me.",
@@ -24,6 +24,7 @@ export const isOver = (how: ShowHow): boolean => !UP.includes(how);
 /** What stays in the talk instead of the names and words of an app, because a brain is sent the talk. */
 const NOTED: Partial<Record<ShowAsked, string>> = {
   this: "I told you what was under your pointer.",
+  each: "I told you what things were as you pointed at them.",
   whose: "I told you whose window that was.",
   place: "I told you where it is.",
   keys: "I told you the keys for it.",
@@ -37,7 +38,7 @@ const NAME_WORDS = 6;
 /** What a brain can be asked about it. It gets what Lens has just said (`Offer.about`), and nothing else of the app. */
 function moreAbout({ asked, kind, name, app }: ShowNews): string {
   if (asked === "whose") return app && !/^(?:the|your|lens's) /i.test(app) ? "What is this app for?" : "";
-  return asked === "this" && name && PARTS.includes(kind) && name.split(/\s+/).length <= NAME_WORDS ? `Tell me more about this ${kind}.` : "";
+  return (asked === "this" || asked === "each") && name && PARTS.includes(kind) && name.split(/\s+/).length <= NAME_WORDS ? `Tell me more about this ${kind}.` : "";
 }
 
 /** What Lens said about something, and what can be done about it. */
@@ -61,13 +62,13 @@ export function ringAnswer(news: ShowNews, acts: boolean, brain: BuddyBrain): Ri
       acts && press ? { say: press, line: name ? `Press "${name}" for you` : SHOW_KEYS.press, label: SHOW_KEYS.press }
       : more ? { say: more, line: `Ask ${ai} about it`, label: SHOW_KEYS.more, about: words }
       : null,
-    choices: news.more ? [SHOW_KEYS.next] : [],
+    choices: news.more ? [SHOW_KEYS.next] : asked === "each" ? [SHOW_KEYS.enough] : [],
   };
 }
 
 /** The ring that goes with it, for the bubble. Null when there is none, only words. */
-export const ringOf = ({ id, how, more, never }: ShowNews): RingShown | null =>
-  id && !isOver(how) ? { id, step: null, known: false, aloud: false, never, more } : null;
+export const ringOf = ({ id, asked, how, more, never }: ShowNews): RingShown | null =>
+  id && !isOver(how) ? { id, step: null, known: false, aloud: false, never, more, ...(asked === "each" ? { each: true } : {}) } : null;
 
 /** Why it won't press what it points at. */
 export const cantPress = (ring: RingShown, acts: boolean): string =>

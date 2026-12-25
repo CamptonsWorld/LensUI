@@ -149,6 +149,8 @@ interface Up {
   id: number;
   /** They are talking, not typing. */
   spoken: boolean;
+  /** It goes from one thing to the next as they point. */
+  each?: boolean;
 }
 
 /** An ask in which the AI shows them something, one step at a time. */
@@ -397,7 +399,8 @@ export class TalkRunner {
     // Said while a ring is up that they asked for, it can be to that.
     const ring = !off && was.ring && was.ring.id === this.up?.id ? was.ring : null;
     const other = !!ring?.more && nextAsked(asked);
-    const toRing = ring && !other ? ringWord(asked) : null;
+    // As they point, the next one is theirs to point at.
+    const toRing = ring && !other ? (ring.each && nextAsked(asked) ? "ok" : ringWord(asked)) : null;
     if (toRing === "stop" || toRing === "done" || (toRing === "ok" && !(word === "do" && was.offer))) {
       this.quit();
       if (toRing !== "ok") this.unring(toRing);
@@ -440,6 +443,8 @@ export class TalkRunner {
     if (offered) word = null;
     // Lens presses it now, so nobody has to be shown where it is.
     if (offered && label === SHOW_KEYS.press) this.unring("done");
+    // Anything else is a question of its own: it goes over things only for as long as all they do is point.
+    if (this.up?.each && !toRing && word !== "again" && word !== "show") this.unring();
     const cant = toRing === "doIt" && !offered && ring ? { text: cantPress(ring, this.mayAct()), ring, choices: was.choices } : null;
     const say = ends && !step ? "stop" : lets ? "stop copying me" : other ? SHOW_KEYS.next : offered?.say ?? asked;
     const ask = ++this.tickets;
@@ -489,7 +494,7 @@ export class TalkRunner {
         if (a.thread) a.thread.knows = this.state.turns[this.state.turns.length - 1] ?? null;
         // What has left the talk leaves the brain that remembers it too.
         if (a.hush) this.forgotten();
-        if (a.ring) this.raised(a.ring.id, spoken);
+        if (a.ring) this.raised(a.ring, spoken);
         if (!live()) return;
         if (!aloud || !ports.speak) {
           a.after?.();
@@ -536,7 +541,7 @@ export class TalkRunner {
     if (q.step) return this.stepped(q.step, q.spoken);
     if (q.during) return { text: this.company.answer(q.during), ...(q.during === "stop" ? { choices: [TOGETHER_SAYS.again] } : {}) };
     // About something in an app, only a brain knows more.
-    if (q.about && brain !== "lens") return this.asks(q, brain);
+    if (q.about && brain !== "lens") return { ...(await this.asks(q, brain)), ...(was.ring?.each ? { choices: [SHOW_KEYS.point] } : {}) };
 
     // The built-in brain is no one to talk to about that, and nothing else in here is to take it for an order.
     if (brain === "lens" && needsCare(say)) {
@@ -763,8 +768,8 @@ export class TalkRunner {
   }
 
   /** The ring of the last answer is up. What was heard about it before that comes now. */
-  private raised(id: number, spoken: boolean): void {
-    this.up = { id, spoken };
+  private raised({ id, each }: RingShown, spoken: boolean): void {
+    this.up = { id, spoken, each };
     const early = this.early.filter((news) => news.id === id);
     this.early = [];
     for (const news of early) this.shown(news);

@@ -1,9 +1,15 @@
 // Lens Buddy: how big it stands on the desktop, as many times the size it first comes out at. Its feet
 // stay where they are and its window grows with it (src-tauri/src/buddy/edge.rs). Its words and its
 // talk box keep their size. On a small screen it is as big as there is room for.
+import { partsOf } from "./reach";
 import { soleY, type Build } from "./render/body";
-import { standsIn } from "./render/layout";
+import { HEADS } from "./render/head";
+import { SHOTS, fitFigure, layoutFor, standsIn, withHeadroom } from "./render/layout";
+import { buildFor, headScale } from "./render/shape";
+import { riseOver } from "./render/wearMeshes";
 import { edgeY } from "./seat";
+import type { BuddyPose, BuddyStyle } from "./types";
+import type { Doing } from "./wear";
 
 /** The figure's box at its first size, in px (src/surfaces/deskBuddy.css). */
 export const DESK_BOX = { w: 150, h: 204 } as const;
@@ -24,6 +30,21 @@ export type DeskSize = (typeof DESK_SIZES)[number];
 export function deskLines(b: Build): { soles: number; seat: number } {
   const { w, h } = DESK_BOX, { y, unit } = standsIn(w, h, b);
   return { soles: h - y - soleY(b) * unit, seat: h - y - edgeY(b) * unit };
+}
+
+/** A place in its box: left, top, width and height, in px at its first size. */
+export type DeskSpot = readonly [number, number, number, number];
+
+/**
+ * Where there is something of it, as `BuddyView` draws it there: its head, its trunk, its arms and legs, and what it
+ * holds. A click beside them is for whatever stands behind it. `head` is the head's own size (`BuddyRig.size`).
+ */
+export function deskSpots(style: BuddyStyle, pose: BuddyPose, now: Doing, head = 1): DeskSpot[] {
+  const { w, h } = DESK_BOX, sole = soleY(buildFor(style.who, style.shape)), rise = riseOver(HEADS[style.who], style.hair, style.wear.head);
+  // What it has glided is in its parts already.
+  const { x, y, unit } = layoutFor(w, h, withHeadroom(fitFigure("full", SHOTS.full, sole), rise, w, h, head * headScale(style.shape)), pose.presence, pose.grow);
+  const parts = partsOf(style, pose, now);
+  return [parts.head, ...parts.body, ...parts.held].map((b) => [x + b.x0 * unit, y + b.y0 * unit, (b.x1 - b.x0) * unit, (b.y1 - b.y0) * unit] as const);
 }
 
 /** The one nearest to this. */

@@ -43,6 +43,8 @@ static COVERS: Mutex<Option<ScreenArea>> = Mutex::new(None);
 /// The ring round what Lens is showing somebody, as its page heard it last, and until when the overlay stays up for it.
 static RING: Mutex<Option<Round>> = Mutex::new(None);
 static RING_UNTIL: AtomicU64 = AtomicU64::new(0);
+/// The overlay's page is there and draws what it hears.
+static DRAWS: AtomicBool = AtomicBool::new(false);
 static HOTKEY: OnceLock<Mutex<Option<Shortcut>>> = OnceLock::new();
 /// The app the pause hotkey was registered with, so "Remove all Lens changes" (which has no
 /// handle of its own) can unregister it: `release_hotkey`, called from changes.rs › agent-keys.
@@ -186,6 +188,19 @@ fn covers() -> Option<ScreenArea> {
 
 pub fn ring_now() -> Option<Round> {
     RING.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// The same for a page that has only just opened.
+pub fn ring_for(label: &str) -> Option<Round> {
+    if label == OVERLAY {
+        DRAWS.store(true, Ordering::Relaxed);
+    }
+    ring_now()
+}
+
+/// Whether there is a page to draw the ring. Its window is only made for the first one.
+pub fn draws() -> bool {
+    DRAWS.load(Ordering::Relaxed)
 }
 
 /// Draws the ring where it is now, on whichever screen that is, or takes it away. Called again and again while it is up.

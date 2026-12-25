@@ -37,10 +37,12 @@ pub fn show(app: &AppHandle, say: &str, typed: bool, need: ShowNeed, said: bool)
         return Ok(Some(ShowAnswer { loose, news: None }));
     }
     let need = ask.need(need);
+    let each = ask == Ask::Each;
     let shown = ring::show(app, None, said, Want { ask, typed, need, say: None, wait: SHOWS_FOR, guard: None })?;
-    if let Some(s) = shown.as_ref().filter(|s| !s.news.app.is_empty()) {
+    if let Some(s) = shown.as_ref().filter(|s| each || !s.news.app.is_empty()) {
         // What was asked for stays out of it: that can be a mail's subject.
-        log("internal", "lens_pc_show", &format!("Show something in {}", crate::win_mcp::clean_text(&s.news.app, 60)), "approved", None);
+        let what = if each { "Say what things are as you point at them".into() } else { format!("Show something in {}", crate::win_mcp::clean_text(&s.news.app, 60)) };
+        log("internal", "lens_pc_show", &what, "approved", None);
     }
     Ok(Some(ShowAnswer { loose, news: shown.map(|s| s.news) }))
 }

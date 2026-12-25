@@ -300,6 +300,25 @@ fn stop_reaches_a_batch_that_has_been_quiet() {
     assert!(q.active_kinds(later + 300).is_empty());
 }
 
+/// A step that waits for the person keeps its run, and is no press: a click on the Buddy that shows it has to reach it.
+#[test]
+fn a_run_that_waits_for_the_person_announces_nothing() {
+    let mut q = Queue::default();
+    assert!(!q.announced(10, 1_000));
+    q.begin_step("internal", 1_000, None);
+    assert!(q.announced(2_000, 1_000));
+    assert!(!q.announced(2_001, 1_000));
+    // Minutes later it shows them something, and asks all the while whether it may go on.
+    for now in (100_000..104_000).step_by(200) {
+        q.touch("internal", now);
+        assert!(!q.announced(now, 1_000) && !q.announced(now, RUN_IDLE_MS));
+    }
+    // Stop still reaches it.
+    assert_eq!(q.active_kinds(104_000), vec!["internal".to_string()]);
+    q.begin_step("internal", 104_100, None);
+    assert!(q.announced(104_100, 1_000));
+}
+
 // --------------------------------------------------------------- Stop reaches apps that are thinking
 
 #[test]

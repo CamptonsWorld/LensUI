@@ -14,6 +14,7 @@
 pub mod instant;
 pub mod keys;
 pub mod model;
+pub mod pointing;
 pub mod risk;
 pub mod show;
 pub mod showing;

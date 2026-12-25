@@ -27,6 +27,8 @@ pub enum Ask {
     Keys(Thing),
     /// The next one of that name.
     Other,
+    /// Whatever the pointer rests on, one thing after the other, until they say that it is enough (`pc::pointing`).
+    Each,
     /// A step that an AI shows: a control by its number in its last look, or by its name.
     Step { window: Option<String>, view: Option<String>, on: On },
 }
@@ -48,7 +50,7 @@ impl Ask {
     /// It can't be about anything but an app: nobody has to look first whether there is such a thing.
     pub fn is_plain(&self) -> bool {
         match self {
-            Ask::This | Ask::Whose | Ask::Pointer => true,
+            Ask::This | Ask::Each | Ask::Whose | Ask::Pointer => true,
             Ask::Where(t) => t.control || t.in_app,
             Ask::Keys(t) => t.in_app,
             Ask::Other | Ask::Step { .. } => false,
@@ -68,6 +70,7 @@ impl Ask {
         };
         match self {
             Ask::This => "Say what you're pointing at".into(),
+            Ask::Each => "Say what things are as you point at them".into(),
             Ask::Whose => "Say whose window this is".into(),
             Ask::Pointer => "Show your pointer".into(),
             Ask::Where(t) => format!("Show {}", named(t)),
@@ -101,6 +104,15 @@ const PARTS: &[(&str, &str)] = &[
         "[|little |small |tiny |big |blue |red |green |grey |yellow |orange |round |weird |strange |funny |odd |new |other ][button|icon|key|link|tab|menu item|menu|tick box|tickbox|check box|checkbox|\
          drop down|dropdown|switch|toggle|slider|text box|text field|box|field|control|symbol|picture|image|sign|logo|thing|thingy|option|item|label|arrow|bar|list|one]",
     ),
+    // Several of them. A part that has others in it comes before those.
+    ("{things}", "[{ui}|things|thingies|options|items|boxes|fields|links|pictures|images|signs|logos|lists|labels|ones]"),
+    ("{ui}", "[|little |small |tiny |big |coloured |colored |round |weird |strange |other ][buttons|icons|tabs|menus|menu items|switches|toggles|sliders|controls|symbols|keys|tick boxes|checkboxes|check boxes|arrows|bars|tools]"),
+    ("{all}", "[|all |all of ]"),
+    ("{here}", "[here|in here|on here|up here|down here|there|on this page|in this window|in this app|in this program|on this bar|in this bar|on this screen|on my screen|on the screen|on screen|at the top]"),
+    ("{as}", "[|{point}]"),
+    ("{point}", " [as|while|when|whenever|wherever] i {going}"),
+    ("{going}", "[point|hover|go|go along|move|move along|move {my} {mouse}|am pointing|am hovering|[point at|point to|hover over|go over] [things|them|it|something|stuff|each one]]"),
+    ("{it}", "[it|that|this|each one|each thing]"),
     ("{mouse}", "[mouse pointer|mouse cursor|mouse arrow|pointer|cursor|mouse]"),
     ("{app}", "[app|application|program|programme|software]"),
     ("{window}", "[window|pop up|popup|pop up window|dialog|dialogue|message|box]"),
@@ -108,6 +120,7 @@ const PARTS: &[(&str, &str)] = &[
     ("{this}", "[this|that]"),
     ("{my}", "[my|the]"),
     ("{is}", "[whats|what is]"),
+    ("{say}", "[tell|say|explain|describe|name|read|read out|read aloud]"),
 ];
 
 const THIS: &[&str] = &[
@@ -125,6 +138,28 @@ const THIS: &[&str] = &[
     "[what|how] about {this}[| {thing}]",
     "and {this}[| {thing}]",
     "{this} one",
+];
+
+/// About more than one thing: words such as "options" and "things" can also be about what was said before, so with those they
+/// say that it is on screen.
+const EACH: &[&str] = &[
+    "what [do|does|would|will] {all}[these|those] [do|mean]{as}",
+    "what [do|does|would|will] {all}[these|those|the] {ui} [do|mean|stand for][| {here}]{as}",
+    "what [do|does] {all}[these|those|the] {things} {here} [do|mean|stand for]{as}",
+    "what [do|does] {all}[these|those|the] {things} [do|mean|stand for] {here}{as}",
+    "[what are|whatre] {all}[these|those][| {ui}| things| thingies][| {here}| for| called| good for| used for]{as}",
+    "[|show me |teach me |let me know |explain |say |name ]what [things|everything|each thing|every thing|each {thing}|every {thing}|{all}[the|these|those] {ui}|all {ui}|{all}[these|those]|{all}[these|those] things|all this|all of this][| {here}] \
+     [is|are|do|does|mean|means][| for| called]{as}",
+    "[whats|what is] [everything|all this|all of this] {here}{as}",
+    "[explain|describe|name|identify][| to me] [everything|things|each thing|every thing|all this|all of this|{all}[these|those|the] {things}] {here}[| to me]{as}",
+    "[explain|describe|name|identify][| to me] [each {thing}|every {thing}|{all}[these|those|the] {ui}][| to me| for me][| one by one| one at a time]{as}",
+    "{say}[| me| to me][| things| everything| each thing| it| it all| the name| the names| their names| its name| what [things are|things do|everything is|everything does|they are|they do]] [as|while|whenever|wherever] i {going}",
+    "[|say |explain |name ]what [{it} [is|does|means]|they [are|do|mean]]{point}",
+    "[{say}|{say} me|{say} to me] [what|whatever|everything|anything|each thing|each {thing}|the {things}|things|it all][| that] i [point at|point to|hover over|hover on|rest on]",
+    "[what|whatever] i [point at|point to|hover over|hover on]",
+    "[|tell me ]about [everything|the things|things|whatever|what|each thing|anything] i [point at|point to|hover over]",
+    "keep [telling me|saying|naming|explaining|describing|reading out|reading] [what [im pointing at|i am pointing at|i point at|things are|things do|everything is|everything does]|[whats|what is] under {my} {mouse}|what {it} is|things|everything][| to me]{as}",
+    "[whats|what is] [under|below|beneath|at] {my} {mouse} [as|while|whenever|wherever] i [move|move it|go|point|hover]",
 ];
 
 const WHOSE: &[&str] = &[
@@ -178,7 +213,7 @@ const KEYS: &[(&str, &str)] = &[
 ];
 
 struct Said {
-    whole: [Vec<Way>; 4],
+    whole: [Vec<Way>; 5],
     named: [Vec<(Way, Way)>; 5],
 }
 
@@ -195,7 +230,7 @@ fn said() -> &'static Said {
         pattern(&s)
     };
     SAID.get_or_init(|| Said {
-        whole: [OTHER, THIS, WHOSE, POINTER].map(|says| says.iter().map(|s| one(s)).collect()),
+        whole: [OTHER, EACH, THIS, WHOSE, POINTER].map(|says| says.iter().map(|s| one(s)).collect()),
         named: [KEYS, WHERE, WHICH, SHOW, HOW].map(|says| says.iter().map(|(a, b)| (one(a), one(b))).collect()),
     })
 }
@@ -286,10 +321,13 @@ pub fn read(text: &str, open: &dyn Fn(&str) -> bool) -> Option<Ask> {
     let whole = even(text);
     let s = without_leads(&whole);
     let said = said();
-    let [other, this, whose, pointer] = &said.whole;
+    let [other, each, this, whose, pointer] = &said.whole;
     let and = s.strip_prefix("and ").unwrap_or(s);
     if fits(other, s) {
         return Some(Ask::Other);
+    }
+    if fits(each, and) {
+        return Some(Ask::Each);
     }
     if fits(whose, and) {
         return Some(Ask::Whose);
@@ -598,7 +636,7 @@ pub enum Place<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ShowNeed {
-    /// The very name shows in the window.
+    /// The very name shows in the window, or Lens has read it in one of its menus.
     Exact,
     /// Something of that name shows, or is in a menu, or usually is.
     Likely,
@@ -612,6 +650,7 @@ impl ShowNeed {
         match (self, place) {
             (ShowNeed::Any, _) | (ShowNeed::Likely, Some(_)) => true,
             (ShowNeed::Exact, Some(Place::Here(fit, _))) => *fit == Fit::Same,
+            (ShowNeed::Exact, Some(Place::Inside { sure, .. })) => *sure,
             _ => false,
         }
     }
@@ -938,9 +977,15 @@ impl About {
         (e.kind == "tab" && e.selected).then(|| "It's the one that's open.".into())
     }
 
-    /// "That's "Bold", a button in Word. Makes your text bold. Ctrl+B does the same."
+    #[cfg(test)]
     pub fn words(&self) -> String {
-        let (e, name, inside) = (&self.elem, self.name(), inside(&self.app));
+        self.words_after("")
+    }
+
+    /// "That's "Bold", a button in Word. Makes your text bold. Ctrl+B does the same." `app`: the one they were told about
+    /// something in just now, which isn't said again.
+    pub fn words_after(&self, app: &str) -> String {
+        let (e, name, inside) = (&self.elem, self.name(), if self.app == app { String::new() } else { inside(&self.app) });
         if e.password {
             return format!("That's a password field{inside}. Lens never reads those.");
         }

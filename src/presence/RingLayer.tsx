@@ -14,7 +14,7 @@ const px = (n: number) => `${n}px`;
 export function RingView({ up, still }: { up: Up; still?: boolean }) {
   const ring = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLDivElement>(null);
-  const { target, round, words: says } = up.round;
+  const { target, round, many, words: says } = up.round;
   useLayoutEffect(() => {
     const at = ring.current;
     if (!at || !target) return; // it fades out where it was
@@ -40,7 +40,7 @@ export function RingView({ up, still }: { up: Up; still?: boolean }) {
   }, [target, says]);
   return (
     <div className="pr-root" data-still={still ? "" : undefined} aria-hidden>
-      <div className="pr-here" ref={ring} data-on={up.on ? "" : undefined} data-round={round ? "" : undefined} />
+      <div className="pr-here" ref={ring} data-on={up.on ? "" : undefined} data-round={round ? "" : undefined} data-many={many ? "" : undefined} />
       {says ? (
         <div className="pr-says" ref={words} data-on={up.on ? "" : undefined}>
           {says}

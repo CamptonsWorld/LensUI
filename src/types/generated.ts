@@ -4903,6 +4903,8 @@ export interface Round {
   words: string | null;
   /** Round the pointer: it closes in on it. */
   round: boolean;
+  /** One of many that they point at: it comes in quietly. */
+  many: boolean;
 }
 
 /** Rust: `ai::magic::Routine` */
@@ -5501,6 +5503,7 @@ export interface ShowAnswer {
  */
 export type ShowAsked =
   | "this"
+  | "each"
   | "whose"
   | "pointer"
   | "place"

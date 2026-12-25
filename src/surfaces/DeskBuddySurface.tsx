@@ -14,7 +14,7 @@ import { getCurrentWindow, primaryMonitor } from "@tauri-apps/api/window";
 import { ArrowDownToLine, Clock, Ellipsis, Eye, EyeOff, MapPin, Minus, Plus, Scaling, Sparkles, Video } from "lucide-react";
 import { BuddyView } from "../buddy/BuddyView";
 import { DeskLife, SIGN_DOWN_LINE, voicePhase, type DeskPc, type DeskSide, type DeskTimer } from "../buddy/deskLife";
-import { DESK_BOX, deskLines, nextSize, sizeOf } from "../buddy/deskSize";
+import { DESK_BOX, deskLines, deskSpots, nextSize, sizeOf } from "../buddy/deskSize";
 import { BuddyEngine, LEVEL_FPS } from "../buddy/engine";
 import { useKeptNote } from "../buddy/keepNote";
 import { wayTo } from "../buddy/pointing";
@@ -57,8 +57,8 @@ import "./deskBuddy.css";
 const DRAG_PX = 5;
 /** An answer stays over its head this long once it has been said. */
 const BUBBLE_MS = 12_000;
-/** They have used what it showed them: nobody reads on. */
-const SERVED_MS = 2_500;
+/** They have used what it showed them: nobody reads on, and it is gone before the Buddy leaves (GOES_BACK, src-tauri/src/buddy/desk/going.rs). */
+const SERVED_MS = 1_500;
 /** A line of its own over something that is back afterwards: long enough to read it, and nobody misses the next step. */
 const OVER_MS = 5_000;
 /** Asked to peek out from an edge, it says so there for this long, and then goes behind it. */
@@ -67,6 +67,11 @@ const SENT_MS = 3500;
 const THERE_MS = 900;
 /** Lens Core drops a place it hasn't heard of for three seconds. */
 const REPORT_MS = 1000;
+/** An arm or a leg that has gone this far is told of sooner, but not more often than this. */
+const MOVED_PX = 6;
+const FOLLOWS_MS = 200;
+/** A click this near to it is still one on it, in px of the page. */
+const SPARE_PX = 4;
 const ICON = { size: 14, strokeWidth: 2.2, "aria-hidden": true } as const;
 /** It points at what "Show me" has found this long. */
 const SHOWN_S = 6;
@@ -365,9 +370,19 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
     }, SENT_MS);
     return () => window.clearTimeout(t);
   }, [sent, ask, phase, toggle]);
+  /** The keyboard has gone to another window. */
+  const elsewhere = useRef(false);
   useEffect(() => {
-    if (open) box.current?.focus();
+    if (!open) return;
+    elsewhere.current = false;
+    box.current?.focus();
   }, [open]);
+  // Gone to another window with nothing half said: the box closes and only the Buddy stays. Busy with what they asked, it
+  // does that once it is done, or it would stand there with its box open and never go back to its place.
+  const putAway = useCallback(() => {
+    if (elsewhere.current && !box.current?.value && poseOf(talkNow.current.state) === "idle") toggle(false);
+  }, [toggle]);
+  useEffect(putAway, [phase, putAway]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") {
@@ -381,18 +396,23 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
       else if (talkNow.current.state.phase !== "idle" || talkNow.current.state.together || talkNow.current.state.ring) talkNow.current.stop();
       else toggle(false);
     };
-    // Gone to another window with nothing half said: the box closes and only the Buddy stays.
     const onBlur = () => {
+      elsewhere.current = true;
       setMenu(false);
-      if (!box.current?.value && poseOf(talkNow.current.state) === "idle") toggle(false);
+      putAway();
+    };
+    const onFocus = () => {
+      elsewhere.current = false;
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", onFocus);
     return () => {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("blur", onBlur);
+      window.removeEventListener("focus", onFocus);
     };
-  }, [toggle]);
+  }, [toggle, putAway]);
 
   // ── Sitting on the Dock, and up from it (src-tauri/src/buddy/edge.rs) ──
   const { seated, joined } = engine;
@@ -411,19 +431,38 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   // ── Where it takes the pointer ──
   /** How much lower its head is while it sits, in px of the page, and whether it is still on its way there. */
   const lower = useRef({ px: 0, moves: false });
-  const report = useCallback(() => {
+  const styled = useRef(style);
+  styled.current = style;
+  /** Its bubble and its talk box, and whatever there is of it. A click between its arms and beside its legs goes to what is behind it. */
+  const places = useCallback((): number[][] => {
     // In px of the screen: Windows' text size makes a page's own px bigger than the window's.
     const px = window.devicePixelRatio || 1;
-    // Its legs hang before the Dock's apps, and under its soles there is nothing of it: clicks go to what is there.
-    const below = side ? 0 : (onDock ? seat : Math.max(0, soles - TOES_PX)) * big;
-    const rects = [figure.current, panel.current].flatMap((el) => {
-      const r = el?.getBoundingClientRect(), [top, foot] = el === figure.current ? [lower.current.px, below] : [0, 0], h = (r?.height ?? 0) - top - foot;
-      return r && r.width > 0 && h > 0 ? [{ x: r.x * px, y: (r.y + top) * px, w: r.width * px, h: h * px }] : [];
-    });
-    // The answer is how the PC is, for the moment before the first event about it.
-    const body = { soles, seat, sits: engine.seated === "floor" };
-    invoke<DeskPc | null>("buddy_desk_hit", { rects, body }).then((now) => now && setPc((was) => (same(was, now) ? was : now)), quiet);
+    const boxes: number[][] = [];
+    const add = (x: number, y: number, w: number, h: number, foot = Infinity): void => {
+      const top = y - SPARE_PX, tall = Math.min(top + h + 2 * SPARE_PX, foot) - top;
+      if (w > 0 && h > 0 && tall > 0) boxes.push([x - SPARE_PX, top, w + 2 * SPARE_PX, tall]);
+    };
+    for (const el of [...(panel.current?.children ?? []), side ? figure.current : null]) {
+      const r = el?.getBoundingClientRect();
+      if (r) add(r.x, r.y, r.width, r.height);
+    }
+    const box = side ? null : figure.current?.getBoundingClientRect();
+    if (box) {
+      const by = box.width / DESK_BOX.w;
+      // Its legs hang before the Dock's apps, and under its soles there is nothing of it: clicks go to what is there.
+      const foot = box.bottom - (onDock ? seat : Math.max(0, soles - TOES_PX)) * big;
+      for (const [x, y, w, h] of deskSpots(wearNow(styled.current, engine), engine.pose, engine, engine.rig.size)) add(box.x + x * by, box.y + y * by, w * by, h * by, foot);
+    }
+    return boxes.map((b) => b.map((v) => Math.round(v * px)));
   }, [engine, soles, seat, big, side, onDock]);
+  const told = useRef<{ at: number; places: number[][] }>({ at: 0, places: [] });
+  const report = useCallback(() => {
+    const now = places();
+    told.current = { at: performance.now(), places: now };
+    // The answer is how the PC is, for the moment before the first event about it.
+    const body = { soles, seat, sits: engine.seated === "floor" }, rects = now.map(([x, y, w, h]) => ({ x, y, w, h }));
+    invoke<DeskPc | null>("buddy_desk_hit", { rects, body }).then((is) => is && setPc((was) => (same(was, is) ? was : is)), quiet);
+  }, [engine, soles, seat, places]);
   useEffect(report, [report, open, menu, bubble?.text, out, seated, under]);
   useEffect(() => {
     const t = window.setInterval(report, REPORT_MS);
@@ -433,6 +472,10 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   useLensVoice(engine);
 
   // ── What Lens shows them in an app has a ring round it, and it points there while that is up (src-tauri/src/presence/ring.rs) ──
+  // It is their turn then, whatever the AI had been at: the wand goes, and the hand is free to point.
+  useEffect(() => {
+    if (ring?.step) engine.setMagic("idle");
+  }, [engine, ring?.step, ring?.id]);
   const round = useRef<Round | null>(null);
   const aimed = useRef(0);
   const aim = useCallback(async () => {
@@ -445,8 +488,6 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   }, [life]);
 
   // ── Its life there: what Lens is on, the PC, music, timers and notifications ──
-  const styled = useRef(style);
-  styled.current = style;
   const { restyle } = choices;
   // Someone who breathes along with their eyes closed touches nothing for a while, and has not gone away.
   const [beside, setBeside] = useState(false);
@@ -574,8 +615,15 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
         now.moves = false;
         report();
       }
+      // An arm went up, or it kicks a leg out: that is somewhere else to click now.
+      const was = told.current;
+      if (!still && performance.now() - was.at >= FOLLOWS_MS) {
+        const is = places();
+        if (is.length !== was.places.length || is.some((b, i) => b.some((v, k) => Math.abs(v - was.places[i][k]) > MOVED_PX))) report();
+        else was.at = performance.now() - FOLLOWS_MS / 2;
+      }
     },
-    [engine, life, still, perUnit, report, moves, onDock, aim],
+    [engine, life, still, perUnit, report, places, moves, onDock, aim],
   );
 
   // ── Drag it to move it (Lens Core moves the window, and says when it is let go); click it to talk ──

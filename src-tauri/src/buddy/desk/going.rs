@@ -203,7 +203,7 @@ pub(super) fn due(app: &AppHandle, win: &tauri::WebviewWindow, trail: &mut Trail
     }
     drop(back);
     let idle = Duration::from_millis(crate::win_desktop_input::idle_ms());
-    if !follows() || quiet || visit().is_some() || trail.near || TYPING.load(Ordering::Relaxed) || env::button_down() || crate::presence::pressing() || !may_come(trail.rested(now), idle) {
+    if !follows() || quiet || visit().is_some() || trail.near || TYPING.load(Ordering::Relaxed) || env::button_down() || crate::presence::at_work() || !may_come(trail.rested(now), idle) {
         return None;
     }
     // Once for each rest.

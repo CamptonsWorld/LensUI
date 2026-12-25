@@ -63,6 +63,8 @@ export interface RingShown {
   never: boolean;
   /** There is another one of that name. */
   more: boolean;
+  /** It goes from one thing to the next as they point, until they say that it is enough. */
+  each?: boolean;
 }
 
 export interface TalkState {
@@ -214,7 +216,10 @@ export function reduceTalk(s: TalkState, e: TalkEvent): TalkState {
     case "told": {
       const text = clip(e.text);
       if (!text || (s.phase !== "idle" && s.phase !== "speaking")) return s;
-      const now = { ...s, turns: keep(s.turns, { from: "buddy", text: e.noted ?? text }), reply: text, trouble: null, ask: e.ask, offer: e.offer ?? null, choices: e.choices ?? NONE, known: false, stays: false, ring: e.ring ?? null, served: false };
+      const line = { from: "buddy" as const, text: e.noted ?? text }, last = s.turns.at(-1);
+      // Told about one thing after the other, the talk says once that they were, and the keys under it are the same ones.
+      const goesOn = !!e.ring?.each && e.ring.id === s.ring?.id;
+      const now = { ...s, turns: goesOn && last?.from === "buddy" && last.text === line.text ? s.turns : keep(s.turns, line), reply: text, trouble: null, ask: e.ask, offer: e.offer ?? null, choices: e.choices ?? NONE, known: goesOn, stays: false, ring: e.ring ?? null, served: false };
       return e.aloud ? { ...now, phase: "speaking", said: 0 } : { ...now, phase: "idle", said: wordsOf(text).length };
     }
     case "ring":

@@ -209,6 +209,20 @@ fn nothing_waits_for_ever() {
 }
 
 #[test]
+fn a_ring_that_took_a_while_to_come_up_is_seen_for_as_long_as_any() {
+    let (mut s, mut d) = (Showing::glance(FILE, false, 0, 3_000), Desk::new());
+    assert_eq!(run(&mut s, &mut d, 0, 2_900).0.end, None);
+    s.seen_from(2_900);
+    let (t, now) = run(&mut s, &mut d, 2_920, 9_000);
+    assert_eq!(t.end, Some(End::Seen));
+    assert!((5_900..5_960).contains(&now), "{now}");
+    // One that waits for them does so from when they asked.
+    let (mut s, mut d) = (one(), Desk::new());
+    s.seen_from(30_000);
+    assert_eq!(run(&mut s, &mut d, 30_000, 90_000).1, 60_000);
+}
+
+#[test]
 fn a_thing_that_goes_away_by_itself() {
     let (mut s, mut d) = (one(), Desk::new());
     run(&mut s, &mut d, 0, 800);
@@ -298,7 +312,7 @@ fn how_it_ended_for_whoever_asked() {
 
 #[test]
 fn what_was_asked_goes_along_with_the_answer() {
-    for (say, asked) in [("what's this", ShowAsked::This), ("whose window is this", ShowAsked::Whose), ("where's my pointer", ShowAsked::Pointer), ("where's Save", ShowAsked::Place), ("the next one", ShowAsked::Place), ("what's the shortcut for Save", ShowAsked::Keys)] {
+    for (say, asked) in [("what's this", ShowAsked::This), ("tell me as I point", ShowAsked::Each), ("whose window is this", ShowAsked::Whose), ("where's my pointer", ShowAsked::Pointer), ("where's Save", ShowAsked::Place), ("the next one", ShowAsked::Place), ("what's the shortcut for Save", ShowAsked::Keys)] {
         assert_eq!(super::super::show::read(say, &|_| false).map(|a| ShowAsked::of(&a)), Some(asked), "{say}");
     }
 }

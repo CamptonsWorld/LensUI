@@ -585,6 +585,9 @@ pub(crate) fn buddy_desk_rest(app: AppHandle) {
     WAKE.wake();
 }
 
+/// Its bubble and its talk box, its head and trunk, two pieces of each arm and leg, and what it holds.
+const PLACES: usize = 14;
+
 /// Where the Buddy and its talk box are in the window, in px of the screen, and what its body is like. The
 /// pointer goes through everywhere else. Answers with how the PC is, for a page that has only just opened.
 #[tauri::command]
@@ -594,7 +597,7 @@ pub(crate) fn buddy_desk_hit(window: tauri::WebviewWindow, rects: Vec<PetRect>, 
             *BODY.lock().unwrap_or_else(|e| e.into_inner()) = body;
         }
         let s = scale_of(&window);
-        let rects = rects.into_iter().take(4).map(|r| PetRect { x: r.x / s, y: r.y / s, w: r.w / s, h: r.h / s }).collect();
+        let rects = rects.into_iter().take(PLACES).map(|r| PetRect { x: r.x / s, y: r.y / s, w: r.w / s, h: r.h / s }).collect();
         *HITS.lock().unwrap_or_else(|e| e.into_inner()) = Some((Instant::now(), rects));
     }
     *PC.lock().unwrap_or_else(|e| e.into_inner())

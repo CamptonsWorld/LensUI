@@ -133,13 +133,14 @@ pub fn pc_show_say(id: Option<u64>, word: crate::pc::showing::ShowWord) -> bool 
 
 /// The ring round what Lens is showing somebody now, for a page that just loaded (presence/ring.rs).
 #[tauri::command]
-pub fn presence_ring() -> Option<presence::ring::Round> {
+pub fn presence_ring(window: tauri::WebviewWindow) -> Option<presence::ring::Round> {
     #[cfg(windows)]
     {
-        presence::win::ring_now()
+        presence::win::ring_for(window.label())
     }
     #[cfg(not(windows))]
     {
+        let _ = window;
         None
     }
 }

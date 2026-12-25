@@ -66,6 +66,8 @@ export interface Round {
   words: string | null;
   /** Round the pointer: it closes in on it. */
   round: boolean;
+  /** One of many that they point at: it comes in quietly. */
+  many: boolean;
 }
 
 /** "lens://presence/banner" */

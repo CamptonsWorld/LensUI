@@ -30,6 +30,35 @@ fn what_is_under_the_pointer() {
     }
 }
 
+#[test]
+fn one_thing_after_the_other_as_they_point() {
+    for say in [
+        "tell me as I point", "Tell me as I point.", "tell me what things are", "tell me what everything is", "tell me what everything does", "tell me what things are as I point at them", "Tell me what it is as I go",
+        "tell me what each button does", "tell me what all the buttons do", "tell me what these buttons do", "tell me what these are", "can you tell me what all this is", "show me what things are", "teach me what things do",
+        "what do all these buttons do?", "what do these buttons do", "what do those little icons mean", "what do these do", "What do all of these do?", "what do the buttons do", "what do the icons at the top mean",
+        "what are these", "What are all these?", "what are these buttons", "what are all of these icons for", "what are those symbols called", "what are these things", "what are all these things here", "whatre these",
+        "what is everything here", "What's all this here?", "explain everything here", "explain these buttons to me", "explain each button", "describe every icon", "name the buttons one by one", "explain the options in this window",
+        "say what I point at", "tell me what I point at", "tell me whatever I point at", "name everything I point at", "read out what I hover over", "read what I point at", "tell me about everything I point at", "about the things I hover over",
+        "tell me things as I point", "say it as I go", "name things while I point", "describe things as I move my mouse", "tell me what that is wherever I point", "explain as I go along", "tell me everything as I hover",
+        "keep telling me what I'm pointing at", "keep telling me what things are", "keep saying what is under my pointer", "keep explaining things to me", "what's under my mouse as I move", "what's under the pointer while I hover",
+        "Hey, what are these?", "so what do these buttons do", "please tell me what things are", "tell me as i point at things", "tell me what they are as I hover over them", "ok tell me what each thing is",
+    ] {
+        assert_eq!(ask(say), Some(Ask::Each), "{say}");
+    }
+    // One thing is one thing.
+    for say in ["what's this", "what does this button do", "tell me what I'm pointing at", "what am I pointing at", "tell me about this", "what is under my mouse", "explain this icon to me"] {
+        assert_eq!(ask(say), Some(Ask::This), "{say}");
+    }
+    // About something else: what a brain has said, a page, or a wait.
+    for say in [
+        "what do these words mean", "explain everything", "explain the options", "what do these options mean", "name all the planets", "what are these songs", "tell me when I move", "tell me when I point", "tell me a joke",
+        "describe things", "name everything", "what are the options", "what is everything", "explain things to me", "keep going", "tell me what's new", "tell me what to do", "what are you", "read this to me", "say hello",
+        "tell me everything", "tell me everything about black holes", "what do these numbers mean", "what are the keys for Save", "tell me what happened",
+    ] {
+        assert_ne!(ask(say), Some(Ask::Each), "{say}");
+    }
+}
+
 fn under(kind: &'static str, name: &str) -> Elem {
     Elem { id: 1, kind, name: name.into(), rect: [0, 0, 10, 10], enabled: true, ..Elem::default() }
 }
@@ -518,6 +547,7 @@ fn how_sure_lens_is_of_a_place() {
     let met = |place: Option<Place>| [Exact, Likely, Any].map(|n| n.met(place.as_ref()));
     assert_eq!(met(seek(&w, &[], "winword.exe", &of(&["save"]))), [true, true, true]);
     assert_eq!(met(seek(&w, &[], "winword.exe", &of(&["page break"]))), [false, true, true], "it is in a menu, by all accounts");
+    assert_eq!(met(seek(&notepad(), &notepad_menus(), "notepad.exe", &of(&["word wrap"]))), [true, true, true], "Lens has read that menu");
     assert_eq!(met(seek(&window(&[("button", "Mute microphone")]), &[], "x.exe", &of(&["mute"]))), [false, true, true], "it only starts like that");
     assert_eq!(met(seek(&w, &[], "winword.exe", &of(&["frobnicate"]))), [false, false, true]);
 }
@@ -530,6 +560,7 @@ fn how_sure_lens_has_to_be_goes_by_what_was_said() {
     for (say, loose, plain, need) in [
         ("what's this", false, true, Exact),
         ("which app is this", false, true, Exact),
+        ("tell me as I point", false, true, Exact),
         ("where's my mouse", false, true, Exact),
         ("where's Save", false, false, Exact),
         ("where's the Save button", false, true, Exact),
@@ -556,6 +587,7 @@ fn a_row_in_search_says_what_lens_will_do() {
     for (say, row) in [
         ("what's this button?", "Say what you're pointing at"),
         ("which app is this", "Say whose window this is"),
+        ("what do all these buttons do", "Say what things are as you point at them"),
         ("where's my mouse", "Show your pointer"),
         ("where's the Save button in Notepad", "Show \"Save\" in Notepad"),
         ("where's Page Break", "Show \"Page Break\""),
@@ -597,6 +629,17 @@ fn press_it_for_me_is_a_sentence_that_lens_understands() {
 }
 
 // ----------------------------------------------------------------------------------- the other lines
+
+#[test]
+fn the_app_is_said_once_as_they_go_over_its_buttons() {
+    let bold = About { app: "Word".into(), elem: under("button", "Bold (Ctrl+B)"), ..About::default() };
+    assert!(bold.words().starts_with("That's \"Bold\", a button in Word."), "{}", bold.words());
+    assert_eq!(bold.words_after(""), bold.words());
+    assert_eq!(bold.words_after("Excel"), bold.words());
+    assert_eq!(bold.words_after("Word"), bold.words().replace(" in Word", ""));
+    let nameless = About { elem: under("button", ""), ..bold };
+    assert_eq!(nameless.words_after("Word"), "That's a button, and the app gives it no name.");
+}
 
 #[test]
 fn what_a_slider_stands_at() {

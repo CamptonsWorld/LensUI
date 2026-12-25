@@ -185,6 +185,8 @@ pub enum ShowHow {
 pub enum ShowAsked {
     /// What is under their pointer.
     This,
+    /// The same, for one thing after the other.
+    Each,
     /// Whose window that is.
     Whose,
     Pointer,
@@ -198,6 +200,7 @@ impl ShowAsked {
     pub fn of(ask: &Ask) -> ShowAsked {
         match ask {
             Ask::This => ShowAsked::This,
+            Ask::Each => ShowAsked::Each,
             Ask::Whose => ShowAsked::Whose,
             Ask::Pointer => ShowAsked::Pointer,
             Ask::Where(_) | Ask::Other => ShowAsked::Place,
@@ -256,6 +259,9 @@ pub struct Ring {
     pub goes: bool,
     /// Pressing it opens a menu there, so nobody stands in front of that.
     pub opens: bool,
+    /// One of many that they point at: it comes in without calling for them, and its words stand there also when a Buddy says
+    /// them, because that is where they look.
+    pub many: bool,
 }
 
 /// What somebody can say while a ring is up.
@@ -276,6 +282,8 @@ pub trait Stage: Send {
     fn tell(&self, news: &ShowNews);
     /// The person pressed Esc.
     fn esc(&self);
+    /// Whether the ring shows by now. The first one since Lens started has to wait for its window.
+    fn seen(&self) -> bool;
 }
 
 impl ShowHow {
@@ -355,8 +363,9 @@ pub struct Showing {
     /// It waits for this one to show, since then.
     opening: Option<(usize, u64)>,
     until: u64,
-    /// Only to be seen, not to be used.
+    /// Only to be seen, not to be used, and for how long.
     glance: bool,
+    stays: u64,
     /// Looked at more often than needed for the first moments of a thing: a menu slides open.
     fresh: u64,
 }
@@ -378,6 +387,7 @@ impl Showing {
             opening: None,
             until: now + max,
             glance: false,
+            stays: max,
             fresh: now,
         }
     }
@@ -385,6 +395,13 @@ impl Showing {
     /// Something that is only pointed out for a moment.
     pub fn glance(thing: Thing, held: bool, now: u64, ms: u64) -> Showing {
         Showing { glance: true, ..Showing::new(thing, Vec::new(), held, now, ms) }
+    }
+
+    /// Nobody could see it until now. What is only up for a moment has that moment from here.
+    pub fn seen_from(&mut self, now: u64) {
+        if self.glance {
+            self.until = now + self.stays;
+        }
     }
 
     fn lately(&self, now: u64) -> bool {

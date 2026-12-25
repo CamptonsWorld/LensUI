@@ -21,7 +21,8 @@ const { grooving } = await import("../buddy/groove");
 const { BuddyEngine } = await import("../buddy/engine");
 const { restoreNote } = await import("../buddy/keepNote");
 const { SETTINGS_KEY, defaultSettings, loadSettings, writeSettings } = await import("../buddy/store");
-const { DESK_SIZES, nextSize, sizeOf } = await import("../buddy/deskSize");
+const { DESK_BOX, DESK_SIZES, deskSpots, nextSize, sizeOf } = await import("../buddy/deskSize");
+const { putOn, wearNow } = await import("../buddy/wear");
 const { DESK_COPY, deskMenu } = await import("../buddy/studio/model");
 import type { PresenceEvent } from "../presence/types";
 
@@ -630,13 +631,49 @@ describe("the window it stands in", () => {
     expect(sizeOf(1.5).id).toBe("large");
   });
 
+  /** One that has done this for `s` seconds, and whether a click at a place in its box is one on it. */
+  const clicked = (s: number, does: (e: InstanceType<typeof BuddyEngine>) => void = () => undefined, style = defaultSettings().style) => {
+    const e = new BuddyEngine();
+    e.enter();
+    for (let i = 0; i < 90; i++) e.step(1 / 30);
+    does(e);
+    for (let i = 0; i < s * 30; i++) e.step(1 / 30);
+    const spots = deskSpots(wearNow(style, e), e.pose, e, e.rig.size);
+    return { spots, on: (x: number, y: number) => spots.some(([l, t, w, h]) => x >= l && x <= l + w && y >= t && y <= t + h) };
+  };
+  const mid = DESK_BOX.w / 2;
+
+  test("a click is one on it where there is something of it, and not beside its arms and legs", () => {
+    const { on, spots } = clicked(0);
+    // Its head, its chest, its belly, each arm and each shin.
+    for (const [x, y] of [[mid, 40], [mid, 72], [mid, 100], [mid - 20, 85], [mid + 20, 85], [mid - 9, 150], [mid + 9, 150]]) expect([x, y, on(x, y)]).toEqual([x, y, true]);
+    // The corners of its box, beside its head, and beside its legs: whatever is behind it.
+    for (const [x, y] of [[4, 4], [mid - 40, 40], [mid + 40, 40], [mid - 45, 150], [mid + 45, 150], [mid, 200]]) expect([x, y, on(x, y)]).toEqual([x, y, false]);
+    expect(spots.length).toBeLessThanOrEqual(11);
+  });
+
+  test("its places go along with it: an arm that points, a body that sits, a sign in its hands", () => {
+    const hand: [number, number] = [mid + 50, 68];
+    expect(clicked(0).on(...hand)).toBe(false);
+    const points = new Pointer();
+    points.at({ x: 1, y: 0 }, Infinity);
+    for (let i = 0; i < 40; i++) points.sample(1 / 30);
+    expect(clicked(1, (e) => e.desk(points.sample(1 / 30))).on(...hand)).toBe(true);
+    const sits = clicked(3, (e) => e.sit("floor", Infinity, true));
+    expect([sits.on(mid, 40), sits.on(mid, 120)]).toEqual([false, true]);
+    const own = defaultSettings().style, holds = { ...putOn(own, "hand", "sign"), sign: { ...own.sign, shows: "words" as const, words: "Hello" } };
+    expect(clicked(1, undefined, holds).spots.length).toBe(clicked(1).spots.length + 1);
+  });
+
   test("where it is on the Dock and on the floor, its page and Lens Core say by the same words", () => {
     const page = read("src/surfaces/DeskBuddySurface.tsx"), going = read("src-tauri/src/buddy/desk/going.rs");
     const [, way] = /const EVT_WAY: &str = "([^"]+)";/.exec(going)!;
     expect(page).toContain(`listen<Way | null>("${way}"`);
     // On the Dock it takes no clicks under its seat: those are for the apps there. On its feet, none under its soles.
     expect(page).toContain("(onDock ? seat : Math.max(0, soles - TOES_PX)) * big");
-    expect(page).toContain("const body = { soles, seat, sits: engine.seated === \"floor\" };");
+    // Lens Core keeps as many places as there can be: its menu or its bubble with its talk box, ten of its own, and what it holds.
+    expect(Number(/const PLACES: usize = (\d+);/.exec(read("src-tauri/src/buddy/desk.rs"))![1])).toBeGreaterThanOrEqual(2 + 10 + 1);
+    expect(page).toContain("const body = { soles, seat, sits: engine.seated === \"floor\" }");
   });
 
   test("at an edge the window and the figure in it move as one", () => {

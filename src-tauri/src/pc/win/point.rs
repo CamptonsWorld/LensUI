@@ -7,6 +7,7 @@
 //! is slow to answer holds up nothing else.
 
 use super::super::show::{self, About, Ask, Found, MenuLine, ShowNeed, Owner, Place};
+use super::super::pointing::{Due, Pointing, Told};
 use super::super::showing::{self, End, Eyes, Frame, Hand, Over, Ring, ShowAsked, ShowHow, ShowNews, ShowWord, Showing, Shown, Sight, Stage, Thing, Want};
 use super::super::{app_name, On};
 use crate::buddy::desk::TITLE as BUDDY;
@@ -30,10 +31,17 @@ const STILL_THERE: Duration = Duration::from_millis(400);
 const RESTS: Duration = Duration::from_millis(700);
 const RESTS_MAX: Duration = Duration::from_secs(15);
 const REST_SAYS: &str = "Rest your pointer on it.";
+/// For one thing after the other, and what stands at the pointer until the first.
+const EACH_SAYS: &str = "Rest your pointer on anything, and I'll say what it is. Esc stops it.";
+const EACH_HERE: &str = "Rest your pointer on anything.";
+/// How often a thing that was told is looked at again: it can scroll away, or be switched on.
+const EACH_LOOKS: Duration = Duration::from_millis(250);
 /// How long an app may take until there is something to say.
 const ANSWER_MAX: Duration = Duration::from_secs(12);
 /// "The next one" is about what was shown this lately.
 const OTHER_TTL: Duration = Duration::from_secs(180);
+/// The first ring since Lens started needs a window of its own. That is there after this many ms, or won't come.
+const COMES_UP: u64 = 10_000;
 /// How long a window may take to come to the front.
 const FRONT: Duration = Duration::from_millis(600);
 const UIA_E_ELEMENTNOTAVAILABLE: u32 = 0x8004_0201;
@@ -209,6 +217,12 @@ fn lens_button(over: HWND, at: POINT) -> Option<(HWND, &'static str, [i32; 4])> 
     Some((main, name, [x, all[1], far - near, all[3]]))
 }
 
+/// No ring shows now: the PC is locked, or an app fills the screen.
+fn unseen() -> bool {
+    let env = crate::presence::win::env();
+    env.locked || env.fullscreen
+}
+
 /// Pressed, or pressed since the last time this was asked.
 fn struck(vk: u16) -> bool {
     (unsafe { GetAsyncKeyState(vk as i32) } as u16 & 0x8001) != 0
@@ -289,6 +303,15 @@ impl Point {
             showing::finish(self.id);
             return over;
         }
+        if want.ask == Ask::Each {
+            showing::begin(self.id, say);
+            let news = self.news(ShowHow::Waits, EACH_SAYS);
+            answer.send(Ok(Some(news.clone()))).ok()?;
+            let over = self.each(news, &heard);
+            self.stage.ring(self.id, None);
+            showing::finish(self.id);
+            return Some(over);
+        }
         let out = match self.look(want, at) {
             Ok(Some(out)) => out,
             Ok(None) => {
@@ -342,7 +365,7 @@ impl Point {
 
     /// The ring round the pointer.
     fn around(&self, at: POINT, words: &str, goes: bool) -> Ring {
-        Ring { id: self.id, step: 0, rect: [at.x - ROUND, at.y - ROUND, 2 * ROUND, 2 * ROUND], words: words.into(), round: true, goes, opens: false }
+        Ring { id: self.id, step: 0, rect: [at.x - ROUND, at.y - ROUND, 2 * ROUND, 2 * ROUND], words: words.into(), round: true, goes, opens: false, many: false }
     }
 
     /// Waits until the pointer rests on something other than where it was typed. The ring goes along with it meanwhile.
@@ -375,7 +398,7 @@ impl Point {
                 let news = ShowNews { at: Some([at.x - ROUND, at.y - ROUND, 2 * ROUND, 2 * ROUND]), kind: "pointer".into(), ..self.news(ShowHow::On, show::pointer_words(&screens, (at.x, at.y))) };
                 Ok(Some(Out { news, ring: None }))
             }
-            Ask::This => self.this(at, want.typed).map(Some),
+            Ask::This | Ask::Each => self.this(at, want.typed, "").map(Some),
             Ask::Whose => self.whose(at, want.typed).map(Some),
             Ask::Where(thing) => self.place(want, thing, None, false),
             Ask::Keys(thing) => self.place(want, thing, None, true),
@@ -443,7 +466,8 @@ impl Point {
         Ok((h, win))
     }
 
-    fn this(&self, at: POINT, typed: bool) -> Result<Out<'_>, String> {
+    /// What is under a spot, and a ring for it. `said`: the app they were told about last, which needn't be said again.
+    fn this(&self, at: POINT, typed: bool, said: &str) -> Result<Out<'_>, String> {
         let over = root_at(at).ok_or("There is nothing under your pointer.")?;
         if let Some((main, name, rect)) = lens_button(over, at) {
             let win = win_of(main, title(main), frame_of(main));
@@ -451,7 +475,7 @@ impl Point {
             let elem = Elem { kind: "button", name: name.into(), rect, enabled: true, ..Elem::default() };
             let about = About { app: place_of(main, &win), elem, caption: true, ..About::default() };
             let eyes = Watch::new(self, win, What::Spot(rect, frame_of(main)), rect);
-            return Ok(self.glance(about, eyes));
+            return Ok(self.glance(about, eyes, said));
         }
         let (h, win) = self.asked_about(at, false)?;
         if ours(h) && title(h) == BUDDY && !typed {
@@ -482,13 +506,13 @@ impl Point {
         let rect = e.rect;
         let about = self.about(&all[i], e, app, caption);
         let eyes = Watch::new(self, win, What::Elem(all[i].clone()), rect);
-        Ok(self.glance(about, eyes))
+        Ok(self.glance(about, eyes, said))
     }
 
     /// Says what a thing is, with a ring round it for a moment.
-    fn glance<'a>(&'a self, about: About, eyes: Watch<'a>) -> Out<'a> {
+    fn glance<'a>(&'a self, about: About, eyes: Watch<'a>, said: &str) -> Out<'a> {
         let rect = about.elem.rect;
-        let news = ShowNews { name: about.name(), kind: about.elem.kind.into(), app: about.app.clone(), at: Some(rect), ..self.news(ShowHow::On, about.words()) };
+        let news = ShowNews { name: about.name(), kind: about.elem.kind.into(), app: about.app.clone(), at: Some(rect), ..self.news(ShowHow::On, about.words_after(said)) };
         let show = Showing::glance(Thing { rect, state: show::State::default(), types: false }, false, self.now(), showing::glance_ms(&news.words));
         Out { news, ring: Some((show, eyes)) }
     }
@@ -650,15 +674,95 @@ impl Point {
         Out { news, ring: Some((show, eyes)) }
     }
 
+    // -------------------------------------------------------------------------- one thing after the other
+
+    /// "Tell me as I point": whatever their pointer rests on, until they say that it is enough. The ring goes along with the
+    /// pointer, and stands round each thing for as long as the pointer is on it.
+    fn each(&self, mut news: ShowNews, heard: &mpsc::Receiver<ShowWord>) -> Over {
+        let spot = |at: POINT| (at.x, at.y);
+        let mut now = Pointing::new(spot(cursor()), self.now());
+        let mut eyes: Option<Watch> = None;
+        let mut state = show::State::default();
+        // What there is to say about a spot with nothing to ring, for as long as the pointer rests there.
+        let (mut aside, mut app): (Option<((i32, i32), String)>, String) = (None, String::new());
+        let (mut step, mut looked) = (0, Instant::now());
+        let mut drawn: Option<(Ring, Instant)> = None;
+        let _ = struck(keys::ESC);
+        let over = loop {
+            let at = cursor();
+            match now.tick(self.now(), spot(at)) {
+                Due::End => break Over::End(End::Seen),
+                Due::Nothing => {}
+                // On the Buddy, or on the window they typed it in: that isn't what they mean. And where the ring can't show,
+                // Lens doesn't look.
+                Due::Look if asks_here(at) || unseen() => {}
+                Due::Look => match self.this(at, false, &app) {
+                    Ok(Out { news: found, ring: Some((_, watch)) }) => {
+                        let told = Told { rect: found.at.unwrap_or_default(), words: format!("{} {} {}", found.app, found.name, found.words) };
+                        if now.found(told, spot(cursor()), self.now()) {
+                            step += 1;
+                            app = found.app.clone();
+                            news = ShowNews { id: self.id, how: if step == 1 { ShowHow::On } else { ShowHow::Next }, ..found };
+                            self.stage.tell(&news);
+                        }
+                        if let Sight::Here { state: s, .. } = watch.last {
+                            state = s;
+                        }
+                        (eyes, looked) = (Some(watch), Instant::now());
+                    }
+                    Ok(Out { news, .. }) => aside = Some((spot(at), news.words)),
+                    Err(why) => aside = Some((spot(at), why)),
+                },
+            }
+            aside = aside.filter(|(was, _)| now.rests_at(*was));
+            if let Some(e) = eyes.as_mut().filter(|_| now.on().is_some() && looked.elapsed() >= EACH_LOOKS) {
+                looked = Instant::now();
+                match (e.window(), e.look()) {
+                    (Frame::Open(_), Sight::Here { rect, state: s }) => {
+                        now.moved(Some(rect), self.now());
+                        if s != state {
+                            state = s;
+                            now.changed();
+                        }
+                    }
+                    _ => now.moved(None, self.now()),
+                }
+            }
+            let ring = match now.on() {
+                Some(t) => Ring { step, rect: t.rect, words: news.words.clone(), round: false, many: true, ..self.around(at, "", false) },
+                None => Ring { many: step > 0, ..self.around(at, aside.as_ref().map_or(if step == 0 { EACH_HERE } else { "" }, |(_, words)| words), false) },
+            };
+            if drawn.as_ref().is_none_or(|(was, when)| *was != ring || when.elapsed() >= STILL_THERE) {
+                self.stage.ring(self.id, Some(&ring));
+                drawn = Some((ring, Instant::now()));
+            }
+            if struck(keys::ESC) {
+                break Over::Said(ShowWord::Stop);
+            }
+            match heard.recv_timeout(ALONG) {
+                Ok(word) => break Over::Said(word),
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+                Err(mpsc::RecvTimeoutError::Disconnected) => break Over::Said(ShowWord::Stop),
+            }
+        };
+        self.stage.tell(&self.told(&news, if over == Over::End(End::Seen) { ShowHow::Seen } else { ShowHow::Stopped }, String::new(), news.name.clone()));
+        over
+    }
+
     // -------------------------------------------------------------------------------------- the ring
 
     /// Keeps the ring on it until that is over. `step`: which ring of this question it is.
     fn follow(&self, want: &Want, mut show: Showing, mut eyes: Watch, news: &ShowNews, step: usize, heard: &mpsc::Receiver<ShowWord>) -> Option<Over> {
-        let mut ring = Ring { id: self.id, step, rect: news.at.unwrap_or_default(), words: news.words.clone(), round: false, goes: matches!(want.ask, Ask::Where(_) | Ask::Other | Ask::Step { .. }), opens: show.goes_on() || eyes.opens() };
+        let mut ring = Ring { id: self.id, step, rect: news.at.unwrap_or_default(), words: news.words.clone(), round: false, goes: matches!(want.ask, Ask::Where(_) | Ask::Other | Ask::Step { .. }), opens: show.goes_on() || eyes.opens(), many: false };
         let mut drawn: Option<(Option<[i32; 4]>, Instant)> = None;
         let mut asked = Instant::now();
+        let mut unseen = true;
         let _ = struck(keys::ESC);
         let over = loop {
+            if unseen {
+                unseen = self.comes_up();
+                show.seen_from(self.now());
+            }
             let tick = show.tick(self.now(), &mut eyes);
             if let Some(end) = tick.end {
                 break Over::End(end);
@@ -702,17 +806,25 @@ impl Point {
         Some(over)
     }
 
+    /// The ring is on its way up still.
+    fn comes_up(&self) -> bool {
+        self.now() < COMES_UP && !self.stage.seen()
+    }
+
     fn told(&self, news: &ShowNews, how: ShowHow, words: String, name: String) -> ShowNews {
         ShowNews { how, words, name, at: None, press: None, ..news.clone() }
     }
 
     /// The ring that closes in on the pointer, and goes along with it for as long as that takes to see or to read.
     fn round(&self, news: &ShowNews, stays: Duration, goes: bool, heard: &mpsc::Receiver<ShowWord>) -> Option<Over> {
-        let began = Instant::now();
+        let (mut began, mut unseen) = (Instant::now(), true);
         let mut over = Over::End(End::Seen);
         let _ = struck(keys::ESC);
         while began.elapsed() < stays {
             self.stage.ring(self.id, Some(&self.around(cursor(), &news.words, goes)));
+            if unseen {
+                (began, unseen) = (Instant::now(), self.comes_up());
+            }
             if !matches!(heard.recv_timeout(ALONG), Err(mpsc::RecvTimeoutError::Timeout)) || struck(keys::ESC) {
                 over = Over::Said(ShowWord::Stop);
                 break;

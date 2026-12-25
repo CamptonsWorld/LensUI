@@ -149,6 +149,8 @@ need no AI and no picture, and nothing leaves the PC.
 
 ## Next, on top of this
 
+All three are in [It learns by watching you](buddy-watches-you.md):
+
 - **Tell me as I point.** It says what each thing is that the pointer comes to rest on, until you say stop. For an app you have never used.
 - **Keep it as a lesson.** A way it showed you becomes a routine of "show me …" steps. The next time it needs no AI.
 - **Watch me.** You do it once, and it keeps the steps as a routine.
@@ -156,13 +158,27 @@ need no AI and no picture, and nothing leaves the PC.
 ## Checked
 
 - [x] About 200 sentences, those that mean something else among them (`pc/show/tests.rs`)
-- [ ] What is under the pointer: Notepad, File Explorer, Edge, Windows Settings, the taskbar, the desktop, Lens's own windows
-- [ ] Where something is: on screen, in a classic menu, in a menu of a new app, twice, not there
+- [x] What is under the pointer in Notepad: 0.8 s after the pointer came to rest, and "and this?" in 0.1 s
+- [ ] The same in File Explorer, Edge, Windows Settings, on the taskbar, the desktop and Lens's own windows
+- [x] Where something is in a classic menu, which Lens reads without opening it, and what isn't there: 0.2 to 0.4 s, the ring up 0.1 s later and your Buddy beside it after 2 s
+- [ ] The same in a menu of a new app, and for a name that is there twice
 - [x] The ring, without Windows: follows a window that moves, goes on with a menu, goes when it is pressed, on two screens of a different scale (`pc/showing/tests.rs`,
       `presence/ring.rs`)
 - [x] It stands beside things in every corner, at every size, and covers neither them nor their name (`buddy/goal.rs`)
 - [x] One step at a time: pressed, next, do it for me, stop, too late, the window closed (`buddyShows.test.tsx`)
 - [x] With animation off, in a contrast theme, with the keyboard alone, and what a screen reader hears
 - [x] What it refuses, and that an app's words are never taken for the person's
-- [ ] On GitHub's Windows PC (`tests/e2e/buddy.mjs`)
+- [x] On GitHub's Windows PC (`tests/e2e/buddy.mjs`, part `shows`): a real Notepad, with an AI's step pressed by the person, and the AI told what was pressed
 - [ ] On a real PC
+
+### What the first try on Windows found
+
+Tests without Windows had passed. The try found these, each fixed with a test that fails without it:
+
+- **The keys in its bubble took no clicks while an AI showed a step.** Its window lets clicks through while Lens presses something, so that Lens never presses the
+  Buddy. A step that was waiting for the person counted as pressing. Now that is only so for a second after a step was announced.
+- **"Where's Time/Date?" went to Lens's Guide.** The Guide goes first when no app has the thing, and "it is in the menu Edit" didn't count as having it.
+- **The first ring after Lens starts was hardly seen.** Its window has to load then, which takes three seconds on a slow PC, and the ring's own time ran meanwhile.
+  The time starts when the ring is drawn now.
+- **It held up its wand in place of pointing**, because the AI was at work. While the person has a step to do, it points.
+- **It didn't go home after an AI's last step.** Its talk box closes when the keyboard goes to another window. The step was over before that happened, so nothing closed it.

@@ -507,10 +507,23 @@ pub fn run_active() -> bool {
     stepping || (stepped && !crate::ai::runtime().live().is_empty())
 }
 
-/// Whether Lens is moving or pressing something right now: steps in an app, or one shown on screen
-/// in the last moments. A request that thinks, or waits for the person's OK, isn't.
+/// Whether Lens is pressing something right now, or is about to: steps in an app, or one announced a moment ago. A
+/// request that thinks or waits for the person isn't, however long its run is kept: what they press then is for whoever
+/// shows them something.
 pub fn pressing() -> bool {
-    crate::pc::acting() || !state().lock().unwrap_or_else(|e| e.into_inner()).active_kinds(now_ms()).is_empty()
+    stepping_within(PRESSES_MS)
+}
+
+/// Whether Lens is at work on the screen: it presses, or is between two steps.
+pub fn at_work() -> bool {
+    stepping_within(queue::RUN_IDLE_MS)
+}
+
+/// From the word that a step comes until it is under way.
+const PRESSES_MS: u64 = 1_000;
+
+fn stepping_within(ms: u64) -> bool {
+    crate::pc::acting() || state().lock().unwrap_or_else(|e| e.into_inner()).announced(now_ms(), ms)
 }
 
 /// Stops whatever is running (orb click, banner Stop, Esc, a phone), also what is thinking and

@@ -28,6 +28,8 @@ pub struct Round {
     pub words: Option<String>,
     /// Round the pointer: it closes in on it.
     pub round: bool,
+    /// One of many that they point at: it comes in quietly.
+    pub many: bool,
 }
 
 /// How much of what an AI says about a step stands at the ring.
@@ -40,16 +42,16 @@ impl Round {
 
     /// `by`: the AI that shows it, when that is somebody else's. `said`: a Buddy says the words.
     pub fn of(show: u64, ring: Option<&Ring>, by: Option<&Actor>, said: bool, env: Env, monitors: &[ScreenArea]) -> Round {
-        let none = Round { show, step: ring.map_or(0, |r| r.step), target: None, monitor: None, words: None, round: false };
+        let none = Round { show, step: ring.map_or(0, |r| r.step), target: None, monitor: None, words: None, round: false, many: false };
         let Some(r) = ring.filter(|_| !env.fullscreen && !env.locked) else { return none };
         let rect = PRect { x: r.rect[0], y: r.rect[1], w: r.rect[2], h: r.rect[3] };
         let Some(m) = geom::monitor_for(monitors, rect) else { return none };
         let words = match by.filter(|a| a.is_external()) {
             // Whose words these are has to show, whoever says them too.
             Some(a) => Some(format!("{} · {}", a.label, r.words)),
-            None => Some(r.words.clone()).filter(|w| !said && !w.is_empty()),
+            None => Some(r.words.clone()).filter(|w| (r.many || !said) && !w.is_empty()),
         };
-        Round { target: Some(geom::to_local(rect, &m)), monitor: Some(m), words: words.map(|w| w.chars().filter(|c| !c.is_control()).take(WORDS_MAX).collect()), round: r.round, ..none }
+        Round { target: Some(geom::to_local(rect, &m)), monitor: Some(m), words: words.map(|w| w.chars().filter(|c| !c.is_control()).take(WORDS_MAX).collect()), round: r.round, many: r.many, ..none }
     }
 }
 
@@ -105,6 +107,10 @@ impl crate::pc::showing::Stage for OnScreen {
         let _ = self.app.emit(EVT_SHOW, crate::pc::showing::ShowNews { steps, ..news.clone() });
     }
 
+    fn seen(&self) -> bool {
+        super::win::draws()
+    }
+
     fn esc(&self) {
         // The person's own question: the ring goes, and nothing else was going on. Where an AI shows it, that stops too.
         if self.by.is_some() {
@@ -121,7 +127,7 @@ mod tests {
     const SHARP: ScreenArea = ScreenArea { rect: PRect { x: 1920, y: 0, w: 2560, h: 1600 }, work: PRect { x: 1920, y: 0, w: 2560, h: 1600 }, scale: 2.0 };
 
     fn ring(rect: [i32; 4]) -> Ring {
-        Ring { id: 7, step: 1, rect, words: "Now press \"Save\".".into(), round: false, goes: true, opens: false }
+        Ring { id: 7, step: 1, rect, words: "Now press \"Save\".".into(), round: false, goes: true, opens: false, many: false }
     }
     fn of(ring: Option<&Ring>, by: Option<&Actor>, said: bool, env: Env) -> Round {
         Round::of(7, ring, by, said, env, &[LEFT, SHARP])
@@ -134,7 +140,10 @@ mod tests {
         assert_eq!(r.target, Some(LRect { x: 50.0, y: 50.0, w: 40.0, h: 20.0 }));
         assert_eq!(r.words.as_deref(), Some("Now press \"Save\"."));
         let r = of(Some(&ring([10, 20, 80, 40])), None, true, Env::default());
-        assert_eq!((r.monitor, r.words), (Some(LEFT), None), "a Buddy says it");
+        assert_eq!((r.monitor, r.words, r.many), (Some(LEFT), None, false), "a Buddy says it");
+        let r = of(Some(&Ring { many: true, ..ring([10, 20, 80, 40]) }), None, true, Env::default());
+        assert_eq!((r.words.as_deref(), r.many), (Some("Now press \"Save\"."), true), "they look at their pointer, so it stands there too");
+        assert_eq!(of(Some(&Ring { many: true, words: String::new(), ..ring([10, 20, 80, 40]) }), None, false, Env::default()).words, None);
     }
 
     #[test]

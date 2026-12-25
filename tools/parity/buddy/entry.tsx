@@ -341,7 +341,9 @@ function App() {
     // its voice is the length of a line and makes no sound.
     // shows=<ShowNews>: Lens shows them that, whatever they ask. How it goes on is told as Lens tells it ("lens://pc/show").
     const shows = q.has("shows") ? lensShows : null;
-    if (PREVIEW) return { ...base, shows };
+    // acts=1: the preview's talk has the stand-in PC too, for films of what Lens can do in an app.
+    const act: TalkPorts["act"] = { read: async (say) => (q.has("open") ? { summary: say, run: async () => `Typed 5 characters in Notepad.` } : null), undo: async () => "Put back.", keep: async (name) => `${name} is saved.` };
+    if (PREVIEW) return { ...base, shows, ...(q.has("acts") ? { act } : {}) };
     // A stand-in microphone that hears one sentence, so its key can be pressed and held here. And
     // Lens's own Guide, so a question about Lens gets its real answer and its keys.
     return {
@@ -353,7 +355,7 @@ function App() {
       wallpaper: () => sixFromAddress(drawnWallpaper()),
       wallpaperPicture: async () => drawnWallpaper(),
       copyFile: async () => true,
-      act: { read: async (say) => (q.has("open") ? { summary: say, run: async () => `Typed 5 characters in Notepad.` } : null), undo: async () => "Put back.", keep: async (name) => `${name} is saved.` },
+      act,
       listen: (on) => {
         on.partial("open Notepad");
         return { stop: () => on.final("open Notepad"), drop: () => {} };

@@ -43,6 +43,21 @@ html.desk-buddy-page #root {
   top: calc(100% - var(--dbd-soles, 26px) * var(--dbd-size, 1));
   left: 50%;
   translate: -50% 0;
+  animation: dbd-under var(--lens-dur-base) var(--lens-ease-out);
+}
+/* From over its head to under its feet and back, in the middle of a leap: it comes in anew there. */
+.dbd:not([data-under]) .dbd-panel {
+  animation: dbd-over var(--lens-dur-base) var(--lens-ease-out);
+}
+@keyframes dbd-under {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes dbd-over {
+  from {
+    opacity: 0;
+  }
 }
 /* The window is 300 px wide: 272 leaves room for the whole shadow on both sides. */
 .dbd .bst-bubble {

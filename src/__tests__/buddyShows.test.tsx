@@ -294,7 +294,7 @@ function rig(options: Partial<TalkOptions> = {}, more: Partial<TalkPorts> = {}):
       show: async (say, typed, need) => {
         r.looked.push([say, typed, need]);
         // Lens Core reads what they said first: an order is no question about an app.
-        const found = (/^(?:where|what|how|show|the next)/i.test(say) && r.finds[need]) || null;
+        const found = (/^(?:where|what|how|show|the next|tell me as)/i.test(say) && r.finds[need]) || null;
         return typeof found === "function" ? found() : found;
       },
       word: (id, word) => void r.told.push([id, word]),
@@ -608,6 +608,103 @@ describe("shown something in an app", () => {
     expect(r.t.announce("Tea time.")).toBe(false);
     r.t.greet("Happy birthday.");
     expect(r.t.now().ring?.id).toBe(7);
+  });
+});
+
+describe("told what things are as they point", () => {
+  const begins = bold({ asked: "each", how: "waits", words: "Rest your pointer on anything, and I'll say what it is. Esc stops it.", name: "", kind: "", app: "", at: null });
+  const thing = (name: string, over: Partial<ShowNews> = {}) => bold({ asked: "each", how: "next", name, words: `That's "${name}", a button.`, ...over });
+  async function pointing(options: Partial<TalkOptions> = {}): Promise<Rig> {
+    const r = rig(options);
+    r.finds.exact = { loose: false, news: begins };
+    r.t.send("tell me as I point");
+    await settle();
+    r.finds = {};
+    return r;
+  }
+
+  test("each thing takes the place of the last, with the same key under it, and the talk says it once", async () => {
+    const r = await pointing();
+    expect(r.t.now()).toMatchObject({ reply: begins.words, ring: { id: 7, each: true }, offer: null, choices: ["That's enough"], known: false });
+    for (const name of ["Bold", "Italic", "Underline"]) {
+      r.t.shown(thing(name));
+      expect(r.t.now()).toMatchObject({ reply: `That's "${name}", a button.`, ring: { id: 7, each: true }, offer: { label: "Tell me more" }, choices: ["That's enough"], known: true });
+      expect(isKept(r.t.now())).toBe(true);
+    }
+    expect(r.t.now().turns.map((x) => x.text)).toEqual(["tell me as I point", begins.words, "I told you what things were as you pointed at them."]);
+    expect([r.asks, r.told]).toEqual([[], []]);
+  });
+
+  test("that's enough: by the key, in a word, with Esc, and by itself", async () => {
+    for (const say of [SHOW_KEYS.enough, "stop", "done", "ok that's enough"]) {
+      const r = await pointing();
+      r.t.shown(thing("Bold"));
+      r.t.send(say);
+      await settle();
+      expect([say, r.told.map(([id]) => id), r.asks.length, r.looked.length]).toEqual([say, [7], 0, 1]);
+      expect(r.t.now()).toMatchObject({ phase: "idle", ring: null, served: true });
+      // One that was on its way then is no news.
+      r.t.shown(thing("Italic"));
+      expect(r.t.now().ring).toBeNull();
+    }
+    const r = await pointing();
+    r.t.shown(thing("Bold", { how: "seen", words: "" }));
+    expect([r.t.now().ring, r.told]).toEqual([null, []]);
+  });
+
+  test("ok, and next: it goes on", async () => {
+    for (const say of ["ok", "next", "the next one"]) {
+      const r = await pointing();
+      r.t.shown(thing("Bold"));
+      r.t.send(say);
+      await settle();
+      expect([say, r.told, r.asks.length, r.looked.length, r.t.now().ring?.id]).toEqual([say, [], 0, 1, 7]);
+      r.t.shown(thing("Italic"));
+      expect(r.t.now().reply).toBe('That\'s "Italic", a button.');
+    }
+  });
+
+  test("say that again: the last one, and it goes on", async () => {
+    const r = await pointing();
+    r.t.shown(thing("Bold"));
+    r.t.send("say that again");
+    await settle();
+    expect([r.told, r.t.now().reply, r.t.now().ring?.id, r.t.now().choices]).toEqual([[], 'That\'s "Bold", a button.', 7, ["That's enough"]]);
+  });
+
+  test("tell me more: that is read in peace, and a key goes on with it", async () => {
+    const r = await pointing();
+    r.t.shown(thing("Bold"));
+    r.t.doIt();
+    await settle();
+    expect(r.told).toEqual([[7, "stop"]]);
+    expect(r.asks.map(({ req }) => [req.say, req.about])).toEqual([["Tell me more about this button.", 'That\'s "Bold", a button.']]);
+    r.asks[0].answer("It makes letters thicker.");
+    await settle();
+    expect(r.t.now()).toMatchObject({ reply: "It makes letters thicker.", ring: null, choices: [SHOW_KEYS.point] });
+    r.finds.exact = { loose: false, news: { ...begins, id: 8 } };
+    r.t.send(SHOW_KEYS.point);
+    await settle();
+    expect([r.looked.at(-1), r.t.now().ring?.id]).toEqual([["Tell me as I point", true, "exact"], 8]);
+  });
+
+  test("asked something else, it is over: what rests under a pointer meanwhile doesn't push that away", async () => {
+    const r = await pointing();
+    r.t.shown(thing("Bold"));
+    r.t.send("tell me a joke");
+    await settle();
+    expect(r.told).toEqual([[7, "stop"]]);
+    r.t.shown(thing("Italic"));
+    r.asks[0].answer("A joke.");
+    await settle();
+    expect(r.t.now()).toMatchObject({ reply: "A joke.", ring: null, choices: [] });
+  });
+
+  test("aloud, the next thing cuts the last one short", async () => {
+    const r = await pointing({ speak: true });
+    r.t.shown(thing("Bold"));
+    r.t.shown(thing("Italic"));
+    expect(r.spoken.map((s) => [s.text, s.stopped()])).toEqual([[begins.words, true], ['That\'s "Bold", a button.', true], ['That\'s "Italic", a button.', false]]);
   });
 });
 
