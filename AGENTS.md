@@ -88,6 +88,8 @@ Something put off is one step too: "shut down the PC when the download is done".
 
 When an agent acts on the desktop or in Lens Browser, the person can see it: the Lens presence (orb and captions, "Lens at work") shows what is happening, and **Stop** halts it at once. No silent background actions, no ambient capture: no background screenshots, no "remember everything" timeline.
 
+Lens watches what the person does only to learn it from them, after their own "watch me" (or the key for it in Settings) and until they say "done". A bar says so for as long as it does: no bar, no watching. It keeps the names of what was pressed and the text that was typed, in memory, until the person keeps them as a routine or not; never a password, a picture or which key was a letter. No AI, page, MCP client, routine or schedule can start it, and no tool may be added that does.
+
 ## 7. Privacy and data
 
 - Local first. The offline engine answers what it can; a cloud model is used only when the person chose it, added their own key and the AI privacy mode allows it. The prompt and the context sent are shown.

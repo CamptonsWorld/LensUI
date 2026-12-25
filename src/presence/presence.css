@@ -223,7 +223,39 @@
 }
 .pr-pause:hover { background: rgb(var(--lens-ink, 255 255 255) / 0.14); }
 .pr-pause:focus-visible,
+.pr-main:focus-visible,
 .pr-stop:focus-visible { outline: 2px solid var(--lens-focus-ring, #fff); outline-offset: 2px; }
+
+/* "Lens is watching · 3 steps", and what it noted last under it (WatchBar.tsx). Held anywhere but on a key, it moves out of the way. */
+.pr-watch { cursor: grab; user-select: none; }
+.pr-watch:active { cursor: grabbing; }
+.pr-watch[data-empty] { opacity: 0; animation: none; }
+.pr-watch-words { flex: 1; min-width: 0; display: grid; }
+.pr-watch-words > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pr-watch-words b { font-weight: 600; line-height: 16px; }
+.pr-watch-count { display: inline-block; animation: pr-count 220ms var(--lens-ease-out); }
+.pr-watch-line { font-size: 12px; line-height: 15px; color: color-mix(in srgb, currentColor 74%, transparent); }
+.pr-watch[data-tells] .pr-watch-line { color: inherit; }
+.pr-main {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--lens-accent-fill, #8b9cff);
+  color: var(--lens-on-accent-fill, #09090b);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pr-main:hover { background: color-mix(in srgb, var(--lens-accent-fill, #8b9cff), var(--lens-on-accent-fill, #09090b) 10%); }
+@keyframes pr-count { from { transform: scale(1.25); color: var(--lens-accent-ui, currentColor); } }
+@media (prefers-reduced-motion: reduce) {
+  .pr-watch, .pr-watch-count { animation: none; }
+}
+@media (forced-colors: active) {
+  .pr-main { border: 2px solid Highlight; }
+}
 
 /* In-app twin */
 .pr-twin { position: fixed; inset: 0; pointer-events: none; z-index: 2147483000; }

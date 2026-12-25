@@ -11,7 +11,7 @@ use super::super::clicks::{self, Ear};
 use super::super::pointing::{Due, Pointing, Told};
 use super::super::showing::{self, End, Eyes, Frame, Hand, Over, Ring, ShowAsked, ShowHow, ShowNews, ShowWord, Showing, Shown, Sight, Stage, Thing, Want};
 use super::super::{app_name, On};
-use crate::buddy::desk::TITLE as BUDDY;
+pub(super) use crate::buddy::desk::TITLE as BUDDY;
 use super::*;
 use std::ffi::c_void;
 use std::hash::{Hash, Hasher};
@@ -76,7 +76,7 @@ pub fn show(want: Want, stage: Box<dyn Stage>) -> Result<Option<Shown>, String> 
 
 // ------------------------------------------------------------------------------------ windows and files
 
-fn frame_of(h: HWND) -> [i32; 4] {
+pub(super) fn frame_of(h: HWND) -> [i32; 4] {
     let mut r = RECT::default();
     let size = std::mem::size_of::<RECT>() as u32;
     unsafe {
@@ -89,12 +89,12 @@ fn frame_of(h: HWND) -> [i32; 4] {
 }
 
 /// The window a spot on the screen belongs to.
-fn root_at(at: POINT) -> Option<HWND> {
+pub(super) fn root_at(at: POINT) -> Option<HWND> {
     let h = unsafe { GetAncestor(WindowFromPoint(at), GA_ROOT) };
     (!h.0.is_null()).then_some(h)
 }
 
-fn ours(h: HWND) -> bool {
+pub(super) fn ours(h: HWND) -> bool {
     pid_of(h) == std::process::id()
 }
 
@@ -103,12 +103,16 @@ fn asks_here(at: POINT) -> bool {
     root_at(at).is_some_and(|h| ours(h) && (title(h) == BUDDY || h == unsafe { GetForegroundWindow() }))
 }
 
+/// The windows that are the taskbar, and those that are the desktop.
+pub(super) const TASKBAR: [&str; 4] = ["Shell_TrayWnd", "Shell_SecondaryTrayWnd", "TopLevelWindowForOverflowXamlIsland", "NotifyIconOverflowWindow"];
+pub(super) const DESKTOP: [&str; 2] = ["Progman", "WorkerW"];
+
 /// What a person calls the place a window is: an app, or a part of the screen.
 fn place_of(h: HWND, win: &Win) -> String {
     let named = title(h);
     match class_of(h).as_str() {
-        "Shell_TrayWnd" | "Shell_SecondaryTrayWnd" | "TopLevelWindowForOverflowXamlIsland" | "NotifyIconOverflowWindow" => show::ON_TASKBAR.into(),
-        "Progman" | "WorkerW" => show::ON_DESKTOP.into(),
+        c if TASKBAR.contains(&c) => show::ON_TASKBAR.into(),
+        c if DESKTOP.contains(&c) => show::ON_DESKTOP.into(),
         _ if ours(h) && named.starts_with("Lens Dock") => show::ON_DOCK.into(),
         _ if ours(h) && named.starts_with("Lens Top Bar") => show::ON_TOP_BAR.into(),
         _ if ours(h) => "Lens".into(),
@@ -161,9 +165,10 @@ fn file_says<const N: usize>(path: &str, names: [&str; N]) -> [Option<String>; N
     out
 }
 
-/// The lines of a window's menus that aren't open, as Windows has them. Most newer apps draw their own, and have none here.
-fn menus(h: HWND) -> Vec<MenuLine> {
-    fn walk(menu: HMENU, path: &mut Vec<String>, out: &mut Vec<MenuLine>) {
+/// The lines of a window's menus that aren't open, as Windows has them, and whether each has a tick. Most newer apps draw
+/// their own menus, and have none here.
+pub(super) fn menus(h: HWND) -> Vec<(MenuLine, bool)> {
+    fn walk(menu: HMENU, path: &mut Vec<String>, out: &mut Vec<(MenuLine, bool)>) {
         let lines = unsafe { GetMenuItemCount(menu) }.clamp(0, 120);
         for i in 0..lines {
             if out.len() >= 600 {
@@ -176,7 +181,8 @@ fn menus(h: HWND) -> Vec<MenuLine> {
                 continue;
             }
             if !path.is_empty() {
-                out.push(MenuLine { path: path.clone(), text: text.clone() });
+                let state = unsafe { GetMenuState(menu, i as u32, MF_BYPOSITION) };
+                out.push((MenuLine { path: path.clone(), text: text.clone() }, state != u32::MAX && state & MF_CHECKED.0 != 0));
             }
             let sub = unsafe { GetSubMenu(menu, i) };
             if !sub.is_invalid() && path.len() < 3 {
@@ -195,7 +201,7 @@ fn menus(h: HWND) -> Vec<MenuLine> {
 }
 
 /// Lens's own buttons in the corner of an app's window: the app's window, the name of the one there, and where that is.
-fn lens_button(over: HWND, at: POINT) -> Option<(HWND, &'static str, [i32; 4])> {
+pub(super) fn lens_button(over: HWND, at: POINT) -> Option<(HWND, &'static str, [i32; 4])> {
     if class_of(over) != "LensNativeCaptionOverlay" {
         return None;
     }
@@ -234,12 +240,16 @@ fn struck(vk: u16) -> bool {
 struct Point {
     id: u64,
     asked: ShowAsked,
-    eng: Engine,
-    /// For one thing at a time: what an outline needs, and what a person would like to know.
-    near: IUIAutomationCacheRequest,
-    up: IUIAutomationTreeWalker,
+    read: Reader,
     stage: Box<dyn Stage>,
     began: Instant,
+}
+
+/// Reads one thing at a time: what an outline needs, and what a person would like to know.
+pub(super) struct Reader {
+    pub(super) eng: Engine,
+    near: IUIAutomationCacheRequest,
+    up: IUIAutomationTreeWalker,
 }
 
 /// Something to say, and what to ring for it.
@@ -257,8 +267,8 @@ enum What {
     Spot([i32; 4], [i32; 4]),
 }
 
-impl Point {
-    fn new(stage: Box<dyn Stage>, asked: ShowAsked) -> Result<Point, String> {
+impl Reader {
+    pub(super) fn new() -> Result<Reader, String> {
         let eng = Engine::new()?;
         unsafe {
             let near = eng.auto.CreateCacheRequest().map_err(|e| text_of(&e))?;
@@ -280,8 +290,66 @@ impl Point {
                 let _ = near.AddProperty(id);
             }
             let up = eng.auto.ControlViewWalker().map_err(|e| text_of(&e))?;
-            Ok(Point { id: showing::next_id(), asked, eng, near, up, stage, began: Instant::now() })
+            Ok(Reader { eng, near, up })
         }
+    }
+
+    /// One thing as an outline has it, also what an outline leaves out.
+    pub(super) fn any(e: &IUIAutomationElement, i: usize) -> Elem {
+        elem(e, i).unwrap_or_else(|| {
+            let text = |s: windows::core::Result<BSTR>| s.map(|s| s.to_string()).unwrap_or_default();
+            unsafe {
+                let r = e.CachedBoundingRectangle().unwrap_or_default();
+                Elem {
+                    kind: show::other_kind(e.CachedControlType().map(|c| c.0).unwrap_or(0)).unwrap_or("group"),
+                    name: text(e.CachedName()),
+                    auto_id: text(e.CachedAutomationId()),
+                    class: text(e.CachedClassName()),
+                    rect: [r.left, r.top, r.right - r.left, r.bottom - r.top],
+                    enabled: e.CachedIsEnabled().map(|b| b.as_bool()).unwrap_or(true),
+                    can: Can { invoke: flag(e, UIA_IsInvokePatternAvailablePropertyId), ..Can::default() },
+                    src: i,
+                    ..Elem::default()
+                }
+            }
+        })
+    }
+
+    /// What is under a spot, from the smallest thing up to its window.
+    pub(super) fn under(&self, at: POINT) -> (Vec<Elem>, Vec<IUIAutomationElement>) {
+        let (mut elems, mut all) = (Vec::new(), Vec::new());
+        let mut next = unsafe { self.eng.auto.ElementFromPointBuildCache(at, &self.near) }.ok();
+        while let Some(e) = next.take() {
+            let x = Reader::any(&e, elems.len());
+            if x.kind != "window" && elems.len() < 9 {
+                next = unsafe { self.up.GetParentElementBuildCache(&e, &self.near) }.ok();
+            }
+            elems.push(x);
+            all.push(e);
+        }
+        (elems, all)
+    }
+
+    /// What has the keyboard.
+    pub(super) fn focused(&self) -> Option<IUIAutomationElement> {
+        unsafe { self.eng.auto.GetFocusedElementBuildCache(&self.near) }.ok()
+    }
+}
+
+/// The words in a button that its app gave no name. `elems` go from the smallest thing up, and `i` is the button.
+pub(super) fn named(elems: &[Elem], i: usize) -> String {
+    let own = elems[i].name.trim();
+    if own.is_empty() { elems[..i].iter().rev().map(|x| x.name.trim()).find(|n| !n.is_empty()).unwrap_or_default().into() } else { own.into() }
+}
+
+/// Whether a button is one of those in the corner of a window, as Windows or the app itself draws them.
+pub(super) fn in_corner(elems: &[Elem], i: usize) -> bool {
+    elems[i].kind == "button" && elems[i + 1..].iter().take(2).any(|x| x.kind == "title bar")
+}
+
+impl Point {
+    fn new(stage: Box<dyn Stage>, asked: ShowAsked) -> Result<Point, String> {
+        Ok(Point { id: showing::next_id(), asked, read: Reader::new()?, stage, began: Instant::now() })
     }
 
     /// Milliseconds, never 0.
@@ -417,42 +485,6 @@ impl Point {
 
     // ---------------------------------------------------------------------------- what is under the pointer
 
-    /// One thing as an outline has it, also what an outline leaves out.
-    fn any(e: &IUIAutomationElement, i: usize) -> Elem {
-        elem(e, i).unwrap_or_else(|| {
-            let text = |s: windows::core::Result<BSTR>| s.map(|s| s.to_string()).unwrap_or_default();
-            unsafe {
-                let r = e.CachedBoundingRectangle().unwrap_or_default();
-                Elem {
-                    kind: show::other_kind(e.CachedControlType().map(|c| c.0).unwrap_or(0)).unwrap_or("group"),
-                    name: text(e.CachedName()),
-                    auto_id: text(e.CachedAutomationId()),
-                    class: text(e.CachedClassName()),
-                    rect: [r.left, r.top, r.right - r.left, r.bottom - r.top],
-                    enabled: e.CachedIsEnabled().map(|b| b.as_bool()).unwrap_or(true),
-                    can: Can { invoke: flag(e, UIA_IsInvokePatternAvailablePropertyId), ..Can::default() },
-                    src: i,
-                    ..Elem::default()
-                }
-            }
-        })
-    }
-
-    /// What is under a spot, from the smallest thing up to its window.
-    fn under(&self, at: POINT) -> (Vec<Elem>, Vec<IUIAutomationElement>) {
-        let (mut elems, mut all) = (Vec::new(), Vec::new());
-        let mut next = unsafe { self.eng.auto.ElementFromPointBuildCache(at, &self.near) }.ok();
-        while let Some(e) = next.take() {
-            let x = Point::any(&e, elems.len());
-            if x.kind != "window" && elems.len() < 9 {
-                next = unsafe { self.up.GetParentElementBuildCache(&e, &self.near) }.ok();
-            }
-            elems.push(x);
-            all.push(e);
-        }
-        (elems, all)
-    }
-
     /// Whose window is asked about: the one under the pointer, or the one in front when they typed that here.
     fn asked_about(&self, at: POINT, typed: bool) -> Result<(HWND, Win), String> {
         let h = if typed && asks_here(at) { front().map(|w| hwnd(w.hwnd)) } else { root_at(at) }.ok_or("There is no window under your pointer.")?;
@@ -483,7 +515,7 @@ impl Point {
             return Ok(Out { news: ShowNews { id: 0, kind: "buddy".into(), name: "Buddy".into(), ..self.news(ShowHow::On, "That's Buddy.") }, ring: None });
         }
         let app = place_of(h, &win);
-        let (mut elems, mut all) = self.under(at);
+        let (mut elems, mut all) = self.read.under(at);
         // Chrome and Electron apps build their list only once someone asks: at first there is a page and no more.
         let class = class_of(h);
         if ours(h) || class.starts_with("Chrome_WidgetWin") || class.starts_with("Mozilla") {
@@ -491,19 +523,14 @@ impl Point {
             while tries < 5 && show::meant(&elems).is_none_or(|i| elems[i].name.trim().is_empty() || matches!(elems[i].kind, "page" | "window" | "group")) {
                 tries += 1;
                 std::thread::sleep(Duration::from_millis(120));
-                (elems, all) = self.under(at);
+                (elems, all) = self.read.under(at);
             }
         }
         let Some(i) = show::meant(&elems) else {
             return Ok(Out { news: ShowNews { id: 0, app: app.clone(), ..self.news(ShowHow::On, format!("That's part of {app}. The app says no more about it.")) }, ring: None });
         };
-        let mut e = elems[i].clone();
-        if e.name.trim().is_empty() {
-            // The words in a button the app gave no name.
-            e.name = elems[..i].iter().rev().map(|x| x.name.trim()).find(|n| !n.is_empty()).unwrap_or_default().to_string();
-        }
-        // The buttons in the corner that Windows or the app itself draws.
-        let caption = elems[i + 1..].iter().take(2).any(|x| x.kind == "title bar") && e.kind == "button";
+        let e = Elem { name: named(&elems, i), ..elems[i].clone() };
+        let caption = in_corner(&elems, i);
         let about = self.about(&all[i], e, app, caption);
         let eyes = Watch::of(self, win, &all[i], &elems[i], false);
         Ok(self.glance(about, eyes, said))
@@ -545,7 +572,7 @@ impl Point {
 
     /// All there is to say about one thing.
     fn about(&self, e: &IUIAutomationElement, elem: Elem, app: String, caption: bool) -> About {
-        let e = unsafe { e.BuildUpdatedCache(&self.near) }.unwrap_or_else(|_| e.clone());
+        let e = unsafe { e.BuildUpdatedCache(&self.read.near) }.unwrap_or_else(|_| e.clone());
         let text = |id| unsafe { e.GetCachedPropertyValue(id) }.ok().and_then(|v| BSTR::try_from(&v).ok()).map(|s| s.to_string()).unwrap_or_default();
         let number = |id| unsafe { e.GetCachedPropertyValue(id) }.ok().and_then(|v| f64::try_from(&v).ok());
         let mut help = String::new();
@@ -577,13 +604,13 @@ impl Point {
             Err(e) => return Err(e),
         };
         let h = hwnd(win.hwnd);
-        let (mut elems, all) = match self.eng.list(&win) {
+        let (mut elems, all) = match self.read.eng.list(&win) {
             Ok(found) => found,
             Err(_) if maybe => return Ok(None),
             Err(e) => return Err(e),
         };
         model::number(&mut elems, None);
-        let lines = menus(h);
+        let lines: Vec<MenuLine> = menus(h).into_iter().map(|(line, _)| line).collect();
         let place = show::seek(&elems, &lines, &win.exe, thing);
         if !want.need.met(place.as_ref()) {
             return Ok(None);
@@ -635,13 +662,14 @@ impl Point {
         let prev = view.map(|id| super::super::view(id).ok_or(VIEW_GONE)).transpose()?;
         let window = prev.as_ref().map(|v| v.win.hwnd.to_string()).or(window);
         let win = target(&PcCall::Look { window, find: None, picture: false, since: None })?;
-        let (v, live) = self.eng.read(&win, prev.as_deref())?;
+        let (v, live) = self.read.eng.read(&win, prev.as_deref())?;
         if let Some(g) = want.guard.as_ref().filter(|_| risk::is_browser(&win.exe)) {
             g.page(v.url.as_deref(), &win.title, false)?;
         }
         let e = match on {
             On::Number(n) => v.elems.iter().find(|e| e.id == *n).ok_or_else(|| format!("Control {n} isn't there any more. Call lens_pc_look again."))?,
             On::Name(n) => model::find(&v.elems, n, false)?,
+            On::Nth(n, nth) => model::nth(&v.elems, n, *nth, false)?,
             On::Spot(..) => return Err("Say what to show by its number or its name.".into()),
         };
         let ui = live.by_id.get(&e.id).ok_or("That control isn't there any more. Call lens_pc_look again.")?;
@@ -944,13 +972,13 @@ impl Eyes for Watch<'_> {
             }
             What::Elem(e) => e,
         };
-        let fresh = match unsafe { e.BuildUpdatedCache(&self.p.near) } {
+        let fresh = match unsafe { e.BuildUpdatedCache(&self.p.read.near) } {
             Ok(e) => e,
             Err(e) if e.code().0 as u32 == UIA_E_ELEMENTNOTAVAILABLE => return Sight::Gone,
             // Too busy to answer: it is as it was.
             Err(_) => return self.last,
         };
-        let x = Point::any(&fresh, 0);
+        let x = Reader::any(&fresh, 0);
         if x.rect[2] <= 0 || x.rect[3] <= 0 || flag(&fresh, UIA_IsOffscreenPropertyId) || !self.shows(&x.rect) {
             return Sight::Hidden;
         }
@@ -959,7 +987,7 @@ impl Eyes for Watch<'_> {
     }
 
     fn turn_to(&mut self, name: &str) -> Option<Thing> {
-        let (mut elems, all) = self.p.eng.list(&self.win).ok()?;
+        let (mut elems, all) = self.p.read.eng.list(&self.win).ok()?;
         model::number(&mut elems, None);
         let (fit, hits) = show::fitting(&elems, name)?;
         if fit == show::Fit::Holds {

@@ -19,6 +19,7 @@ pub mod pointing;
 pub mod risk;
 pub mod show;
 pub mod showing;
+pub mod watch;
 #[cfg(windows)]
 pub mod win;
 
@@ -68,6 +69,8 @@ pub const PICTURE_MAX_W: u32 = 1280;
 pub enum On {
     Number(u32),
     Name(String),
+    /// The second of that name, or the last (-1), where a window has several.
+    Nth(String, i32),
     Spot(i32, i32),
 }
 
@@ -76,6 +79,8 @@ pub enum Press {
     Left,
     Right,
     Double,
+    /// A tick box or a switch that has to be on, or off, afterwards. One that is so already is left alone.
+    Set(bool),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -123,9 +128,11 @@ fn on(m: &Map<String, Value>) -> Result<Option<On>, String> {
         (Some(Value::String(t)), _, _) if !t.trim().is_empty() => {
             // "7" and "#7" are numbers: a control called 7 is reached as "=7".
             let t = t.trim();
-            Ok(Some(match t.trim_start_matches('#').parse::<u32>() {
-                Ok(n) if n > 0 => On::Number(n),
-                _ => On::Name(crate::win_mcp::clean_text(t.strip_prefix('=').unwrap_or(t), 200)),
+            let name = || crate::win_mcp::clean_text(t.strip_prefix('=').unwrap_or(t), 200);
+            Ok(Some(match (t.trim_start_matches('#').parse::<u32>(), at("nth")) {
+                (Ok(n), _) if n > 0 => On::Number(n),
+                (_, Some(nth)) if nth != 0 => On::Nth(name(), nth),
+                _ => On::Name(name()),
             }))
         }
         (None | Some(Value::Null), Some(x), Some(y)) => Ok(Some(On::Spot(x, y))),
@@ -140,10 +147,11 @@ fn step(v: &Value) -> Result<Step, String> {
     match m.get("do").and_then(Value::as_str) {
         Some("click") => Ok(Step::Click {
             on: where_.ok_or("click needs on (a number or a name), or x and y")?,
-            press: match s(m, "button", 10).as_deref() {
-                None | Some("left") => Press::Left,
-                Some("right") => Press::Right,
-                Some("double") => Press::Double,
+            press: match (s(m, "button", 10).as_deref(), m.get("set").and_then(Value::as_bool)) {
+                (None | Some("left"), Some(set)) => Press::Set(set),
+                (None | Some("left"), None) => Press::Left,
+                (Some("right"), _) => Press::Right,
+                (Some("double"), _) => Press::Double,
                 _ => return Err("button must be left, right or double".into()),
             },
         }),
@@ -235,6 +243,7 @@ pub fn schema(tool: &str) -> (Value, &'static [&'static str]) {
                     "x": { "type": "integer", "description": "A spot in the picture, across." },
                     "y": { "type": "integer", "description": "A spot in the picture, down." },
                     "button": { "type": "string", "enum": ["left", "right", "double"] },
+                    "set": { "type": "boolean", "description": "For a tick box or switch: click it only if it isn't on (true) or off (false) yet." },
                     "text": { "type": "string", "maxLength": 5000 },
                     "replace": { "type": "boolean", "description": "Clear the field first." },
                     "keys": { "type": "string", "maxLength": 40, "description": "Such as enter, tab, esc or ctrl+s." },
@@ -303,6 +312,18 @@ pub fn app_name(exe: &str) -> String {
         "resolve" => "DaVinci Resolve",
         "3dsmax" => "3ds Max",
         "unrealeditor" => "Unreal Editor",
+        // Apps from the Store have a file with another name than the one people see.
+        "calculatorapp" | "calc" => "Calculator",
+        "snippingtool" => "Snipping Tool",
+        "photos" | "microsoft.photos" => "Photos",
+        "windowscamera" => "Camera",
+        "time" => "Clock",
+        "microsoft.media.player" => "Media Player",
+        "microsoft.notes" => "Sticky Notes",
+        "winstore.app" => "Microsoft Store",
+        "hxoutlook" => "Mail",
+        "hxcalendarappimm" => "Calendar",
+        "whatsapp.root" => "WhatsApp",
         _ => "",
     };
     if !known.is_empty() {
@@ -318,17 +339,36 @@ fn known<'a>(v: Option<&'a View>, on: &On, to_type: bool) -> Option<&'a Elem> {
     match on {
         On::Number(n) => v.elems.iter().find(|e| e.id == *n),
         On::Name(n) => model::find(&v.elems, n, to_type).ok(),
+        On::Nth(n, nth) => model::nth(&v.elems, n, *nth, to_type).ok(),
         On::Spot(x, y) => model::spot(v, *x, *y).ok().and_then(|(x, y)| model::at(&v.elems, x, y)),
     }
 }
 
 fn on_words(v: Option<&View>, on: &On) -> String {
     match (known(v, on, false), on) {
+        (_, On::Nth(n, nth)) => format!("the {} \"{}\"", nth_word(*nth), crate::win_mcp::clean_text(n, 60)),
         (Some(e), _) if !e.name.trim().is_empty() => format!("\"{}\"", crate::win_mcp::clean_text(&e.name, 60)),
         (Some(e), _) => format!("a {} with no name", e.kind),
         (None, On::Name(n)) => format!("\"{}\"", crate::win_mcp::clean_text(n, 60)),
         (None, On::Number(n)) => format!("control {n}"),
         (None, On::Spot(..)) => "a spot in the window".into(),
+    }
+}
+
+/// What is typed, with the spaces at its ends: they are typed too.
+fn typed_words(text: &str) -> String {
+    text.chars().filter(|c| !c.is_control()).take(120).collect()
+}
+
+/// Which one of several, in a sentence. `instant` reads it back.
+pub(crate) const NTH: [&str; 10] = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
+
+/// "second", "12th", and "last" for -1.
+pub(crate) fn nth_word(nth: i32) -> String {
+    match nth {
+        i32::MIN..=-1 => "last".into(),
+        1..=10 => NTH[nth as usize - 1].into(),
+        n => format!("{n}{}", match (n % 10, n % 100) { (1, h) if h != 11 => "st", (2, h) if h != 12 => "nd", (3, h) if h != 13 => "rd", _ => "th" }),
     }
 }
 
@@ -341,15 +381,19 @@ pub fn step_words(st: &Step, v: Option<&View>) -> String {
                 Press::Left => "Click",
                 Press::Right => "Right-click",
                 Press::Double => "Double-click",
+                Press::Set(true) => "Turn on",
+                Press::Set(false) => "Turn off",
             },
             on_words(v, on)
         ),
+        Step::Type { on: Some(on), text, replace: true } if text.is_empty() => format!("Clear {}", on_words(v, on)),
+        Step::Type { on: Some(on), text, replace: true } => format!("Fill in {} with \"{}\"", on_words(v, on), typed_words(text)),
         Step::Type { on, text, .. } => {
             let into = on.as_ref().map(|o| format!(" into {}", on_words(v, o))).unwrap_or_default();
             if text.is_empty() {
                 format!("Clear the text{into}")
             } else {
-                format!("Type \"{}\"{into}", crate::win_mcp::clean_text(text, 120))
+                format!("Type \"{}\"{into}", typed_words(text))
             }
         }
         Step::Key(c) => format!("Press {}", c.words()),
@@ -371,7 +415,7 @@ pub fn plan(steps: &[Step], exe: &str, v: Option<&View>) -> Vec<StepRisk> {
                 field = e.filter(|e| model::editable(e)).map(|e| e.name.clone());
                 match (e, on) {
                     (Some(e), _) => risk::click(e, exe, *press == Press::Double),
-                    (None, On::Name(n)) => risk::named(n),
+                    (None, On::Name(n) | On::Nth(n, _)) => risk::named(n),
                     _ => StepRisk::Free,
                 }
             }
@@ -380,7 +424,7 @@ pub fn plan(steps: &[Step], exe: &str, v: Option<&View>) -> Vec<StepRisk> {
                     field = match (known(v, o, true), o) {
                         (Some(e), _) if e.password => return StepRisk::Never("Lens never uses password fields.".into()),
                         (Some(e), _) => Some(e.name.clone()),
-                        (None, On::Name(n)) => Some(n.clone()),
+                        (None, On::Name(n) | On::Nth(n, _)) => Some(n.clone()),
                         _ => None,
                     };
                 }
@@ -520,6 +564,28 @@ pub fn settle(tool: &str, mut args: Value) -> Value {
 /// set). An app Lens stays out of counts as open, so the person hears why.
 pub fn is_open(app: &str) -> bool {
     !matches!(target(&PcCall::Do { target: Target::Window(Some(app.into())), steps: Vec::new(), look: false }), Err(e) if e.starts_with(NOT_OPEN) || cfg!(not(windows)))
+}
+
+/// How long a step waits for what the one before it opens. A big app takes its time over a dialog.
+const PATIENCE: std::time::Duration = std::time::Duration::from_secs(8);
+
+/// Between two windows there is none in front for a moment, no longer than this.
+const NONE_FOR: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// Waits until the window has what `there` looks for, but no longer than an app usually takes. A window that comes
+/// meanwhile is looked at too.
+pub fn wait_for(look: &PcCall, there: impl Fn(&View) -> bool) {
+    let started = std::time::Instant::now();
+    let mut seen = started;
+    while started.elapsed() < PATIENCE && seen.elapsed() < NONE_FOR {
+        if let Ok(r) = run(look.clone(), Guard { pages: None, go: Box::new(|| Ok(())) }) {
+            seen = std::time::Instant::now();
+            if r.view.and_then(|id| view(&id)).is_some_and(|v| there(&v)) {
+                return;
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(120));
+    }
 }
 
 /// Whether a window is of the app a person means by a name ("notepad", "File Explorer").

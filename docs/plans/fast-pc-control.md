@@ -109,7 +109,8 @@ Lens Core reads the sentence itself and runs only what it read, so a window or a
 
 | What | Code | Examples |
 |---|---|---|
-| In another app's window (behind `LENS_PC_CONTROL`) | `pc/instant.rs` | "click Save", "type hello in Notepad", "scroll down", "read this window to me" |
+| In another app's window (behind `LENS_PC_CONTROL`) | `pc/instant.rs` | "click Save", "type hello in Notepad", "scroll down", "turn on Word Wrap", "tick Remember me", "fill in Name with Ada", "clear Name", "click the second Open", "press down 3 times", "read this window to me" |
+| A routine by its name | `ai/magic.rs` (`asked_for`) | "run focus", "do the weekly report again", "start my wind down routine" |
 | Lens's own settings, about 50 of them | `ai/said.rs` | "hide the Dock", "bigger text", "make the dock wooden", "turn off animations" |
 | Everyday things | `ai/everyday.rs` | "pause the music", "mute Spotify", "switch the sound to my headphones", "turn on Bluetooth", "wake me at 7 on Friday", "search YouTube for cat videos", "new desktop", "hide the taskbar", "restart the PC" |
 | Several in one sentence, up to six | `ai/several.rs` | "mute Spotify, hide the Dock and open Notepad" |
@@ -118,6 +119,7 @@ Lens Core reads the sentence itself and runs only what it read, so a window or a
 - **Names as people use them.** "VS Code", "Microsoft Word", "cmd", "ppt" and "GTA" find the app; so do the first letters of a name and the start of one.
 - **What asks.** The person's own low-risk steps run without a card. Sleep, restart, shut down, sign out, hiding the taskbar, closing an app and everything on the risk list still show one. By voice, a spoken yes is not enough for a step in another app.
 - **Only the person.** The tools in `everyday.rs`, `said.rs` and `several.rs` are not given to an AI or an MCP client, and refuse one that names them (`Origin::Person`).
+- **By watching** (behind `LENS_PC_CONTROL`). "Watch me", and what the person does once becomes a routine of such sentences ([buddy-watches-you.md](buddy-watches-you.md)). Only their own sentence starts it: it is no tool, and no routine, AI or other app can ask for it.
 - **Undo.** A changed setting, a pinned app and the taskbar go back with Undo. Music, sound devices, Wi-Fi and the PC's power have none, so what Lens says afterwards names the sentence that turns it round where there is one.
 - **In order.** After "open Notepad" in a longer sentence, Lens waits until Notepad is in front before it types, so nothing lands in the wrong app.
 - **Each has a switch** in Settings › Hands-free › Voice › Commands. Off there, Lens Voice doesn't do it.

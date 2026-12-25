@@ -49,6 +49,7 @@
     "presence",
     "coreapp-*",
     "presencebar",
+    "watchbar",
     "lyricsline",
     "gesturehud",
     "pet-*",

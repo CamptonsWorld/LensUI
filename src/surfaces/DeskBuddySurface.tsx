@@ -25,7 +25,7 @@ import { buildFor } from "../buddy/render/shape";
 import { holdsSign, putDownSign, saysAway } from "../buddy/sign";
 import { nameNow, styleNow } from "../buddy/store";
 import { SpeechBubble } from "../buddy/studio/SpeechBubble";
-import { TalkBox, useCalled, useShown, useVoiceKey } from "../buddy/studio/TalkBox";
+import { TalkBox, useCalled, useShown, useVoiceKey, useWatched } from "../buddy/studio/TalkBox";
 import { TalkNews } from "../buddy/studio/TalkNews";
 import { type DeskIs, type DeskMenuId, backInBox, deskMenu, pictureLabel, statusOf } from "../buddy/studio/model";
 import { meet } from "../buddy/talk/fives";
@@ -45,7 +45,7 @@ import { wearNow } from "../buddy/wear";
 import { logFail, quiet } from "../failsafe/calls";
 import { GUIDE_EVENTS, type PlaceShown } from "../guide/coach";
 import { ringNow } from "../presence/api";
-import { EVT_RING, EVT_STEP, type PresenceEvent, type Round } from "../presence/types";
+import { EVT_RING, EVT_STEP, isMark, type PresenceEvent, type Round } from "../presence/types";
 import type { Goal, NotificationCenterState, Went } from "../types/generated";
 import { IconButton } from "../ui";
 import { oops } from "../ui/oops";
@@ -285,6 +285,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   useVoiceKey(ports, talkNow, again);
   useCalled(ports, talkNow, again);
   useShown(ports, talkNow);
+  useWatched(ports, talkNow);
 
   // A line for a birthday waits until someone is there to read it.
   useWish(engine, choices, phase === "idle" && !together && !ring && !still && pc.shown && !pc.away && !pc.quiet, tell);
@@ -557,7 +558,12 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
         const way = wayTo(payload, await itsHead(figure.current, lower.current.px));
         if (way && !round.current?.target) life.at(way);
       }),
-      listen<Round>(EVT_RING, ({ payload }) => {
+      listen<Round>(EVT_RING, async ({ payload }) => {
+        if (isMark(payload)) {
+          const way = wayTo(payload, await itsHead(figure.current, lower.current.px));
+          if (way) life.looks(way);
+          return;
+        }
         round.current = payload.target ? payload : null;
         void aim();
       }),
@@ -578,7 +584,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
     for (const off of offs) off.catch(missed);
     // One that was up before this page was.
     void ringNow().then((up) => {
-      if (!up?.target || round.current) return;
+      if (!up?.target || isMark(up) || round.current) return;
       round.current = up;
       void aim();
     });
@@ -731,7 +737,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
         ) : null}
         <button type="button" className="dbd-open" data-weight="light" aria-expanded={open} aria-label={`Talk to ${name}`} onClick={(e) => e.detail === 0 && toggle(!open)} />
       </div>
-      <TalkNews state={spoken ? talk.state : { ...talk.state, show: null, offer: note?.offer ?? null, choices: [], walk: null, together: null }} bubble={bubble} />
+      <TalkNews state={spoken ? talk.state : { ...talk.state, show: null, offer: note?.offer ?? null, choices: [], walk: null, together: null, learned: null }} bubble={bubble} />
     </div>
   );
 };

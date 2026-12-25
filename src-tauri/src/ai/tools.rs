@@ -575,6 +575,14 @@ pub fn tool_for_action(action: &str) -> Option<(&'static str, &'static [&'static
     })
 }
 
+/// What came of something said about watching ([`ToolHost::watch`]).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Watched {
+    pub text: String,
+    /// They want the steps done now: under which name, and the steps.
+    pub run: Option<(String, Vec<String>)>,
+}
+
 /// Something the person asked for in another app, ready to run (`pc::instant`): Lens has looked at
 /// the window, so the card and the rules go by the controls that are really there.
 #[derive(Debug, Clone, PartialEq)]
@@ -594,9 +602,18 @@ pub trait ToolHost: Send + Sync {
     fn run_undoable(&self, tool: &str, args: &Value) -> Result<(String, Option<String>), String> {
         self.run(tool, args).map(|m| (m, None))
     }
-    /// Looks at the window the person means and works out their command in it.
-    fn direct(&self, _say: &str) -> Result<Direct, String> {
+    /// Looks at the window the person means and works out their command in it. `next`: it comes right after another one, which
+    /// may still be opening what this is about, so Lens waits for that.
+    fn direct(&self, _say: &str, _next: bool) -> Result<Direct, String> {
         Err(crate::pc::HIDDEN.into())
+    }
+    /// "Watch me", and what they say while Lens watches and about what it learned (`pc::watch`).
+    fn watch(&self, _say: &str) -> Result<Watched, String> {
+        Err(crate::pc::HIDDEN.into())
+    }
+    /// The routine that the person asked for by its name.
+    fn routine(&self, say: &str) -> Option<crate::ai::magic::Named> {
+        crate::ai::magic::asked_for(say, false, crate::ai::magic::load)
     }
     /// The words showing in the window the person asked to have read (`pc::instant::reads`).
     fn read_window(&self, _say: &str) -> Result<String, String> {
@@ -744,13 +761,17 @@ pub mod lens {
     ];
 
     impl ToolHost for LensToolHost {
-        fn direct(&self, say: &str) -> Result<Direct, String> {
+        fn direct(&self, say: &str, next: bool) -> Result<Direct, String> {
             use crate::pc::{instant, PcCall};
             if !crate::pc::available() {
                 return Err(crate::pc::HIDDEN.into());
             }
             let asked = instant::read(say, &crate::pc::is_open).ok_or("Lens didn't understand that.")?;
-            let win = crate::pc::target(&PcCall::Look { window: asked.window.clone(), find: None, picture: false, since: None })?;
+            let look = PcCall::Look { window: asked.window.clone(), find: None, picture: false, since: None };
+            if next {
+                crate::pc::wait_for(&look, |v| asked.can_begin(v));
+            }
+            let win = crate::pc::target(&look)?;
             let look = crate::control::lens::run_internal(&self.app, "internal", "lens_pc_look", &json!({ "window": win.hwnd }))?;
             let view = look.structured.as_ref().and_then(|s| s["view"].as_str()).ok_or("Lens couldn't read that window.")?;
             let args = asked.args(view);
@@ -779,6 +800,16 @@ pub mod lens {
                 return Err(crate::pc::HIDDEN.into());
             }
             Ok(crate::control::lens::show(&self.app, say, typed, need, false)?.and_then(|a| a.news))
+        }
+
+        fn watch(&self, say: &str) -> Result<Watched, String> {
+            use crate::control::lens::{watch, WatchCame};
+            if !crate::pc::available() {
+                return Err(crate::pc::HIDDEN.into());
+            }
+            let came = watch(&self.app, say)?.ok_or("Lens didn't understand that.")?;
+            let run = came.learned.filter(|_| came.came == WatchCame::Try).map(|n| (n.name.unwrap_or_else(|| "What you showed me".into()), n.steps));
+            Ok(Watched { text: came.text, run })
         }
 
         fn front_window(&self) -> Option<i64> {
@@ -854,7 +885,8 @@ pub mod lens {
                         let cands: Vec<(String, isize)> = wins
                             .iter()
                             .flat_map(|w| {
-                                [(w.process_name.trim_end_matches(".exe").to_string(), w.hwnd), (w.title.clone(), w.hwnd)]
+                                let exe = w.process_name.to_lowercase();
+                                [(w.process_name.trim_end_matches(".exe").to_string(), w.hwnd), (crate::pc::app_name(&exe), w.hwnd), (w.title.clone(), w.hwnd)]
                             })
                             .collect();
                         best_match(&s("name"), &cands).map(|(_, h)| {

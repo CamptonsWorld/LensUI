@@ -58,7 +58,7 @@ import { TalkTab } from "./TalkTab";
 import { WearTab, type WeatherSwitch } from "./WearTab";
 import { LENS_STATES, PROCESSOR_NOTE_MS, REEL_KEY, SIGHT_COPY, SOUND_COPY, TAB_COPY, TALK_KEY, backInBox, hintFor, lensStateForKey, pictureLabel, sightLine, statusOf, wornCount } from "./model";
 import { SpeechBubble } from "./SpeechBubble";
-import { TalkBox, useCalled, useShown, useVoiceKey } from "./TalkBox";
+import { TalkBox, useCalled, useShown, useVoiceKey, useWatched } from "./TalkBox";
 import { TalkNews } from "./TalkNews";
 import { useSight } from "./useSight";
 import "./studio.css";
@@ -375,6 +375,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   useVoiceKey(ports, talkNow, showBubbleAgain);
   useCalled(ports, talkNow, showBubbleAgain);
   useShown(ports, talkNow);
+  useWatched(ports, talkNow);
 
   // Keys play moves anywhere in the window. Ctrl, Alt and Win belong to Windows and Lens.
   useEffect(() => {

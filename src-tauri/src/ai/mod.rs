@@ -709,6 +709,11 @@ pub const USE_APP: &str = "use_app";
 pub const READ_APP: &str = "read_app";
 /// The intent of "what's this button" and "where is Bold in Word": `args.say` holds the sentence.
 pub const SHOW_APP: &str = "show_app";
+/// The intent of "watch me", and of what they say to that: `args.say` holds the sentence, `args.shows` whether what comes of it
+/// stands on the screen by itself.
+pub const WATCH: &str = "watch_me";
+/// The intent of a routine asked for by its name: `args.say` holds "run" and the name.
+pub const ROUTINE: &str = "run_routine";
 /// The intent of several things asked in one sentence: `args.say` holds the sentence, `args.steps`
 /// the action of each part.
 pub const SEVERAL: &str = "several";
@@ -759,9 +764,13 @@ fn parts_now(text: &str) -> Option<Vec<Part>> {
 
 /// Several things asked in one sentence, as an intent. Nothing runs here.
 pub fn several_now(text: &str) -> Option<Intent> {
-    let parts = parts_now(text)?;
+    several_with(text, &crate::pc::is_open)
+}
+
+fn several_with(text: &str, open: &dyn Fn(&str) -> bool) -> Option<Intent> {
+    let parts = parts_of(text, open, &tools::lens::known_name)?;
     if let [one] = parts.as_slice() {
-        return pc_intent_for(&one.say, &crate::pc::is_open);
+        return pc_intent_for(&one.say, open);
     }
     let steps: Vec<&str> = parts.iter().map(|p| p.action.as_str()).collect();
     Some(Intent {
@@ -785,6 +794,64 @@ pub fn pc_intent_for(text: &str, open: &dyn Fn(&str) -> bool) -> Option<Intent> 
     };
     let summary = app_words(&asked);
     Some(Intent { action: USE_APP.into(), args: json!({ "say": text, "app": asked.window }), confidence: 0.95, summary })
+}
+
+/// "Watch me", and what they say while Lens watches and about what it learned (`pc::watch`). Asked before anything else, and
+/// apart from it: what "done" and "forget it" are about depends on what goes on. `None` for everything else.
+pub fn watch_intent(text: &str) -> Option<Intent> {
+    use crate::pc::watch::{session, wish, WatchWord, Wish};
+    if !crate::pc::available() {
+        return None;
+    }
+    let wish = wish(text, session::watching().is_some(), session::waiting().is_some())?;
+    let summary = match &wish {
+        Wish::Start(None) => "Watch what you do, and learn it".into(),
+        Wish::Start(Some(name)) => format!("Watch what you do, and learn \"{name}\""),
+        Wish::Word(WatchWord::Done) => "Finish watching".into(),
+        Wish::Word(WatchWord::Stop) => "Stop watching".into(),
+        Wish::Word(WatchWord::Back) => "Leave out the last step".into(),
+        Wish::Word(WatchWord::Drop) | Wish::Forget => "Forget the steps".into(),
+        Wish::Keep(None) => "Keep the steps as a routine".into(),
+        Wish::Keep(Some(name)) => format!("Keep the steps as \"{name}\""),
+        Wish::Replace => "Replace the routine of that name".into(),
+        Wish::Both => "Keep both routines".into(),
+        Wish::Try => "Do the steps".into(),
+        Wish::List => "List the steps".into(),
+        Wish::Without(None) => "Leave out the last step".into(),
+        Wish::Without(Some(n)) => format!("Leave out step {n}"),
+    };
+    // Whether what comes of it stands on the screen by itself: on the bar, or in the bubble of a Buddy who asks.
+    let shows = match wish {
+        Wish::Start(_) | Wish::Word(_) => true,
+        Wish::List | Wish::Try => false,
+        _ => crate::presence::watching::says(),
+    };
+    Some(Intent { action: WATCH.into(), args: json!({ "say": text, "shows": shows }), confidence: 0.95, summary })
+}
+
+/// "Run the weekly report", where they have a routine of that name. Asked before Lens's own commands: the name is theirs, and
+/// "run" can open an app too. `nearly`: it was heard, and is no other command (`magic::asked_for`).
+pub fn routine_intent(text: &str, nearly: bool) -> Option<Intent> {
+    let name = magic::asked_for(text, nearly, magic::load)?.name().to_string();
+    Some(Intent { action: ROUTINE.into(), args: json!({ "say": format!("run {name}") }), confidence: 0.95, summary: format!("Run {name}") })
+}
+
+/// What somebody told Lens to do, as steps of a routine, while Lens watches what they do. None: Lens isn't watching, or it
+/// is no step, such as a sum or a question.
+pub fn steps_told(said: &str) -> Vec<String> {
+    if crate::pc::watch::session::watching().is_none() {
+        return Vec::new();
+    }
+    // A routine can't run another one, so it has what that one does.
+    match magic::asked_for(said, false, magic::load) {
+        Some(magic::Named::Typed(r)) => return r.steps,
+        Some(magic::Named::Saved(_)) => return Vec::new(),
+        None => {}
+    }
+    let said = intent::bare(said).trim();
+    let step = step_intent(said).filter(|i| !matches!(i.action.as_str(), "calculate" | "convert" | "waiting"));
+    let does = step.is_some_and(|i| i.action == USE_APP || i.action == SEVERAL || intent_tool(&i).is_some());
+    does.then(|| said.to_string()).into_iter().collect()
 }
 
 /// `Click "Save" in Notepad`.
@@ -1298,9 +1365,10 @@ fn run_tool_call(id: &str, call_id: &str, name: &str, input: &Value, deps: &RunD
     finish_step(id, call_id, step, deps, safety.origin(), ran)
 }
 
-/// Does what the person said in another app ([`USE_APP`]). Returns (ok, one line for the person).
-fn run_said(id: &str, call_id: &str, say: &str, deps: &RunDeps, ran: &mut Vec<String>) -> (bool, String) {
-    let direct = match with_origin(Origin::Person, || deps.host.direct(say)) {
+/// Does what the person said in another app ([`USE_APP`]). `next`: right after something else in an app, which may still be
+/// opening what this is about. Returns (ok, one line for the person).
+fn run_said(id: &str, call_id: &str, say: &str, next: bool, deps: &RunDeps, ran: &mut Vec<String>) -> (bool, String) {
+    let direct = match with_origin(Origin::Person, || deps.host.direct(say, next)) {
         Ok(d) => d,
         Err(why) => return (false, why),
     };
@@ -1329,7 +1397,7 @@ pub fn run_intent(id: &str, intent: &Intent, deps: &RunDeps) -> (DoneEvent, Vec<
     if intent.action == USE_APP {
         // Only the person's sentence is taken from the client; the steps are read from it again here.
         let say = intent.args.get("say").and_then(Value::as_str).unwrap_or("");
-        let (ok, text) = run_said(id, &format!("{}-i0", id), say, deps, &mut ran);
+        let (ok, text) = run_said(id, &format!("{}-i0", id), say, false, deps, &mut ran);
         deps.sink.delta(&DeltaEvent { id: id.into(), text: text.clone() });
         return finish((!ok).then_some(text), ran);
     }
@@ -1360,6 +1428,30 @@ pub fn run_intent(id: &str, intent: &Intent, deps: &RunDeps) -> (DoneEvent, Vec<
             deps.sink.delta(&DeltaEvent { id: id.into(), text });
         }
         return finish(error, ran);
+    }
+    if intent.action == WATCH {
+        // The sentence is read again here, with what goes on by now.
+        let say = intent.args.get("say").and_then(Value::as_str).unwrap_or("");
+        return match with_origin(Origin::Person, || deps.host.watch(say)) {
+            Ok(tools::Watched { run: Some((name, steps)), .. }) => run_routine(id, &name, &steps, deps),
+            Ok(came) => {
+                deps.sink.delta(&DeltaEvent { id: id.into(), text: came.text });
+                finish(None, ran)
+            }
+            Err(why) => {
+                deps.sink.delta(&DeltaEvent { id: id.into(), text: why.clone() });
+                finish(Some(why), ran)
+            }
+        };
+    }
+    if intent.action == ROUTINE {
+        let say = intent.args.get("say").and_then(Value::as_str).unwrap_or("");
+        return match deps.host.routine(say) {
+            Some(magic::Named::Typed(r)) if r.steps.is_empty() => finish(Some(format!("{} has no steps yet.", r.name)), ran),
+            Some(magic::Named::Typed(r)) => run_routine(id, &r.name, &r.steps, deps),
+            Some(magic::Named::Saved(r)) => run_saved(id, &r.name, &r.steps, deps),
+            None => finish(Some("That routine doesn't exist any more.".into()), ran),
+        };
     }
     if intent.action == SEVERAL {
         // Only the sentence is the client's here too.
@@ -1400,9 +1492,12 @@ pub struct StepPreview {
 /// Parses each routine step with the offline intent engine. A step is `ok` when it maps to a
 /// registry tool (or is a calculation); nothing runs.
 pub fn preview_steps(steps: &[String]) -> Vec<StepPreview> {
+    // Once "go to Notepad" has run, "in Notepad" in a later step is that app. It needn't be open while Settings shows them.
+    let opened: Vec<String> = steps.iter().filter_map(|s| opens(&lens_intent(s)?)).collect();
+    let open = |app: &str| opened.iter().any(|o| o.eq_ignore_ascii_case(app)) || crate::pc::is_open(app);
     steps
         .iter()
-        .map(|t| match step_intent(t) {
+        .map(|t| match step_with(t, &open) {
             Some(i) if i.action == USE_APP => StepPreview { text: t.clone(), summary: i.summary, tool: Some("lens_pc_do".into()), ok: true },
             Some(i) if i.action == SEVERAL => StepPreview { text: t.clone(), summary: i.summary, tool: None, ok: true },
             Some(i) => {
@@ -1418,12 +1513,26 @@ pub fn preview_steps(steps: &[String]) -> Vec<StepPreview> {
 /// A routine step as an intent: several commands, one for another app where this Lens has that, or
 /// one for Lens or Windows.
 fn step_intent(step: &str) -> Option<Intent> {
-    several_now(step).or_else(|| one_intent(step))
+    step_with(step, &crate::pc::is_open)
+}
+
+fn step_with(step: &str, open: &dyn Fn(&str) -> bool) -> Option<Intent> {
+    several_with(step, open).or_else(|| one_with(step, open))
 }
 
 fn one_intent(step: &str) -> Option<Intent> {
-    let pc = crate::pc::available().then(|| pc_intent_for(step, &crate::pc::is_open)).flatten();
+    one_with(step, &crate::pc::is_open)
+}
+
+fn one_with(step: &str, open: &dyn Fn(&str) -> bool) -> Option<Intent> {
+    let pc = crate::pc::available().then(|| pc_intent_for(step, open)).flatten();
     pc.filter(|i| i.action == USE_APP).or_else(|| lens_intent(step))
+}
+
+/// The app a command opens or switches to.
+fn opens(i: &Intent) -> Option<String> {
+    let (_, args) = intent_tool(i).filter(|(tool, _)| matches!(*tool, "launch_app" | "focus_app"))?;
+    Some(args.get("name")?.as_str()?.to_string())
 }
 
 /// Whether a command acts on whichever window is in front.
@@ -1459,16 +1568,32 @@ fn intent_tool(intent: &Intent) -> Option<(&'static str, Value)> {
 /// Runs a routine: each step is parsed by the offline intent engine and runs through the same
 /// tool registry and risk gating as a typed command (`confirm` steps wait for the person). No
 /// model, no network. One request id, one `done` at the end; a step that isn't understood or
-/// fails is reported and the rest still run.
+/// fails is reported and the rest still run, but for those that count on it: what is done in the
+/// window in front, after something in an app didn't work.
 pub fn run_routine(id: &str, name: &str, steps: &[String], deps: &RunDeps) -> (DoneEvent, Vec<String>) {
-    let steps: Vec<String> = steps.iter().flat_map(|s| parts_now(s).map_or_else(|| vec![s.clone()], |p| p.into_iter().map(|p| p.say).collect())).collect();
-    run_sentences(id, Some(name), &steps, deps)
+    let mut each: Vec<String> = Vec::new();
+    for s in steps {
+        // One command for an app stays whole, whatever it types there.
+        let whole = crate::pc::available() && crate::pc::instant::read(s, &crate::pc::is_open).is_some();
+        match (!whole).then(|| parts_now(s)).flatten() {
+            Some(parts) => each.extend(parts.into_iter().map(|p| p.say)),
+            None => each.push(s.clone()),
+        }
+    }
+    run_sentences(id, Some(name), &each, deps)
+}
+
+/// How many of these act on whichever window is in front. `until`: only those before another app is opened.
+fn go_on(steps: &[String], until: bool) -> usize {
+    let opens = |i: &Intent| opens(i).is_some();
+    steps.iter().map(|s| one_intent(s)).take_while(|i| !until || !i.as_ref().is_some_and(opens)).filter(|i| i.as_ref().is_some_and(in_front)).count()
 }
 
 /// Runs commands in a row: a routine's steps, or (`name` is `None`) the things asked in one sentence.
 fn run_sentences(id: &str, name: Option<&str>, steps: &[String], deps: &RunDeps) -> (DoneEvent, Vec<String>) {
-    let mut row = several::Row::new(deps.host);
+    let (mut row, mut at) = (several::Row::new(deps.host), 0);
     run_steps(id, name, steps, deps, |step, call_id, ran| {
+        at += 1;
         let shown = privacy::cap(step, 80);
         let mut read = one_intent(step);
         if read.as_ref().is_none_or(|i| i.action == USE_APP || in_front(i)) && row.settle() {
@@ -1478,11 +1603,13 @@ fn run_sentences(id: &str, name: Option<&str>, steps: &[String], deps: &RunDeps)
         let Some(intent) = read else {
             return (false, format!("Lens didn't understand \"{}\".", shown));
         };
-        if let Some(why) = in_front(&intent).then(|| row.left_out(&shown)).flatten() {
+        if let Some(why) = in_front(&intent).then(|| row.left_out(&shown, |until| go_on(&steps[at..], until))).flatten() {
             return (false, why);
         }
         if intent.action == USE_APP {
-            return run_said(id, call_id, step, deps, ran);
+            let did = run_said(id, call_id, step, row.acted, deps, ran);
+            row.did(did.0);
+            return did;
         }
         match intent_tool(&intent) {
             Some((tool, args)) => {
@@ -1523,6 +1650,10 @@ fn run_steps<S>(id: &str, name: Option<&str>, steps: &[S], deps: &RunDeps, mut r
         if !ok {
             failed += 1;
         }
+        // The line before said it for this one too.
+        if message.is_empty() {
+            continue;
+        }
         if name.is_some() {
             say(format!("{} {}\n", if ok { "✓" } else { "✗" }, message));
             continue;
@@ -1544,6 +1675,27 @@ fn run_steps<S>(id: &str, name: Option<&str>, steps: &[S], deps: &RunDeps, mut r
     let ev = DoneEvent { id: id.into(), provider: "script".into(), model: providers::script::MODEL.into(), usage: None, error };
     deps.sink.done(&ev);
     (ev, ran)
+}
+
+/// What a routine came to, in a sentence for a voice: [`run_steps`] tells a page in a list (`routineLine`, src/ai/follow.ts).
+/// `None`: this is no such list.
+pub fn ran_line(text: &str) -> Option<String> {
+    let mut lines = text.lines();
+    let name = lines.next()?.strip_prefix("Running ")?.trim_end_matches('.');
+    let (mut did, mut missed) = (0, Vec::new());
+    for line in lines {
+        match line.strip_prefix("✗ ") {
+            Some(why) => missed.push(why.trim()),
+            None => did += usize::from(line.starts_with("✓ ")),
+        }
+    }
+    let of = did + missed.len();
+    Some(match did {
+        _ if missed.is_empty() => format!("{name} is done."),
+        0 if of == 1 => format!("{name} didn't work. {}", missed[0]),
+        0 => format!("{name} did none of its {of} steps. {}", missed.join(" ")),
+        _ => format!("{name} did {did} of {of} steps. {}", missed.join(" ")),
+    })
 }
 
 /// Runs one `ai_ask` to completion: privacy gate, streaming, tool rounds. Emits every event,

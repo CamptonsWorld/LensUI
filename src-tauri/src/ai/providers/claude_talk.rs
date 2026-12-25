@@ -784,6 +784,8 @@ mod tests {
         fn new(turns: Vec<Turn>) -> Self {
             static N: AtomicU64 = AtomicU64::new(0);
             let dir = std::env::temp_dir().join(format!("lens-claude-talk-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+            // A run that was stopped halfway may have left one, and the PC gives its number out again.
+            let _ = std::fs::remove_dir_all(&dir);
             Talk { starter: Arc::new(Stand { turns: Arc::new(Mutex::new(turns.into())), seen: Arc::default() }), kept: Kept::new(Duration::from_secs(30)), dir, go: AtomicBool::new(false) }
         }
         fn part(&self, id: &str, more: &str) -> Talking {

@@ -69,5 +69,8 @@ describe("Command Do mode", () => {
     // What Lens shows in an app has a ring round it. Only when it can't does it say so here.
     const shows = { ...dark, action: "show_app" };
     expect([answersInText(shows), mayBeSilent(shows), mayBeSilent({ ...dark, action: "use_app" })]).toEqual([true, true, false]);
+    // What comes of "keep it" stands on the bar that asked, and only what no bar says is told here.
+    const watched = (shows: boolean) => ({ ...dark, action: "watch_me", args: { say: "keep it", shows } });
+    expect([answersInText(watched(true)), answersInText(watched(false))]).toEqual([false, true]);
   });
 });

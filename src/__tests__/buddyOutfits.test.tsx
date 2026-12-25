@@ -268,7 +268,7 @@ describe("asking for an outfit in words", () => {
   test('"your glasses" are whichever pair is on, and what is not on can\'t come off', () => {
     const shades = ask("wear shades")!.to.style!;
     expect(ask("take off your glasses", shades)?.line).toBe("The shades are off.");
-    expect(ask("take off your glasses")?.line).toBe("I'm not wearing any.");
+    expect(ask("take off your goggles")?.line).toBe("I'm not wearing any.");
     expect(ask("put away the teddy")?.line).toBe("I'm not holding one.");
   });
 

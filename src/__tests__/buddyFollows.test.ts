@@ -40,7 +40,7 @@ describe("what follows Lens", () => {
     expect(head({ music: true, party: true, asleep: true })).toBe("nightcap");
   });
 
-  test("the hand: a magnifier while Lens thinks, a wand while it works, a book with the Guide, a mug in a Focus session", () => {
+  test("the hand: a magnifier while Lens thinks, a wand while it works, a pencil while it learns, a book with the Guide, a mug in a Focus session", () => {
     expect(hand({ magic: "thinking" })).toBe("magnifier");
     expect(hand({ magic: "acting" })).toBe("wand");
     expect(hand({ guide: true })).toBe("book");
@@ -48,6 +48,7 @@ describe("what follows Lens", () => {
     // What Lens is doing for the person comes first, and asleep it holds nothing.
     expect(hand({ magic: "thinking", guide: true, focus: true })).toBe("magnifier");
     expect(hand({ guide: true, focus: true })).toBe("book");
+    expect([hand({ learns: true, guide: true }), hand({ learns: true, magic: "acting" })]).toEqual(["pencil", "wand"]);
     expect(hand({ magic: "acting", guide: true, focus: true, asleep: true })).toBe(NO_WEAR);
   });
 
@@ -59,8 +60,8 @@ describe("what follows Lens", () => {
     const seen = new Set<string>();
     const outside = [{}, { falling: "rain" }, { falling: "snow" }, { air: "cold" }, { air: "hot" }, { day: "birthday" }, { day: "newyear" }] as const;
     for (const magic of ["idle", "thinking", "acting", "waiting", "done", "error"] as const)
-      for (let bits = 0; bits < 32 * outside.length; bits++) {
-        const now = doing({ magic, music: !!(bits & 1), guide: !!(bits & 2), focus: !!(bits & 4), party: !!(bits & 8), asleep: !!(bits & 16), ...outside[bits >> 5] });
+      for (let bits = 0; bits < 64 * outside.length; bits++) {
+        const now = doing({ magic, music: !!(bits & 1), guide: !!(bits & 2), focus: !!(bits & 4), party: !!(bits & 8), asleep: !!(bits & 16), learns: !!(bits & 32), ...outside[bits >> 6] });
         const { wear } = wearNow(bare, now);
         for (const slot of WEAR_SLOTS) {
           expect(wear[slot]).not.toBe(AUTO_WEAR);

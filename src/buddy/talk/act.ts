@@ -3,19 +3,11 @@
 // runs it through the same tools, rules, approval cards, Pause and Undo as everything Lens Magic
 // does (docs/plans/lens-buddy.md, "It does things"). A step that needs the person's OK shows on
 // Lens's own approval card; the Buddy only says that it is waiting.
+import type { RunStep } from "../../ai/follow";
 import type { BuddyBrain } from "./brains";
 
-/** One step, as it starts, waits or ends. */
-export interface ActStep {
-  /** What it does, in Lens's words: `Click "Save" in Notepad`. Empty when a step has just ended. */
-  line: string;
-  /** It waits for the person on the approval card. */
-  waits: boolean;
-  /** Takes the step back. Only once it has run, and only when there is something to put back. */
-  undo?: string;
-  /** It shows the person something in an app and waits for them. What it says about that comes with the ring (`ShowPort.heard`). */
-  shows?: boolean;
-}
+/** One step, as it starts, waits or ends. What it shows somebody in an app is told by `ShowPort.heard`. */
+export type ActStep = RunStep;
 
 /** Something Lens understood with no model. */
 export interface ActPlan {

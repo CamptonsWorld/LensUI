@@ -6,7 +6,7 @@
 //! It reads only what is plainly a command, and gives back `None` for anything else, so a question
 //! goes to the brain instead.
 
-use super::{keys, step, step_words, Step};
+use super::{keys, step, step_words, Step, MAX_STEPS, NTH};
 use serde_json::{json, Value};
 
 /// What the person asked for: where, and the steps as `lens_pc_do` takes them.
@@ -48,7 +48,12 @@ pub fn read(text: &str, open: &dyn Fn(&str) -> bool) -> Option<Asked> {
             window = Some(app);
             piece = rest;
         }
-        steps.push(one(piece)?);
+        let (piece, times) = times(piece);
+        let step = one(piece)?;
+        steps.extend(std::iter::repeat_n(step, times));
+    }
+    if steps.len() > MAX_STEPS {
+        return None;
     }
     let parsed = steps.iter().map(step).collect::<Result<Vec<_>, _>>().ok()?;
     Some(Asked { window, steps, parsed })
@@ -85,29 +90,67 @@ impl Asked {
 
     /// `Click "Save", then press Ctrl+S`.
     pub fn words(&self) -> String {
-        self.join(|s| step_words(s, None))
+        join(&self.parsed, |s| step_words(s, None))
     }
 
     /// `Clicked "Save", then pressed Ctrl+S`.
     pub fn did(&self) -> String {
-        self.join(|s| past(&step_words(s, None)))
+        did(&self.parsed)
     }
 
-    fn join(&self, say: impl Fn(&Step) -> String) -> String {
-        let mut out = String::new();
-        for (i, s) in self.parsed.iter().enumerate() {
-            let w = say(s);
-            if i == 0 {
-                out.push_str(&w);
-            } else {
-                out.push_str(", then ");
-                let mut c = w.chars();
-                out.extend(c.next().map(|f| f.to_ascii_lowercase()));
-                out.push_str(c.as_str());
-            }
+    /// Whether a window has the first thing that this is about. What comes after that may only show once it was pressed.
+    pub fn can_begin(&self, v: &super::View) -> bool {
+        match self.parsed.first() {
+            Some(Step::Click { on, .. } | Step::Scroll { on: Some(on), .. }) => super::known(Some(v), on, false).is_some(),
+            Some(Step::Type { on: Some(on), .. }) => super::known(Some(v), on, true).is_some(),
+            _ => true,
         }
-        out
     }
+
+    /// Whether it is exactly these steps in that app.
+    pub fn is(&self, app: &str, steps: &[Step]) -> bool {
+        self.window.as_deref().is_some_and(|w| w.eq_ignore_ascii_case(app)) && self.parsed == steps
+    }
+}
+
+/// Steps as somebody would say them, for [`read`] to read: `click "Save", then press Ctrl+S`.
+pub fn say(steps: &[Step]) -> String {
+    small(&join(steps, |s| step_words(s, None)))
+}
+
+/// `Clicked "Save", then pressed Ctrl+S`.
+pub fn did(steps: &[Step]) -> String {
+    join(steps, |s| past(&step_words(s, None)))
+}
+
+/// The steps that are said first, in one piece: the same one several times over is said once.
+pub fn first(steps: &[Step]) -> &[Step] {
+    steps.chunk_by(|a, b| a == b).next().unwrap_or(steps)
+}
+
+/// How many pieces it takes to say them.
+pub fn pieces(steps: &[Step]) -> usize {
+    steps.chunk_by(|a, b| a == b).count()
+}
+
+fn join(steps: &[Step], say: impl Fn(&Step) -> String) -> String {
+    let said = steps.chunk_by(|a, b| a == b).enumerate().map(|(i, same)| {
+        // "Type "ha" twice" would be typed.
+        let w = match (same.len(), &same[0]) {
+            (1, s) => say(s),
+            (n, s @ Step::Type { .. }) => vec![say(s); n].join(", then "),
+            (2, s) => format!("{} twice", say(s)),
+            (n, s) => format!("{} {n} times", say(s)),
+        };
+        if i == 0 { w } else { small(&w) }
+    });
+    said.collect::<Vec<_>>().join(", then ")
+}
+
+/// With a small letter at the front.
+fn small(words: &str) -> String {
+    let mut c = words.chars();
+    c.next().map(|f| f.to_ascii_lowercase().to_string() + c.as_str()).unwrap_or_default()
 }
 
 /// What a finished batch says to the person: `Ok` when every step ran, `Err` with why it stopped.
@@ -132,7 +175,8 @@ pub fn outcome(text: &str, did: &str) -> Result<String, String> {
 fn past(words: &str) -> String {
     const PAST: &[(&str, &str)] = &[
         ("Click ", "Clicked "), ("Double-click ", "Double-clicked "), ("Right-click ", "Right-clicked "), ("Type ", "Typed "),
-        ("Press ", "Pressed "), ("Scroll ", "Scrolled "), ("Wait ", "Waited "),
+        ("Press ", "Pressed "), ("Scroll ", "Scrolled "), ("Wait ", "Waited "), ("Turn on ", "Turned on "), ("Turn off ", "Turned off "), ("Fill in ", "Filled in "),
+        ("Clear ", "Cleared "),
     ];
     PAST.iter().find_map(|(now, then)| words.strip_prefix(now).map(|r| format!("{then}{r}"))).unwrap_or_else(|| words.to_string())
 }
@@ -170,8 +214,10 @@ fn split_then(text: &str) -> Vec<&str> {
 }
 
 /// How a step starts, for "click File and click Save". A button can be called "Save and close".
-const STARTS: [&str; 10] =
-    ["click ", "double click ", "double-click ", "right click ", "right-click ", "press ", "hit ", "tap ", "type ", "scroll "];
+const STARTS: [&str; 18] = [
+    "click ", "double click ", "double-click ", "right click ", "right-click ", "press ", "hit ", "tap ", "type ", "scroll ", "tick ", "untick ", "uncheck ", "fill in ", "wait for ",
+    "turn on \"", "turn off \"", "clear \"",
+];
 
 /// Splits at "and" where another step plainly starts. What is typed keeps its own "and", but for a
 /// key at the end: "type hello and press enter".
@@ -187,7 +233,7 @@ fn split_and(piece: &str) -> Vec<&str> {
         }
         for sep in [", and ", " and ", ", "] {
             let Some(next) = piece.get(i..).and_then(|p| p.get(..sep.len()).filter(|s| s.eq_ignore_ascii_case(sep)).map(|_| &p[sep.len()..])) else { continue };
-            let cut = if typing { strip(next, &["press ", "hit "]).is_some_and(|k| is_key(first_step(k))) } else { strip(next, &STARTS).is_some() };
+            let cut = if typing { strip(next, &["press ", "hit "]).is_some_and(|k| is_key(times(first_step(k)).0)) } else { strip(next, &STARTS).is_some() };
             if cut {
                 let mut out = vec![&piece[..i]];
                 out.extend(split_and(next));
@@ -235,16 +281,81 @@ const KNOWN: &[(&[&str], &str)] = &[
     (&["new tab", "open a new tab"], "ctrl+t"),
 ];
 
+/// "press down 3 times" and "click Next twice", as the step and how often. Nothing for what is typed.
+fn times(piece: &str) -> (&str, usize) {
+    const WORDS: [&str; 9] = ["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+    if strip(piece, &["type ", "wait ", "fill "]).is_some() {
+        return (piece, 1);
+    }
+    let low = piece.to_ascii_lowercase();
+    if let Some(rest) = low.strip_suffix(" twice") {
+        return (&piece[..rest.len()], 2);
+    }
+    let said = low.strip_suffix(" times").and_then(|s| s.rsplit_once(' '));
+    let n = said.and_then(|(rest, n)| n.parse().ok().or_else(|| WORDS.iter().position(|w| *w == n).map(|i| i + 2)).map(|n: usize| (rest.len(), n)));
+    n.filter(|(_, n)| (1..=MAX_STEPS).contains(n)).map_or((piece, 1), |(end, n)| (&piece[..end], n))
+}
+
+/// Which one of several: `the second "Open"`, "the last Reply". `None`: it is part of a name, as in "the first name field".
+fn which(said: &str) -> Option<(i32, &str)> {
+    const NAMES: &[&str] = &[
+        "name", "names", "one", "ones", "page", "line", "row", "column", "slide", "sheet", "item", "tab", "button", "link", "icon", "menu", "box", "field", "step", "day", "week", "month", "year", "word", "record", "section",
+        "cell", "result", "message", "file", "picture", "photo", "aid", "person", "class", "half", "quarter",
+    ];
+    let (word, name) = strip(said, &["the "])?.split_once(' ')?;
+    let low = word.to_ascii_lowercase();
+    let nth = NTH.iter().position(|n| low == *n).map(|i| i as i32 + 1).or_else(|| (low == "last").then_some(-1)).or_else(|| {
+        let n = ["st", "nd", "rd", "th"].iter().find_map(|end| low.strip_suffix(end))?;
+        n.parse().ok().filter(|n| (1..=99).contains(n))
+    })?;
+    let name = name.trim();
+    (name.starts_with(QUOTES) || !name.split(' ').next().is_some_and(|w| NAMES.iter().any(|n| w.eq_ignore_ascii_case(n)))).then_some((nth, name))
+}
+
+/// `step` on what they say: `the Save button`, `the second "Open"`.
+fn on(mut step: Value, said: &str) -> Option<Value> {
+    let said = said.trim();
+    let (name, nth) = which(said).map_or((said, None), |(nth, name)| (name, Some(nth)));
+    step["on"] = json!(control(name)?);
+    if let Some(nth) = nth {
+        step["nth"] = json!(nth);
+    }
+    Some(step)
+}
+
 fn one(piece: &str) -> Option<Value> {
     let low = piece.to_lowercase();
     if let Some((_, k)) = KNOWN.iter().find(|(said, _)| said.contains(&low.as_str())) {
         return Some(json!({ "do": "key", "keys": k }));
     }
     if let Some(rest) = strip(piece, &["double click on ", "double-click on ", "double click ", "double-click "]) {
-        return Some(json!({ "do": "click", "on": control(rest)?, "button": "double" }));
+        return on(json!({ "do": "click", "button": "double" }), rest);
     }
     if let Some(rest) = strip(piece, &["right click on ", "right-click on ", "right click ", "right-click "]) {
-        return Some(json!({ "do": "click", "on": control(rest)?, "button": "right" }));
+        return on(json!({ "do": "click", "button": "right" }), rest);
+    }
+    // "Check the weather" is no tick box, so that word needs a name in quotes or a box after it.
+    let boxed = |rest: &str| rest.trim().ends_with(QUOTES) || [" box", " checkbox", " tickbox"].iter().any(|k| rest.to_ascii_lowercase().trim_end().ends_with(k));
+    if let Some(rest) = strip(piece, &["tick ", "tick off "]).or_else(|| strip(piece, &["check "]).filter(|r| boxed(r))) {
+        return on(json!({ "do": "click", "set": true }), rest);
+    }
+    if let Some(rest) = strip(piece, &["untick ", "uncheck "]) {
+        return on(json!({ "do": "click", "set": false }), rest);
+    }
+    // Without quotes these are about Lens and Windows: "turn on dark mode", "clear the desktop".
+    let quoted = |r: &&str| r.starts_with(QUOTES) && r.ends_with(QUOTES) || which(r).is_some_and(|(_, name)| name.starts_with(QUOTES) && name.ends_with(QUOTES));
+    if let Some(rest) = strip(piece, &["turn on ", "switch on "]).filter(quoted) {
+        return on(json!({ "do": "click", "set": true }), rest);
+    }
+    if let Some(rest) = strip(piece, &["turn off ", "switch off "]).filter(quoted) {
+        return on(json!({ "do": "click", "set": false }), rest);
+    }
+    if let Some(rest) = strip(piece, &["clear "]).filter(quoted) {
+        return on(json!({ "do": "type", "text": "", "replace": true }), rest);
+    }
+    if let Some(rest) = strip(piece, &["fill in ", "fill out ", "fill "]) {
+        let (field, text) = filled(rest)?;
+        return on(json!({ "do": "type", "text": text, "replace": true }), field);
     }
     if let Some(rest) = strip(piece, &["press ", "hit "]) {
         let (chord, plus) = chord(rest);
@@ -258,17 +369,15 @@ fn one(piece: &str) -> Option<Value> {
         }
     }
     if let Some(rest) = strip(piece, &["click on ", "click ", "press on ", "press ", "tap on ", "tap "]) {
-        return Some(json!({ "do": "click", "on": control(rest)? }));
+        return on(json!({ "do": "click" }), rest);
     }
     if let Some(rest) = strip(piece, &["type "]) {
         if low.starts_with("type of ") {
             return None;
         }
-        let (text, on) = typed(rest)?;
-        return Some(match on {
-            Some(on) => json!({ "do": "type", "text": text, "on": on }),
-            None => json!({ "do": "type", "text": text }),
-        });
+        let (text, field) = typed(rest)?;
+        let step = json!({ "do": "type", "text": text });
+        return field.map_or(Some(step.clone()), |f| on(step, f));
     }
     if let Some(rest) = strip(&low, &["scroll "]) {
         let (dir, much) = rest.split_once(' ').unwrap_or((rest, ""));
@@ -327,25 +436,41 @@ fn control(said: &str) -> Option<String> {
 }
 
 /// What to type, and the field it goes in: `"Ada" into Name`, `hello into the search box`.
-fn typed(said: &str) -> Option<(String, Option<String>)> {
+fn typed(said: &str) -> Option<(&str, Option<&str>)> {
     let said = said.trim();
     if said.starts_with(QUOTES) {
         let inner = said.trim_start_matches(QUOTES);
-        let end = inner.rfind(QUOTES)?;
+        // `"Hello" into "Subject"`: the field can have quotes of its own.
+        let into = [" into ", " in "].iter().filter_map(|w| inner.rfind(w)).filter(|at| inner[..*at].ends_with(QUOTES)).max();
+        let end = into.map_or_else(|| inner.rfind(QUOTES), |at| inner[..at].rfind(QUOTES))?;
         let after = inner[end..].trim_start_matches(QUOTES).trim();
         let field = match after {
             "" => None,
-            _ => Some(control(strip(after, &["into ", "in "])?)?),
+            _ => Some(strip(after, &["into ", "in "])?),
         };
         let text = &inner[..end];
-        return (!text.is_empty()).then(|| (text.to_string(), field));
+        return (!text.is_empty()).then_some((text, field));
     }
     if let Some(at) = said.to_ascii_lowercase().rfind(" into ") {
-        if let Some(field) = control(&said[at + 6..]) {
-            return Some((said[..at].trim().to_string(), Some(field)));
+        let field = &said[at + 6..];
+        if control(field).is_some() {
+            return Some((said[..at].trim(), Some(field)));
         }
     }
-    (!said.is_empty()).then(|| (said.to_string(), None))
+    (!said.is_empty()).then_some((said, None))
+}
+
+/// The field and what goes into it: `"Name" with "Ada"`. One of them has to be in quotes: "fill in the form with my
+/// address" is for somebody who knows the address.
+fn filled(said: &str) -> Option<(&str, &str)> {
+    let mut quoted = false;
+    let at = said.char_indices().find(|(i, c)| {
+        quoted ^= QUOTES.contains(c);
+        !quoted && said[*i..].get(..6).is_some_and(|w| w.eq_ignore_ascii_case(" with "))
+    });
+    let (field, text) = at.map(|(i, _)| (said[..i].trim(), said[i + 6..].trim()))?;
+    let bare = text.trim_matches(QUOTES);
+    (!bare.is_empty() && (field.ends_with(QUOTES) || text.starts_with(QUOTES))).then_some((field, bare))
 }
 
 #[cfg(test)]
@@ -371,6 +496,61 @@ mod tests {
         assert_eq!(steps("scroll up a bit"), json!([{ "do": "scroll", "by": -2 }]));
         assert_eq!(steps("type Hello There"), json!([{ "do": "type", "text": "Hello There" }]), "its case is kept");
         assert_eq!(steps("type Ada into the Name field"), json!([{ "do": "type", "text": "Ada", "on": "=Name" }]));
+    }
+
+    #[test]
+    fn a_box_is_ticked_only_when_it_isnt() {
+        assert_eq!(steps("tick Word Wrap"), json!([{ "do": "click", "set": true, "on": "=Word Wrap" }]));
+        assert_eq!(steps("untick the Status bar box"), json!([{ "do": "click", "set": false, "on": "=Status bar" }]));
+        assert_eq!(steps("check \"Match case\""), json!([{ "do": "click", "set": true, "on": "=Match case" }]));
+        assert_eq!(steps("check the Match case box"), json!([{ "do": "click", "set": true, "on": "=Match case" }]));
+        let a = said("click \"Format\" in Notepad, then tick \"Word Wrap\"").unwrap();
+        assert_eq!((a.window.as_deref(), a.words().as_str()), (Some("Notepad"), "Click \"Format\", then turn on \"Word Wrap\""));
+        assert_eq!(a.did(), "Clicked \"Format\", then turned on \"Word Wrap\"");
+        assert_eq!(steps("turn on \"Bold\" and turn off \"Match case\""), json!([{ "do": "click", "set": true, "on": "=Bold" }, { "do": "click", "set": false, "on": "=Match case" }]));
+        for t in ["check the weather", "check my mail", "check for updates", "check this out", "turn on dark mode", "turn off the Dock", "clear the desktop"] {
+            assert_eq!(said(t), None, "{t}");
+        }
+    }
+
+    #[test]
+    fn a_field_is_filled_in() {
+        assert_eq!(steps("fill in \"Name\" with \"Ada\""), json!([{ "do": "type", "text": "Ada", "replace": true, "on": "=Name" }]));
+        assert_eq!(steps("fill in the Name field with \"Ada Lovelace\""), json!([{ "do": "type", "text": "Ada Lovelace", "replace": true, "on": "=Name" }]));
+        let a = said("fill in \"Pay with\" with \"a card\" in Edge, then press tab").unwrap();
+        assert_eq!((a.window.as_deref(), a.words().as_str()), (Some("Edge"), "Fill in \"Pay with\" with \"a card\", then press Tab"));
+        assert_eq!(steps("clear \"Name\""), json!([{ "do": "type", "text": "", "replace": true, "on": "=Name" }]));
+        assert_eq!(said("clear \"Name\" in Edge").unwrap().did(), "Cleared \"Name\"");
+        for t in ["fill in the form with my address", "fill in this form", "fill the bath with water"] {
+            assert_eq!(said(t), None, "{t}");
+        }
+        // Quotes round both.
+        assert_eq!(steps("type \"Ada\" into \"Name\""), json!([{ "do": "type", "text": "Ada", "on": "=Name" }]));
+        assert_eq!(steps("type \"go into \"town\"\""), json!([{ "do": "type", "text": "go into \"town\"" }]));
+    }
+
+    #[test]
+    fn one_of_several() {
+        assert_eq!(steps("click the second \"Open\""), json!([{ "do": "click", "on": "=Open", "nth": 2 }]));
+        assert_eq!(steps("click the last Reply button"), json!([{ "do": "click", "on": "=Reply", "nth": -1 }]));
+        assert_eq!(steps("double click the 12th \"notes\""), json!([{ "do": "click", "button": "double", "on": "=notes", "nth": 12 }]));
+        assert_eq!(steps("type \"Ada\" into the second \"Name\""), json!([{ "do": "type", "text": "Ada", "on": "=Name", "nth": 2 }]));
+        assert_eq!(said("click the second \"Open\" in Notepad").unwrap().words(), "Click the second \"Open\"");
+        assert_eq!(said("click the 22nd \"Open\"").unwrap().did(), "Clicked the 22nd \"Open\"");
+        // These are names.
+        assert_eq!(steps("type Ada into the First name field"), json!([{ "do": "type", "text": "Ada", "on": "=First name" }]));
+        assert_eq!(steps("click the Last page button"), json!([{ "do": "click", "on": "=Last page" }]));
+        assert_eq!(steps("click Second opinion"), json!([{ "do": "click", "on": "=Second opinion" }]));
+    }
+
+    #[test]
+    fn several_times() {
+        assert_eq!(said("press down 3 times").unwrap().steps, vec![json!({ "do": "key", "keys": "down" }); 3]);
+        assert_eq!(said("press tab twice, then press enter").unwrap().words(), "Press Tab twice, then press Enter");
+        assert_eq!(said("click Next four times").unwrap().did(), "Clicked \"Next\" 4 times");
+        assert_eq!(said("type hello and press enter twice").unwrap().steps.len(), 3);
+        assert_eq!(steps("type it three times"), json!([{ "do": "type", "text": "it three times" }]));
+        assert_eq!(said("press down 15 times, then press up 15 times"), None, "more than one go holds");
     }
 
     #[test]

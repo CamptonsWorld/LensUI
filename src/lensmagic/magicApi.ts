@@ -56,7 +56,7 @@ export interface StepPreview {
 
 export const EMPTY_STORE: MagicStore = { version: 1, routines: [], skills: [], saved_runs: [] };
 export const MAGIC_UPDATED = "lens://magic-updated";
-export const MAX_ROUTINE_STEPS = 12;
+export const MAX_ROUTINE_STEPS = 24;
 
 export const magicGet = () => invoke<MagicStore>("magic_get");
 export const magicSave = (store: MagicStore) => invoke<MagicStore>("magic_save", { store });
@@ -115,11 +115,16 @@ export function runnable(store: Partial<MagicStore> | null | undefined, savedOn:
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 
-/** The routine a typed or spoken phrase names: "focus", "run focus", "start Wind down". */
+const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, " ").replace(/\s+/g, " ").trim();
+/** "The weekly report" and "my weekly report routine" are both "weekly report". */
+const keyOf = (name: string) => name.replace(/^(the|my) /, "").replace(/ routine$/, "");
+
+/** The routine a typed phrase names: "focus", "run focus", "do the weekly report", "start my Wind down routine". Lens Core reads the same after "run" and "do" (src-tauri/src/ai/magic.rs, asked_for). */
 export function matchRoutine<R extends { name: string }>(text: string, routines: R[]): R | null {
-  const t = norm(text).replace(/^(run|start|do|begin|routine)\s+/, "").replace(/\s+routine$/, "");
+  const typed = plain(text), t = typed.replace(/^(run|start|do|begin|routine) /, "");
   if (!t) return null;
-  return routines.find((r) => norm(r.name) === t) ?? null;
+  const same = (fits: (name: string) => boolean) => routines.find((r) => fits(plain(r.name)));
+  return same((name) => name === t) ?? (t !== typed || t.endsWith(" routine") ? same((name) => keyOf(name) === keyOf(t)) : undefined) ?? null;
 }
 
 /** A file name for an exported skill. */

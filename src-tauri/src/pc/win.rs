@@ -10,6 +10,7 @@
 //! for its value, follow freefall (MIT); batching follows opensky (MIT).
 
 pub mod point;
+pub mod watch;
 
 use super::keys::{self, Chord};
 use super::model::{self, Can, Elem, View, Win};
@@ -602,6 +603,13 @@ fn chord(c: &Chord) -> Result<(), String> {
     sent
 }
 
+/// Whether a tick box, a switch or a line in a menu is on. An older menu only says so of a line that has its tick.
+fn ticked(e: &Elem, ui: &IUIAutomationElement) -> bool {
+    const CHECKED: i32 = 0x10;
+    let old = || unsafe { ui.GetCurrentPropertyValue(UIA_LegacyIAccessibleStatePropertyId) }.ok().and_then(|v| i32::try_from(&v).ok()).unwrap_or(0) & CHECKED != 0;
+    e.on.unwrap_or_else(|| e.kind == "menu item" && old())
+}
+
 /// Esc goes to the focused window as a message: Lens watches the real key as the person's Stop.
 fn escape(h: HWND) -> Result<(), String> {
     unsafe {
@@ -1049,6 +1057,12 @@ impl Engine {
             }
             Step::Click { on, press } => {
                 let (e, ui) = self.find(b, on, false)?;
+                if let Press::Set(want) = press {
+                    if ticked(&e, &ui) == *want {
+                        // As it should be already. A menu that was opened for it closes again.
+                        return if e.kind == "menu item" { escape(hwnd(b.win.hwnd)).map(|_| b.dirty = true) } else { Ok(()) };
+                    }
+                }
                 exceeds(&risk::click(&e, &b.win.exe, *press == Press::Double), planned)?;
                 self.pressing(b, "Click");
                 self.press(b, &e, &ui, *press)
@@ -1152,7 +1166,7 @@ impl Engine {
     /// The live control a step means, checked to still be what its number stood for.
     fn find(&self, b: &mut Batch, on: &On, to_type: bool) -> Result<(Elem, IUIAutomationElement), String> {
         let started = Instant::now();
-        if b.dirty && matches!(on, On::Name(_)) {
+        if b.dirty && matches!(on, On::Name(_) | On::Nth(..)) {
             // After setting text the controls are still the same ones, so a form is filled without
             // reading the window again; `check` asks the control itself either way.
             if b.typed {
@@ -1169,6 +1183,7 @@ impl Engine {
             let found = match on {
                 On::Number(n) => b.view.elems.iter().find(|e| e.id == *n).cloned().ok_or_else(|| format!("Control {n} isn't there any more. Look again.")),
                 On::Name(n) => model::find(&b.view.elems, n, to_type).cloned(),
+                On::Nth(n, nth) => model::nth(&b.view.elems, n, *nth, to_type).cloned(),
                 On::Spot(..) => Err("Not a control.".into()),
             };
             let why = match found.and_then(|e| self.check(b, e)) {
@@ -1176,7 +1191,7 @@ impl Engine {
                 Err(e) => e,
             };
             // A step before this one may still be opening it: give it a moment.
-            if !b.dirty && started.elapsed() > Duration::from_millis(if matches!(on, On::Name(_)) { 1_500 } else { 400 }) {
+            if !b.dirty && started.elapsed() > Duration::from_millis(if matches!(on, On::Name(_) | On::Nth(..)) { 1_500 } else { 400 }) {
                 return Err(why);
             }
             std::thread::sleep(Duration::from_millis(60));
@@ -1215,6 +1230,7 @@ impl Engine {
     /// Presses a control: through its own pattern when it has one, with the pointer when it doesn't.
     fn press(&self, b: &mut Batch, e: &Elem, ui: &IUIAutomationElement, press: Press) -> Result<(), String> {
         let content = matches!(e.kind, "item" | "tree item" | "row" | "tab" | "choice");
+        let press = if matches!(press, Press::Set(_)) { Press::Left } else { press };
         let done = unsafe {
             match press {
                 Press::Left if model::editable(e) => {

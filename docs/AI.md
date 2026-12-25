@@ -42,7 +42,7 @@ Payload fields are snake_case, exactly as written here. Command **arguments** fo
 | `magic_preview_steps` *(extra)* | `{ steps }` | `StepPreview[] { text, summary, tool, ok }`: what each routine step would do (runs nothing) |
 | `magic_preview_run` *(extra)* | `{ steps: SavedStep[] }` (`{ tool, args }`) | `SavedStepPreview[] { summary, detail, ok, reason }`: what each step of a finished run would keep, or why a routine can't keep it (runs nothing) |
 | `magic_save_run` *(extra)* | `{ name, steps }` | the new `SavedRun { id, name, steps }`. Refuses the lot if one step can't be kept, or the name is taken. Lens's own pages only: no agent tool saves a routine |
-| `magic_run_routine` *(extra)* | `{ id }` | request id. Runs each step of a routine through the intent engine, or a saved run's tools as they are (checked again first), and the **same tool registry and risk gating** as `ai_run_intent`; one `done` at the end. Needs `allow_tools`, not AI on |
+| `magic_run_routine` *(extra)* | `{ id }` | request id. Runs each step of a routine through the intent engine, or a saved run's tools as they are (checked again first), and the **same tool registry and risk gating** as `ai_run_intent`; one `done` at the end. Needs `allow_tools`, not AI on. "Run <name>", "do the <name>" and "<name> routine" are read by `ai_intent` as `run_routine`, and by Lens Voice |
 
 ```ts
 ProviderInfo { id, kind: "off"|"script"|"local"|"claude", label, available, model, is_local, needs_key, has_key }

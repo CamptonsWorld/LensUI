@@ -41,7 +41,7 @@ import { MOVES, type MoveId } from "../../../src/buddy/moves";
 import { SETTINGS_EDITION, SETTINGS_KEY, defaultSettings, loadSettings, readSettings, saveSettings, styleNow, withStyle, type BuddySettings } from "../../../src/buddy/store";
 import { BuddyStudio } from "../../../src/buddy/studio/BuddyStudio";
 import { lensGuide } from "../../../src/buddy/talk/lensGuide";
-import { lensShows } from "../../../src/buddy/talk/lensPorts";
+import { lensShows, lensWatches } from "../../../src/buddy/talk/lensPorts";
 import { wordsOf } from "../../../src/buddy/talk/machine";
 import type { TalkPorts } from "../../../src/buddy/talk/ports";
 import { lensWalk } from "../../../src/buddy/talk/lensWalk";
@@ -341,14 +341,17 @@ function App() {
     // its voice is the length of a line and makes no sound.
     // shows=<ShowNews>: Lens shows them that, whatever they ask. How it goes on is told as Lens tells it ("lens://pc/show").
     const shows = q.has("shows") ? lensShows : null;
+    // watches=<WatchAnswer>: the same with what they showed Lens how to do ("lens://pc/watch").
+    const watches = q.has("watches") ? lensWatches : null;
     // acts=1: the preview's talk has the stand-in PC too, for films of what Lens can do in an app.
     const act: TalkPorts["act"] = { read: async (say) => (q.has("open") ? { summary: say, run: async () => `Typed 5 characters in Notepad.` } : null), undo: async () => "Put back.", keep: async (name) => `${name} is saved.` };
-    if (PREVIEW) return { ...base, shows, ...(q.has("acts") ? { act } : {}) };
+    if (PREVIEW) return { ...base, shows, watches, ...(q.has("acts") ? { act } : {}) };
     // A stand-in microphone that hears one sentence, so its key can be pressed and held here. And
     // Lens's own Guide, so a question about Lens gets its real answer and its keys.
     return {
       ...base,
       shows,
+      watches,
       speak: silent,
       guide: lensGuide,
       walk: lensWalk,

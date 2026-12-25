@@ -6,7 +6,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { logFail, quiet } from "../failsafe/calls";
 import { GUIDE_EVENTS } from "../guide/coach";
-import type { MediaNowPlaying } from "../types/generated";
+import { PC_CONTROL_ON } from "../features";
+import { EVT_WATCH, isOver } from "../presence/watching";
+import type { MediaNowPlaying, WatchNews } from "../types/generated";
 import { FocusRounds, JOB_EVENTS, LongJobs, NextTimer, RANG_MS, focusing, jobNews, type FocusTimer, type JobKind } from "./around";
 import type { BuddyEngine } from "./engine";
 import { LENS_EVENTS, stateFromEvent } from "./lensLink";
@@ -46,10 +48,16 @@ export function useLensDoing(engine: BuddyEngine, on: { onLong?: (kind: JobKind)
       engine.notice({ guide: on });
       if (on) shut = window.setTimeout(() => engine.notice({ guide: false }), READING_MS);
     };
+    // Glasses on and a pencil out, for as long as Lens watches the person do something. A nod says that it has that.
+    const watching = (news: WatchNews | null) => {
+      engine.notice({ learns: !!news && !isOver(news) });
+      if (news?.how === "noted") engine.react("nod");
+    };
     // How things stand before the first event.
     const missed = logFail("Lens Buddy", "hear what is going on");
     invoke<MediaNowPlaying | null>("get_media_now_playing_cmd").then(media, missed);
     invoke<FocusTimer[] | null>("coreapp_timers").then(timers, missed);
+    if (PC_CONTROL_ON) invoke<WatchNews | null>("pc_watch_now").then((news) => watching(news?.how === "noted" ? { ...news, how: "on" } : news), missed);
     const offs = [
       // Every event is heard, even one that repeats the state: hearing it again is what keeps a long
       // "thinking" from being taken for a stuck one.
@@ -63,6 +71,7 @@ export function useLensDoing(engine: BuddyEngine, on: { onLong?: (kind: JobKind)
       listen<MediaNowPlaying | null>("lens://media-now", (e) => media(e.payload)),
       listen<FocusTimer[]>("lens://coreapp-timers", (e) => timers(e.payload)),
       listen<boolean>(GUIDE_EVENTS.reading, (e) => reading(e.payload === true)),
+      ...(PC_CONTROL_ON ? [listen<WatchNews>(EVT_WATCH, (e) => watching(e.payload))] : []),
     ];
     for (const off of offs) off.catch(logFail("Lens Buddy", "listen for what Lens is doing"));
     return () => {

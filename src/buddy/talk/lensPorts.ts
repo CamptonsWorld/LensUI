@@ -11,14 +11,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import {
-  AI_EVENTS, aiAsk, aiCancel, aiIntent, aiPcIntent, aiRunIntent, aiTalkOver, aiTalkReady,
-  type AiDeltaEvent, type AiDoneEvent, type AiToolProposalEvent, type AiToolResultEvent, type Intent,
-} from "../../ai/client";
+import { aiAsk, aiIntent, aiPcIntent, aiRunIntent, aiTalkOver, aiTalkReady, type Intent } from "../../ai/client";
+import { follow as followRun, followSteps, ranLine, routineLine } from "../../ai/follow";
 import { logFail, quiet } from "../../failsafe/calls";
 import { PC_CONTROL_ON } from "../../features";
+import { EVT_WATCH } from "../../presence/watching";
 import { placeOf } from "../../guide/settingPlaces";
-import type { ShowAnswer, ShowNews, UndoneAll } from "../../types/generated";
+import type { ShowAnswer, ShowNews, UndoneAll, WatchAnswer, WatchNews } from "../../types/generated";
 import {
   VOICE_EVENTS, voiceDictate, voiceListTtsVoices, voiceSay, voiceStopSpeaking, type SpokenVoice, type VoiceDictationEvent, type VoiceKeyAct, type VoiceSpeechEvent,
 } from "../../voice/contract";
@@ -32,7 +31,7 @@ import { lensWalk } from "./lensWalk";
 import { lensTell } from "./lensTell";
 import { wordMs, wordsOf } from "./machine";
 import { lensPlanPort } from "./planPort";
-import type { AskRequest, Called, ListenHandlers, ListenMore, ShowPort, SpeakOptions, TalkPorts, VoiceChoice } from "./ports";
+import type { AskRequest, Called, ListenHandlers, ListenMore, ShowPort, SpeakOptions, TalkPorts, VoiceChoice, WatchPort } from "./ports";
 import { voiceboxName, voiceboxSay, voiceboxVoices } from "./voicebox";
 import { copyText } from "../save";
 import { lensWallpaper, lensWallpaperPicture } from "../wallpaper";
@@ -60,81 +59,9 @@ export const SPEECH_WAIT_MS = 1500;
 const NOTHING_HEARD = "I didn't catch that. Try again.";
 const NO_MIC = "The microphone couldn't be opened.";
 
-/**
- * Follows one of Lens Core's requests from start to end: its words, and its steps when `onStep` is
- * given. `start` asks for it and gives back its id. Stopping it cancels the request in Lens Core.
- */
-function follow(start: () => Promise<string>, onText: (soFar: string) => void, signal: AbortSignal, onStep?: (step: ActStep) => void): Promise<string> {
-  let text = "";
-  let id = "";
-  // What arrives before Lens Core has said which request is this one. Other windows' requests are
-  // in here too, so all of it is kept until this one's id is known. The end is told last.
-  const early: { id: string; last: boolean; tell: () => void }[] = [];
-  return new Promise<string>((resolve, reject) => {
-    const offs: (() => void)[] = [];
-    let over = false;
-    // Stopped by the person. Once the answer is whole there is nothing left to stop, so a later
-    // stop (of the voice saying it, say) asks Lens Core for nothing.
-    const stopped = () => {
-      if (over) return;
-      if (id) aiCancel(id).catch(logFail("Lens Buddy", "stop the answer"));
-      end(() => reject(new Error("Stopped.")));
-    };
-    const end = (how: () => void) => {
-      if (over) return;
-      over = true;
-      signal.removeEventListener("abort", stopped);
-      offs.splice(0).forEach((off) => off());
-      how();
-    };
-    if (signal.aborted) {
-      end(() => reject(new Error("Stopped.")));
-      return;
-    }
-    signal.addEventListener("abort", stopped, { once: true });
-    const hear = <T extends { id: string }>(event: string, tell: (payload: T) => void, last = false) =>
-      listen<T>(event, ({ payload }) => {
-        if (!id) early.push({ id: payload.id, last, tell: () => tell(payload) });
-        else if (payload.id === id && !over) tell(payload);
-      }).then((un) => {
-        if (over) un();
-        else offs.push(un);
-      });
-    const heard = [
-      hear<AiDeltaEvent>(AI_EVENTS.delta, (d) => {
-        text += d.text;
-        onText(text);
-      }),
-      hear<AiDoneEvent>(AI_EVENTS.done, (d) => end(() => (d.error ? reject(new Error(d.error)) : resolve(text))), true),
-    ];
-    if (onStep) {
-      heard.push(
-        hear<AiToolProposalEvent>(AI_EVENTS.toolProposal, (p) => {
-          const waits = p.risk === "confirm";
-          // No window the Buddy is in draws the card itself.
-          if (waits) invoke<void>("approval_show").catch(logFail("Lens Buddy", "bring up Needs your OK"));
-          // What an AI shows somebody comes with the ring, in its own words.
-          const shows = p.tool === "lens_pc_show";
-          onStep({ line: shows && !waits ? "" : p.summary, waits, ...(shows ? { shows } : {}) });
-        }),
-        hear<AiToolResultEvent>(AI_EVENTS.toolResult, (r) => onStep({ line: "", waits: false, undo: r.undo_id })),
-      );
-    }
-    Promise.all(heard)
-      .then(() => (over ? null : start()))
-      .then((rid) => {
-        if (rid === null) return;
-        id = rid;
-        if (over) {
-          aiCancel(id).catch(quiet);
-          return;
-        }
-        const mine = early.splice(0).filter((e) => e.id === id);
-        for (const last of [false, true]) for (const e of mine) if (e.last === last && !over) e.tell();
-      })
-      .catch((err: unknown) => end(() => reject(err instanceof Error ? err : new Error(String(err)))));
-  });
-}
+/** One of Lens Core's requests, from start to end. */
+const follow = (start: () => Promise<string>, onText: (soFar: string) => void, signal: AbortSignal, onStep?: (step: ActStep) => void): Promise<string> =>
+  followRun("Lens Buddy", start, onText, signal, onStep);
 
 /**
  * One streamed answer from the brain the person picked. No hand-off: the answer comes back here.
@@ -156,14 +83,6 @@ const isSum = (i: Intent): boolean => i.action === "calculate" || i.action === "
 /** What Lens is waiting for, and calling it off. Asked and stopped, whatever the Buddy may do. */
 const isWait = (i: Intent): boolean => i.action === "waiting";
 
-/** What a routine came to, in one line for a bubble and a voice. Lens Core reports a line for each step. */
-export function routineLine(name: string, text: string): string {
-  const steps = text.split("\n").filter((l) => /^[✓✗] /.test(l));
-  const missed = steps.filter((l) => l.startsWith("✗")).map((l) => l.slice(2).trim());
-  if (!missed.length) return `${name} is done.`;
-  return `${name} did ${steps.length - missed.length} of ${steps.length} steps. ${missed.join(" ")}`;
-}
-
 /** The person's own Lens Magic routines (Settings › Lens Magic): run by name, or listed. */
 async function routineAsked(say: string): Promise<ActPlan | null> {
   const all = runnable((await magicGet().catch(quiet)) ?? null);
@@ -173,7 +92,7 @@ async function routineAsked(say: string): Promise<ActPlan | null> {
   }
   const one = matchRoutine(say, all);
   if (!one) return null;
-  return { summary: `Run ${one.name}`, run: async (onStep, signal) => routineLine(one.name, await follow(() => magicRunRoutine(one.id), () => undefined, signal, onStep)) };
+  return { summary: `Run ${one.name}`, run: async (onStep, signal) => routineLine(one.name, await followSteps("Lens Buddy", () => magicRunRoutine(one.id), signal, onStep)) };
 }
 
 const MAX_ROUTINES = 30;
@@ -187,11 +106,12 @@ const act: ActPort = {
     const routine = acts ? await routineAsked(say) : null;
     if (routine) return routine;
     const plan = (acts ? await aiPcIntent(say) : null) ?? (await aiIntent(say));
-    // "Ask Buddy to dance", said to it: it would only be asked again. And what it shows, it is asked for first (`shows`).
-    if (!plan || plan.action === "ask_buddy" || plan.action === "show_app" || !(acts || isSum(plan) || isWait(plan))) return null;
+    // "Ask Buddy to dance", said to it: it would only be asked again. And what it shows or learns, it is asked for first (`shows`, `watches`).
+    if (!plan || ["ask_buddy", "show_app", "watch_me"].includes(plan.action) || !(acts || isSum(plan) || isWait(plan))) return null;
     const guess = plan.confidence < SURE;
     if (guess && plan.args._not_here !== true) return null;
     const run: ActPlan["run"] = (onStep, signal) => follow(() => aiRunIntent(plan), () => undefined, signal, onStep);
+    if (plan.action === "run_routine") return { summary: plan.summary, run: async (onStep, signal) => ranLine(await followSteps("Lens Buddy", () => aiRunIntent(plan), signal, onStep)) };
     if (plan.action === "read_app") return { summary: plan.summary, noted: `${plan.summary} to you.`, run };
     const place = EVERYDAY.includes(plan.action) ? undefined : placeOf(plan.action, plan.args);
     return { summary: plan.summary, repeats: !guess && !isSum(plan) && !isWait(plan), ...(guess ? { guess } : {}), ...(place ? { place } : {}), run };
@@ -224,6 +144,32 @@ export const lensShows: ShowPort = {
       if (!over) on(payload);
     });
     off.catch(logFail("Lens Buddy", "follow what is shown"));
+    return () => {
+      over = true;
+      off.then((stop) => stop()).catch(quiet);
+    };
+  },
+};
+
+/** Lens Core watches, and keeps what it learned (src-tauri/src/control/lens/watches.rs). How it goes is told to every window. */
+export const lensWatches: WatchPort = {
+  watch: (say) => invoke<WatchAnswer | null>("pc_watch", { say }),
+  run: async (onStep, signal) => {
+    const plan = await aiIntent("do it now");
+    if (plan?.action !== "watch_me") throw new Error("There's nothing to do any more.");
+    return followSteps("Lens Buddy", () => aiRunIntent(plan), signal, onStep);
+  },
+  heard: (on) => {
+    let over = false, told = false;
+    const off = listen<WatchNews>(EVT_WATCH, ({ payload }) => {
+      told = true;
+      if (!over) on(payload);
+    });
+    // It may have begun before this window was there.
+    off
+      .then(() => invoke<WatchNews | null>("pc_watch_now"))
+      .then((news) => news && !over && !told && on(news))
+      .catch(logFail("Lens Buddy", "follow what is watched"));
     return () => {
       over = true;
       off.then((stop) => stop()).catch(quiet);
@@ -464,6 +410,7 @@ export function lensTalkPorts(): TalkPorts {
     guide: lensGuide,
     walk: lensWalk,
     shows: PC_CONTROL_ON ? lensShows : null,
+    watches: PC_CONTROL_ON ? lensWatches : null,
     tell: lensTell,
     wallpaper: lensWallpaper,
     wallpaperPicture: lensWallpaperPicture,

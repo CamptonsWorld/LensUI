@@ -23,8 +23,12 @@ use super::{Env, ScreenArea, PRect, PresenceEvent, Visual, EVT_BANNER, EVT_STEP}
 
 pub const OVERLAY: &str = "presence";
 pub const BANNER: &str = "presencebar";
+/// What both are called, so that Lens tells them from its other windows.
+pub(super) const TITLE: &str = "Lens at work";
 const BANNER_W: f64 = 660.0;
-const BANNER_H: f64 = 44.0;
+pub(super) const BANNER_H: f64 = 44.0;
+/// So far from the top of the screen, in logical px.
+pub(super) const TOP: f64 = 8.0;
 /// Hide the overlay this long after the last step.
 const IDLE_HIDE_MS: u64 = 3_500;
 /// The ring says that it is still there more often than this. Without a word it goes, and this is how long it fades.
@@ -131,13 +135,13 @@ fn harden(w: &tauri::WebviewWindow) {
     }
 }
 
-fn ensure(app: &AppHandle, label: &str, surface: &str, click_through: bool) -> Option<tauri::WebviewWindow> {
+pub(super) fn ensure(app: &AppHandle, label: &str, title: &str, click_through: bool) -> Option<tauri::WebviewWindow> {
     if let Some(w) = app.get_webview_window(label) {
         return Some(w);
     }
-    let w = WebviewWindowBuilder::new(app, label, WebviewUrl::App(format!("index.html?surface={surface}").into()))
+    let w = WebviewWindowBuilder::new(app, label, WebviewUrl::App(format!("index.html?surface={label}").into()))
         .lens_args()
-        .title("Lens at work")
+        .title(title)
         .decorations(false)
         .transparent(true)
         .always_on_top(true)
@@ -155,7 +159,7 @@ fn ensure(app: &AppHandle, label: &str, surface: &str, click_through: bool) -> O
     Some(w)
 }
 
-fn show_no_activate(w: &tauri::WebviewWindow) {
+pub(super) fn show_no_activate(w: &tauri::WebviewWindow) {
     if let Some(h) = hwnd_of(w) {
         unsafe {
             let _ = ShowWindow(h, SW_SHOWNOACTIVATE);
@@ -163,7 +167,7 @@ fn show_no_activate(w: &tauri::WebviewWindow) {
     }
 }
 
-fn hide(w: &tauri::WebviewWindow) {
+pub(super) fn hide(w: &tauri::WebviewWindow) {
     if let Some(h) = hwnd_of(w) {
         unsafe {
             let _ = ShowWindow(h, SW_HIDE);
@@ -171,9 +175,17 @@ fn hide(w: &tauri::WebviewWindow) {
     }
 }
 
+/// Puts a bar of this size at the top of a screen, in the middle. `under`: there is another one this high already.
+pub(super) fn on_top_of(w: &tauri::WebviewWindow, m: &ScreenArea, (wide, high): (f64, f64), under: f64) {
+    let s = super::geom::safe_scale(m.scale);
+    let (bw, bh) = ((wide * s) as i32, (high * s) as i32);
+    let _ = w.set_size(PhysicalSize::new(bw as u32, bh as u32));
+    let _ = w.set_position(PhysicalPosition::new(m.work.x + (m.work.w - bw) / 2, m.work.y + ((TOP + under) * s) as i32));
+}
+
 /// Puts the overlay over a screen.
 fn cover(app: &AppHandle, m: &ScreenArea) {
-    if let Some(w) = ensure(app, OVERLAY, "presence", true) {
+    if let Some(w) = ensure(app, OVERLAY, TITLE, true) {
         let _ = w.set_position(PhysicalPosition::new(m.rect.x, m.rect.y));
         let _ = w.set_size(PhysicalSize::new(m.rect.w.max(1) as u32, m.rect.h.max(1) as u32));
         show_no_activate(&w);
@@ -262,11 +274,8 @@ pub fn show(app: &AppHandle, ev: PresenceEvent) {
         ORB_R.store(0, Ordering::Relaxed);
     }
     if ev.external {
-        if let Some(b) = ensure(app, BANNER, "presencebar", false) {
-            let s = super::geom::safe_scale(m.scale);
-            let (bw, bh) = ((BANNER_W * s) as i32, (BANNER_H * s) as i32);
-            let _ = b.set_size(PhysicalSize::new(bw as u32, bh as u32));
-            let _ = b.set_position(PhysicalPosition::new(m.work.x + (m.work.w - bw) / 2, m.work.y + (8.0 * s) as i32));
+        if let Some(b) = ensure(app, BANNER, TITLE, false) {
+            on_top_of(&b, &m, (BANNER_W, BANNER_H), 0.0);
             show_no_activate(&b);
         }
         let _ = app.emit_to(BANNER, EVT_BANNER, serde_json::json!({ "actor": ev.actor, "active": true, "caption": ev.caption }));
@@ -442,7 +451,7 @@ pub fn shutdown(app: &AppHandle) {
     if let Some(s) = HOTKEY.get().and_then(|m| m.lock().ok().and_then(|mut g| g.take())) {
         let _ = app.global_shortcut().unregister(s);
     }
-    for label in [OVERLAY, BANNER] {
+    for label in [OVERLAY, BANNER, super::watching::BAR] {
         if let Some(w) = app.get_webview_window(label) {
             let _ = w.close();
         }

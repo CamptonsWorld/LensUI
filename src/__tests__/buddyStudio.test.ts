@@ -2279,14 +2279,15 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
     // A file made here, put on the clipboard; and what was said to it by name in search or to Lens Voice, taken once.
     expect(called(read("src/buddy/talk/lensPorts.ts")).filter((c) => c.startsWith("buddy"))).toEqual(["buddy_copy_file", "buddy_called"]);
     // What they ask about in one of their apps: Lens looks, and puts a ring round it. It is told what they say to that ring.
-    expect(called(read("src/buddy/talk/lensPorts.ts")).filter((c) => c.startsWith("pc_"))).toEqual(["pc_show", "pc_show_say"]);
+    // And what they want of what Lens watches them do, which begins with their own sentence, and how that stands.
+    expect(called(read("src/buddy/talk/lensPorts.ts")).filter((c) => c.startsWith("pc_")).sort()).toEqual(["pc_show", "pc_show_say", "pc_watch", "pc_watch_now"]);
     // The studio's camera and microphone: whether Lens says yes to them.
     expect(called(read("src/buddy/lensSense.ts"))).toEqual(["buddy_sense"]);
     expect(called(read("src/surfaces/DeskBuddySurface.tsx")).sort()).toEqual([
       "buddy_desk_drag", "buddy_desk_hit", "buddy_desk_typing", "coreapp_timers", "get_notification_center_cmd", "open_surface",
     ]);
-    // What else is going on, for what follows Lens on it: whether something plays, and the timers. Both only read.
-    expect(called(read("src/buddy/useLensDoing.ts")).sort()).toEqual(["coreapp_timers", "get_media_now_playing_cmd"]);
+    // What else is going on, for what follows Lens on it: whether something plays, the timers, and whether Lens watches them do something. They only read.
+    expect(called(read("src/buddy/useLensDoing.ts")).sort()).toEqual(["coreapp_timers", "get_media_now_playing_cmd", "pc_watch_now"]);
     // One line in Lens's log on this PC about how it is drawn, once a window: no word of the talk or the person.
     expect(called(read("src/buddy/useDrawingLog.ts"))).toEqual(["tester_log_push"]);
     // The desktop's picture, for its colours: where it is, or a copy of Windows' own. Read, never changed.

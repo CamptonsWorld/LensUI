@@ -70,6 +70,9 @@ export interface Round {
   many: boolean;
 }
 
+/** The one round something that Lens has just noted while they show it how (src-tauri/src/presence/watching.rs). Nobody is shown anything. */
+export const isMark = (r: Round): boolean => r.many && r.words === null && r.target !== null;
+
 /** "lens://presence/banner" */
 export interface BannerEvent {
   actor?: Actor;

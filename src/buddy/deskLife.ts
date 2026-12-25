@@ -308,7 +308,12 @@ export class DeskLife {
   notices(ids: readonly string[], way: Vec2): void {
     const fresh = this.seen !== null && ids.some((id) => !this.seen!.has(id));
     this.seen = new Set(ids);
-    if (fresh && !this.now.quiet && this.body.level !== "resting") this.glance = { way, at: this.time };
+    if (fresh) this.looks(way);
+  }
+
+  /** Something that way is worth a look, and nothing more. */
+  looks(way: Vec2): void {
+    if (!this.now.quiet && this.body.level !== "resting") this.glance = { way, at: this.time };
   }
 
   /** Something to point at is that way: a control Lens is on, or a place it was asked to show, for `hold` seconds. */

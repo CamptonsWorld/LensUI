@@ -19,7 +19,8 @@ import { DESK_SIZES, type DeskSize, sizeOf } from "../deskSize";
 import { holdsSign } from "../sign";
 import { type DeskSwitch, peekFrom } from "../useDesk";
 import type { AiTalkPart } from "../../ai/contract";
-import type { ShowAnswer, ShowNeed, ShowNews, ShowWord, Went } from "../../types/generated";
+import { isOver as isWatched, triedOf } from "../../presence/watching";
+import type { ShowAnswer, ShowNeed, ShowNews, ShowWord, WatchAnswer, WatchNews, Went } from "../../types/generated";
 import type { Loudness } from "../../voice/loudness";
 import type { BuddyPitch, BuddySound, BuddySpeed } from "../sounds";
 import { TAUGHT_MAX, withTaught } from "../taught";
@@ -34,9 +35,9 @@ import { STAY_HERE, goAsked, goLine, type GoAsk } from "./going";
 import { playAsked, type Game, type Played } from "./games";
 import { wallpaperAsked } from "./restyle";
 import { asksHow, cited, withoutMarks, type GuideFound, type GuideNotes, type HowAsked, type ShowPlace } from "./guide";
-import { INITIAL_TALK, MAX_READ, MAX_SAY, forVoice, reduceTalk, tidyReply, poseOf, type Offer, type RingShown, type TalkEvent, type TalkState, type TalkTurn, type WalkShown } from "./machine";
+import { INITIAL_TALK, MAX_READ, MAX_SAY, forVoice, reduceTalk, tidyReply, poseOf, type LearnedShown, type Offer, type RingShown, type TalkEvent, type TalkState, type TalkTurn, type WalkShown } from "./machine";
 import { moreFor, promptFor } from "./persona";
-import type { Called, SpeakOptions, TalkPorts } from "./ports";
+import type { Called, SpeakOptions, TalkPorts, WatchPort } from "./ports";
 import { movingAsked, stillAsked } from "./moving";
 import { callsOff, clipAsked, clipLineFor, copyAsked, deskAsked, goodNight, keepAsked, peekAsked, quickReply, sizeAsked, withoutName, wordFor } from "./quick";
 import { birthdayFrom, calledFrom, memoryFor, rememberAsked } from "./remember";
@@ -47,6 +48,7 @@ import { voiceAsked, voiceFor } from "./sounding";
 import { tellAsked } from "./tell";
 import { TOGETHER_SAYS, couldHelp, togetherAsked, type CompanyWord, type TogetherAsk } from "./together";
 import { LEFT_LINE, allLine, didLine, endLine, outOf, stepLine, walkAsked, walkWord, type WalkFound } from "./walk";
+import { WATCH_SAYS, asksAbout, watchSays } from "./watching";
 
 /**
  * The switch that puts it on the desktop. `here`: the Buddy that talks is the one standing there, and `once`
@@ -120,7 +122,7 @@ export function troubleLine(e: unknown): string {
   return line ? line.slice(0, 220) : "That didn't work. Try again in a moment.";
 }
 
-/** A routine holds this many steps (src-tauri/src/ai/magic.rs MAX_ROUTINE_STEPS). */
+/** The commands of a talk that "remember that as morning" is about. */
 const MAX_KEPT = 12;
 
 /** The Undo of something that changed here (its look, its name, what it remembers), not on the PC. */
@@ -240,6 +242,8 @@ interface Answer {
   /** The ring this is about, and what was said to get it. */
   ring?: RingShown | null;
   sought?: string;
+  /** Asks about something it learned. */
+  learned?: LearnedShown | null;
 }
 
 /** What of a change is heard in the answer that makes it. */
@@ -305,6 +309,12 @@ export class TalkRunner {
   private guided: Guided | null = null;
   /** A step that another AI of Lens's own shows them, while this is the Buddy that stands there and points. */
   private theirs: ShowNews | null = null;
+  /** What Lens watches them do, or has learned by that and waits to hear about. "Done" and "keep it" are about this. */
+  private watched: WatchNews | null = null;
+  /** It is over, and they were in the middle of something: they are asked about it after that. */
+  private unasked: WatchNews | null = null;
+  /** This many sentences are with Lens Core, which reads them for that. What comes of one is its answer. */
+  private reading = 0;
   /** When the last step was over. */
   private stepOver = -KEYS_KNOWN_MS;
   /** Calls off that it is back in the bubble in a moment. */
@@ -373,7 +383,8 @@ export class TalkRunner {
     // While an AI takes them through something, "next" and "do it for me" are to the step. Anything else is said to the Buddy.
     const toStep = this.guiding() ? ringWord(asked) : null;
     const callOff = callsOff(asked) ? this.ports.act?.callOff : undefined;
-    if (!callOff) {
+    const watches = this.watched && !toStep ? this.ports.watches : null;
+    if (!callOff && !watches) {
       if (toStep) this.hears(toStep);
       else this.reply(heard);
       return;
@@ -382,22 +393,36 @@ export class TalkRunner {
     if (toStep) this.cue?.abort();
     else this.quit();
     const turn = this.tickets;
-    void callOff(asked)
-      .catch(unread)
-      .then((off) => {
-        if (turn !== this.tickets) return;
-        if (toStep && !off) this.hears(toStep);
-        else this.reply(heard, off);
-      });
+    void (async () => {
+      const off = (await callOff?.(asked).catch(unread)) ?? null;
+      const about = watches && !off ? await this.reads(watches, asked) : null;
+      if (turn !== this.tickets) return;
+      if (toStep && !off) this.hears(toStep);
+      else this.reply(heard, off, about);
+    })();
   }
 
-  /** `off`: what to say about something that Lens won't do after all. */
-  private reply({ typed, asked, spoken, loud, was, quietly }: Heard, off: string | null = null): void {
+  /** What they want of what Lens watches, or has learned. Null: it is about something else. What goes wrong with it is an answer too. */
+  private async reads(port: WatchPort, say: string): Promise<WatchAnswer | null> {
+    this.reading++;
+    try {
+      return await port.watch(say);
+    } catch (e) {
+      logFail("Lens Buddy", "read what was said about what it watches")(e);
+      return { came: "said", text: troubleLine(e), learned: this.watched && isWatched(this.watched) ? this.watched : null };
+    } finally {
+      this.reading--;
+    }
+  }
+
+  /** `off`: what to say about something that Lens won't do after all. `about`: what came of it for something that Lens watches. */
+  private reply({ typed, asked, spoken, loud, was, quietly }: Heard, off: string | null = null, about: WatchAnswer | null = null): void {
     this.halt();
     this.cut();
-    let word = off ? null : wordFor(asked);
+    const given = off !== null || about !== null;
+    let word = given ? null : wordFor(asked);
     // Said while a ring is up that they asked for, it can be to that.
-    const ring = !off && was.ring && was.ring.id === this.up?.id ? was.ring : null;
+    const ring = !given && was.ring && was.ring.id === this.up?.id ? was.ring : null;
     const other = !!ring?.more && nextAsked(asked);
     // As they point, the next one is theirs to point at.
     const toRing = ring && !other ? (ring.each && nextAsked(asked) ? "ok" : ringWord(asked)) : null;
@@ -408,7 +433,7 @@ export class TalkRunner {
       return;
     }
     if (toRing === "thanks") this.unring("done");
-    let during = off ? null : this.company.hears(asked);
+    let during = given ? null : this.company.hears(asked);
     // "Yes" can be to what it has just offered.
     if (during === "go" && word === "do" && was.offer) during = null;
     if (during && during !== "stop" && during !== "left") {
@@ -417,7 +442,7 @@ export class TalkRunner {
       this.company.does(during);
       return;
     }
-    let step = !off && !during && this.walk && this.ports.walk ? walkWord(asked, this.walk.on) : null;
+    let step = !given && !during && this.walk && this.ports.walk ? walkWord(asked, this.walk.on) : null;
     // "Yes" is to what it has just offered, and "stop" while it talks is to its voice. With neither, they are to the lesson.
     if (step === "next" && word === "do" && was.offer) step = null;
     if (this.walk?.on && word === "stop" && quietly) step = "end";
@@ -468,11 +493,8 @@ export class TalkRunner {
     };
     const onText = (soFar: string) => live() && this.dispatch({ kind: "delta", ask, text: tidyReply(soFar, name) });
     const anew = word === "again" ? this.company.before(was.reply) : null;
-    const answered: Promise<Answer> = off
-      ? Promise.resolve({ text: off })
-      : cant
-        ? Promise.resolve(cant)
-        : this.answer({ say, about: offered?.about, spoken, typed: !spoken && !loud, ring, word, step, during, anew, aloud: says(), was, before, live, onStep, onText, signal: stopper.signal });
+    const question: Question = { say, about: offered?.about, spoken, typed: !spoken && !loud, ring, word, step, during, anew, aloud: says(), was, before, live, onStep, onText, signal: stopper.signal };
+    const answered: Promise<Answer> = off ? Promise.resolve({ text: off }) : cant ? Promise.resolve(cant) : about ? this.learnt(about, question) : this.answer(question);
     answered
       .then(async (a) => {
         if (!live()) {
@@ -490,7 +512,8 @@ export class TalkRunner {
         // An answer that keeps the ring is about the same thing as the one before it.
         this.sought = a.sought ?? (a.ring ? this.sought : "");
         if (a.back) this.dispatch({ kind: "undoable", ask, id: HERE });
-        this.dispatch({ kind: "answered", ask, text: reply, aloud, noted: a.noted ?? (showed ? `${showed} ${reply}` : undefined), hush: a.hush, show: a.show, offer: a.offer, choices: a.choices, known: a.choices?.join() === was.choices.join(), walk: a.walk, stays: a.stays, ring: a.ring });
+        this.dispatch({ kind: "answered", ask, text: reply, aloud, noted: a.noted ?? (showed ? `${showed} ${reply}` : undefined), hush: a.hush, show: a.show, offer: a.offer, choices: a.choices, known: a.choices?.join() === was.choices.join(), walk: a.walk, stays: a.stays, learned: a.learned, ring: a.ring });
+        if (a.learned) this.unasked = null;
         if (a.thread) a.thread.knows = this.state.turns[this.state.turns.length - 1] ?? null;
         // What has left the talk leaves the brain that remembers it too.
         if (a.hush) this.forgotten();
@@ -607,8 +630,14 @@ export class TalkRunner {
       return { text: COPY_SAYS.forgot(lost.name), back: () => (this.options.taught?.change(withTaught(this.options.taught.now, lost)), COPY_SAYS.back(lost.name)) };
     }
     if (movesAsked(say)) return { text: COPY_SAYS.list(taught?.now.map((m) => m.name) ?? []) };
-    const mimic = copyingAsked(say, typeof camera === "object" && camera.on);
-    if (mimic) return this.mimics(mimic, camera, acts);
+    const sees = typeof camera === "object" && camera.on, mimic = copyingAsked(say, sees);
+    // "Watch me" is about what they do on this PC, where Lens can see that. While it copies them, it is about them.
+    const learning = acts && ports.watches && !sees ? await this.reads(ports.watches, say) : null;
+    if (learning) return this.learnt(learning, q, mimic !== null && camera !== undefined);
+    if (mimic) {
+      if (mimic.ask !== "sees") this.unwatch();
+      return this.mimics(mimic, camera, acts);
+    }
     const stand = desk ? deskAsked(say) : null;
     if (desk && stand) return this.stand(desk, stand);
     const peek = desk ? peekAsked(say) : null;
@@ -813,6 +842,64 @@ export class TalkRunner {
     this.ports.shows?.word(up.id, word);
     if (this.state.ring?.id === up.id) this.dispatch({ kind: "ring", now: null, served: true, used: word === "done" });
   };
+
+  /** What came of something they said about what Lens watches or has learned. `move`: they may have meant one of its own moves. */
+  private async learnt(a: WatchAnswer, q: Question, move = false): Promise<Answer> {
+    if (a.came === "watches") {
+      // One thing at a time: what they did together is over, and a lesson waits for "go on".
+      this.company.end();
+      this.unmark?.();
+      if (this.walk) this.walk.on = false;
+      return { ...watchSays(a, move), walk: null };
+    }
+    const { learned: news } = a, { watches } = this.ports;
+    if (a.came !== "try" || !news || !watches) return watchSays(a);
+    try {
+      return asksAbout(news, triedOf(await watches.run(q.onStep, q.signal), news.steps.length));
+    } catch (e) {
+      // Stopped on the way, or it couldn't be done: what it learned is still there to keep, unless that is over by now.
+      if (this.watched?.id === news.id) this.unasked = this.watched;
+      this.askAgain();
+      throw e;
+    }
+  }
+
+  /** How it goes with what Lens watches them do. Every window of Lens hears this. */
+  readonly learns = (news: WatchNews): void => {
+    const { phase, heard, learned } = this.state;
+    const over = isWatched(news), waits = over && news.steps.length > 0 && news.how !== "kept";
+    this.watched = !over || waits ? news : null;
+    this.unasked = null;
+    const mine = learned?.id === news.id;
+    // The Buddy that stands there says it. In the studio, that is the other one, or the bar at the top of the screen.
+    if ((!mine && !this.options.desk?.here) || this.reading) return;
+    if (phase === "thinking" || (phase === "listening" && heard !== "")) {
+      this.unasked = waits ? news : null;
+      return;
+    }
+    if (!over && news.how !== "not") return;
+    if (news.how === "dropped" && !mine) return;
+    if (phase === "listening") {
+      this.shut();
+      this.dispatch({ kind: "unheard" });
+    }
+    if (news.how === "dropped") this.dispatch({ kind: "undone", line: WATCH_SAYS.forgotten });
+    else if (waits) this.asksToKeep(news);
+    else this.tell(news.line || WATCH_SAYS.nothing, false, news.how === "changed" ? { noted: WATCH_SAYS.nothing } : {});
+  };
+
+  /** Asks whether to keep what it learned. */
+  private asksToKeep(news: WatchNews): void {
+    this.unasked = null;
+    const { text, ...more } = asksAbout(news);
+    this.tell(text, false, more);
+  }
+
+  /** They want something else of it than to watch. What it has noted by then waits for them. */
+  private unwatch(): void {
+    const { watched } = this;
+    if (watched && !isWatched(watched)) void this.ports.watches?.watch(watched.steps.length ? "stop" : "never mind").catch(unread);
+  }
 
   /** An AI takes them through something: a step waits for them, or it looks for the next one. */
   private readonly guiding = (): boolean => !!this.state.ring?.step || (this.state.phase === "thinking" && this.guided?.ask === this.state.ask);
@@ -1020,7 +1107,7 @@ export class TalkRunner {
 
   /** A line of its own for a day like a birthday. It waits for nothing, and is shown, not said aloud. */
   readonly greet = (text: string): void => {
-    if (this.state.phase === "idle" && !this.company.on && !this.state.ring) this.dispatch({ kind: "told", ask: ++this.tickets, text, aloud: false });
+    if (this.state.phase === "idle" && !this.company.on && !this.state.ring && !this.state.learned) this.dispatch({ kind: "told", ask: ++this.tickets, text, aloud: false });
   };
 
   /**
@@ -1029,13 +1116,13 @@ export class TalkRunner {
    * can do about that.
    */
   readonly announce = (text: string, offer: Offer | null = null): boolean => {
-    if (this.state.phase !== "idle" || this.state.walk?.here || this.state.ring || this.company.on || !this.options.speak || !this.ports.speak) return false;
+    if (this.state.phase !== "idle" || this.state.walk?.here || this.state.ring || this.state.learned || this.company.on || !this.options.speak || !this.ports.speak) return false;
     this.tell(text, false, { offer });
     return true;
   };
 
   /** Says something by itself. */
-  private tell(text: string, spoken: boolean, { aloud = this.options.speak, ...more }: { aloud?: boolean; noted?: string; offer?: Offer | null; choices?: readonly string[]; ring?: RingShown | null } = {}): void {
+  private tell(text: string, spoken: boolean, { aloud = this.options.speak, ...more }: { aloud?: boolean; noted?: string; offer?: Offer | null; choices?: readonly string[]; ring?: RingShown | null; learned?: LearnedShown | null } = {}): void {
     this.halt();
     aloud &&= this.ports.speak !== null;
     this.dispatch({ kind: "told", ask: ++this.tickets, text, aloud, ...more });
@@ -1412,6 +1499,8 @@ export class TalkRunner {
     this.quit();
     this.unring();
     this.theirs = null;
+    this.watched = null;
+    this.unasked = null;
     this.unwait();
     this.unmark?.();
     this.forgotten();
@@ -1428,9 +1517,15 @@ export class TalkRunner {
     if (pose !== poseOf(before)) this.body.setTalk(pose);
     if (next.phase !== before.phase) this.company.phase(next.phase, before.phase, next);
     for (const tell of [...this.watchers]) tell();
-    // A step that waits is back in the bubble once what was said in between has been read.
+    this.askAgain();
+  }
+
+  /** A step that waits is back in the bubble once what was said in between has been read. So is what it learned. */
+  private askAgain(): void {
     this.unwait();
-    if (this.theirs && this.state.phase === "idle" && !this.state.ring) this.unwait = this.clock.later(() => this.theirs && this.step(this.theirs), STEP_BACK_MS);
+    if (this.state.phase !== "idle" || this.state.ring || this.state.learned) return;
+    if (this.theirs) this.unwait = this.clock.later(() => this.theirs && this.step(this.theirs), STEP_BACK_MS);
+    else if (this.unasked) this.unwait = this.clock.later(() => this.unasked && this.asksToKeep(this.unasked), STEP_BACK_MS);
   }
 
   /** Ends an ask or a spoken answer that is under way, and closes the microphone without sending. */

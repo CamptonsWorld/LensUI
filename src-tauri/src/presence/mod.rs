@@ -27,6 +27,7 @@ pub mod pause;
 pub mod queue;
 pub mod ring;
 pub mod tool;
+pub mod watching;
 #[cfg(windows)]
 pub mod win;
 
@@ -411,6 +412,10 @@ pub fn outside_call(client: &str) -> Result<(), String> {
 pub fn set_paused(app: &tauri::AppHandle, on: bool) -> Result<(), String> {
     use tauri::Emitter;
     let (changed, saved) = pause::set(on);
+    if on {
+        // Watching is no agent's, but whoever presses this wants nothing to go on. What was noted stays.
+        crate::pc::watch::session::say(crate::pc::watch::WatchWord::Stop);
+    }
     if changed {
         let _ = app.emit(EVT_PAUSED, serde_json::json!({ "paused": on, "since": pause::since() }));
         // The waiting cards change their button with it.

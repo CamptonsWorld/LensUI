@@ -10,7 +10,7 @@ import type { Offer } from "./machine";
 import type { PlanPort } from "./plan";
 import type { Tell } from "./tell";
 import type { Walk, WalkFound, WalkStep } from "./walk";
-import type { ShowAnswer, ShowNeed, ShowNews, ShowWord } from "../../types/generated";
+import type { ShowAnswer, ShowNeed, ShowNews, ShowWord, WatchAnswer, WatchNews } from "../../types/generated";
 import type { Loudness } from "../../voice/loudness";
 import type { BuddySound } from "../sounds";
 import type { OwnColours } from "../types";
@@ -109,6 +109,16 @@ export interface ShowPort {
   heard: (on: (news: ShowNews) => void) => () => void;
 }
 
+/** Learning something by watching the person do it once (watching.ts). Lens Core watches, notes the steps and keeps them. */
+export interface WatchPort {
+  /** Something they said: to begin, or, while Lens watches and once it has learned something, about that. Null: it is about something else. */
+  watch: (say: string) => Promise<WatchAnswer | null>;
+  /** Does the steps that wait to be kept, once. The promise resolves with a line for each of them (`triedOf`). */
+  run: (onStep: (step: ActStep) => void, signal: AbortSignal) => Promise<string>;
+  /** Hears how it goes, and first how it stands, if anything goes on. Returns the way to stop. */
+  heard: (on: (news: WatchNews) => void) => () => void;
+}
+
 /** The answer to a small question about right now. */
 export interface Told {
   line: string;
@@ -138,6 +148,8 @@ export interface TalkPorts {
   walk?: WalkPort | null;
   /** Showing what is under their pointer, or where a button is, in any app. Left out or null where there are none. */
   shows?: ShowPort | null;
+  /** Learning something by watching. Left out or null where there are no apps to watch. */
+  watches?: WatchPort | null;
   /** Small questions about right now: the time, what is playing, the timers (tell.ts). */
   tell?: ((what: Tell) => Promise<Told>) | null;
   /** Six colours from the picture on the desktop, or null when it can't be read. Left out where there is no desktop. */

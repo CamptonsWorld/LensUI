@@ -1232,6 +1232,221 @@ try {
     if (wrong.length) throw new Error(wrong.join("\n      "));
   });
 
+  await part("watches", "\"watch me\": what you do in an app becomes steps, typed text too but never a password; it does them, keeps them and runs them by their name", async () => {
+    const BAR = "Lens is watching", SECRET = "hunter2";
+    await invoke(dock, "buddy_desk_film", { on: true });
+    await d("notepad close").catch(() => {});
+    await d("notepad normal");
+    await until("Notepad comes to the front", fg, (x) => /Notepad/i.test(x), 15000);
+    await sleep(1500);
+    const pad = await d("fg"), news = await hear(dock, "lens://pc/watch"), wrong = [];
+    const routines = await invoke(dock, "magic_get"), settings = await invoke(dock, "get_config");
+    const all = async () => (await news.read()).map((e) => e.payload);
+    const last = async () => (await all()).at(-1) ?? { how: "", steps: [], line: "" };
+    /** One of these tells what is wrong with it, and the rest is tried all the same. */
+    const check = async (what, run) => {
+      try {
+        await run();
+      } catch (e) {
+        wrong.push(`${what}: ${String(e?.message || e).slice(0, 400)}`);
+        note(`WRONG: ${wrong.at(-1)}`);
+        for (const n of (await all().catch(() => [])).slice(-5)) note(`told: ${n.how} "${n.line}" ${JSON.stringify(n.steps)}`);
+        note(`in front: ${await fg()}; the bar: ${JSON.stringify(await d(`style ${BAR}`))}`);
+        await desktop(`watches-wrong-${wrong.length}`).catch(() => {});
+        await invoke(dock, "pc_watch_say", { word: "drop" }).catch(() => {});
+        await invoke(dock, "pc_watch", { say: "forget it" }).catch(() => {});
+      }
+      for (let i = 0; i < 2; i++) await d("key 27");
+    };
+    /** Waits until something like that is among the steps. `t`: when it was done. */
+    const noted = async (want, t, ms = 5000) => {
+      const { last: n } = await until(`${want} is a step`, last, (n) => want.test(n.steps.join("\n")), ms, 15);
+      note(`noted ${Date.now() - t} ms after it was done: ${n.line}`);
+      return n.steps;
+    };
+    const says = () => desk.evaluate(() => document.querySelector(".bst-bubble.is-reply p, .bst-bubble.is-trouble p")?.textContent.trim() ?? "");
+    const asks = async (say, want, ms = 15000) => {
+      await inTalk();
+      const t = await typeDesk(say);
+      const { last: line } = await until(`its answer to "${say}"`, says, (l) => want.test(l), ms, 20);
+      note(`${Date.now() - t} ms  "${say}": ${line}`);
+      return t;
+    };
+    /** The real pointer on a key of the bar. */
+    const key = async (id) => {
+      const w = await d(`win ${BAR}`), [x, y] = await surfaces(s).watchbar.locator(`[data-key="${id}"]`).evaluate((b) => ((r, px) => [(r.x + r.width / 2) * px, (r.y + r.height / 2) * px])(b.getBoundingClientRect(), devicePixelRatio));
+      await d(`click ${w.x + Math.round(x)} ${w.y + Math.round(y)}`);
+    };
+    const words = () => surfaces(s).watchbar.evaluate(() => [...document.querySelectorAll(".pr-watch-words b, .pr-watch-line")].map((e) => e.textContent.trim()).join(" / "));
+    /** A spot on Notepad's page that nothing stands in front of. */
+    const page0 = async () => {
+      for (const [fx, fy] of [[0.4, 0.35], [0.7, 0.35], [0.25, 0.6], [0.6, 0.6], [0.15, 0.3]]) {
+        const x = Math.round(pad.x + pad.w * fx), y = Math.round(pad.y + pad.h * fy);
+        if (/Notepad/i.test((await d(`at ${x} ${y}`)).title)) return `${x} ${y}`;
+      }
+      throw new Error("Notepad's page is covered");
+    };
+    const letters = async () => ((await d("notepadtext")).text ?? "").split("Dear team,").length - 1;
+    let steps = [], wraps = false;
+
+    await check("it watches, and what is pressed and typed becomes steps", async () => {
+      await asks("let me show you how to do the weekly note", /^Go ahead, I'm watching/, 20000);
+      const bar = await d(`style ${BAR}`), at = await d(`win ${BAR}`);
+      note(`the bar is at ${[at.x, at.y, at.w, at.h]}: ${JSON.stringify(bar)}, "${await words()}"`);
+      if (!bar.visible || !bar.topmost || !bar.noactivate) throw new Error("the bar isn't up as it should be");
+      // The first press goes to Notepad, and is no step by itself.
+      await d(`click ${await page0()}`);
+      await until("Notepad has the keyboard", fg, (x) => /Notepad/i.test(x), 4000);
+      ({ wraps } = await d("notepadtext"));
+      // Quick, like somebody who knows the way.
+      const format = await d("menu Format");
+      await d(`click ${format.x + 12} ${format.y + 9}`);
+      const { last: wrap } = await until("the menu is open", () => d("menu Format>Word Wrap"), (m) => m.shown, 3000, 20);
+      let t = Date.now();
+      await d(`click ${wrap.x + 40} ${wrap.y + 10}`);
+      steps = await noted(/"Word Wrap"/, t);
+      await sleep(500);
+      steps = (await last()).steps;
+      if (!new RegExp(`turn ${wraps ? "off" : "on"} "Word Wrap"`).test(steps.join("\n"))) throw new Error(`it doesn't know that it was turned ${wraps ? "off" : "on"}: ${JSON.stringify(steps)}`);
+      await desktop("watches-on");
+      await d(`click ${await page0()}`);
+      await d("type Dear team,");
+      await d("key 13");
+      t = Date.now();
+      await d("key 116");
+      steps = await noted(/F5/, t);
+      if (!/"Dear team,"/.test(steps.join("\n"))) throw new Error(`what was typed is no step: ${JSON.stringify(steps)}`);
+      note(`the bar: "${await words()}"`);
+      await sleep(400);
+      await desktop("watches-steps-so-far");
+      const { lens, pages } = await d("cpu 4");
+      note(`while it watches and nothing happens Lens takes ${lens} % of a core, and its pages ${pages} %`);
+      // "Not that one", and then the same again.
+      const n = steps.length;
+      await key("back");
+      const { last: less } = await until("the last step is gone", last, (x) => x.how === "back", 3000, 20);
+      if (/F5/.test(less.steps.join("\n"))) throw new Error(`it is still there: ${JSON.stringify(less.steps)}`);
+      if (!/Notepad/i.test(await fg())) throw new Error("the bar took the keyboard");
+      note(`"Not that one": ${less.line}, and ${less.steps.length} of ${n} lines are left`);
+      t = Date.now();
+      await d("key 116");
+      steps = await noted(/F5/, t);
+      // What it is told meanwhile is a step as well.
+      await asks("hide the Dock", /Dock/i);
+      steps = await noted(/hide the dock/i, Date.now());
+    });
+
+    await check("it asks what to do with them", async () => {
+      await asks("done", /^That's \d+ steps\. Keep them as "Weekly note"\?$/);
+      steps = (await last()).steps;
+      const shown = await desk.evaluate(() => [...document.querySelectorAll(".bst-bubble-steps li")].map((l) => l.textContent.trim()));
+      note(`its list: ${JSON.stringify(shown)}`);
+      if (shown.length !== steps.length || steps.length < 4) throw new Error(`it has ${steps.length} steps: ${JSON.stringify(steps)}`);
+      if ((await d(`style ${BAR}`)).visible) throw new Error("the bar is still there, and he asks already");
+      await sleep(600);
+      await desktop("watches-asks");
+    });
+
+    await check("it does them", async () => {
+      const had = await letters(), t = Date.now();
+      await press("say-0");
+      const { last: line } = await until("it has done them", says, (l) => /^Did /.test(l), 60000, 50);
+      note(`${Date.now() - t} ms after "Do it now": ${line}`);
+      if (!/^Did all \d+ steps\./.test(line)) throw new Error("not all of them worked");
+      const now = await d("notepadtext");
+      if ((await letters()) !== had + 1) throw new Error(`Notepad has "${now.text}"`);
+      if (now.wraps === wraps) throw new Error("Word Wrap went back");
+      await desktop("watches-did");
+    });
+
+    await check("it keeps them, and runs them by their name", async () => {
+      const t = Date.now();
+      await press("do");
+      await until("it is kept", says, (l) => /^Kept as "Weekly note"/.test(l), 5000);
+      const kept = (await invoke(dock, "magic_get")).routines.find((r) => r.name === "Weekly note");
+      note(`${Date.now() - t} ms after "Keep it": ${await says()} ${JSON.stringify(kept?.steps)}`);
+      if (JSON.stringify(kept?.steps) !== JSON.stringify(steps)) throw new Error("the routine has other steps");
+      for (const say of ["do the weekly note", "run my weekly note again", "start the weekly note routine", "weekly note"]) {
+        const intent = await invoke(dock, "ai_intent", { text: say });
+        if ((intent?.action === "run_routine") !== (say !== "weekly note")) throw new Error(`"${say}" was read as ${JSON.stringify(intent)}`);
+      }
+      const had = await letters();
+      await asks("run the weekly note", /^Weekly note (is done\.|did|didn't)/, 60000);
+      if ((await letters()) !== had + 1 || !/is done/.test(await says())) throw new Error(`Notepad has "${(await d("notepadtext")).text}"`);
+    });
+
+    await check("a password is never noted, and the bar asks where no Buddy is", async () => {
+      await invoke(dock, "buddy_desk_set", { on: false });
+      await until("it leaves the desktop", () => d(`style ${PAGE}`), (w) => !w.visible, 8000, 200);
+      try {
+        await d("signin open");
+        await until("the sign-in window comes to the front", fg, (x) => x === "Try sign-in", 8000);
+        const parts = async () => (await d("parts Try sign-in")).all;
+        const has = await parts(), [name, word] = has.filter((p) => /edit/.test(p.is)), named = (says) => has.find((p) => p.says === says);
+        const click = (p) => d(`click ${p.x + 12} ${p.y + Math.round(p.h / 2)}`);
+        const said = async () => (await parts()).find((p) => /^(Hello|Nobody)/.test(p.says))?.says;
+        const from = (await all()).length, t = Date.now();
+        const answer = await invoke(dock, "pc_watch", { say: "watch me" });
+        note(`${Date.now() - t} ms  "watch me": ${answer?.came}, ${answer?.text}`);
+        await click(name);
+        await d("type Ada");
+        await click(word);
+        await d(`type ${SECRET}`);
+        await click(named("Keep me signed in"));
+        const at = Date.now();
+        await click(named("Go on"));
+        const got = await noted(/"Go on"/, at);
+        note(`it noted: ${JSON.stringify(got)}, and the window says "${await said()}"`);
+        const told = (await all()).slice(from);
+        if (!told.some((n) => n.how === "not" && /password/i.test(n.line))) throw new Error("it doesn't say that it left the password out");
+        if (JSON.stringify(told).includes(SECRET)) throw new Error("the password is in what it tells");
+        if (!/"User name" with "Ada"/.test(got.join("\n")) || !/tick "Keep me signed in"/.test(got.join("\n"))) throw new Error("a step is missing");
+        // What it does itself, such as "Do it now" below, is in there as ever.
+        const log = await invoke(dock, "tester_log_get", { after: 0, limit: 5000 });
+        if (log.some((l) => l.message.includes(SECRET) || /User name|Keep me signed in/.test(l.message))) throw new Error("the log says what was done in that window");
+        await sleep(300);
+        await desktop("watches-sign-in");
+        await key("done");
+        const { last: title } = await until("the bar asks", words, (w) => /Keep them/.test(w), 4000);
+        note(`the bar: "${title}"`);
+        await sleep(400);
+        await desktop("watches-bar");
+        await key("try");
+        const { ms, last: went } = await until("it has done them", words, (w) => /^Did /.test(w), 40000, 50);
+        note(`${ms} ms after "Do it now": "${went}", and the window says "${await said()}"`);
+        if (!/^Did all/.test(went) || (await said()) !== "Hello Ada, kept, 2") throw new Error("it didn't do the same again");
+        await key("forget");
+        await until("the bar goes", () => d(`style ${BAR}`), (w) => !w.visible, 4000);
+        if (await invoke(dock, "pc_watch_now")) throw new Error("it still has the steps");
+      } finally {
+        await d("signin close").catch(() => {});
+        await invoke(dock, "buddy_desk_set", { on: true });
+        await until("it comes back", () => d(`style ${PAGE}`), (w) => w.found && w.visible, 30000, 200);
+        desk = await page(s, "deskbuddy", 20000);
+      }
+    });
+
+    await check("it stops by itself where the bar can't be seen", async () => {
+      await d("notepad close");
+      await d("notepad normal");
+      await until("Notepad comes to the front", fg, (x) => /Notepad/i.test(x), 15000);
+      const answer = await invoke(dock, "pc_watch", { say: "watch me" });
+      if (answer?.came !== "watches") throw new Error(`it doesn't watch: ${JSON.stringify(answer)}`);
+      await sleep(600);
+      const t = Date.now();
+      await d("game");
+      const { last: n } = await until("it stops", last, (n) => n.how === "ended", 12000);
+      note(`${Date.now() - t} ms after an app filled the screen: ${n.line}`);
+    });
+
+    await d("notepad close").catch(() => {});
+    await invoke(dock, "magic_save", { store: routines });
+    await setConfig(s, (c) => { c.dock = settings.dock; });
+    await news.stop();
+    await d("move 800 80");
+    if (wrong.length) throw new Error(wrong.join("\n      "));
+  });
+
   await part("desk-film", "a screenshot leaves it out until the person asks for it", async () => {
     await invoke(dock, "buddy_desk_film", { on: false });
     await sleep(900);

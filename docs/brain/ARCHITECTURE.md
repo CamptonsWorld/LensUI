@@ -38,7 +38,7 @@ flowchart TB
     snip["snip: capture overlay and studio"]
     magic["magic: right-click magic menu"]
     focusdim["focusdim: dimming / active border"]
-    presence["presence + presencebar: Lens at work"]
+    presence["presence + presencebar: Lens at work, watchbar: Lens is watching (hidden)"]
     pidle["playground-idle"]
   end
 ```
@@ -59,6 +59,7 @@ flowchart TB
 | `desktopfolder` | `surfaces/DesktopFolderSurface` | Condensed desktop icons. |
 | `approval` | `approval/ApprovalSurface` | Shared human-in-the-loop card for agent actions. |
 | `presence`, `presencebar` | `presence/*` | Ghost cursor, step chips and the "Lens at work" bar. |
+| `watchbar` | `presence/WatchBar` | The bar that is up while Lens watches what you do, to learn it (hidden, `LENS_PC_CONTROL=1`). |
 | `browser` | `browser/BrowserSurface` | Lens Browser chrome; pages are separate WebView2 controllers owned by Rust. |
 | `snip`, `magic` | `snip/SnipSurface`, `magic/MagicSurface` | Capture and the magic menu. |
 | `nowplaying`, `apps`, `testerhub` | `music/`, `apps/`, `tester/` | Music, Lens Apps, Tester Hub. |

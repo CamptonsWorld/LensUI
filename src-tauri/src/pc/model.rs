@@ -326,31 +326,51 @@ pub fn changes(old: &View, new: &View) -> Option<String> {
     Some(s)
 }
 
+/// Quotes go too: a sentence has a name in quotes, so it can't have any in it.
 fn plain(s: &str) -> String {
-    s.to_lowercase().replace(['&', '…', '\u{200b}'], "").replace("...", "").split_whitespace().collect::<Vec<_>>().join(" ")
+    s.to_lowercase().replace(['&', '…', '\u{200b}', '"', '“', '”'], "").replace("...", "").split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Finds a control by its name: the exact name, then one that starts with it, then one that holds
-/// it. Two that fit equally well is an error that lists them, never a guess.
-pub fn find<'a>(elems: &'a [Elem], name: &str, to_type: bool) -> Result<&'a Elem, String> {
+/// Everything that goes by this name, in the order it is read: those with the exact name, or else those that have it and
+/// their keys behind it ("Save\tCtrl+S"), or start with it, or hold it.
+pub fn fits<'a>(elems: &'a [Elem], name: &str, to_type: bool) -> Vec<&'a Elem> {
     let want = plain(name);
     if want.is_empty() {
+        return Vec::new();
+    }
+    let pool: Vec<(&Elem, String)> = elems.iter().filter(|e| e.id > 0 && (!to_type || editable(e) || e.password)).map(|e| (e, plain(&e.name))).filter(|(_, n)| !n.is_empty()).collect();
+    let of = |t: &dyn Fn(&Elem, &str) -> bool| -> Vec<&'a Elem> { pool.iter().filter(|(e, n)| t(e, n)).map(|(e, _)| *e).collect() };
+    let tries: [&dyn Fn(&Elem, &str) -> bool; 4] = [&|_, n| n == want, &|e, n| n.starts_with(&want) && plain(&super::show::split_keys(&e.name).0) == want, &|_, n| n.starts_with(&want), &|_, n| n.contains(&want)];
+    tries.iter().map(|t| of(t)).find(|hits| !hits.is_empty()).unwrap_or_default()
+}
+
+/// Finds a control by its name. Two that fit equally well is an error that lists them, never a guess.
+pub fn find<'a>(elems: &'a [Elem], name: &str, to_type: bool) -> Result<&'a Elem, String> {
+    if plain(name).is_empty() {
         return Err("Give the control's name or number.".into());
     }
-    let pool: Vec<(&Elem, String)> = elems.iter().filter(|e| e.id > 0 && (!to_type || editable(e) || e.password)).map(|e| (e, plain(&e.name))).collect();
-    let tries: [&dyn Fn(&str) -> bool; 3] = [&|n| n == want, &|n| n.starts_with(&want), &|n| n.contains(&want)];
-    for t in tries {
-        let hits: Vec<&Elem> = pool.iter().filter(|(_, n)| !n.is_empty() && t(n)).map(|(e, _)| *e).collect();
-        match hits.as_slice() {
-            [] => continue,
-            [one] => return Ok(one),
-            many => {
-                let list: Vec<String> = many.iter().take(6).map(|e| line(e)).collect();
-                return Err(format!("{} things fit \"{}\". Use a number: {}", many.len(), crate::win_mcp::clean_text(name, 60), list.join("; ")));
-            }
+    match fits(elems, name, to_type).as_slice() {
+        [] => Err(format!("Nothing called \"{}\" is showing.", crate::win_mcp::clean_text(name, 60))),
+        [one] => Ok(one),
+        many => {
+            let list: Vec<String> = many.iter().take(6).map(|e| line(e)).collect();
+            Err(format!("{} things fit \"{}\". Use a number: {}", many.len(), crate::win_mcp::clean_text(name, 60), list.join("; ")))
         }
     }
-    Err(format!("Nothing called \"{}\" is showing.", crate::win_mcp::clean_text(name, 60)))
+}
+
+/// The second of that name, or the last (-1).
+pub fn nth<'a>(elems: &'a [Elem], name: &str, nth: i32, to_type: bool) -> Result<&'a Elem, String> {
+    let all = fits(elems, name, to_type);
+    let name = crate::win_mcp::clean_text(name, 60);
+    if all.is_empty() {
+        return Err(format!("Nothing called \"{name}\" is showing."));
+    }
+    let at = if nth < 0 { all.len() as i64 + nth as i64 } else { nth as i64 - 1 };
+    usize::try_from(at).ok().and_then(|i| all.get(i).copied()).ok_or_else(|| match all.len() {
+        1 => format!("Only one thing called \"{name}\" is showing."),
+        n => format!("Only {n} things called \"{name}\" are showing."),
+    })
 }
 
 /// The smallest control under a point on the screen.

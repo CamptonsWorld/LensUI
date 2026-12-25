@@ -5,6 +5,7 @@
 // model and no "Lens Magic" switch, so "dark mode" works with AI off. Only text the
 // engine doesn't understand goes to the AI (ai_ask with tools), which does need AI on.
 import type { Intent } from "../ai/contract";
+import { tellsOfWatching } from "../ai/intent";
 
 export interface DoDeps {
   intent: (text: string) => Promise<Intent | null>;
@@ -50,7 +51,7 @@ function errorText(e: unknown, fallback: string): string {
 }
 
 /** Sums, conversions, a window read out and what a step in another app or several steps came to arrive as text, so they need an answer card. */
-const IN_TEXT = ["calculate", "convert", "read_app", "use_app", "show_app", "several"];
-export const answersInText = (intent: Intent) => IN_TEXT.includes(intent.action);
+const IN_TEXT = ["calculate", "convert", "read_app", "use_app", "show_app", "several", "run_routine"];
+export const answersInText = (intent: Intent) => IN_TEXT.includes(intent.action) || tellsOfWatching(intent);
 /** Shown with a ring round it, there is nothing to say as well. */
 export const mayBeSilent = (intent: Intent) => intent.action === "show_app";

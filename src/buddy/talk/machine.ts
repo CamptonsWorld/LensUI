@@ -67,6 +67,13 @@ export interface RingShown {
   each?: boolean;
 }
 
+/** Something it learned by watching, which waits for them to keep it or not (watching.ts). */
+export interface LearnedShown {
+  id: number;
+  /** What they did, a line for each. Empty where the words above say them. */
+  steps: readonly string[];
+}
+
 export interface TalkState {
   phase: TalkPhase;
   /** What has been said, oldest first. Kept for this visit only, never stored. */
@@ -105,6 +112,8 @@ export interface TalkState {
   ring: RingShown | null;
   /** That ring has served, so there is nothing left to read. */
   served: boolean;
+  /** What is in the bubble asks about something it learned, or null. */
+  learned: LearnedShown | null;
   /** The microphone is open for a word about a step, while the AI that shows it waits: what it has heard so far. Null: it isn't. */
   beside: string | null;
 }
@@ -112,7 +121,7 @@ export interface TalkState {
 const NONE: readonly string[] = Object.freeze([]);
 export const INITIAL_TALK: TalkState = Object.freeze({
   phase: "idle", turns: Object.freeze([]) as readonly TalkTurn[], heard: "", reply: "", said: 0, trouble: null, ask: 0,
-  doing: "", waits: false, undo: NONE, show: null, offer: null, choices: NONE, known: false, walk: null, together: null, stays: false, ring: null, served: false, beside: null,
+  doing: "", waits: false, undo: NONE, show: null, offer: null, choices: NONE, known: false, walk: null, together: null, stays: false, ring: null, served: false, learned: null, beside: null,
 });
 
 /** The talk keeps this many turns; older ones fall away. */
@@ -145,9 +154,9 @@ export type TalkEvent =
    * `walk`: the step of a lesson it is, or null when that is over. Left out, the lesson waits. `stays`:
    * it is up until the person puts it away.
    */
-  | { kind: "answered"; ask: number; text: string; aloud: boolean; noted?: string; hush?: boolean; show?: ShowPlace | null; offer?: Offer | null; choices?: readonly string[]; known?: boolean; walk?: WalkShown | null; stays?: boolean; ring?: RingShown | null }
+  | { kind: "answered"; ask: number; text: string; aloud: boolean; noted?: string; hush?: boolean; show?: ShowPlace | null; offer?: Offer | null; choices?: readonly string[]; known?: boolean; walk?: WalkShown | null; stays?: boolean; ring?: RingShown | null; learned?: LearnedShown | null }
   /** Something it says by itself, while nothing else is going on. */
-  | { kind: "told"; ask: number; text: string; aloud: boolean; noted?: string; offer?: Offer | null; choices?: readonly string[]; ring?: RingShown | null }
+  | { kind: "told"; ask: number; text: string; aloud: boolean; noted?: string; offer?: Offer | null; choices?: readonly string[]; ring?: RingShown | null; learned?: LearnedShown | null }
   /** A step that an AI shows them, or null when the ring is gone. `served`: there is nothing left to read. `used`: nor to do. */
   | { kind: "ring"; now: RingShown | null; served?: boolean; used?: boolean }
   /** An AI was cut short while it showed them something: what it had shown stays in the talk. */
@@ -174,7 +183,7 @@ export const wordsOf = (text: string): string[] => text.split(/\s+/).filter(Bool
 const clip = (text: string): string => text.replace(/\s+/g, " ").trim().slice(0, MAX_SAY);
 const keep = (turns: readonly TalkTurn[], turn: TalkTurn): readonly TalkTurn[] => [...turns, turn].slice(-MAX_TURNS);
 
-const NOTHING_DONE = { doing: "", waits: false, undo: NONE, show: null, offer: null, choices: NONE, stays: false, ring: null, served: false, beside: null };
+const NOTHING_DONE = { doing: "", waits: false, undo: NONE, show: null, offer: null, choices: NONE, stays: false, ring: null, served: false, learned: null, beside: null };
 /** Something else is in the bubble: a lesson under way waits. */
 const aside = (walk: WalkShown | null): WalkShown | null => (walk?.here ? { ...walk, here: false } : walk);
 /** What stands in the talk for something private. */
@@ -210,7 +219,7 @@ export function reduceTalk(s: TalkState, e: TalkEvent): TalkState {
       const before = e.hush && s.turns.length ? [...s.turns.slice(0, -1), { from: "you" as const, text: HUSHED }] : s.turns;
       const turns = keep(before, { from: "buddy", text: e.noted ?? text });
       const all = wordsOf(text).length;
-      const now = { ...s, turns, reply: text, doing: "", waits: false, show: e.show ?? null, offer: e.offer ?? null, choices: e.choices ?? NONE, known: e.known ?? false, walk: e.walk === undefined ? s.walk : e.walk, stays: e.stays ?? false, ring: e.ring ?? null, served: false };
+      const now = { ...s, turns, reply: text, doing: "", waits: false, show: e.show ?? null, offer: e.offer ?? null, choices: e.choices ?? NONE, known: e.known ?? false, walk: e.walk === undefined ? s.walk : e.walk, stays: e.stays ?? false, ring: e.ring ?? null, served: false, learned: e.learned ?? null };
       return e.aloud ? { ...now, phase: "speaking", said: 0 } : { ...now, phase: "idle", said: all };
     }
     case "told": {
@@ -219,7 +228,7 @@ export function reduceTalk(s: TalkState, e: TalkEvent): TalkState {
       const line = { from: "buddy" as const, text: e.noted ?? text }, last = s.turns.at(-1);
       // Told about one thing after the other, the talk says once that they were, and the keys under it are the same ones.
       const goesOn = !!e.ring?.each && e.ring.id === s.ring?.id;
-      const now = { ...s, turns: goesOn && last?.from === "buddy" && last.text === line.text ? s.turns : keep(s.turns, line), reply: text, trouble: null, ask: e.ask, offer: e.offer ?? null, choices: e.choices ?? NONE, known: goesOn, stays: false, ring: e.ring ?? null, served: false };
+      const now = { ...s, turns: goesOn && last?.from === "buddy" && last.text === line.text ? s.turns : keep(s.turns, line), reply: text, trouble: null, ask: e.ask, offer: e.offer ?? null, choices: e.choices ?? NONE, known: goesOn, stays: false, ring: e.ring ?? null, served: false, learned: e.learned ?? null };
       return e.aloud ? { ...now, phase: "speaking", said: 0 } : { ...now, phase: "idle", said: wordsOf(text).length };
     }
     case "ring":
@@ -234,7 +243,7 @@ export function reduceTalk(s: TalkState, e: TalkEvent): TalkState {
       return { ...s, beside: e.heard === null ? null : clip(e.heard), trouble: s.ring?.step ? (e.trouble ?? null) : s.trouble };
     case "together":
       // Once it is over, what was said before that is not news again.
-      return e.now || s.phase !== "idle" ? { ...s, together: e.now } : { ...s, together: null, reply: "", said: 0, trouble: null, show: null, offer: null, choices: NONE, stays: false, ring: null, served: false };
+      return e.now || s.phase !== "idle" ? { ...s, together: e.now } : { ...s, together: null, reply: "", said: 0, trouble: null, show: null, offer: null, choices: NONE, stays: false, ring: null, served: false, learned: null };
     case "failed": {
       // Only an answer still being thought of can fail. One already on screen is never taken back.
       if (e.ask !== s.ask || s.phase !== "thinking") return s;
@@ -284,7 +293,7 @@ export function bubbleOf(s: TalkState): Bubble | null {
 }
 
 /** What is in the bubble waits for the person. Any other answer leaves by itself once it has been read or heard. */
-export const isKept = (s: TalkState): boolean => s.trouble !== null || !!s.walk?.here || s.together !== null || s.stays || s.ring !== null;
+export const isKept = (s: TalkState): boolean => s.trouble !== null || !!s.walk?.here || s.together !== null || s.stays || s.ring !== null || s.learned !== null;
 
 /** What its body does meanwhile. While a step waits for the person it is at ease, whatever the AI is in the middle of, and it listens to a word about that. */
 export const poseOf = (s: TalkState): TalkPhase => (s.beside !== null ? "listening" : s.ring?.step && s.phase === "thinking" ? "idle" : s.phase);

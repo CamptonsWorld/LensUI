@@ -236,7 +236,7 @@ fn said() -> &'static Said {
 }
 
 /// A sentence, or a name, as they are compared: small letters, no marks, one space between words.
-fn even(s: &str) -> String {
+pub(super) fn even(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut all = s.chars().peekable();
     while let Some(c) = all.next() {
@@ -269,7 +269,7 @@ const LEADS: &[&str] = &[
     "do you know ", "any idea ", "i want to know ", "id like to know ", "i would like to know ", "tell me ",
 ];
 
-fn without_leads(mut s: &str) -> &str {
+pub(super) fn without_leads(mut s: &str) -> &str {
     while let Some(rest) = LEADS.iter().find_map(|l| s.strip_prefix(l)) {
         // "Tell me" only leads into a question of its own.
         if s.starts_with("tell me ") && !["what", "which", "where", "whose", "who", "how"].iter().any(|w| rest.starts_with(w)) {
@@ -367,7 +367,7 @@ pub fn read(text: &str, open: &dyn Fn(&str) -> bool) -> Option<Ask> {
 }
 
 /// `name` the way it stands in what was typed, with its capitals and marks.
-fn as_said(text: &str, name: &str) -> String {
+pub(super) fn as_said(text: &str, name: &str) -> String {
     let words: Vec<(usize, usize)> = text
         .split_whitespace()
         .map(|w| {

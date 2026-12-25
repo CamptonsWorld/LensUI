@@ -38,6 +38,8 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **What did I miss?** Ask it in search or aloud when you sit down again, and Lens says how long you were away,
   what finished, and who wrote. "What's my day like" and "what's on tomorrow" read out your Lens calendar, your
   alarms and the weather from your widget. Not yet checked on a real PC.
+- **Run a routine by its name.** Type or say "run focus" or "start my wind down routine" in search and with Lens
+  Voice. It only worked in Lens Command. A routine now holds 24 steps, not 12.
 - **How fast Lens speaks.** Settings › Hands-free › Voice has Slower, Usual, Faster and Fastest, and Hear it.
 - **Answers in other languages.** Lens reads one in a voice for its language, when your PC has one.
 

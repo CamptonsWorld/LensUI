@@ -29,7 +29,7 @@ await build({
     "@tauri-apps/api/event": join(here, "../mock/event.ts"),
     "@tauri-apps/api/window": join(here, "../mock/window.ts"),
   },
-  define: { "process.env.NODE_ENV": '"production"', __BUDDY_PREVIEW__: String(preview), __LENS_PETS__: "false", __LENS_BUDDY__: "true" },
+  define: { "process.env.NODE_ENV": '"production"', __BUDDY_PREVIEW__: String(preview), __LENS_PETS__: "false", __LENS_BUDDY__: "true", __LENS_PC_CONTROL__: String(!preview) },
   logLevel: "warning",
 });
 const css = readdirSync(out).filter((f) => f === "entry.css");

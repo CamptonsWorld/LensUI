@@ -14,6 +14,8 @@ use tauri::{AppHandle, Emitter};
 
 mod shows;
 pub use shows::show;
+mod watches;
+pub use watches::{watch, WatchAnswer, WatchCame};
 
 // ---------------------------------------------------------------------------------------------
 // Shared state

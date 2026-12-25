@@ -3,7 +3,7 @@
 // Command and are linked from here. Nothing in this card learns from you or sends anything.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { Check, Download, FileUp, Play, Plus, Trash2, X } from "lucide-react";
+import { Check, Download, Eye, FileUp, Play, Plus, Trash2, X } from "lucide-react";
 import { useRoutineRun } from "./useRoutineRun";
 import { openSettingsAt } from "../update/useLensUpdate";
 import {
@@ -37,7 +37,7 @@ import { DEFAULT_AI_CONFIG, type AiConfig, type AgentSkinId } from "../ai/contra
 import { MAGIC_LIVING_NOTE } from "./brand";
 import { LIVING_FILE, livingGet, livingReset, livingSet, sizeMeter } from "./livingNotes";
 import "./meetMagic.css";
-import { PETS_ON, SAVE_RUN_ON } from "../features";
+import { PC_CONTROL_ON, PETS_ON, SAVE_RUN_ON } from "../features";
 
 const allIds = (s: MagicStore) => [...s.routines, ...s.skills, ...s.saved_runs].map((x) => x.id);
 
@@ -464,6 +464,11 @@ export const MagicStudio: React.FC = () => {
 
   const addRoutine = (base?: Omit<MagicRoutine, "id">) =>
     update({ ...store, routines: [...store.routines, { id: newId("r", allIds(store)), name: base?.name ?? "New routine", steps: base?.steps ?? [""] }] });
+  /** The bar that comes up says the rest, and what is kept comes back as `MAGIC_UPDATED` (docs/plans/buddy-watches-you.md). */
+  const watchMe = () =>
+    invoke("pc_watch", { say: "watch me" })
+      .then(() => setError(null))
+      .catch((e) => setError(String(e)));
   const addSkill = (base?: Omit<MagicSkill, "id">) =>
     update({
       ...store,
@@ -507,11 +512,18 @@ export const MagicStudio: React.FC = () => {
       <div className="ms-head">
         <div>
           <div className="ms-title">Routines</div>
-          <div className="cc-desc">A name and a few plain steps. Run one from the Magic orb, Lens Command or here. Anything risky still asks first.</div>
+          <div className="cc-desc">A name and a few plain steps. Run one here, from the Magic orb, or type or say "run" and its name. Anything risky still asks first.</div>
         </div>
-        <button type="button" className="cc-btn" onClick={() => addRoutine()}>
-          <Plus size={12} strokeWidth={2.6} aria-hidden="true" /> New routine
-        </button>
+        <div className="ms-btns">
+          {PC_CONTROL_ON && (
+            <button type="button" className="cc-btn-ghost" data-tip="Do it once, and Lens writes down the steps" onClick={() => void watchMe()}>
+              <Eye size={12} strokeWidth={2.4} aria-hidden="true" /> Show Lens how
+            </button>
+          )}
+          <button type="button" className="cc-btn" onClick={() => addRoutine()}>
+            <Plus size={12} strokeWidth={2.6} aria-hidden="true" /> New routine
+          </button>
+        </div>
       </div>
       {store.routines.length === 0 && (
         <div className="ms-chips" aria-label="Starter routines">

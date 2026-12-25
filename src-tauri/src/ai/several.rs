@@ -194,11 +194,17 @@ pub struct Row<'a> {
     host: &'a dyn ToolHost,
     coming: Option<(Opening, bool)>,
     missing: Option<String>,
+    /// The last thing was done in an app, or opened one: what comes next may be about something that is still opening.
+    pub acted: bool,
+    /// Something in an app didn't work, and what comes after it there counts on it.
+    broke: bool,
+    /// Why has been said, for all of them.
+    said: bool,
 }
 
 impl<'a> Row<'a> {
     pub fn new(host: &'a dyn ToolHost) -> Self {
-        Row { host, coming: None, missing: None }
+        Row { host, coming: None, missing: None, acted: false, broke: false, said: false }
     }
 
     /// Waits for the app the command before opened. False: there was none to wait for.
@@ -208,9 +214,32 @@ impl<'a> Row<'a> {
         true
     }
 
-    /// Why a command for the window in front has to be left out.
-    pub fn left_out(&self, what: &str) -> Option<String> {
-        self.missing.as_ref().map(|app| format!("Lens left out \"{}\", because {} isn't in front.", what, intent::title_case(app)))
+    /// Why a command for the window in front has to be left out, said once: nothing for the ones after it. `more`: how many of
+    /// those there are, up to the next app that is opened (`true`) or to the end.
+    pub fn left_out(&mut self, what: &str, more: impl Fn(bool) -> usize) -> Option<String> {
+        if !self.broke && self.missing.is_none() {
+            return None;
+        }
+        if std::mem::replace(&mut self.said, true) {
+            return Some(String::new());
+        }
+        let more = more(!self.broke);
+        let what = match more {
+            0 => format!("\"{what}\""),
+            1 => format!("\"{what}\" and the step after it"),
+            n => format!("\"{what}\" and the {n} steps after it"),
+        };
+        let why = match &self.missing {
+            Some(app) if !self.broke => format!("{} isn't in front", intent::title_case(app)),
+            _ => format!("the step before {} didn't work", if more == 0 { "it" } else { "them" }),
+        };
+        Some(format!("Lens left out {what}, because {why}."))
+    }
+
+    /// Something was done in an app, or that didn't work.
+    pub fn did(&mut self, ok: bool) {
+        self.acted = ok;
+        self.broke |= !ok;
     }
 
     /// Call it just before a tool runs, and [`Row::went`] with how that went.
@@ -221,6 +250,7 @@ impl<'a> Row<'a> {
 
     pub fn went(&mut self, o: Option<Opening>, ok: bool, message: &str) {
         let Some(o) = o else { return };
+        (self.acted, self.said) = (ok, self.broke && self.said);
         self.missing = (!ok).then(|| o.app.clone());
         self.coming = ok.then(|| (o, message.starts_with("Opened")));
     }

@@ -160,9 +160,9 @@ export const SLOT_COPY: Record<WearSlot, { label: string; none: string }> = {
 /** The places that can follow Lens, and the line under that choice in each. */
 export const AUTO_COPY = {
   head: { label: "Follows Lens", line: "Headphones with music, a nightcap asleep, a party hat for good news. For the weather, a beanie or a straw hat." },
-  face: { label: "Follows Lens", line: "For the weather: shades on a hot, clear day." },
+  face: { label: "Follows Lens", line: "Glasses while you show it how you do something, shades on a hot, clear day." },
   neck: { label: "Follows Lens", line: "For the weather: a scarf when it's cold out." },
-  hand: { label: "Follows Lens", line: "A magnifier while Lens thinks, a wand while it works, a book with the Guide, a mug in a Focus session, an umbrella in rain." },
+  hand: { label: "Follows Lens", line: "A magnifier, wand or pencil as Lens thinks, works or learns, a book with the Guide, a mug in Focus sessions, an umbrella in rain." },
 } as const satisfies Partial<Record<WearSlot, { label: string; line: string }>>;
 /** What "Follows Lens" says for a place, or null where a place can't follow it. */
 export const autoCopy = (slot: WearSlot): { label: string; line: string } | null => (slot in AUTO_COPY ? AUTO_COPY[slot as keyof typeof AUTO_COPY] : null);
@@ -290,12 +290,13 @@ export interface Doing {
 const FOLLOWS: Record<keyof typeof AUTO_COPY, (now: Doing) => string> = {
   head: ({ asleep, around: a }) =>
     asleep ? "nightcap" : a.party ? "party" : a.music ? "headphones" : a.day ? "party" : a.falling === "snow" || a.air === "cold" ? "beanie" : a.air === "hot" ? "straw" : NO_WEAR,
-  face: ({ asleep, around: a }) => (!asleep && a.air === "hot" ? "shades" : NO_WEAR),
+  face: ({ asleep, around: a }) => (asleep ? NO_WEAR : a.learns ? "glasses" : a.air === "hot" ? "shades" : NO_WEAR),
   neck: ({ around: a }) => (a.falling === "snow" || a.air === "cold" ? "scarf" : NO_WEAR),
   hand: ({ magic, asleep, around: a }) =>
     asleep ? NO_WEAR
     : magic === "thinking" ? "magnifier"
     : magic === "acting" ? "wand"
+    : a.learns ? "pencil"
     : a.guide ? "book"
     : a.focus ? "mug"
     : a.day ? { birthday: "balloon", newyear: "sparkler" }[a.day]
@@ -312,7 +313,7 @@ export function followEmpty<S extends Pick<BuddyStyle, "wear">>(style: S): S {
 }
 
 /** Everything a place that follows Lens may have in it at some time. */
-export const FOLLOWING_THINGS: readonly string[] = ["nightcap", "party", "headphones", "beanie", "straw", "shades", "scarf", "magnifier", "wand", "book", "mug", "balloon", "sparkler", "umbrella"];
+export const FOLLOWING_THINGS: readonly string[] = ["nightcap", "party", "headphones", "beanie", "straw", "glasses", "shades", "scarf", "magnifier", "wand", "pencil", "book", "mug", "balloon", "sparkler", "umbrella"];
 
 /**
  * A style as it is on the stage right now: every place that follows Lens has in it what fits, or

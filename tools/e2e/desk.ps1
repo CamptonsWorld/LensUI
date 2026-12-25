@@ -47,6 +47,9 @@
 #   notepadtext                 -> {"text":"..","wraps":bool} what the Notepad in front holds, and whether its lines wrap
 #   menu WAY                    -> {"found","shown","x","y","w","h"} where Windows has a line of Notepad's menus:
 #                                  "Format", or "Format>Word Wrap" while that menu is open
+#   signin open|close           -> an app of its own, "Try sign-in": a name, a password, a box to tick, and a button
+#                                  that writes under it what it got, but for the password
+#   parts TITLE                 -> {"all":[{"is","says","x","y","w","h"}]} the controls in a window, as they were added
 #   cpu SECONDS                 -> {"lens":..,"pages":..} percent of one core used meanwhile by Lens
 #                                  and by its web pages
 #   jpg QUALITY PATH            -> JPEG of the whole virtual desktop
@@ -282,6 +285,23 @@ public static class Desk {
     }
     return "{\"found\":false,\"shown\":false}";
   }
+  /// The controls in a window: which class each is, what it says and where it is. A password box doesn't say.
+  public static string Parts(string title) {
+    IntPtr top = FindWindowW(null, title);
+    var all = new StringBuilder("{\"all\":[");
+    bool first = true;
+    if (top != IntPtr.Zero) EnumChildWindows(top, delegate(IntPtr h, IntPtr l) {
+      var c = new StringBuilder(64); GetClassNameW(h, c, 64);
+      var t = new StringBuilder(256); SendMessageW(h, 0x0D, new IntPtr(256), t);
+      RECT r; GetWindowRect(h, out r);
+      if (!first) all.Append(",");
+      first = false;
+      all.Append("{\"is\":\"" + c.ToString().ToLowerInvariant() + "\",\"says\":\"" + t.ToString().Replace("\\", "/").Replace("\"", "'") + "\"");
+      all.Append(",\"x\":" + r.L + ",\"y\":" + r.T + ",\"w\":" + (r.R - r.L) + ",\"h\":" + (r.B - r.T) + "}");
+      return true;
+    }, IntPtr.Zero);
+    return all.Append("]}").ToString();
+  }
   /// The words in a Notepad window.
   public static string TextIn(IntPtr top) {
     IntPtr box = TextBox(top);
@@ -324,6 +344,27 @@ function Strip([int]$x, [int]$y, [int]$w) {
   $bmp.Dispose()
   "{`"sig`":`"$($sb.ToString())`",`"mean`":$([math]::Round($sum / [math]::Ceiling($w / 4), 1))}"
 }
+# A sign-in window as many apps have one. It is a program of its own, so Lens finds an app it doesn't know.
+$signin = @'
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+public static class TrySignIn {
+  [STAThread] public static void Main() {
+    Application.EnableVisualStyles();
+    var f = new Form { Text = "Try sign-in", StartPosition = FormStartPosition.Manual, Location = new Point(360, 240), ClientSize = new Size(420, 240) };
+    var name = new TextBox { Left = 150, Top = 30, Width = 230 };
+    var word = new TextBox { Left = 150, Top = 70, Width = 230, UseSystemPasswordChar = true };
+    var keep = new CheckBox { Left = 150, Top = 106, Width = 230, Text = "Keep me signed in" };
+    var go = new Button { Left = 150, Top = 140, Width = 120, Height = 30, Text = "Go on" };
+    var says = new Label { Left = 30, Top = 190, Width = 360, Text = "Nobody yet" };
+    int n = 0;
+    go.Click += delegate { n++; says.Text = "Hello " + name.Text + (keep.Checked ? ", kept, " : ", not kept, ") + n; };
+    f.Controls.AddRange(new Control[] { new Label { Left = 30, Top = 33, Width = 110, Text = "User name" }, name, new Label { Left = 30, Top = 73, Width = 110, Text = "Password" }, word, keep, go, says });
+    Application.Run(f);
+  }
+}
+'@
 $notepad = $null
 while ($null -ne ($line = [Console]::In.ReadLine())) {
   $a = $line.Trim().Split(" ", 3)
@@ -384,6 +425,19 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
           } else { $out = '{"ok":false,"error":"no notepad window"}' }
         }
       }
+      "signin" {
+        Get-Process TrySignIn -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        $out = '{"ok":true}'
+        if ($a[1] -eq "open") {
+          $exe = Join-Path ([System.IO.Path]::GetTempPath()) "TrySignIn.exe"
+          if (-not (Test-Path $exe)) { Add-Type -TypeDefinition $signin -OutputAssembly $exe -OutputType WindowsApplication -ReferencedAssemblies System.Windows.Forms, System.Drawing }
+          Start-Process $exe
+          $h = [IntPtr]::Zero
+          for ($i = 0; $i -lt 100 -and $h -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 100; $h = [Desk]::FindWindowW([NullString]::Value, "Try sign-in") }
+          if ($h -ne [IntPtr]::Zero) { [void][Desk]::SetForegroundWindow($h) } else { $out = '{"ok":false,"error":"no sign-in window"}' }
+        }
+      }
+      "parts" { $out = [Desk]::Parts($line.Substring(6)) }
       "winmax" {
         # Maximises the window with this exact title and brings it to the front (Lens Browser).
         # [NullString]::Value, not $null: PowerShell turns $null into "" for a string parameter.

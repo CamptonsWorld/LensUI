@@ -151,9 +151,9 @@ need no AI and no picture, and nothing leaves the PC.
 
 All three are in [It learns by watching you](buddy-watches-you.md):
 
-- **Tell me as I point.** It says what each thing is that the pointer comes to rest on, until you say stop. For an app you have never used.
+- **Tell me as I point** (built). It says what each thing is that the pointer comes to rest on, until you say stop. For an app you have never used.
+- **Watch me** (built). You do it once, and it keeps the steps as a routine.
 - **Keep it as a lesson.** A way it showed you becomes a routine of "show me …" steps. The next time it needs no AI.
-- **Watch me.** You do it once, and it keeps the steps as a routine.
 
 ## Checked
 

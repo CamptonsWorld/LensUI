@@ -61,6 +61,8 @@ const Said: React.FC<BubbleProps & { id: string }> = ({ id, bubble, name, talk =
   const offer = bubble.kind !== "reply" ? null : talk ? talk.state.offer : own;
   const walk = bubble.kind === "reply" ? talk?.state.walk : null;
   const choices = bubble.kind === "reply" ? talk?.state.choices ?? [] : [];
+  // What it learned by watching, and asks about.
+  const learned = bubble.kind === "reply" ? talk?.state.learned : null;
   // It is about to begin with something together, or in the middle of that something else was asked.
   const along = talk && (bubble.kind === "reply" || bubble.kind === "trouble") ? talk.state.together : null;
   const waiting = (bubble.kind === "heard" || bubble.kind === "thinking") && !bubble.text;
@@ -93,6 +95,13 @@ const Said: React.FC<BubbleProps & { id: string }> = ({ id, bubble, name, talk =
         )}
       </p>
       {snag ? <p className="bst-bubble-snag">{snag}</p> : null}
+      {learned?.steps.length ? (
+        <ol className="bst-bubble-steps">
+          {learned.steps.map((line, i) => (
+            <li key={i}>{line}</li>
+          ))}
+        </ol>
+      ) : null}
       {done ? (
         <span className="bst-bubble-keys">
           {talk && rests && talk.state.undo.length ? <IconButton size="sm" data-key="undo" label="Undo what it did" icon={<Undo2 size={13} strokeWidth={2.2} aria-hidden="true" />} onClick={talk.undo} /> : null}
@@ -144,7 +153,7 @@ const Said: React.FC<BubbleProps & { id: string }> = ({ id, bubble, name, talk =
           ) : null}
           {show ? <Button size="sm" data-key="show" onClick={talk?.show}>{ANSWER_KEYS.show}</Button> : null}
           {offer ? (
-            <Button size="sm" data-key="do" data-tip={offer.line} aria-label={`${offer.label ?? ANSWER_KEYS.offer}: ${offer.line}`} onClick={() => (talk ? talk.doIt() : onOffer?.(offer.say))}>
+            <Button size="sm" variant={learned ? "primary" : "default"} data-key="do" data-tip={offer.line} aria-label={`${offer.label ?? ANSWER_KEYS.offer}: ${offer.line}`} onClick={() => (talk ? talk.doIt() : onOffer?.(offer.say))}>
               {offer.label ?? ANSWER_KEYS.offer}
             </Button>
           ) : null}

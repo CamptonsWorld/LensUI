@@ -9,7 +9,7 @@ import { deskAsked, keepAsked, peekAsked, sizeAsked, withoutName, wordFor } from
 import type { ListenHandlers, ListenMore, TalkPorts } from "../buddy/talk/ports";
 import { startWear } from "../buddy/wear";
 import { TalkRunner, type TalkOptions } from "../buddy/talk/runner";
-import { routineLine } from "../buddy/talk/lensPorts";
+import { routineLine } from "../ai/follow";
 
 const settle = () => new Promise<void>((r) => setTimeout(r, 0));
 const now = defaultSettings().style;

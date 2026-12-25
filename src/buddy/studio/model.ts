@@ -352,7 +352,7 @@ export const clockLeft = (seconds: number): string => {
  * open, because it would hear it. Nothing of an answer still being written. And nothing of one its own
  * voice says (`aloud`), or of what they do together where that is said aloud.
  */
-export function newsOf(bubble: Bubble | null, s: Pick<TalkState, "doing" | "show" | "offer" | "choices" | "known" | "walk" | "together" | "ring" | "trouble">, aloud: boolean): string {
+export function newsOf(bubble: Bubble | null, s: Pick<TalkState, "doing" | "show" | "offer" | "choices" | "known" | "walk" | "together" | "ring" | "trouble" | "learned">, aloud: boolean): string {
   if (!bubble || bubble.kind === "heard" || (bubble.kind === "reply" && aloud)) return "";
   const { together, ring } = s;
   if (bubble.kind === "step") {
@@ -367,7 +367,8 @@ export function newsOf(bubble: Bubble | null, s: Pick<TalkState, "doing" | "show
   // the same, so they are named the first time.
   const opens = together && together.at < 0;
   const keys = [step && step.at === 0 ? step.out : "", opens ? TOGETHER_COPY.stop : "", opens ? TOGETHER_COPY.start : "", s.show ? ANSWER_KEYS.show : "", s.offer ? (s.offer.label ?? ANSWER_KEYS.offer) : "", ...(s.known ? [] : s.choices), step && step.at === 0 ? "Next" : ""].filter(Boolean);
-  return [step ? `${step.at + 1} of ${step.of}.` : "", bubble.text, keys.length ? `Keys: ${keys.join(", ")}.` : ""].filter(Boolean).join(" ");
+  const steps = s.learned?.steps.length ? `${s.learned.steps.map((line, i) => `${i + 1}, ${line}`).join(". ")}.` : "";
+  return [step ? `${step.at + 1} of ${step.of}.` : "", bubble.text, steps, keys.length ? `Keys: ${keys.join(", ")}.` : ""].filter(Boolean).join(" ");
 }
 
 /** The lines under the talk panel's headings. */

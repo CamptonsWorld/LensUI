@@ -5,6 +5,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { AI_EVENTS, aiRunIntent, type AiDeltaEvent, type AiDoneEvent, type Intent } from "./client";
+import { ranLine } from "./follow";
+import { tellsOfWatching } from "./intent";
 import { quiet } from "../failsafe/calls";
 import { toast } from "../ui/toastBus";
 import { voiceReadOut } from "../voice/contract";
@@ -13,9 +15,9 @@ import { voiceReadOut } from "../voice/contract";
 export type SearchPlace = "palette" | "dock" | "launcher";
 
 /** Commands that leave nothing on the screen to see, that say how to go back, or that are several, of which one may not have worked. One that shows something says nothing while its ring is there to be seen. */
-const TELLS = ["set_alarm", "change_timer", "start_timer", "tell_when", "when_do", "when_ask", "waiting", "catch_up", "app_volume", "switch_sound", "set_radio", "desktop_icons", "hide_taskbar", "change_setting", "pin_app", "show_app", "several"];
+const TELLS = ["set_alarm", "change_timer", "start_timer", "tell_when", "when_do", "when_ask", "waiting", "catch_up", "app_volume", "switch_sound", "set_radio", "desktop_icons", "hide_taskbar", "change_setting", "pin_app", "show_app", "several", "run_routine"];
 
-export const tells = (intent: Intent): boolean => TELLS.includes(intent.action);
+export const tells = (intent: Intent): boolean => TELLS.includes(intent.action) || tellsOfWatching(intent);
 
 const notice = (text: string): Promise<unknown> =>
   invoke("push_notification_cmd", { title: "Lens", body: text, appName: "Lens", category: "answer" }).catch(quiet);
@@ -35,10 +37,11 @@ export async function runFromSearch(intent: Intent, from: SearchPlace): Promise<
     if (over) return;
     over = true;
     offs.splice(0).forEach((off) => off());
-    const text = said.get(d.id)?.trim() ?? "";
-    if (d.error) void comeBack(d.error);
+    const text = said.get(d.id)?.trim() ?? "", ran = ranLine(text);
+    // When no step of a routine worked, why is in its list.
+    if (d.error) void comeBack(ran === text ? d.error : ran);
     else if (intent.action === "read_app" && text) voiceReadOut(text).catch((e: unknown) => comeBack(String(e)));
-    else if (text && tells(intent)) void notice(text);
+    else if (text && tells(intent)) void notice(ran);
   };
   try {
     offs.push(await listen<AiDeltaEvent>(AI_EVENTS.delta, ({ payload: p }) => void said.set(p.id, (said.get(p.id) ?? "") + p.text)));

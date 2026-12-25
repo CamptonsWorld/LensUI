@@ -118,6 +118,8 @@ export interface Around {
   day: "birthday" | "newyear" | null;
   /** The Lens Timer that rings next, or is ringing. */
   timer: TimerNow | null;
+  /** Lens watches what the person does, to learn it (docs/plans/buddy-watches-you.md). */
+  learns: boolean;
 }
 /** A timer, as far as a sign that counts it down goes (around.ts, `NextTimer`). */
 export interface TimerNow {
@@ -127,7 +129,7 @@ export interface TimerNow {
   /** It is ringing. */
   done: boolean;
 }
-export const NOTHING_AROUND: Around = { music: false, guide: false, focus: false, party: false, falling: null, air: null, day: null, timer: null };
+export const NOTHING_AROUND: Around = { music: false, guide: false, focus: false, party: false, falling: null, air: null, day: null, timer: null, learns: false };
 
 /** How it carries itself, whatever its look and however lively it is (src/buddy/temper.ts). */
 export type BuddyTemper = "calm" | "curious" | "sleepy" | "playful";

@@ -46,6 +46,11 @@ export function useShown(ports: TalkPorts, talk: React.RefObject<Talk>): void {
   useEffect(() => ports.shows?.heard((news) => talk.current?.shown(news)), [ports, talk]);
 }
 
+/** So is how it goes while Lens watches them do something, to learn it. */
+export function useWatched(ports: TalkPorts, talk: React.RefObject<Talk>): void {
+  useEffect(() => ports.watches?.heard((news) => talk.current?.learns(news)), [ports, talk]);
+}
+
 export const TalkBox: React.FC<{
   talk: Talk;
   name: string;

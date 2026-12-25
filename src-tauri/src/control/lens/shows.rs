@@ -85,13 +85,15 @@ pub(super) fn step(d: &LensDesktop, client: &str, call: &PcCall) -> Result<Reply
 /// "Do it for me" is the person's own press on the control that is ringed, so it goes like one they typed. `None`: it needs
 /// their OK, or something to type that only the AI knows, and then the AI does it the usual way.
 fn done_for_them(d: &LensDesktop, view: Option<&str>, window: i64, on: &On) -> Option<Reply> {
-    let on = match on {
-        On::Number(n) => json!(n),
+    let mut step = json!({ "do": "click" });
+    match on {
+        On::Number(n) => step["on"] = json!(n),
         // "=7" is a control that is called 7.
-        On::Name(n) => json!(format!("={n}")),
+        On::Name(n) => step["on"] = json!(format!("={n}")),
+        On::Nth(n, nth) => (step["on"], step["nth"]) = (json!(format!("={n}")), json!(nth)),
         On::Spot(..) => return None,
-    };
-    let mut args = json!({ "steps": [{ "do": "click", "on": on }] });
+    }
+    let mut args = json!({ "steps": [step] });
     match view {
         Some(v) => args["view"] = json!(v),
         None => args["window"] = json!(window),

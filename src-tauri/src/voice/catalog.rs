@@ -89,12 +89,16 @@ pub const COMMANDS: &[CommandInfo] = &[
     CommandInfo { id: "stop_listening", group: "Voice", title: "Stop listening", examples: &["stop listening", "mute the mic"], risk: "low" },
 ];
 
+/// Never offered as a "did you mean": the names are the person's own.
+pub const ROUTINES: &[CommandInfo] = &[CommandInfo { id: crate::ai::ROUTINE, group: "Ask & Command", title: "Run one of your routines", examples: &["run focus", "start my wind down routine"], risk: "low" }];
+
 /// What works in other apps' windows (`pc/instant.rs`). Listed only where this Lens has that, and
 /// never offered as a "did you mean": the words after "click" are the app's own.
 pub const IN_APPS: &[CommandInfo] = &[
     CommandInfo { id: crate::ai::USE_APP, group: "Apps", title: "Click, type and scroll in an app", examples: &["click save", "type hello in notepad", "scroll down"], risk: "confirm" },
     CommandInfo { id: crate::ai::READ_APP, group: "Apps", title: "Read a window to you", examples: &["read this window to me"], risk: "low" },
     CommandInfo { id: crate::ai::SHOW_APP, group: "Apps", title: "Show you things in an app", examples: &["what's this button", "which app is this", "where's my mouse", "where is print in notepad"], risk: "low" },
+    CommandInfo { id: crate::ai::WATCH, group: "Apps", title: "Learn what you do, for a routine", examples: &["watch me", "let me show you how to do the weekly report"], risk: "low" },
 ];
 
 /// Lens Buddy on the desktop. Listed only where this Lens has one.
@@ -105,7 +109,7 @@ pub const BUDDY: &[CommandInfo] = &[
 
 /// Every command this Lens has.
 pub fn commands() -> impl Iterator<Item = &'static CommandInfo> {
-    COMMANDS.iter().chain(IN_APPS.iter().filter(|_| crate::pc::available())).chain(BUDDY.iter().filter(|_| crate::buddy::available()))
+    COMMANDS.iter().chain(ROUTINES).chain(IN_APPS.iter().filter(|_| crate::pc::available())).chain(BUDDY.iter().filter(|_| crate::buddy::available()))
 }
 
 /// The catalog id a parsed intent action belongs to (volume up/down share "set_volume", …).
@@ -131,7 +135,7 @@ mod tests {
 
     #[test]
     fn ids_unique_and_grouped() {
-        let every = || COMMANDS.iter().chain(IN_APPS).chain(BUDDY);
+        let every = || COMMANDS.iter().chain(ROUTINES).chain(IN_APPS).chain(BUDDY);
         let mut ids: Vec<&str> = every().map(|c| c.id).collect();
         ids.sort();
         ids.dedup();
@@ -165,6 +169,17 @@ mod tests {
     }
 
     #[test]
+    fn their_routines_are_listed_and_never_a_did_you_mean() {
+        use crate::ai::magic::{asked_for, MagicStore, Routine};
+        let store = || MagicStore { routines: ["Focus", "Wind down"].map(|n| Routine { name: n.into(), ..Default::default() }).into(), ..Default::default() };
+        for said in ROUTINES[0].examples {
+            assert!(asked_for(said, false, store).is_some(), "the list offers \"{said}\", so it has to work");
+            assert!(!all_examples().contains(said));
+        }
+        assert!(commands().any(|c| c.id == crate::ai::ROUTINE));
+    }
+
+    #[test]
     fn commands_for_other_apps_are_listed_only_where_lens_has_them() {
         let listed = commands().any(|c| c.id == crate::ai::USE_APP);
         assert_eq!(listed, crate::pc::available());
@@ -173,7 +188,10 @@ mod tests {
         }
         for c in IN_APPS {
             for said in c.examples {
-                let read = crate::ai::pc_intent_for(said, &|_| true).map(|i| i.action);
+                if !crate::pc::available() {
+                    continue; // hidden, "watch me" is about something else
+                }
+                let read = crate::ai::watch_intent(said).or_else(|| crate::ai::pc_intent_for(said, &|_| true)).map(|i| i.action);
                 assert_eq!(read.as_deref(), Some(c.id), "the list offers \"{said}\", so it has to work");
             }
         }

@@ -48,20 +48,29 @@ const SEVERAL = "several";
 export const speaksForItself = (intent: AiIntent): boolean =>
   intent.confidence >= (intent.action === SEVERAL ? SURE : 0.9) && !STAYS_A_RESULT.includes(intent.action);
 
+/** Words that say something on their own while Lens watches what somebody does, and nothing at other times. */
+const WHILE_WATCHING = /^(?:done|finished|both)[.!]?$/i;
+
 /** Whether to ask Lens Core what a query means: two words or more, and not a question, unless it may be a polite command. */
-export function worthReading(route: QueryRoute, query: string): boolean {
-  if (route.kind === "command") return true;
+export function worthReading(route: QueryRoute, query: string, apps: boolean = PC_CONTROL_ON): boolean {
+  if (route.kind === "command" || (apps && WHILE_WATCHING.test(query.trim()))) return true;
   if (route.kind === "question") return route.nicely === true || route.points === true;
   return (route.kind === "maybe" || route.kind === "none") && !RESERVED.test(query.trim()) && /\S\s+\S/.test(query);
 }
 
 /** Whether what Lens Core read is shown as a command for this query. */
-export function isCommand(route: QueryRoute, query: string, intent: AiIntent): boolean {
+export function isCommand(route: QueryRoute, query: string, intent: AiIntent, apps: boolean = PC_CONTROL_ON): boolean {
   if (intent.args?._not_here === true) return false;
   if (route.kind === "command") return true;
   if (route.kind === "question") return (route.nicely === true || (route.points === true && intent.action === "show_app")) && intent.confidence >= SURE;
-  return worthReading(route, query) && speaksForItself(intent);
+  return worthReading(route, query, apps) && speaksForItself(intent);
 }
+
+/**
+ * What somebody says while Lens watches them do something, and about what it learned (src-tauri/src/ai/mod.rs WATCH). The bar
+ * that is up then says what came of it, or a Buddy does; only when neither is there, or there is more to say, it has to be told.
+ */
+export const tellsOfWatching = (intent: AiIntent): boolean => intent.action === "watch_me" && intent.args?.shows !== true;
 
 /** A step in another app, or one that reads its window out (src-tauri/src/ai/mod.rs USE_APP, READ_APP). */
 const forAnApp = (intent: AiIntent): boolean => intent.action === "use_app" || intent.action === "read_app";
@@ -88,6 +97,8 @@ const RESERVED = /^[>?=]/;
 
 /** "Can you mute Spotify?", "hey Lens, could you please open Notepad". */
 const ASKED_NICELY = /^(?:hey\s+lens,?\s+)?(?:please\s+)?(?:can|could|would|will)\s+you\s+(?=\S)/i;
+/** "Do the weekly report", "do it now": they start like "do I need an umbrella". */
+const DOES = /^do\s+(?:the|my|it|that|this|them)\b/i;
 /** "Tell me when the download is done", "when Blender closes, pause the music", "what are you waiting for". */
 const WAITS = /^(?:hey\s+lens,?\s+)?(?:please\s+)?(?:(?:tell|warn|notify|alert|ping)\s+me\s+|when\s+|what\s+(?:are\s+(?:you|we)|is\s+lens)\s+waiting)/i;
 /** "What did I miss", "what's my day like", "do I have anything on tomorrow" (src-tauri/src/ai/day.rs). */
@@ -111,7 +122,7 @@ export function routeQuery(raw: string, apps: boolean = PC_CONTROL_ON, buddy: bo
   const first = tokens[0].replace(/[^a-z]/g, "");
 
   const asked = q.endsWith("?") || QUESTION_WORDS.includes(first);
-  if (ASKED_NICELY.test(q) || (tokens.length >= 3 && (WAITS.test(q) || (asked && YOUR_DAY.test(q))))) return { kind: "question", prompt: q, nicely: true };
+  if (ASKED_NICELY.test(q) || (tokens.length >= 3 && (WAITS.test(q) || DOES.test(q) || (asked && YOUR_DAY.test(q))))) return { kind: "question", prompt: q, nicely: true };
   if (q.endsWith("?") || (QUESTION_WORDS.includes(first) && tokens.length >= 3))
     return { kind: "question", prompt: q, ...(buddy && CALLS.test(q) ? { nicely: true as const } : apps && POINTS.test(q) ? { points: true as const } : {}) };
   // Two words are enough for a command ("mute volume", "lock pc"); one word is just a search.
@@ -157,5 +168,6 @@ function kindOf(intent: AiIntent, does: readonly string[]): string {
   const asks = does.some(lensAsks);
   if (intent.action === SEVERAL) return asks ? `${does.length} steps, and Lens asks before some of them` : `${does.length} steps`;
   if (forAnApp(intent)) return "In the app you had open";
+  if (intent.action === "run_routine") return "Your routine";
   return asks ? "Lens asks you first" : "Lens action";
 }

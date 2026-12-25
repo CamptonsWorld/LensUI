@@ -58,6 +58,9 @@ export async function invoke<T = unknown>(cmd: string, args?: Record<string, unk
     return (news ? { loose: false, news: JSON.parse(news) } : null) as T;
   }
   if (cmd === "pc_show_say") return true as T;
+  // The same with what they showed Lens how to do (`watches`): what comes of whatever they say about it.
+  if (cmd === "pc_watch") return JSON.parse(new URLSearchParams(location.search).get("watches") || "null") as T;
+  if (cmd === "pc_watch_now") return null as T;
   if (cmd === "claude_plan_status") return planFrom(new URLSearchParams(location.search).get("plan")) as T;
   // Claude Code's sign-in is a window of its own on a PC. Here there is nothing to open.
   if (cmd === "claude_plan_sign_in") return null as T;

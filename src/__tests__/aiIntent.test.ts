@@ -96,11 +96,38 @@ describe("another app's window", () => {
     // With a ring there is nothing to read. Without one, search has closed and the words come in a notification.
     expect(tells({ ...show, args: {} })).toBe(true);
   });
+  test("what is said while Lens watches somebody do something, and about what it learned", () => {
+    const watch = (shows: boolean) => ({ action: "watch_me", args: { say: "x", shows }, confidence: 0.95, summary: "Finish watching" });
+    for (const q of ["watch me", "learn this", "let me show you how to do the weekly report", "keep it", "not that one", "done", "Done.", "both"]) {
+      expect([worthReading(routeQuery(q, true), q, true), isCommand(routeQuery(q, true), q, watch(true), true)], q).toEqual([true, true]);
+    }
+    // One word is a name or a search at any other time.
+    for (const q of ["dance", "donuts", "bothy"]) expect(worthReading(routeQuery(q, true), q, true), q).toBe(false);
+    expect(worthReading(routeQuery("done", false), "done", false)).toBe(false);
+    expect([leads(watch(true)), decideIntent(watch(true)).confirm]).toEqual([true, false]);
+    // The bar at the top says it, or a Buddy does. What it did or learned is told where they asked.
+    expect([tells(watch(true)), tells(watch(false))]).toEqual([false, true]);
+  });
   test("one that names no open app never pushes the results down", () => {
     expect(leads(act(null))).toBe(false);
     expect(leads(act("Notepad"))).toBe(true);
     expect(leads({ action: "set_volume", args: {}, confidence: 1, summary: "" })).toBe(true);
     expect(decideIntent(act("Notepad"))).toMatchObject({ confirm: false, subtitle: "In the app you had open · Enter to run" });
+  });
+});
+
+describe("a routine by its name", () => {
+  const run = { action: "run_routine", args: { say: "run Weekly report" }, confidence: 0.95, summary: "Run Weekly report" };
+  test("is a command however it is asked for", () => {
+    for (const q of ["run weekly report", "do the weekly report", "do it now", "start my wind down routine", "weekly report routine"]) {
+      expect([worthReading(routeQuery(q), q), isCommand(routeQuery(q), q, run)], q).toEqual([true, true]);
+    }
+    expect(decideIntent(run)).toMatchObject({ confirm: false, subtitle: "Your routine · Enter to run" });
+    // What it did is told where they asked.
+    expect([leads(run), tells(run)]).toEqual([true, true]);
+  });
+  test("and a question that starts with do stays one", () => {
+    for (const q of ["do I need an umbrella", "do cats sleep a lot", "does the report run"]) expect(routeQuery(q), q).toEqual({ kind: "question", prompt: q });
   });
 });
 

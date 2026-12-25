@@ -61,9 +61,13 @@ pub enum Feature {
     /// A click on the thing in the ring, while Lens shows somebody something (`pc::clicks`).
     /// Claimed only while a ring is up; it counts clicks and never swallows one.
     ShowMe = 9,
+    /// "Watch me": what the person presses, for Lens to learn (`pc::win::watch`). Claimed only
+    /// while the bar says that Lens is watching; it observes and never swallows, and which letter
+    /// was typed never leaves its handler.
+    WatchMe = 10,
 }
 
-pub const FEATURES: usize = 10;
+pub const FEATURES: usize = 11;
 
 impl Feature {
     pub const ALL: [Feature; FEATURES] = [
@@ -77,6 +81,7 @@ impl Feature {
         Feature::MagicMouse,
         Feature::FlyoutClick,
         Feature::ShowMe,
+        Feature::WatchMe,
     ];
 
     pub fn name(self) -> &'static str {
@@ -91,6 +96,7 @@ impl Feature {
             Feature::MagicMouse => "Magic Mouse",
             Feature::FlyoutClick => "Click outside a flyout",
             Feature::ShowMe => "Click on what Lens shows you",
+            Feature::WatchMe => "Watch me",
         }
     }
 }
@@ -437,7 +443,7 @@ mod rt {
 
     /// Keyboard dispatch order. Only the Win key / Alt+Tab machine swallows keys, plus the
     /// selection bar's Esc while the bar is on screen.
-    const KEY_TABLE: [(Feature, KeyHandler, WhenPaused); 5] = [
+    const KEY_TABLE: [(Feature, KeyHandler, WhenPaused); 6] = [
         // First, so it sees Esc whatever the others do. It observes only, also while paused:
         // a run must be stoppable with a fullscreen app in front.
         (Feature::AgentStop, crate::presence::esc::input_key, WhenPaused::Observe),
@@ -447,10 +453,12 @@ mod rt {
         (Feature::Keyhook, crate::win_keyhook::input_key, WhenPaused::Observe),
         (Feature::VoiceHold, crate::voice::keyhold::input_key, WhenPaused::Observe),
         (Feature::CursorFx, crate::win_cursor_fx::input_key, WhenPaused::Skip),
+        // Last: what a feature above has swallowed never reached the app, so it is no step.
+        (Feature::WatchMe, crate::pc::win::watch::input_key, WhenPaused::Skip),
     ];
 
     /// Mouse dispatch order: the two features that can swallow a click first, observers after.
-    const MOUSE_TABLE: [(Feature, MouseHandler, WhenPaused); 7] = [
+    const MOUSE_TABLE: [(Feature, MouseHandler, WhenPaused); 8] = [
         (Feature::AltDrag, crate::win_altdrag::input_mouse, WhenPaused::Skip),
         (Feature::Magic, crate::magic::win::input_mouse, WhenPaused::Skip),
         (Feature::MagicMouse, crate::magic_waves::mouse_win::input_mouse, WhenPaused::Skip),
@@ -459,6 +467,7 @@ mod rt {
         // Last: they only count presses, after every feature that may swallow one has had it.
         (Feature::FlyoutClick, crate::app::outside_click::input_mouse, WhenPaused::Skip),
         (Feature::ShowMe, crate::pc::win::point::input_mouse, WhenPaused::Skip),
+        (Feature::WatchMe, crate::pc::win::watch::input_mouse, WhenPaused::Skip),
     ];
 
     /// Told when the pause signal turns on, so a half-finished gesture is dropped.
@@ -473,12 +482,13 @@ mod rt {
     /// leave a gesture half done (an Alt+drag window following a pointer with no button held,
     /// the Magic menu opening after the button is already up, Alt "held" for ever). The
     /// keyboard machine is told too; on a pause it keeps tracking keys itself.
-    const ON_GAP: [(Feature, fn()); 5] = [
+    const ON_GAP: [(Feature, fn()); 6] = [
         (Feature::AltDrag, crate::win_altdrag::input_paused),
         (Feature::Magic, crate::magic::win::input_paused),
         (Feature::MagicMouse, crate::magic_waves::mouse_win::input_paused),
         (Feature::Keyhook, crate::win_keyhook::input_gap),
         (Feature::VoiceHold, crate::voice::keyhold::input_gap),
+        (Feature::WatchMe, crate::pc::win::watch::input_gap),
     ];
 
     const WM_INPUT_SYNC: u32 = WM_APP + 0x51;
@@ -566,14 +576,14 @@ mod rt {
         BENCHED_UNTIL[f as usize].load(Ordering::Relaxed) > now
     }
 
-    fn key_slots(now: u64) -> [Slot<KeyEvent>; 5] {
+    fn key_slots(now: u64) -> [Slot<KeyEvent>; 6] {
         KEY_TABLE.map(|(f, handler, when_paused)| Slot {
             handler: (KEY_CLAIMED[f as usize].load(Ordering::Relaxed) && !benched(f, now)).then_some(handler),
             when_paused,
         })
     }
 
-    fn mouse_slots(now: u64) -> [Slot<MouseEvent>; 7] {
+    fn mouse_slots(now: u64) -> [Slot<MouseEvent>; 8] {
         MOUSE_TABLE.map(|(f, handler, when_paused)| Slot {
             handler: (MOUSE_CLAIMED[f as usize].load(Ordering::Relaxed) && !benched(f, now)).then_some(handler),
             when_paused,

@@ -41,6 +41,8 @@ html.desk-buddy-page #root {
 .dbd[data-under] .dbd-panel {
   position: absolute;
   top: calc(100% - var(--dbd-soles, 26px) * var(--dbd-size, 1));
+  /* The window is 220 px longer then, and 8 of them are for its shadow. */
+  max-height: calc(212px + var(--dbd-soles, 26px) * var(--dbd-size, 1));
   left: 50%;
   translate: -50% 0;
   animation: dbd-under var(--lens-dur-base) var(--lens-ease-out);
@@ -68,6 +70,18 @@ html.desk-buddy-page #root {
 }
 .dbd .bst-bubble p {
   max-height: 128px;
+}
+/* What it learned: at most four of them, and half of the next where there are more. With no room for that, it is the list that
+   gives way, and never the question or its keys. */
+.dbd .bst-bubble:has(.bst-bubble-steps) {
+  min-height: 0;
+}
+.dbd .bst-bubble:has(.bst-bubble-steps) p {
+  max-height: none;
+  overflow: visible;
+}
+.dbd .bst-bubble-steps {
+  max-height: 84px;
 }
 .dbd-talk {
   box-sizing: border-box;

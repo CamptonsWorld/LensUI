@@ -10,6 +10,7 @@ use crate::ai::providers::script::ScriptProvider;
 use crate::ai::providers::{HttpTransport, Provider, Transport};
 use crate::ai::secrets::SecretStore;
 use crate::ai::tools::lens::LensToolHost;
+use crate::pc::watch::session;
 use crate::ai::{
     self, AiConfig, AiRequest, AiSink, AiStatus, DeltaEvent, DoneEvent, Intent, RunDeps, ToolProposalEvent, ToolResultEvent,
 };
@@ -369,10 +370,18 @@ pub(crate) fn ai_run_intent(app: AppHandle, intent: Intent) -> Result<String, St
     let request_id = id.clone();
     std::thread::spawn(move || {
         let sink = TauriSink { app: app.clone() };
-        without_model(&app, &cfg, &request_id, &cancel, &sink, |deps| ai::run_intent(&request_id, &intent, deps));
+        // While Lens watches what they do, what they tell it is part of that (pc/watch.rs).
+        let steps = intent.args[SAID].as_str().map(|said| (session::told(None), ai::steps_told(said)).1).unwrap_or_default();
+        let done = without_model(&app, &cfg, &request_id, &cancel, &sink, |deps| ai::run_intent(&request_id, &intent, deps));
+        for step in steps.iter().filter(|_| done.error.is_none()) {
+            session::told(Some(step));
+        }
     });
     Ok(id)
 }
+
+/// Beside an intent's own arguments: the sentence it was read from, only while Lens watches what they do.
+const SAID: &str = "_said";
 
 /// Runs something that needs no model, on this thread: the same tools, cards, Pause and Undo.
 fn without_model(app: &AppHandle, cfg: &AiConfig, id: &str, cancel: &AtomicBool, sink: &dyn AiSink, run: impl FnOnce(&RunDeps) -> (DoneEvent, Vec<String>)) -> DoneEvent {
@@ -471,7 +480,15 @@ pub(crate) fn ai_confirm_tool(call_id: String, approve: bool, token: Option<Stri
 
 #[tauri::command(async)]
 pub(crate) fn ai_intent(text: String) -> Option<Intent> {
-    ai::intent_for(&text)
+    ai::watch_intent(&text).or_else(|| with_words(ai::routine_intent(&text, false).or_else(|| ai::intent_for(&text)), &text))
+}
+
+fn with_words(intent: Option<Intent>, text: &str) -> Option<Intent> {
+    let mut intent = intent?;
+    if let Some(args) = intent.args.as_object_mut().filter(|_| session::watching().is_some()) {
+        args.insert(SAID.into(), text.into());
+    }
+    Some(intent)
 }
 
 /// "click Save", "type hello in Notepad", "open Notepad and type hello": what the person asks for in
@@ -479,7 +496,8 @@ pub(crate) fn ai_intent(text: String) -> Option<Intent> {
 /// other apps is hidden.
 #[tauri::command(async)]
 pub(crate) fn ai_pc_intent(text: String) -> Option<Intent> {
-    crate::pc::available().then(|| ai::several_now(&text).or_else(|| ai::pc_intent_for(&text, &crate::pc::is_open))).flatten()
+    let read = || with_words(ai::several_now(&text).or_else(|| ai::pc_intent_for(&text, &crate::pc::is_open)), &text);
+    ai::watch_intent(&text).or_else(|| crate::pc::available().then(read).flatten())
 }
 
 /// Extra (not in the fixed contract): the transparency log behind Lens settings › Lens Magic › Usage.
@@ -605,12 +623,17 @@ pub(crate) fn magic_run_routine(app: AppHandle, id: String) -> Result<String, St
     }
     let (rid, cancel) = ai::runtime().start();
     let request_id = rid.clone();
+    // An app that comes up now is nothing that they opened.
+    let watched = session::told(None);
     std::thread::spawn(move || {
         let sink = TauriSink { app: app.clone() };
-        without_model(&app, &cfg, &request_id, &cancel, &sink, |deps| match &saved {
+        let done = without_model(&app, &cfg, &request_id, &cancel, &sink, |deps| match &saved {
             Some(run) => ai::run_saved(&request_id, &run.name, &run.steps, deps),
             None => ai::run_routine(&request_id, &routine.name, &routine.steps, deps),
         });
+        for step in routine.steps.iter().filter(|_| watched && done.error.is_none()) {
+            session::told(Some(step));
+        }
     });
     Ok(rid)
 }

@@ -299,6 +299,33 @@ fn a_name_finds_one_control_or_says_which() {
 }
 
 #[test]
+fn a_line_in_a_menu_is_found_beside_one_that_starts_like_it() {
+    let v = view_of("app.exe", vec![el("menu item", "Save\tCtrl+S"), el("menu item", "Save As...\tCtrl+Shift+S"), el("menu item", "Page &Setup..."), el("button", "Say \"hello\" twice")], None);
+    assert_eq!(model::find(&v.elems, "Save", false).unwrap().id, 1);
+    assert_eq!(model::find(&v.elems, "Save As", false).unwrap().id, 2);
+    assert_eq!(model::find(&v.elems, "Page Setup", false).unwrap().id, 3);
+    assert_eq!(model::find(&v.elems, "Say hello twice", false).unwrap().id, 4, "a sentence has no quotes inside a name");
+}
+
+#[test]
+fn one_of_several_by_its_place() {
+    let v = view_of("app.exe", vec![el("button", "Open"), el("button", "Open"), el("button", "Open file"), el("button", "Open")], None);
+    let nth = |n| model::nth(&v.elems, "open", n, false).map(|e| e.id);
+    assert_eq!([nth(1), nth(2), nth(3), nth(-1), nth(-3)], [Ok(1), Ok(2), Ok(4), Ok(4), Ok(1)]);
+    assert_eq!(nth(4), Err("Only 3 things called \"open\" are showing.".into()));
+    assert_eq!(model::nth(&v.elems, "Open file", 2, false).unwrap_err(), "Only one thing called \"Open file\" is showing.");
+    assert!(model::nth(&v.elems, "Close", 1, false).unwrap_err().starts_with("Nothing called"));
+    let s = steps(json!([{ "do": "click", "on": "=Open", "nth": 2 }, { "do": "click", "on": "Word Wrap", "set": false }, { "do": "type", "on": "Name", "text": "Ada", "replace": true }]));
+    assert_eq!(s[0], Step::Click { on: On::Nth("Open".into(), 2), press: Press::Left });
+    let words: Vec<String> = s.iter().map(|s| step_words(s, Some(&v))).collect();
+    assert_eq!(words, ["Click the second \"Open\"", "Turn off \"Word Wrap\"", "Fill in \"Name\" with \"Ada\""]);
+    // "Delete" asks, whichever of them it is.
+    let gone = steps(json!([{ "do": "click", "on": "Delete", "nth": 3 }]));
+    assert_eq!(plan(&gone, "app.exe", None)[0].rank(), 1);
+    assert_eq!([nth_word(3), nth_word(11), nth_word(21), nth_word(42), nth_word(-1)], ["third", "11th", "21st", "42nd", "last"]);
+}
+
+#[test]
 fn a_spot_in_the_picture_lands_on_the_window() {
     let mut v = view_of("app.exe", vec![], None);
     assert!(model::spot(&v, 1, 1).is_err(), "no picture yet");
@@ -604,4 +631,24 @@ fn whoever_has_seen_a_window_hears_only_what_changed() {
     // Too much changed to say it in a few lines.
     let c = View { id: "v3".into(), ..view_of("app.exe", (0..20).map(|i| el("button", &format!("C{i}"))).collect(), Some(&a)) };
     assert_eq!(model::answer(Some(&a), &c, None), model::outline(&c, None));
+}
+
+/// A step of a routine waits for its app, and only for the first thing it is about: the rest may show once that was pressed.
+#[test]
+fn a_step_can_begin_once_its_first_thing_is_there() {
+    let here = |elems: Vec<Elem>| view_of("notepad.exe", elems, None);
+    let can = |say: &str, v: &View| instant::read(say, &|_| false).unwrap_or_else(|| panic!("{say}")).can_begin(v);
+    let (empty, bar) = (here(vec![]), here(vec![el("menu item", "Format"), el("field", "Subject")]));
+    for (say, before, after) in [
+        ("click \"Format\"", false, true),
+        ("click \"Format\", then click \"Word Wrap\"", false, true),
+        ("click \"Save\"", false, false),
+        ("type \"Hello\" into \"Subject\"", false, true),
+        // Goes to whatever has the keyboard, whether that has a name or not.
+        ("type \"Hello\"", true, true),
+        ("press Ctrl+S", true, true),
+        ("scroll down", true, true),
+    ] {
+        assert_eq!((can(say, &empty), can(say, &bar)), (before, after), "{say}");
+    }
 }

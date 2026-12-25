@@ -362,6 +362,11 @@ fn result(mut ev: ResultEvent) {
         // In a talk its own page says the line; a second voice would talk over it.
         (v.app.clone(), v.cfg.tts_enabled && !v.machine.in_conversation())
     };
+    if ev.status == "done" {
+        for step in crate::ai::steps_told(&ev.heard) {
+            crate::pc::watch::session::told(Some(&step));
+        }
+    }
     // Read aloud only what the user needs to hear (questions, answers, refusals).
     if speak && (matches!(ev.status, "confirm" | "suggest" | "refused") || ev.command.as_deref() == Some("calculate")) {
         let text = if ev.status == "confirm" { format!("{} Say yes or no.", ev.label) } else { ev.message.clone() };
@@ -1079,6 +1084,14 @@ fn handle_text(text: &str, generation: u64) {
     decide(interp, generation);
 }
 
+/// One of their routines, by its name. What was heard may have that a little wrong, but then only where it is no other command.
+fn a_routine(i: &Interpretation) -> Option<crate::ai::Intent> {
+    if !i.woke || i.heard.is_empty() || voice().machine.expects_answer() {
+        return None;
+    }
+    crate::ai::routine_intent(&i.heard, matches!(&i.command, None | Some(VoiceCommand::Ask(_))))
+}
+
 /// A command for another app ("click Save", "type hello in Notepad"), where Lens's own grammar has
 /// nothing better: it knows no such command, or it would type an app's name as if it were text.
 /// Never while a yes or no is waited for: "press OK" is no answer, and must not press anything.
@@ -1089,6 +1102,10 @@ fn for_an_app(i: &Interpretation) -> Option<crate::ai::Intent> {
     // "Buddy, open Notepad and type hello" is the Buddy's to do.
     if matches!(&i.command, Some(VoiceCommand::Intent(r)) if r.action == "ask_buddy") {
         return None;
+    }
+    // "Watch me", and while Lens does, "done" and "stop" are about that.
+    if let Some(about) = crate::ai::watch_intent(&i.heard) {
+        return Some(about);
     }
     // "Open Notepad and type hello": Lens's own grammar can only have half of it.
     if let Some(row) = crate::ai::several_now(&i.heard).filter(|r| steps_of(r).contains(&crate::ai::USE_APP)) {
@@ -1168,7 +1185,7 @@ fn use_app(intent: crate::ai::Intent, heard: String) {
         feed(if status == "done" { Input::ActionDone } else { Input::ActionFailed });
         return;
     }
-    if intent.action == crate::ai::SEVERAL {
+    if [crate::ai::SEVERAL, crate::ai::WATCH, crate::ai::ROUTINE].contains(&intent.action.as_str()) {
         // While a step waits on its card, Voice is ready for the next thing.
         let waiting = AtomicBool::new(false);
         let waits = || {
@@ -1179,7 +1196,7 @@ fn use_app(intent: crate::ai::Intent, heard: String) {
         };
         let ran = as_voice(|| crate::commands::ai::run_here(&app, &intent, &waits));
         let (failed, message, undo) = match ran {
-            Ok(said) => (said.error.is_some(), said.error.unwrap_or(said.text), said.undo),
+            Ok(said) => (said.error.is_some(), crate::ai::ran_line(&said.text).or(said.error).unwrap_or(said.text), said.undo),
             Err(e) => (true, e, Vec::new()),
         };
         let label = (!undo.is_empty()).then(|| intent.summary.clone());
@@ -1190,7 +1207,7 @@ fn use_app(intent: crate::ai::Intent, heard: String) {
         }
         return;
     }
-    let direct = match as_voice(|| host.direct(&heard)) {
+    let direct = match as_voice(|| host.direct(&heard, false)) {
         Ok(d) => d,
         Err(e) => {
             result(ResultEvent { status: "failed", message: e, ..base });
@@ -1231,7 +1248,9 @@ fn turned_off(about: ResultEvent) {
 
 fn decide(i: Interpretation, generation: u64) {
     let heard = i.heard.clone();
-    if let Some(intent) = for_an_app(&i) {
+    // While Lens watches what they do, what they tell it is part of that (pc/watch.rs). What came of it is in `result`.
+    crate::pc::watch::session::told(None);
+    if let Some(intent) = a_routine(&i).or_else(|| for_an_app(&i)) {
         if voice().generation != generation {
             return;
         }
@@ -1702,7 +1721,7 @@ fn run_chain(calls: &[(&'static str, Value)]) -> Result<(String, Option<String>)
         // "Open Notepad and snap it left": Notepad has to be in front first.
         if acts_in_front(tool, args) {
             row.settle();
-            if let Some(why) = row.left_out(&tools::describe(tool, args)) {
+            if let Some(why) = row.left_out(&tools::describe(tool, args), |_| 0) {
                 return Err(why);
             }
         }

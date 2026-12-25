@@ -1,5 +1,6 @@
 // "Lens at work" scenes on a mock desktop: ?scene=<name>&preset=<pack>[&t=<ms>]
-// Scenes: travel click typing snap setting flip banner waiting subtle card demo, and the ring round what Lens is showing
+// Scenes: travel click typing snap setting flip banner waiting subtle card demo, watch (the bar while Lens watches, &how=…&n=…
+// &line=…&name=…&does=…&did=…&taken=1&w=<its width>), and the ring round what Lens is showing
 // somebody: ring ringcorner ringfoot ringwindow ringpointer (&app=dark|light for the app under it, &live=1 with what moves)
 // `demo` is the "Lens, tile left and turn on dark mode" timeline; `t` picks the frame (0–5600 ms).
 import React, { useEffect } from "react";
@@ -10,6 +11,8 @@ import "../../../src/approval/ApprovalCard.css";
 import { useLensState } from "../../../src/hooks/useLensState";
 import { PresenceView } from "../../../src/presence/PresenceView";
 import { PresenceBar } from "../../../src/presence/PresenceBar";
+import { WatchBar } from "../../../src/presence/WatchBar";
+import { barWords, NOTHING_YET, watchBar } from "../../../src/presence/watching";
 import { PresenceTwin } from "../../../src/presence/PresenceTwin";
 import { PresenceCard } from "../../../src/presence/PresenceCard";
 import { ORB_URL } from "../../../src/presence/orb";
@@ -281,6 +284,25 @@ function Scene() {
             <PresenceBar label="Claude Desktop" step="Clicking ‘Book table’ · 3/7" hotkey="Ctrl+Alt+Pause" onStop={() => {}} onPause={() => {}} />
           </div>
           <Still e={ev({ kind: "click", visual: "subtle", target, external: true, actor: { kind: "claude-desktop", label: "Claude Desktop" }, caption: caption("Claude Desktop", "Clicking ‘Book table’", 3, 7), index: 3, total: 7 })} from={null} />
+        </Desktop>
+      );
+    }
+    case "watch": {
+      const n = Number(p.get("n") || 0), name = p.get("name");
+      const steps = ["go to Notepad", 'click "Format"', 'click "Word Wrap"', 'type "Hello" into "Text Editor"', "press Ctrl+S"];
+      const how = (p.get("how") || "on") as "on";
+      const events = [
+        { type: "news", news: { id: 1, how, name, named: !!name, steps: Array.from({ length: n }, (_, i) => steps[i % steps.length]), line: p.get("line") ?? "", said: false } },
+        ...(p.has("taken") ? [{ type: "answer", answer: { came: "taken", text: "", learned: { id: 1, how, name, named: true, steps: [], line: "", said: false } } }] : []),
+        ...(p.has("does") ? [{ type: "does", text: p.get("does") }] : []),
+        ...(p.has("did") ? [{ type: "did", text: p.get("did") }] : []),
+      ] as Parameters<typeof watchBar>[1][];
+      const width = Number(p.get("w") || 700);
+      return (
+        <Desktop title="Untitled - Notepad" body={<p style={{ margin: "14px 0 0" }}>File Edit Format View Help</p>}>
+          <div className="pr-try" style={{ position: "absolute", left: (W - width) / 2, top: 8, width }}>
+            <WatchBar words={barWords(events.reduce(watchBar, NOTHING_YET))} onKey={() => {}} />
+          </div>
         </Desktop>
       );
     }
