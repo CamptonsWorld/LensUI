@@ -140,6 +140,9 @@ describe("voice HUD", () => {
     expect(hudView(run([st("idle"), missed])).visible).toBe(false);
     expect(hudView(run([st("idle", { dock_ui: true }), missed])).visible).toBe(false);
     expect(hudView(run([missed, st("idle", { dock_ui: true, reading: true })]))).toMatchObject({ visible: true, tone: "reading", buttons: ["stop"] });
+    // It can come with something that was done, which has to have its Undo.
+    const both = res("done", { label: "Dark mode, then say what you missed", message: "Switched to dark mode. You didn't miss anything.", answer: true, undo: "Dark mode" });
+    expect(hudView(run([st("idle"), both]))).toMatchObject({ visible: true, tone: "ok", title: "Dark mode, then say what you missed", detail: "", buttons: ["undo"] });
   });
 
   test("a question nobody waits for any more goes", () => {

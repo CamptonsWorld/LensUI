@@ -911,6 +911,15 @@ pub(super) fn reminding(t: &str) -> String {
     WAYS.iter().find_map(|p| t.strip_prefix(p)).map_or_else(|| t.to_string(), |rest| format!("remind me {rest}"))
 }
 
+/// "5pm to call mum" is a time and what it is for. In "10 to 5 to call mum" the time goes on past the first
+/// "to", and "10 to 5" is all time.
+fn time_and_label<'a>(text: &'a str, word: &str) -> Option<(&'a str, &'a str)> {
+    if time_of(text).is_some() {
+        return None;
+    }
+    text.rmatch_indices(word).map(|(i, w)| (&text[..i], &text[i + w.len()..])).find(|(time, _)| time_of(time).is_some())
+}
+
 /// "set an alarm for 7:30", "wake me up at 6 tomorrow", "remind me on friday at 5pm to pay the rent".
 pub(super) fn alarm(t: &str) -> Option<RawIntent> {
     let t = reminding(t);
@@ -956,14 +965,13 @@ pub(super) fn alarm(t: &str) -> Option<RawIntent> {
         return if either && each.is_empty() { make(&format!("{h}:{m:02} am"), "Wake up") } else { make(rest, "Wake up") };
     }
     if let Some(rest) = ["set an alarm for ", "set an alarm at ", "set the alarm for ", "set the alarm to ", "set my alarm for ", "set my alarm to ", "set alarm for ", "set alarm ", "set an alarm ", "alarm for ", "alarm at ", "alarm ", "add an alarm for ", "add an alarm at ", "make an alarm for ", "create an alarm for ", "new alarm for ", "new alarm at "].iter().find_map(|p| t.strip_prefix(p)) {
-        let named = [" called ", " named ", " labelled ", " to ", " for "].iter().find_map(|w| rest.split_once(w).filter(|(time, _)| time_of(time).is_some()));
-        return match named {
+        return match [" called ", " named ", " labelled ", " to ", " for "].iter().find_map(|w| time_and_label(rest, w)) {
             Some((time, label)) => make(time, label),
             None => make(rest, ""),
         };
     }
     let rest = t.strip_prefix("remind me ")?;
-    if let Some((time, label)) = rest.strip_prefix("at ").or_else(|| rest.strip_prefix("for ")).and_then(|r| r.split_once(" to ").filter(|(time, _)| time_of(time).is_some())) {
+    if let Some((time, label)) = rest.strip_prefix("at ").or_else(|| rest.strip_prefix("for ")).and_then(|r| time_and_label(r, " to ")) {
         return make(time, label);
     }
     let (label, time) = rest.strip_prefix("to ").unwrap_or(rest).rsplit_once(" at ")?;
@@ -2147,6 +2155,16 @@ mod tests {
         assert_eq!(day("set a reminder to call mum at 5pm"), is(17, "", "call mum"));
         assert_eq!(day("set a reminder for 5pm to call mum"), is(17, "", "call mum"));
         assert_eq!(day("set a reminder for 9 tomorrow to pay the rent"), is(9, "tomorrow", "pay the rent"));
+        // "Ten to five" is a time with a "to" in it.
+        let at = |s: &str| alarm(s).map(|i| (i.arg_num("hour").unwrap() as i64, i.arg_num("minute").unwrap() as i64, i.arg_str("label").unwrap_or("").to_string()));
+        for said in ["set a reminder for 10 to 5 to call mum", "remind me at 10 to 5 to call mum", "remind me to call mum at 10 to 5", "set an alarm for 10 to 5 to call mum", "set an alarm for 10 to 5 called call mum"] {
+            assert_eq!(at(said), Some((4, 50, "call mum".into())), "{said}");
+        }
+        assert_eq!(at("set an alarm for quarter to 8"), Some((7, 45, String::new())));
+        assert_eq!(at("remind me at 5 to get ready for 10 to 7"), Some((5, 0, "get ready for 10 to 7".into())));
+        for nothing_to_say in ["set a reminder for 10 to 5", "remind me at 10 to 5", "set a reminder for 5"] {
+            assert_eq!(at(nothing_to_say), None, "{nothing_to_say}");
+        }
         assert_eq!(days_until("tomorrow", 2, false), 1);
         assert_eq!(days_until("today", 2, true), 0);
         assert_eq!((days_until("friday", 0, true), days_until("monday", 4, false)), (4, 3));
