@@ -191,17 +191,19 @@ pub(crate) async fn run_self_test_cmd(app: AppHandle) -> serde_json::Value {
         );
 
         let (own, tree, procs) = sys_telemetry::lens_process_tree_memory();
-        let tree_mb = tree as f64 / 1_048_576.0;
-        if tree_mb > 250.0 {
-            problems.push(format!("memory {:.0} MB is over the 250 MB idle budget", tree_mb));
-        }
+        let tier = crate::app::perf_tier::current();
+        let browsing = app.get_window(crate::browser::host::FRAME_LABEL).is_some();
+        problems.extend(tier.memory_problem(tree >> 20, browsing));
         row(
             "Memory",
             format!(
-                "{:.0} MB total in {} processes (Lens {:.0} MB + WebView2)",
-                tree_mb,
+                "{} MB in {} processes: {} MB for Lens itself, the rest for the web view that draws it{}. With Performance on {}, Lens aims for {} MB at rest",
+                tree >> 20,
                 procs,
-                own as f64 / 1_048_576.0
+                own >> 20,
+                if browsing { " and the pages open in Lens Browser" } else { "" },
+                tier.label(),
+                tier.memory_mb()
             ),
         );
 

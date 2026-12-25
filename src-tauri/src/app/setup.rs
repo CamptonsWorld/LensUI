@@ -170,12 +170,13 @@ pub(crate) fn spawn_window_reaper(app: AppHandle) {
     thread::spawn(move || {
         use crate::app::fastwin::FastWin as _;
         let mut hidden_since: std::collections::HashMap<&'static str, std::time::Instant> = Default::default();
-        loop {
+        for minutes in 1u64.. {
             thread::sleep(Duration::from_secs(60));
             if crate::commands::power::quitting() {
                 return; // Quit closes every window itself
             }
             crate::catch_up::tick();
+            sys_telemetry::log_memory(minutes);
             for &label in REAPABLE.iter().chain(crate::app::suspend::SUSPENDABLE.iter()) {
                 let Some(win) = app.get_webview_window(label) else {
                     hidden_since.remove(label);

@@ -729,29 +729,90 @@ pub fn tree_members(pairs: &[(u32, Option<u32>)], root: u32) -> Vec<u32> {
     out
 }
 
-/// (Lens process bytes, Lens + all child processes bytes, process count). The children are the
-/// WebView2 browser/renderer/GPU processes, which hold most of Lens's memory.
+/// (this process, this process and every one it started, how many), in bytes. The others are
+/// WebView2's, which hold most of Lens's memory. Only what is each one's own counts, as Task Manager
+/// shows it: they share most of their pages, and a shared page counted once for every process makes
+/// Lens look several times its size.
 pub fn lens_process_tree_memory() -> (u64, u64, usize) {
-    let mut guard = shared_sys().lock().unwrap_or_else(|e| e.into_inner());
-    guard.sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
-    let pairs: Vec<(u32, Option<u32>)> = guard
-        .sys
-        .processes()
-        .iter()
-        .map(|(pid, p)| (pid.as_u32(), p.parent().map(|pp| pp.as_u32())))
-        .collect();
+    let all = own_memory();
+    let pairs: Vec<(u32, Option<u32>)> = all.iter().map(|&(pid, parent, _)| (pid, Some(parent))).collect();
     let me = std::process::id();
     let members = tree_members(&pairs, me);
-    let mem_of = |pid: u32| {
-        guard
-            .sys
-            .process(sysinfo::Pid::from_u32(pid))
-            .map(|p| p.memory())
-            .unwrap_or(0)
-    };
-    let own = mem_of(me);
-    let total = members.iter().map(|&p| mem_of(p)).sum();
-    (own, total, members.len())
+    let mem_of = |pid: u32| all.iter().find(|p| p.0 == pid).map_or(0, |p| p.2);
+    (mem_of(me), members.iter().map(|&p| mem_of(p)).sum(), members.len())
+}
+
+/// Every process: (pid, its parent, bytes of memory that are its own).
+#[cfg(windows)]
+fn own_memory() -> Vec<(u32, u32, u64)> {
+    use windows::Wdk::System::SystemInformation::{NtQuerySystemInformation, SystemProcessInformation};
+    use windows::Win32::System::WindowsProgramming::SYSTEM_PROCESS_INFORMATION as Process;
+    // The list grows while it is asked for, so there is room to spare and more than one try.
+    let mut room = 1 << 20;
+    for _ in 0..5 {
+        // u64s, so that the entries are aligned as Windows lays them out.
+        let mut buf = vec![0u64; room / 8];
+        let mut needed = 0u32;
+        // SAFETY: Windows writes at most `room` bytes into a buffer of that size.
+        let status = unsafe { NtQuerySystemInformation(SystemProcessInformation, buf.as_mut_ptr().cast(), room as u32, &mut needed) };
+        if status.is_err() {
+            room = (needed as usize + (1 << 18)).max(room * 2);
+            continue;
+        }
+        let (mut out, mut at) = (Vec::new(), 0usize);
+        while at + std::mem::size_of::<Process>() <= room {
+            // SAFETY: a whole entry is inside the buffer, and `Process` is plain data.
+            let p = unsafe { buf.as_ptr().cast::<u8>().add(at).cast::<Process>().read_unaligned() };
+            // The size of a process's own pages is the first field Microsoft's header keeps "reserved"
+            // (Task Manager's Memory column, since Vista), and `Reserved2` is the parent.
+            let own = u64::from_ne_bytes(p.Reserved1[..8].try_into().unwrap_or_default());
+            out.push((p.UniqueProcessId.0 as usize as u32, p.Reserved2 as usize as u32, own));
+            if p.NextEntryOffset == 0 {
+                break;
+            }
+            at += p.NextEntryOffset as usize;
+        }
+        return out;
+    }
+    Vec::new()
+}
+#[cfg(not(windows))]
+fn own_memory() -> Vec<(u32, u32, u64)> {
+    let mut guard = shared_sys().lock().unwrap_or_else(|e| e.into_inner());
+    guard.sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+    guard.sys.processes().iter().map(|(pid, p)| (pid.as_u32(), p.parent().map_or(0, |pp| pp.as_u32()), p.memory())).collect()
+}
+
+/// Writes Lens's memory to the log: 5 minutes after it started, then every hour. `minutes`: how long
+/// this Lens has run.
+pub(crate) fn log_memory(minutes: u64) {
+    if minutes != 5 && minutes % 60 != 0 {
+        return;
+    }
+    let (_, all, count) = lens_process_tree_memory();
+    let tier = crate::app::perf_tier::current();
+    eprintln!("[Lens Perf] memory after {minutes} min: {} MB in {count} processes ({} aims for {} MB at rest)", all >> 20, tier.name(), tier.memory_mb());
+}
+
+#[cfg(test)]
+mod own_memory_tests {
+    use super::*;
+
+    #[test]
+    fn lens_is_in_the_list_with_memory_of_its_own() {
+        let (own, all, count) = lens_process_tree_memory();
+        assert!(own > 1 << 20, "{own} bytes for this process");
+        assert!(all >= own && count >= 1);
+        // Less than every page this process can see: the shared ones are not its own.
+        #[cfg(windows)]
+        {
+            let mut sys = System::new();
+            let me = sysinfo::Pid::from_u32(std::process::id());
+            sys.refresh_processes(sysinfo::ProcessesToUpdate::Some(&[me]), true);
+            let seen = sys.process(me).map_or(0, |p| p.memory());
+            assert!(own < seen, "{own} of {seen}");
+        }
+    }
 }
 
 #[cfg(test)]

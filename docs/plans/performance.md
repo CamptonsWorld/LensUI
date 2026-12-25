@@ -426,6 +426,12 @@ processes, Lens Browser closed.
 Watcher and other wake-ups: about one a second at rest. These replace the "<900 MB" budget of
 2026-12-10.
 
+Since 0.7.7 Lens keeps count itself. The log has `[Lens Perf] memory after 5 min: … MB in … processes`,
+and the same line every hour (`sys_telemetry::log_memory`), measured as in this table. Troubleshoot's
+self-test compares with the tier's figure. It calls it a problem only above one and a half times that, and only
+with Lens Browser closed. The margin is there because Settings is open while the test runs
+(`Tier::memory_problem`).
+
 **Where 0.7.1 stood on CAMPTOP (2026-12-11, 3 screens, backdrop scene at 30 fps, widgets, Dock
 previews):** 747 MB private, 1,833 MB committed, 25 processes, 17 renderers (942 MB; 6 hidden
 pages 330 MB), GPU process 671 MB and 42% of Lens's CPU, 0.31 cores average. Caption engine 25
