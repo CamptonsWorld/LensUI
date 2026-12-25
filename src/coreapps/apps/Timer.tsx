@@ -1,16 +1,17 @@
 // Lens Timer: timers, pomodoro (with Lens Do Not Disturb during focus), a stopwatch and alarms.
 // Timers, pomodoro and alarms run in Lens itself, so they ring with this window closed, show a
 // countdown on the Dock pin and send a notification. Voice "start a 10 minute timer" lands here.
+// What Lens is waiting for ("tell me when the download is done") is listed here too.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { LensConfig, PomodoroConfig, TimerItem } from "../../types/generated";
+import type { LensConfig, PomodoroConfig, TimerItem, Waiting } from "../../types/generated";
 import { DotText } from "../../themes/dotmatrix/DotMatrix";
 import { AppShell, isKey } from "../shell/AppShell";
 import { Button, Card, Empty, ErrorNote, Pill, Switch, Tabs, Toast, cx } from "../shell/ui";
 import { useLoad, useShape, useStored, useVisible } from "../shell/hooks";
 import { clock, countdown } from "../shell/format";
-import { DAYS, PRESETS, STOPWATCH0, describeDays, elapsed, parseTime, progress, remainingOf, splits, stopwatch, toggleDay, tzOffsetMin, type Stopwatch } from "../models/timer";
+import { DAYS, PRESETS, STOPWATCH0, waitLine, describeDays, elapsed, parseTime, progress, remainingOf, splits, stopwatch, toggleDay, tzOffsetMin, type Stopwatch } from "../models/timer";
 import { friendlyError } from "../models/load";
 import { coreApp } from "../registry";
 import { quiet } from "../../ui/oops";
@@ -66,6 +67,7 @@ const BigClock: React.FC<{ text: string; face: Face; frac?: number; label: strin
 
 export interface TimerDemo {
   items: TimerItem[];
+  waits?: Waiting[];
   now: number;
   stopwatch?: Stopwatch;
   face?: Face;
@@ -79,6 +81,8 @@ export const Timer: React.FC<{ config: LensConfig | null; updateConfig: (c: Lens
   const face: Face = demo?.face ?? (storedFace === "auto" ? (shape === "dotmatrix" ? "dots" : shape === "expressive" ? "expressive" : "classic") : storedFace);
   const load = useLoad<TimerItem[]>("coreapp_timers", {}, { enabled: !demo });
   const [items, setItems] = useState<TimerItem[]>(demo?.items ?? []);
+  const waiting = useLoad<Waiting[]>("tellme_list", {}, { enabled: !demo });
+  const [waits, setWaits] = useState<Waiting[]>(demo?.waits ?? []);
   const [toast, setToast] = useState<{ text: string; tone: "ok" | "bad" } | null>(null);
   const [sw, setSw] = useStored<Stopwatch>("timer.stopwatch", STOPWATCH0);
   const swState = demo?.stopwatch ?? sw;
@@ -94,11 +98,16 @@ export const Timer: React.FC<{ config: LensConfig | null; updateConfig: (c: Lens
     if (load.data) setItems(load.data);
   }, [load.data]);
   useEffect(() => {
+    if (waiting.data) setWaits(waiting.data);
+  }, [waiting.data]);
+  useEffect(() => {
     if (demo) return;
     const un = listen<TimerItem[]>("lens://coreapp-timers", (e) => setItems(e.payload));
+    const unWaits = listen<Waiting[]>("lens://tellme", (e) => setWaits(e.payload));
     const unView = listen<string>("lens://coreapp-view", (e) => setView(e.payload as View));
     return () => {
       un.then((f) => f()).catch(quiet);
+      unWaits.then((f) => f()).catch(quiet);
       unView.then((f) => f()).catch(quiet);
     };
   }, [demo]);
@@ -124,6 +133,10 @@ export const Timer: React.FC<{ config: LensConfig | null; updateConfig: (c: Lens
     });
   };
   const act = (id: number, action: "pause" | "resume" | "restart" | "remove") => call("coreapp_timer_action", { id, action });
+  const stopWaiting = (id: number) =>
+    invoke<Waiting[]>("tellme_stop", { id })
+      .then(setWaits)
+      .catch((e) => setToast({ text: friendlyError(String(e)), tone: "bad" }));
   const addAlarm = () => {
     const t = parseTime(alarmAt);
     if (!t) return setToast({ text: "Type a time like 7:30 or 7:30 pm.", tone: "bad" });
@@ -154,7 +167,7 @@ export const Timer: React.FC<{ config: LensConfig | null; updateConfig: (c: Lens
         value={view}
         onChange={setView}
         options={[
-          { id: "timers", label: "Timers", count: timers.length || undefined },
+          { id: "timers", label: "Timers", count: timers.length + waits.length || undefined },
           { id: "pomodoro", label: "Pomodoro" },
           { id: "stopwatch", label: "Stopwatch" },
           { id: "alarms", label: "Alarms", count: alarms.length || undefined },
@@ -279,6 +292,33 @@ export const Timer: React.FC<{ config: LensConfig | null; updateConfig: (c: Lens
                 })}
               </ul>
             </Card>
+          )}
+          {waits.length > 0 ? (
+            <Card title="Waiting for" meta={`${waits.length}`}>
+              <ul className="ca-list">
+                {waits.map((w) => (
+                  <li key={w.id} className="ca-item">
+                    <div className="ca-item-main">
+                      <div className="ca-item-title">{w.label}</div>
+                      <div className="ca-item-sub">{waitLine(w, now)}</div>
+                    </div>
+                    {w.soon ? (
+                      <Button small onClick={() => stopWaiting(w.id)}>
+                        Stop
+                      </Button>
+                    ) : (
+                      <Button small variant="quiet" aria-label={`Stop waiting for ${w.label}`} onClick={() => stopWaiting(w.id)}>
+                        ✕
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : (
+            <p className="ca-note">
+              Lens can also tell you when something happens, or do something then. Say “Lens, tell me when the download is done” or “pause the music in 20 minutes”, or type it in Lens search.
+            </p>
           )}
         </>
       )}

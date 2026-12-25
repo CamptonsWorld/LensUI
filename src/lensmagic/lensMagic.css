@@ -56,7 +56,7 @@
 .lmg-mic:active, .lmg-mic.is-on { transform: scale(0.94); background: var(--lens-accent); color: #fff; }
 .lmg-mic.is-setup { color: var(--lens-fg-secondary); }
 
-.lmg-body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px; margin: 0 -4px; padding: 2px 4px 4px; scrollbar-width: thin; }
+.lmg-body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px; margin: 0 -4px; padding: 2px 4px 4px; }
 .lmg-section { display: flex; flex-direction: column; gap: 6px; }
 /* Sections arrive in order, 30 ms apart (DESIGN.md §5.3). */
 .lmg-section { animation: lmg-rise var(--lens-dur-pop) var(--lens-ease-open) backwards; }

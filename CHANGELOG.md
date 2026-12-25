@@ -7,6 +7,103 @@ up and migrates `%APPDATA%\LensUI` where it can.
 
 ## [Unreleased]
 
+### Added
+- **Ask for it in your own words.** Type or say "mute Spotify", "wake me at 7 on Friday", "hide the
+  Dock" or "search YouTube for cat videos" and Lens does it: in search, by voice and in Lens Magic. It
+  runs on your PC with no AI, also with Lens Magic off. About 50 of Lens's settings answer to it, each
+  with Undo. Sleep, restart, shut down and sign out ask first. Not yet checked on a real PC.
+- **Several things in one sentence.** "Mute Spotify, hide the Dock and open Notepad" runs in that order.
+- **Apps by the names you call them.** "VS Code", "Word", "cmd" and "GTA" find the app.
+- **Alarms for tomorrow or a day of the week.** "Remind me on Friday at 5 to pay the rent."
+- **Search finds every Lens setting.** Type "icon size" or "click ripples" and `Enter` opens its page
+  with a ring round it. Your apps and files still come first.
+- **The Guide knows the pages about your PC.** Ask it about Night light, Wi-Fi, your time zone or what
+  starts with Windows, and Show me takes you there. It had never heard of about 120 of them.
+- **Settings' dials and the Color Wheel take the arrow keys.** `Home` and `End` go to the ends,
+  `Page Up` and `Page Down` take bigger steps.
+- **Lens Voice without the Dock.** While no Dock is on screen, a small panel shows what Lens hears,
+  what it did with Undo, and its questions.
+- **Stop what Lens reads out.** Press `Esc` in any app or the talk key, or click Stop.
+- **Tell me when.** Type or say "tell me when the download is done", "tell me when Blender closes" or "let
+  me know when the battery is at 80%", and get on with something else. It works for apps opening, closing or
+  going quiet, downloads and Steam games, copying files, the battery, the internet and the end of a song. Lens
+  Timer shows what Lens is waiting for. Not yet checked on a real PC.
+- **And do something then.** "When the download is done, shut down the PC", "pause the music in 20 minutes",
+  "turn on dark mode at 8", "open Slack when I'm back", "remind me to upload it when Blender closes". Shutting
+  down, sleep and closing an app ask when you say it, and give a minute's notice with Stop when the time comes.
+  Not over a game or a film, and never late. Not yet checked on a real PC.
+- **Reminders that come again.** "Remind me to stretch every hour" counts the time you are at the PC and waits
+  until a game or a film is over. "Turn on dark mode every day at 8 pm" and "open Slack every weekday at 9" work
+  too. "Stop reminding me" ends them. Not yet checked on a real PC.
+- **What did I miss?** Ask it in search or aloud when you sit down again, and Lens says how long you were away,
+  what finished, and who wrote. "What's my day like" and "what's on tomorrow" read out your Lens calendar, your
+  alarms and the weather from your widget. Not yet checked on a real PC.
+- **Run a routine by its name.** Type or say "run focus" or "start my wind down routine" in search and with Lens
+  Voice. It only worked in Lens Command. A routine now holds 24 steps, not 12.
+- **How fast Lens speaks.** Settings › Hands-free › Voice has Slower, Usual, Faster and Fastest, and Hear it.
+- **Answers in other languages.** Lens reads one in a voice for its language, when your PC has one.
+
+### Changed
+- **An answer you asked for in search shows during Do Not Disturb**, and stays up long enough to read.
+- **A question is never a command.** Typing "what is focus mode" in search could turn it on. Now only a
+  whole sentence that asks for something does anything.
+- **Lens speaks with Windows' newer voices.** It starts sooner, and in a talk the word lit up is the one
+  being said. Not yet checked on a real PC.
+- **Lens Voice's settings are in the backup.** A restore never turns the microphone on.
+- **The card that asks first says "Lens wants to"**, not "Lens assistant". After a No, Lens says that nothing
+  changed.
+- **Live wallpapers react on every screen.** Scenes that answer to your mouse, like Falling Sand, now do
+  so on each of your screens, and Lens no longer hooks the mouse for it. Scrolling over the desktop no
+  longer resizes the sand brush; its slider does. Not yet checked on a real PC.
+
+### Fixed
+- **"Lock my PC" can be allowed.** The card that asks first said that Lens never lets an AI do it, had no
+  Allow key and promised an Undo.
+- **Show me points at the setting itself.** It opens the section or tab the setting is in, scrolls to it
+  and draws one ring round it. Most of the time it had only ringed the page's name in the sidebar, and
+  it could draw two rings, or none the first time.
+- **Show me in Lens Command goes to the setting it changed.** It only opened the page, and after a
+  switch of workspace the wrong one.
+- **Auto-hide shows what is picked.** On a new PC, Settings showed nothing under Auto-hide.
+- **"Switch to Spotify" leaves Spotify open.** Asked for when it was already in front, it was minimised.
+- **"Close this window" works from Lens search.** It closes the app you were in. It used to say that
+  nothing was open.
+- **"Do Not Disturb for 20 minutes" can be set again.** The first 20 minutes used to end the second.
+- **"Hey Lens" listens with the desktop in front.** The desktop counted as something full screen.
+- **Say the next thing right away.** A command that was still finishing could cut off the one you were
+  saying. None of these five has been checked on a real PC yet.
+- **A question asked by voice opens the conversation panel.** It never showed, and the microphone
+  stayed open. It answers, listens for your next question and ends by itself after a short silence.
+  Over a game Lens only answers aloud. Settings › Hands-free › Voice has it as a panel, full screen or
+  off.
+- **"Lens, help" shows what you can say.** The list stays until you close it. Before, nothing opened.
+- **Lens Voice does what it says.** "Open the Shelf", "add this to the Shelf", "clear the Shelf",
+  "summarise this" and "read that back" were answered with "done" and did nothing.
+- **Lens Voice says why it isn't listening.** "Voice is muted" and which key turns it back on never
+  showed.
+- **"No" closes the question in the Dock.** It stayed up until the next command.
+- **"Hey Lens" waits for the whole sentence.** Said on its own, it stopped listening for you after 6
+  seconds, also while you were talking. None of these six has been checked on a real PC yet.
+- **Links to a setting go to the setting.** The first time, Settings opened at the top of the page, and on
+  a busy PC on Quick settings.
+- **Timers and alarms show during Do Not Disturb.** Lens Timer's were held back.
+- **Lens Voice with no speakers.** A talk could wait up to ten minutes for a voice nobody heard. Lens now
+  shows the words and listens again. Marks like ’ ° é are no longer misread.
+- **Backdrop Lab saves whole video loops on a slow PC.** A loop could come out empty.
+- **Backdrop Lab keeps your living wallpaper options.** It opened with all of them off, so the next look
+  you set turned off Follow the time of day and the others. Not yet checked on a real PC.
+- **Lessons in the Guide tick themselves off.** Four steps never did: opening search, running a command
+  in it, and telling or asking Lens Voice something.
+- **Show me on the Dock and the Top Bar.** The words beside the ring no longer cover what it points at.
+- **Contrast themes in Windows.** Switches show their knob, sliders show how far they are, and keys have
+  an edge. The step you are on shows in a tour with a light theme too.
+- **Scroll bars belong to the window.** Settings, Lens Command, Lens Magic, Lens Apps, Backdrop Lab and
+  others drew a white bar with arrows in a dark window. With a contrast theme the bar is there again.
+- **Settings with a screen reader.** A switch is read out with the line beside it, and a dial says its
+  name and value once. The arrow keys take the focus along in a row of choices.
+- **Afternoon Wall and Blue Hour Wall.** The stem of the leaf shadow no longer ends in a hard edge when the
+  light is soft.
+
 ## [0.7.6] - 2026-12-23
 
 Lens gets itself back after a crash, a freeze or low memory. Pause agents and Undo put you in charge of

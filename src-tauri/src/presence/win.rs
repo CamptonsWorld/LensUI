@@ -18,14 +18,22 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WINDOW_DISPLAY_AFFINITY, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
 };
 
+use super::ring::{Round, EVT_RING};
 use super::{Env, ScreenArea, PRect, PresenceEvent, Visual, EVT_BANNER, EVT_STEP};
 
 pub const OVERLAY: &str = "presence";
 pub const BANNER: &str = "presencebar";
+/// What both are called, so that Lens tells them from its other windows.
+pub(super) const TITLE: &str = "Lens at work";
 const BANNER_W: f64 = 660.0;
-const BANNER_H: f64 = 44.0;
+pub(super) const BANNER_H: f64 = 44.0;
+/// So far from the top of the screen, in logical px.
+pub(super) const TOP: f64 = 8.0;
 /// Hide the overlay this long after the last step.
 const IDLE_HIDE_MS: u64 = 3_500;
+/// The ring says that it is still there more often than this. Without a word it goes, and this is how long it fades.
+const RING_STAYS_MS: u64 = 1_500;
+const RING_FADES_MS: u64 = 400;
 const ORB_HIT_RADIUS: f64 = 22.0;
 
 static LAST: OnceLock<Mutex<Option<PresenceEvent>>> = OnceLock::new();
@@ -34,6 +42,13 @@ static POLLING: AtomicBool = AtomicBool::new(false);
 static ORB_X: AtomicI32 = AtomicI32::new(i32::MIN);
 static ORB_Y: AtomicI32 = AtomicI32::new(i32::MIN);
 static ORB_R: AtomicI32 = AtomicI32::new(0);
+/// The screen that the overlay covers. None while it is hidden.
+static COVERS: Mutex<Option<ScreenArea>> = Mutex::new(None);
+/// The ring round what Lens is showing somebody, as its page heard it last, and until when the overlay stays up for it.
+static RING: Mutex<Option<Round>> = Mutex::new(None);
+static RING_UNTIL: AtomicU64 = AtomicU64::new(0);
+/// The overlay's page is there and draws what it hears.
+static DRAWS: AtomicBool = AtomicBool::new(false);
 static HOTKEY: OnceLock<Mutex<Option<Shortcut>>> = OnceLock::new();
 /// The app the pause hotkey was registered with, so "Remove all Lens changes" (which has no
 /// handle of its own) can unregister it: `release_hotkey`, called from changes.rs › agent-keys.
@@ -120,13 +135,13 @@ fn harden(w: &tauri::WebviewWindow) {
     }
 }
 
-fn ensure(app: &AppHandle, label: &str, surface: &str, click_through: bool) -> Option<tauri::WebviewWindow> {
+pub(super) fn ensure(app: &AppHandle, label: &str, title: &str, click_through: bool) -> Option<tauri::WebviewWindow> {
     if let Some(w) = app.get_webview_window(label) {
         return Some(w);
     }
-    let w = WebviewWindowBuilder::new(app, label, WebviewUrl::App(format!("index.html?surface={surface}").into()))
+    let w = WebviewWindowBuilder::new(app, label, WebviewUrl::App(format!("index.html?surface={label}").into()))
         .lens_args()
-        .title("Lens at work")
+        .title(title)
         .decorations(false)
         .transparent(true)
         .always_on_top(true)
@@ -144,7 +159,7 @@ fn ensure(app: &AppHandle, label: &str, surface: &str, click_through: bool) -> O
     Some(w)
 }
 
-fn show_no_activate(w: &tauri::WebviewWindow) {
+pub(super) fn show_no_activate(w: &tauri::WebviewWindow) {
     if let Some(h) = hwnd_of(w) {
         unsafe {
             let _ = ShowWindow(h, SW_SHOWNOACTIVATE);
@@ -152,7 +167,7 @@ fn show_no_activate(w: &tauri::WebviewWindow) {
     }
 }
 
-fn hide(w: &tauri::WebviewWindow) {
+pub(super) fn hide(w: &tauri::WebviewWindow) {
     if let Some(h) = hwnd_of(w) {
         unsafe {
             let _ = ShowWindow(h, SW_HIDE);
@@ -160,9 +175,71 @@ fn hide(w: &tauri::WebviewWindow) {
     }
 }
 
-fn place_on(w: &tauri::WebviewWindow, m: &ScreenArea) {
-    let _ = w.set_position(PhysicalPosition::new(m.rect.x, m.rect.y));
-    let _ = w.set_size(PhysicalSize::new(m.rect.w.max(1) as u32, m.rect.h.max(1) as u32));
+/// Puts a bar of this size at the top of a screen, in the middle. `under`: there is another one this high already.
+pub(super) fn on_top_of(w: &tauri::WebviewWindow, m: &ScreenArea, (wide, high): (f64, f64), under: f64) {
+    let s = super::geom::safe_scale(m.scale);
+    let (bw, bh) = ((wide * s) as i32, (high * s) as i32);
+    let _ = w.set_size(PhysicalSize::new(bw as u32, bh as u32));
+    let _ = w.set_position(PhysicalPosition::new(m.work.x + (m.work.w - bw) / 2, m.work.y + ((TOP + under) * s) as i32));
+}
+
+/// Puts the overlay over a screen.
+fn cover(app: &AppHandle, m: &ScreenArea) {
+    if let Some(w) = ensure(app, OVERLAY, TITLE, true) {
+        let _ = w.set_position(PhysicalPosition::new(m.rect.x, m.rect.y));
+        let _ = w.set_size(PhysicalSize::new(m.rect.w.max(1) as u32, m.rect.h.max(1) as u32));
+        show_no_activate(&w);
+        let _ = w.set_ignore_cursor_events(true);
+        *COVERS.lock().unwrap_or_else(|e| e.into_inner()) = Some(*m);
+    }
+}
+
+fn covers() -> Option<ScreenArea> {
+    *COVERS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+pub fn ring_now() -> Option<Round> {
+    RING.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// The same for a page that has only just opened.
+pub fn ring_for(label: &str) -> Option<Round> {
+    if label == OVERLAY {
+        DRAWS.store(true, Ordering::Relaxed);
+    }
+    ring_now()
+}
+
+/// Whether there is a page to draw the ring. Its window is only made for the first one.
+pub fn draws() -> bool {
+    DRAWS.load(Ordering::Relaxed)
+}
+
+/// Draws the ring where it is now, on whichever screen that is, or takes it away. Called again and again while it is up.
+pub fn ring(app: &AppHandle, round: Round) {
+    let now = super::now_ms();
+    // There is one overlay, and what an agent does on another screen has to be seen.
+    let steps = now.saturating_sub(LAST_STEP_MS.load(Ordering::Relaxed)) <= IDLE_HIDE_MS;
+    let round = if steps && covers().is_some_and(|m| round.monitor != Some(m)) { round.nowhere() } else { round };
+    let news = {
+        let mut was = RING.lock().unwrap_or_else(|e| e.into_inner());
+        if round.target.is_none() && was.as_ref().is_some_and(|w| w.show != round.show) {
+            return; // it is another one's by now
+        }
+        RING_UNTIL.store(now + if round.target.is_some() { RING_STAYS_MS } else { RING_FADES_MS }, Ordering::Relaxed);
+        let news = was.as_ref() != Some(&round);
+        *was = Some(round.clone());
+        news
+    };
+    // Not under the lock: a new overlay is built on the main thread, where its page asks for the ring.
+    if let Some(m) = round.monitor.filter(|m| covers() != Some(*m)) {
+        cover(app, &m);
+    }
+    if news {
+        let _ = app.emit_to(OVERLAY, EVT_RING, &round);
+        let _ = app.emit_to(crate::buddy::desk::LABEL, EVT_RING, &round);
+    }
+    start_poller(app);
 }
 
 /// Shows one step: moves the overlay to the target's monitor, hands the event over, and keeps the
@@ -174,11 +251,10 @@ pub fn show(app: &AppHandle, ev: PresenceEvent) {
     if ev.visual == Visual::None {
         return;
     }
-    if let Some(w) = ensure(app, OVERLAY, "presence", true) {
-        place_on(&w, &m);
-        show_no_activate(&w);
-        let _ = w.set_ignore_cursor_events(true);
+    if let Some(r) = ring_now().filter(|r| r.monitor.is_some_and(|on| on != m)) {
+        let _ = app.emit_to(OVERLAY, EVT_RING, r.nowhere());
     }
+    cover(app, &m);
     // Orb hit target (physical): only the Full mode draws an orb.
     if ev.visual == Visual::Full {
         if let Some(t) = ev.target.or(ev.dest) {
@@ -198,11 +274,8 @@ pub fn show(app: &AppHandle, ev: PresenceEvent) {
         ORB_R.store(0, Ordering::Relaxed);
     }
     if ev.external {
-        if let Some(b) = ensure(app, BANNER, "presencebar", false) {
-            let s = super::geom::safe_scale(m.scale);
-            let (bw, bh) = ((BANNER_W * s) as i32, (BANNER_H * s) as i32);
-            let _ = b.set_size(PhysicalSize::new(bw as u32, bh as u32));
-            let _ = b.set_position(PhysicalPosition::new(m.work.x + (m.work.w - bw) / 2, m.work.y + (8.0 * s) as i32));
+        if let Some(b) = ensure(app, BANNER, TITLE, false) {
+            on_top_of(&b, &m, (BANNER_W, BANNER_H), 0.0);
             show_no_activate(&b);
         }
         let _ = app.emit_to(BANNER, EVT_BANNER, serde_json::json!({ "actor": ev.actor, "active": true, "caption": ev.caption }));
@@ -222,7 +295,8 @@ pub fn stopped(app: &AppHandle) {
 }
 
 /// Hides the overlay and banner when idle; makes only the orb clickable (so clicking it stops the
-/// run) while everything else stays click-through. Runs only while something is showing.
+/// run) while everything else stays click-through. Runs only while something is showing. The ring
+/// keeps the overlay up, and not the banner and the orb of the last step.
 fn start_poller(app: &AppHandle) {
     if POLLING.swap(true, Ordering::AcqRel) {
         return;
@@ -231,19 +305,27 @@ fn start_poller(app: &AppHandle) {
     std::thread::Builder::new()
         .name("lens-presence".into())
         .spawn(move || {
-            let mut over_orb = false;
+            let (mut over_orb, mut bare) = (false, false);
             loop {
                 std::thread::sleep(std::time::Duration::from_millis(33));
-                let idle = super::now_ms().saturating_sub(LAST_STEP_MS.load(Ordering::Relaxed));
-                if idle > IDLE_HIDE_MS || !input_desktop_is_default() {
+                let now = super::now_ms();
+                let idle = now.saturating_sub(LAST_STEP_MS.load(Ordering::Relaxed)) > IDLE_HIDE_MS;
+                let done = (idle && now > RING_UNTIL.load(Ordering::Relaxed)) || !input_desktop_is_default();
+                if done {
                     if let Some(w) = app.get_webview_window(OVERLAY) {
                         let _ = w.set_ignore_cursor_events(true);
                         hide(&w);
                     }
+                    *COVERS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                }
+                if (done || idle) && !bare {
                     if let Some(b) = app.get_webview_window(BANNER) {
                         hide(&b);
                     }
                     ORB_R.store(0, Ordering::Relaxed);
+                }
+                bare = idle;
+                if done {
                     break;
                 }
                 let r = ORB_R.load(Ordering::Relaxed);
@@ -369,7 +451,7 @@ pub fn shutdown(app: &AppHandle) {
     if let Some(s) = HOTKEY.get().and_then(|m| m.lock().ok().and_then(|mut g| g.take())) {
         let _ = app.global_shortcut().unregister(s);
     }
-    for label in [OVERLAY, BANNER] {
+    for label in [OVERLAY, BANNER, super::watching::BAR] {
         if let Some(w) = app.get_webview_window(label) {
             let _ = w.close();
         }

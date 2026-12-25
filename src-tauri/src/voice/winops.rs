@@ -4,6 +4,7 @@
 //! `windows` crate for UI Automation, tokens and SendInput.
 
 use super::safety::{Env, TargetInfo};
+use super::say::Voice;
 
 #[cfg(windows)]
 mod ffi {
@@ -353,10 +354,10 @@ pub fn paste() -> Result<(), String> {
     Err("Pasting needs Windows.".into())
 }
 
-/// Microphone consent store entries: (subkey, LastUsedTimeStart, LastUsedTimeStop).
+/// Windows' consent store for the "microphone" or the "webcam": (subkey, LastUsedTimeStart, LastUsedTimeStop).
 #[cfg(windows)]
-fn mic_entries() -> Vec<(String, u64, u64)> {
-    const BASE: &str = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone";
+fn sensor_entries(sensor: &str) -> Vec<(String, u64, u64)> {
+    const STORE: &str = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore";
     unsafe fn read_qword(key: isize, name: &str) -> u64 {
         let n = wide(name);
         let mut v: u64 = 0;
@@ -407,14 +408,31 @@ fn mic_entries() -> Vec<(String, u64, u64)> {
     }
     let mut out = Vec::new();
     unsafe {
-        walk(BASE, &mut out);
-        walk(&format!(r"{}\NonPackaged", BASE), &mut out);
+        walk(&format!(r"{STORE}\{sensor}"), &mut out);
+        walk(&format!(r"{STORE}\{sensor}\NonPackaged"), &mut out);
     }
     out
 }
 
+/// The apps using the "microphone" or the "webcam" right now, apart from Lens.
+#[cfg(windows)]
+pub fn others_using(sensor: &str) -> Vec<String> {
+    let own = std::env::current_exe().ok().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+    super::safety::using(&sensor_entries(sensor), &own)
+}
+
+#[cfg(not(windows))]
+pub fn others_using(_sensor: &str) -> Vec<String> {
+    Vec::new()
+}
+
 /// The "should always-listening pause" inputs.
 pub fn env() -> Env {
+    Env { mic_in_use_by_other: !others_using("microphone").is_empty(), ..front() }
+}
+
+/// The app in front, without the look at who uses the microphone.
+pub fn front() -> Env {
     #[cfg(windows)]
     {
         let hwnd = unsafe { ffi::GetForegroundWindow() };
@@ -425,8 +443,7 @@ pub fn env() -> Env {
         let fg = if pid != 0 { process_name(pid) } else { String::new() };
         let locked = hwnd == 0 || fg.eq_ignore_ascii_case("LockApp.exe") || fg.eq_ignore_ascii_case("LogonUI.exe");
         let fullscreen = crate::win_traffic::get_foreground_target(&[]).map(|t| t.is_fullscreen && pid != std::process::id()).unwrap_or(false);
-        let own = std::env::current_exe().ok().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
-        Env { locked, fullscreen, foreground_process: fg, mic_in_use_by_other: super::safety::mic_busy(&mic_entries(), &own) }
+        Env { locked, fullscreen, foreground_process: fg, mic_in_use_by_other: false }
     }
     #[cfg(not(windows))]
     Env::default()
@@ -449,58 +466,58 @@ pub fn parse_mics(lines: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-fn powershell(script: &str, stdin: Option<&str>, env: &[(&str, &str)]) -> Result<String, String> {
-    use std::io::Write;
+fn powershell(script: &str) -> Result<String, String> {
     use std::process::{Command, Stdio};
     let mut cmd = Command::new("powershell.exe");
     cmd.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script])
-        .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })
+        .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
-    for (k, v) in env {
-        cmd.env(k, v);
-    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000);
     }
-    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+    let child = cmd.spawn().map_err(|e| e.to_string())?;
     crate::failsafe::job::adopt(&child);
-    if let (Some(text), Some(mut pipe)) = (stdin, child.stdin.take()) {
-        let _ = pipe.write_all(text.as_bytes());
-    }
     let out = child.wait_with_output().map_err(|e| e.to_string())?;
     Ok(String::from_utf8_lossy(&out.stdout).to_string())
 }
 
 pub fn list_mics() -> Vec<(String, String)> {
     let script = "Get-PnpDevice -Class AudioEndpoint -PresentOnly | ForEach-Object { $_.InstanceId + '|' + $_.FriendlyName }";
-    powershell(script, None, &[]).map(|s| parse_mics(&s)).unwrap_or_default()
+    powershell(script).map(|s| parse_mics(&s)).unwrap_or_default()
 }
 
-pub fn list_voices() -> Vec<String> {
-    let script = "Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).GetInstalledVoices() | ForEach-Object { $_.VoiceInfo.Name }";
-    powershell(script, None, &[])
-        .map(|s| s.lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).take(40).collect())
-        .unwrap_or_default()
+/// The voices of Windows' older speech, which Lens asks in a program of its own: a voice made by
+/// someone else runs its maker's code. "Microsoft Zira Desktop|en-US" is one line of the answer.
+pub fn older_voices() -> Vec<Voice> {
+    let script = "try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}; Add-Type -AssemblyName System.Speech; \
+(New-Object System.Speech.Synthesis.SpeechSynthesizer).GetInstalledVoices() | Where-Object { $_.Enabled } | ForEach-Object { $_.VoiceInfo.Name + '|' + $_.VoiceInfo.Culture.Name }";
+    powershell(script).map(|s| parse_voices(&s)).unwrap_or_default()
 }
 
-/// Reads text aloud with Windows' built-in voices. The text goes in on stdin and the voice name
-/// in an environment variable, so nothing is interpolated into the script.
-pub fn speak(text: &str, voice: &str) -> Result<(), String> {
-    let text: String = text.chars().filter(|c| !c.is_control() || *c == '\n').take(2000).collect();
-    if text.trim().is_empty() {
-        return Ok(());
-    }
-    let script = "Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; \
-if ($env:LENS_TTS_VOICE) { try { $s.SelectVoice($env:LENS_TTS_VOICE) } catch {} }; $s.Speak([Console]::In.ReadToEnd())";
-    powershell(script, Some(&text), &[("LENS_TTS_VOICE", voice)]).map(|_| ())
+fn parse_voices(lines: &str) -> Vec<Voice> {
+    let voice = |l: &str| {
+        let (name, language) = l.trim_start_matches('\u{feff}').trim().rsplit_once('|')?;
+        (!name.trim().is_empty()).then(|| Voice { name: name.trim().to_string(), language: language.trim().to_string() })
+    };
+    lines.lines().filter_map(voice).take(40).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn voice_list_parsing() {
+        let voice = |name: &str, language: &str| Voice { name: name.into(), language: language.into() };
+        let out = "\u{feff}Microsoft Zira Desktop|en-US\r\nMicrosoft Hedda Desktop|de-DE\r\nVoix | étrange|fr-FR\r\nno mark\r\n|en-US\r\n";
+        assert_eq!(
+            parse_voices(out),
+            vec![voice("Microsoft Zira Desktop", "en-US"), voice("Microsoft Hedda Desktop", "de-DE"), voice("Voix | étrange", "fr-FR")]
+        );
+    }
 
     #[test]
     fn mic_list_parsing() {

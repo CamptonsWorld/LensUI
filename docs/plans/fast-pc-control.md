@@ -1,6 +1,6 @@
 # Fast PC control: study plan
 
-Status: **wave 1 built, hidden behind `LENS_PC_CONTROL=1`, runs on GitHub's Windows machine, not yet tried on a person's PC** (PR 200, into `release/0.7.6`) · Asked for by Campton, 2026-12-22
+Status: **waves 1 and 2 built. Using other apps is hidden behind `LENS_PC_CONTROL=1`, runs on GitHub's Windows machine and is not yet tried on a person's PC** (PR 200 into `release/0.7.6`, wave 2 on `release/0.7.7`) · Asked for by Campton, 2026-12-22
 
 ## The ask
 
@@ -57,10 +57,12 @@ What the real apps taught, each now covered by those tests:
 - **A press moves the focus at once.** That counted as the change, so a slow button answered too early.
 - **Rows repeat themselves.** A list row that only holds a link of the same name, File Explorer's name cells and the arrows of scroll bars are left out, so the model has less to read.
 
-## The two tools
+## The tools
 
 - **`lens_pc_look`** `{ window?, find?, picture?, since? }`: a short numbered outline of one window. `window` is an id, an app name, or left out for the app in front. `picture` adds a JPEG. `since` answers "nothing changed" when that is so.
 - **`lens_pc_do`** `{ view | window, steps, look? }`: steps are `click`, `type`, `key`, `scroll` and `wait`. A control is given by its number, its name, or a spot in the picture.
+- **`lens_pc_show`** `{ view | window, on, say?, wait? }`, since 2026-12-25: puts a ring round one control for the person, says what to do, and answers once they have done it, with what
+  changed. It presses nothing ([buddy-shows-you.md](buddy-shows-you.md)).
 
 ```json
 { "view": "v12", "steps": [
@@ -76,6 +78,9 @@ Everything in AGENTS.md holds, and these are built into the engine:
 - **One new permission**, "See and use your apps". It asks first by default. "Approve similar actions" trusts one app (`notepad.exe`) for this run, a day or always.
 - **Always a card**: anything that reads as send, post, submit, delete, install, download or allow; Enter outside a text editor or a search box; the Delete key; buttons with no name; everything in terminals, remote desktops and Windows' own system tools.
 - **Never**: paying, signing in, password fields, card numbers, password managers, security prompts, games with anti-cheat, full-screen apps, private browser windows, banking pages, the Windows key, and Lens or another AI app's own window (an agent must not be able to press its own Approve).
+- **One name, one thing.** A name that fits two controls is an error that lists them, never a guess. Windows can tell of an open menu twice, as a window of its own and in the one it opened
+  from: its lines count once. So do a tab and the button that fills it.
+- **No menu is left open.** When a step of somebody's own sentence fails, the menu that was opened for it closes again. An AI's stays, because it reads on from there.
 - **Checked twice.** The card is worked out from the plan. Before each step Lens reads the live control again; if its name changed, or it needs a card the plan didn't show, the batch stops there and says so.
 - **The person wins.** Esc or Stop ends a batch between steps. Moving the mouse, holding a modifier or bringing another window forward stops pointer and keyboard steps.
 - **App text is someone else's text.** It is scanned and marked untrusted, like a web page.
@@ -98,8 +103,30 @@ On that day, add the two tools to `docs/CLAUDE_CONTROL.md` and `docs/MCP.md`, th
 ## Waves
 
 1. **This branch**: the engine, both tools over MCP and in Lens Magic, `lens computer look`, `press`, `type`, `keys` and `steps` in the terminal, docs and tests.
-2. **Instant commands**: "click Save" typed or spoken in Lens runs with no model at all.
+2. **Instant commands**: a sentence typed or spoken in Lens runs with no model at all, also with Lens Magic off. Built for Lens search (the Dock, the launcher and the Top Bar), Lens Command, Lens Voice, routines and Lens Buddy. See [Instant commands](#instant-commands).
 3. **Live**: a streaming voice and screen model of the person's choice driving the same engine.
+
+## Instant commands
+
+Lens Core reads the sentence itself and runs only what it read, so a window or a model can't pass steps off as the person's. `ai_intent` says what a sentence means, `ai_run_intent` reads it again and runs it. It takes about a millisecond, so search reads at every key.
+
+| What | Code | Examples |
+|---|---|---|
+| In another app's window (behind `LENS_PC_CONTROL`) | `pc/instant.rs` | "click Save", "type hello in Notepad", "scroll down", "turn on Word Wrap", "tick Remember me", "fill in Name with Ada", "clear Name", "click the second Open", "press down 3 times", "read this window to me" |
+| A routine by its name | `ai/magic.rs` (`asked_for`) | "run focus", "do the weekly report again", "start my wind down routine" |
+| Lens's own settings, about 50 of them | `ai/said.rs` | "hide the Dock", "bigger text", "make the dock wooden", "turn off animations" |
+| Everyday things | `ai/everyday.rs` | "pause the music", "mute Spotify", "switch the sound to my headphones", "turn on Bluetooth", "wake me at 7 on Friday", "search YouTube for cat videos", "new desktop", "hide the taskbar", "restart the PC" |
+| Several in one sentence, up to six | `ai/several.rs` | "mute Spotify, hide the Dock and open Notepad" |
+
+- **Read strictly.** Whole sentences only. A question ("what is focus mode", "should I restart") is never a command, and neither is a name nothing on this PC has: that is a guess, which waits at the bottom of the search results and which Lens Magic asks its AI about first. Every part of a longer sentence has to be something Lens can do, or it stays one sentence.
+- **Names as people use them.** "VS Code", "Microsoft Word", "cmd", "ppt" and "GTA" find the app; so do the first letters of a name and the start of one.
+- **What asks.** The person's own low-risk steps run without a card. Sleep, restart, shut down, sign out, hiding the taskbar, closing an app and everything on the risk list still show one. By voice, a spoken yes is not enough for a step in another app.
+- **Only the person.** The tools in `everyday.rs`, `said.rs` and `several.rs` are not given to an AI or an MCP client, and refuse one that names them (`Origin::Person`).
+- **By watching** (behind `LENS_PC_CONTROL`). "Watch me", and what the person does once becomes a routine of such sentences ([buddy-watches-you.md](buddy-watches-you.md)). Only their own sentence starts it: it is no tool, and no routine, AI or other app can ask for it.
+- **Undo.** A changed setting, a pinned app and the taskbar go back with Undo. Music, sound devices, Wi-Fi and the PC's power have none, so what Lens says afterwards names the sentence that turns it round where there is one.
+- **In order.** After "open Notepad" in a longer sentence, Lens waits until Notepad is in front before it types, so nothing lands in the wrong app.
+- **Each has a switch** in Settings › Hands-free › Voice › Commands. Off there, Lens Voice doesn't do it.
+- **Shipping.** `said.rs`, `everyday.rs` and `several.rs` are in every build, not behind the flag. Before 0.7.7 is released they need a run on a real PC: each row of the table in each place, a Bluetooth headset, two sound devices, an alarm that rings the next morning, and the three that end the session.
 
 ## Testing
 

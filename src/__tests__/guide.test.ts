@@ -53,7 +53,8 @@ describe("index", () => {
     const expected: string[] = [];
     const visit = (m: { component: string; tabs: string[] }) => {
       const tab = m.tabs.find((t) => tabs.has(t));
-      if (!tab || m.component === "PackCard") return;
+      // Rows sit in the card that mounts them.
+      if (!tab || m.component === "PackCard" || /Rows?$/.test(m.component)) return;
       if (/Tab$/.test(m.component)) {
         const file = ["src/themeux", "src/components"].map((d) => `${d}/${m.component}.tsx`).find((f) => existsSync(join(ROOT, f)));
         if (file) for (const inner of extractMounts(ROOT, file, { tabs: m.tabs, section: null }) as typeof mounts) if (inner.component !== m.component) visit({ ...inner, tabs: m.tabs });

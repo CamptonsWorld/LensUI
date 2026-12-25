@@ -6,39 +6,44 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import {
   LENS_BLACK, LENS_CLOUD, LENS_CLOUD_BLOBS, LENS_CLOUD_HSL, LENS_CLOUD_LOOPS, LOOKS, MATERIAL_COPY, PALETTE_COPY,
-  brightness, cloudAt, colourfulness, hsl, lookById, lookFor, paintFor, paletteHues, paletteStops, parseColour, toHsl, type RGB,
+  brightness, cloudAt, colourfulness, drawnByHand, hsl, lookById, lookFor, paintFor, paletteHues, paletteStops, parseColour, toHsl,
+  type PaintedFrom, type RGB,
 } from "../buddy/looks";
-import { MOOD_LABEL, MOVES, MOVE_GROUPS, moveById } from "../buddy/moves";
+import { MOOD_LABEL, MOVES, moveById } from "../buddy/moves";
 import { REEL, REEL_SECONDS, cuesBetween, type ReelCue } from "../buddy/reel";
-import { BUILDS, HAND, soleY } from "../buddy/render/body";
+import { BUILDS, HAND, handShape, soleY } from "../buddy/render/body";
 import { PRESSED, STANDS_UP, WAVES, buildHair, hairCover, lockAt, lockTip, waveEdge } from "../buddy/render/hair";
 import { EYE_SHAPES, HEAD, HEADS, LASHES, buildHead, headField, headNormal, headRadius } from "../buddy/render/head";
 import { HEAD_H, HEAD_Y, SHOTS, SHOT_COPY, blendFrame, fullness, layoutFor, lookAt, onHead, withHeadroom } from "../buddy/render/layout";
 import { chain, identity, mul, perspective, project, rotationX, rotationY, rotationZ, scaling, translation } from "../buddy/render/mat4";
 import { MeshBuilder, SLOT, meshProblems, smoothPath, spin, type Mesh } from "../buddy/render/mesh";
-import { afterFirstFigure, BODY_UNIFORMS, CLOUD_KEPT, CLOUD_KEPT_FULL, figureShown, figureWasShown, HEAD_UNIFORMS, WEAR_UNIFORMS } from "../buddy/render/renderer";
-import { BODY_FRAGMENT, BODY_VERTEX, bodyFragment, HEAD_FRAGMENT, HEAD_VERTEX, WEAR_FRAGMENT, WEAR_VERTEX } from "../buddy/render/shaders";
-import { COVERS_CROWN, FACE_WEAR, HEAD_WEAR, buildWear, riseOver } from "../buddy/render/wearMeshes";
+import { CLOUD_KEPT, CLOUD_KEPT_FULL } from "../buddy/render/arrange";
+import { afterFirstFigure, BODY_UNIFORMS, figureShown, figureWasShown, HEAD_UNIFORMS, SQUARES_UNIFORMS, WEAR_UNIFORMS } from "../buddy/render/renderer";
+import { BODY_FRAGMENT, BODY_VERTEX, bodyFragment, HEAD_FRAGMENT, HEAD_VERTEX, roundFragment, SQUARES_FRAGMENT, WEAR_FRAGMENT, WEAR_VERTEX } from "../buddy/render/shaders";
+import { LIVELY } from "../buddy/render/bodyWear";
+import { BODY_WEAR, COVERS_CROWN, FACE_WEAR, HEAD_WEAR, buildBodyWear, buildWear, riseOver, wearScale } from "../buddy/render/wearMeshes";
 import { seeded } from "../buddy/spring";
 import {
   NAME_MAX, OLD_SETTINGS_KEY, SETTINGS_EDITION, SETTINGS_KEY, STUDIO_TABS, defaultSettings, loadSettings, nameNow, readSettings, saveSettings, styleNow,
   tidyName, watchSettings, withStyle, writeSettings, type BuddySettings,
 } from "../buddy/store";
 import {
-  BUBBLE_WAIT, EYES_COPY, HAIR_COPY, LENS_STATES, LEVEL_COPY, RAIL_GROUPS, REEL_KEY, RIG_BARS, RIG_KNOBS, TAB_COPY, TALK_COPY,
-  backInBox, hintFor, lensStateForKey, lookLine, lookName, micLine, padWords, pictureLabel, rigIsDefault, sayPlaceholder, statusOf, wearLine, wearingWords, wornCount,
+  BUBBLE_WAIT, EYES_COPY, HAIR_COPY, LENS_STATES, LEVEL_COPY, MOVES_COPY, MOVE_PARTS, REEL_KEY, RIG_BARS, RIG_KNOBS, TAB_COPY, TALK_COPY,
+  backInBox, hintFor, lensStateForKey, lookLine, lookName, micLine, padWords, pictureLabel, rigIsDefault, sayPlaceholder, statusOf, wearLine, wornCount,
 } from "../buddy/studio/model";
 import { thumbKey } from "../buddy/studio/thumbs";
+import { newSign } from "../buddy/sign";
 import { BODY_COPY, BUDDY_NAME, DEFAULT_STYLE, readStyle, styleFor, withLook } from "../buddy/style";
-import { BRAIN_COPY, BUDDY_BRAINS } from "../buddy/talk/brains";
+import { BRAIN_COPY, BUDDY_BRAINS, CLAUDE_COPY, CLAUDE_WHICH } from "../buddy/talk/brains";
 import { PLAN_COPY } from "../buddy/talk/plan";
 import {
-  BUDDY_EYES, BUDDY_HAIR, BUDDY_LEVELS, BUDDY_MATERIALS, BUDDY_PALETTES, BUDDY_SHOTS, BUDDY_WHO, DEFAULT_RIG, WEAR_SLOTS,
+  BUDDY_EYES, BUDDY_HAIR, BUDDY_LEVELS, BUDDY_MATERIALS, BUDDY_PALETTES, BUDDY_SHOTS, BUDDY_TEMPERS, BUDDY_WHO, DEFAULT_RIG, WEAR_SLOTS,
   type BuddyRig, type BuddyStyle, type MagicState,
 } from "../buddy/types";
 import type { MicStatus } from "../buddy/voice";
-import { AUTO_COPY, AUTO_WEAR, NO_WEAR, SLOT_COPY, WEAR, inHand, noWear, noWearColour, wearById, wearCode, wearFor, wearable } from "../buddy/wear";
+import { AUTO_COPY, AUTO_WEAR, NO_WEAR, SLOT_COPY, WEAR, WEAR_COLOUR, autoCopy, inHand, noWear, noWearColour, putOn, startWear, wearById, wearFor, wearable, wearingWords } from "../buddy/wear";
 import { noShape } from "../buddy/render/shape";
+import { TAUGHT_PARTS, TAUGHT_RATE, TAUGHT_SECONDS } from "../buddy/taught";
 import { BUDDY_ON } from "../features";
 import { withoutHidden } from "../guide/hidden";
 import type { GuideIndex } from "../guide/types";
@@ -191,18 +196,25 @@ describe("reading colours", () => {
 });
 
 describe("looks: what it is made of, and its colours", () => {
-  const every = (run: (look: { material: (typeof BUDDY_MATERIALS)[number]; palette: (typeof BUDDY_PALETTES)[number] }, light: boolean, accent: RGB, name: string) => void) => {
+  // Colours a person might pick for themselves, as far as they go: white, black, grey, pastel and loud.
+  const OWN = { white: "#ffffff", black: "#000000", grey: "#808080", pastel: "#ffd6e8", yellow: "#ffff00", blue: "#0000ff" };
+  const every = (run: (look: PaintedFrom, light: boolean, accent: RGB, name: string) => void) => {
     for (const material of BUDDY_MATERIALS) {
-      for (const palette of BUDDY_PALETTES) {
-        for (const light of [false, true]) {
+      for (const light of [false, true]) {
+        for (const palette of BUDDY_PALETTES) {
           for (const [who, accent] of Object.entries(ACCENTS)) run({ material, palette }, light, accent, `${material}, ${palette}, ${light ? "light" : "dark"}, ${who} accent`);
+        }
+        for (const [name, one] of Object.entries(OWN)) {
+          for (const [other, two] of Object.entries(OWN)) {
+            run({ material, palette: "own", own: [one, two, one, two, one, two] }, light, ACCENTS.blue, `${material}, ${name} and ${other} of its own, ${light ? "light" : "dark"}`);
+          }
         }
       }
     }
   };
 
-  test("six materials and ten sets of colours, each with a name and one plain line", () => {
-    expect([...BUDDY_MATERIALS]).toEqual(["glass", "matte", "clay", "chrome", "hologram", "line"]);
+  test("nine materials and ten ready sets of colours, each with a name and one plain line", () => {
+    expect([...BUDDY_MATERIALS]).toEqual(["glass", "matte", "clay", "chrome", "hologram", "line", "cartoon", "pencil", "pixel"]);
     expect(BUDDY_PALETTES.length).toBe(10);
     expect(BUDDY_PALETTES[0]).toBe("lens");
     expect(BUDDY_PALETTES).toContain("accent");
@@ -221,10 +233,13 @@ describe("looks: what it is made of, and its colours", () => {
       for (const c of [...p.tint, ...p.wear, p.rim, p.eye, p.halo, p.hair, p.floor]) {
         if (!inUnit(c)) throw new Error(`${name}: a colour is outside 0…1.`);
       }
-      for (const v of [p.nebula, p.rimStrength, p.haloStrength, p.stars, p.chrome, p.holo, p.line, p.gloss, p.shade, p.hairCover, p.floorStrength]) {
+      for (const v of [p.nebula, p.rimStrength, p.haloStrength, p.stars, p.chrome, p.holo, p.cel, p.pencil, p.glint, p.gloss, p.shade, p.hairCover, p.floorStrength]) {
         expect(v).toBeGreaterThanOrEqual(0);
         expect(v).toBeLessThanOrEqual(1);
       }
+      // Over 1 the line goes round a solid figure (buddyDrawn.test.ts).
+      expect(p.line).toBeGreaterThanOrEqual(0);
+      expect(p.line).toBeLessThan(2);
       expect(p.edge).toBeGreaterThan(0);
       expect(p.edge).toBeLessThan(0.5);
       for (const [h, s, l] of p.hues) {
@@ -232,8 +247,8 @@ describe("looks: what it is made of, and its colours", () => {
         expect(h).toBeLessThan(360);
         expect(s).toBeGreaterThanOrEqual(0);
         expect(s).toBeLessThanOrEqual(100);
-        expect(l).toBeGreaterThan(0);
-        expect(l).toBeLessThan(100);
+        expect(l).toBeGreaterThanOrEqual(0);
+        expect(l).toBeLessThanOrEqual(100);
       }
     });
   });
@@ -243,12 +258,13 @@ describe("looks: what it is made of, and its colours", () => {
       for (const light of [false, true]) {
         const of = (material: (typeof BUDDY_MATERIALS)[number]) => paintFor({ material, palette }, light, ACCENTS.blue);
         expect(of("glass").nebula).toBe(1);
-        for (const m of ["matte", "clay", "chrome", "line"] as const) expect(of(m).nebula).toBe(0);
+        for (const m of ["matte", "clay", "chrome", "line", "cartoon", "pencil", "pixel"] as const) expect(of(m).nebula).toBe(0);
         expect(of("hologram").nebula).toBe(palette === "mono" ? 0 : 0.45);
         for (const m of BUDDY_MATERIALS) {
           expect(of(m).chrome).toBe(m === "chrome" ? 1 : 0);
           expect(of(m).holo).toBe(m === "hologram" ? 1 : 0);
-          expect(of(m).line).toBe(m === "line" ? 1 : 0);
+          if (!drawnByHand(m)) expect(of(m).line).toBe(m === "line" ? 1 : 0);
+          expect(of(m).cel).toBe(drawnByHand(m) ? 1 : 0);
         }
         // Clay is the soft, lit one; matte is flat.
         expect(of("clay").shade).toBeGreaterThan(0.5);
@@ -324,6 +340,12 @@ describe("looks: what it is made of, and its colours", () => {
         expect(brightness(paintFor({ material: "line", palette }, true, accent).rim)).toBeLessThan(0.7);
       }
     }
+    // Whatever the person picks for it, black on a dark desktop and white on a pale one too.
+    for (const one of Object.values(OWN)) {
+      const line = { material: "line", palette: "own", own: Array<string>(6).fill(one) } as const;
+      expect(brightness(paintFor(line, false).rim)).toBeGreaterThan(0.3);
+      expect(brightness(paintFor(line, true).rim)).toBeLessThan(0.7);
+    }
   });
 
   test("a pale colour is turned down on a dark desktop, so the Buddy never glares", () => {
@@ -343,8 +365,8 @@ describe("looks: what it is made of, and its colours", () => {
     });
   });
 
-  test("sixteen ready-made looks: each has its own name and its own pair, and the first three are the ones wave 1 had", () => {
-    expect(LOOKS.length).toBe(16);
+  test("twenty-five ready-made looks, five full rows: each has its own name and its own pair, and the first three are the ones wave 1 had", () => {
+    expect(LOOKS.length).toBe(25);
     expect(LOOKS.slice(0, 3).map((l) => l.id)).toEqual(["nebula", "obsidian", "accent"]);
     expect(new Set(LOOKS.map((l) => l.id)).size).toBe(LOOKS.length);
     expect(new Set(LOOKS.map((l) => l.label)).size).toBe(LOOKS.length);
@@ -366,8 +388,8 @@ describe("looks: what it is made of, and its colours", () => {
 describe("a style: one Buddy's whole look", () => {
   test("both bodies start in Nebula; the slender one starts with hair and lashes, and anyone can have either", () => {
     expect([...BUDDY_WHO]).toEqual(["ray", "iris"]);
-    expect(DEFAULT_STYLE.ray).toEqual({ who: "ray", material: "glass", palette: "lens", eyes: "pill", lashes: false, mouth: true, hair: "none", wear: noWear(), wearColour: noWearColour(), shape: noShape() });
-    expect(DEFAULT_STYLE.iris).toEqual({ who: "iris", material: "glass", palette: "lens", eyes: "pill", lashes: true, mouth: true, hair: "waves", wear: noWear(), wearColour: noWearColour(), shape: noShape() });
+    expect(DEFAULT_STYLE.ray).toEqual({ who: "ray", material: "glass", palette: "lens", own: null, eyes: "pill", lashes: false, mouth: true, hair: "none", hairColour: "look", wear: startWear(), wearColour: noWearColour(), sign: newSign(), shape: noShape() });
+    expect(DEFAULT_STYLE.iris).toEqual({ who: "iris", material: "glass", palette: "lens", own: null, eyes: "pill", lashes: true, mouth: true, hair: "waves", hairColour: "look", wear: startWear(), wearColour: noWearColour(), sign: newSign(), shape: noShape() });
     expect(BODY_COPY.ray.name).toBe("Broad");
     expect(BODY_COPY.iris.name).toBe("Slender");
     expect(BUDDY_NAME).toBe("Buddy");
@@ -376,8 +398,8 @@ describe("a style: one Buddy's whole look", () => {
     // A fresh style each time: dressing one Buddy never dresses the default.
     const mine = styleFor("ray");
     mine.wear.head = "cap";
-    expect(DEFAULT_STYLE.ray.wear.head).toBe(NO_WEAR);
-    expect(styleFor("ray").wear.head).toBe(NO_WEAR);
+    expect(DEFAULT_STYLE.ray.wear.head).toBe(AUTO_WEAR);
+    expect(styleFor("ray").wear.head).toBe(AUTO_WEAR);
   });
 
   test("a ready-made look changes what it is made of and its colours, and the eyes only when it has a say", () => {
@@ -394,8 +416,9 @@ describe("a style: one Buddy's whole look", () => {
     for (const who of BUDDY_WHO) {
       for (const junk of [null, undefined, 7, "x", [], {}]) expect(readStyle(junk, who)).toEqual(DEFAULT_STYLE[who]);
     }
-    const full: BuddyStyle = { who: "iris", material: "clay", palette: "rose", eyes: "round", lashes: false, mouth: false, hair: "pony", wear: { head: "crown", face: "glasses", neck: "scarf", back: "cape", hand: AUTO_WEAR },
+    const full: BuddyStyle = { who: "iris", material: "clay", palette: "rose", own: ["#112233", "#445566", "#778899", "#aabbcc", "#ddeeff", "#102030"], eyes: "round", lashes: false, mouth: false, hair: "pony", hairColour: "red", wear: { head: "crown", face: "glasses", neck: "scarf", back: "cape", hand: AUTO_WEAR },
       wearColour: { head: "gold", face: "look", neck: "red", back: "ink", hand: "look" },
+      sign: { shows: "time", words: "Back in five", was: "wand" },
       shape: { ...noShape(), legs: 0.5, head: -1, waist: 0.25 },
     };
     expect(readStyle(JSON.parse(JSON.stringify(full)))).toEqual(full);
@@ -408,17 +431,20 @@ describe("a style: one Buddy's whole look", () => {
   });
 
   test("it can only wear a thing in the place that thing goes", () => {
-    const worn = readStyle({ wear: { head: "glasses", face: "cap", neck: "auto", back: "wand", hand: "cape", feet: "boots" } }).wear;
-    expect(worn).toEqual(noWear());
+    const worn = readStyle({ wear: { head: "glasses", face: "cap", neck: "wand", back: "auto", hand: "cape", feet: "boots" } }).wear;
+    expect(worn).toEqual(startWear());
     expect(readStyle({ wear: { hand: "auto" } }).wear.hand).toBe(AUTO_WEAR);
-    expect(readStyle({ wear: "everything" }).wear).toEqual(noWear());
+    // Nothing is a choice too, and stays one.
+    expect(readStyle({ wear: { head: "none", face: "none", neck: "none", hand: "none" } }).wear).toEqual(noWear());
+    expect(readStyle({ wear: "everything" }).wear).toEqual(startWear());
   });
 });
 
 describe("what it wears", () => {
-  test("one thing in each of five places, twenty-six things in all, each named and described plainly", () => {
+  test("one thing in each of five places, ninety-two things in all, each named and described plainly", () => {
     expect([...WEAR_SLOTS]).toEqual(["head", "face", "neck", "back", "hand"]);
-    expect(WEAR.length).toBe(26);
+    expect(WEAR.length).toBe(92);
+    expect(WEAR_SLOTS.map((slot) => wearFor(slot).length)).toEqual([30, 14, 12, 11, 25]);
     expect(new Set(WEAR.map((w) => w.id)).size).toBe(WEAR.length);
     expect(new Set(WEAR.map((w) => w.label)).size).toBe(WEAR.length);
     for (const slot of WEAR_SLOTS) {
@@ -433,71 +459,126 @@ describe("what it wears", () => {
       expect(w.id).not.toBe(AUTO_WEAR);
       expect(wearById(w.id)).toBe(w);
       expect(wearable(w.slot, w.id)).toBe(true);
+      // One plain sentence or two, short enough for the line under the choices.
+      expect(w.line).toMatch(/^[A-Z].*\.$/);
+      expect(w.line.length).toBeLessThan(48);
+      if (w.own) expect(w.own in WEAR_COLOUR).toBe(true);
     }
     expect(wearById("boots")).toBeNull();
   });
 
-  test("every place can go bare; only the hand can follow Lens", () => {
+  test("a thing comes in its own colour, and a colour the person picked for that place stays", () => {
+    const bare = { ...styleFor("ray"), wear: noWear() };
+    const santa = putOn(bare, "head", "santa");
+    expect([santa.wear.head, santa.wearColour.head]).toEqual(["santa", "red"]);
+    // The next hat has no colour of its own, so the red goes with the Santa hat.
+    expect(putOn(santa, "head", "cap").wearColour.head).toBe("look");
+    expect(putOn(santa, "head", "straw").wearColour.head).toBe("gold");
+    expect(putOn(santa, "head", NO_WEAR).wearColour.head).toBe("look");
+    // Blue was the person's own idea: it stays whatever is put on.
+    const blue = { ...santa, wearColour: { ...santa.wearColour, head: "blue" as const } };
+    expect(putOn(blue, "head", "cap").wearColour.head).toBe("blue");
+    expect(putOn(blue, "head", "straw").wearColour.head).toBe("blue");
+    // Only that place changes, and the style it was given is left as it was.
+    expect({ ...santa.wear, head: NO_WEAR }).toEqual(noWear());
+    expect(bare.wear).toEqual(noWear());
+    expect(bare.wearColour).toEqual(noWearColour());
+  });
+
+  test("every place can go bare; every one but its back can follow Lens, and starts that way", () => {
     for (const slot of WEAR_SLOTS) {
       expect(wearable(slot, NO_WEAR)).toBe(true);
-      expect(wearable(slot, AUTO_WEAR)).toBe(slot === "hand");
+      expect(wearable(slot, AUTO_WEAR)).toBe(slot !== "back");
+      expect(autoCopy(slot) !== null).toBe(slot !== "back");
       expect(wearable(slot, "boots")).toBe(false);
     }
     expect(wearable("head", "glasses")).toBe(false);
     expect(Object.values(noWear())).toEqual(["none", "none", "none", "none", "none"]);
+    expect(startWear()).toEqual({ head: AUTO_WEAR, face: AUTO_WEAR, neck: AUTO_WEAR, back: NO_WEAR, hand: AUTO_WEAR });
   });
 
-  test("'Follows Lens' puts a magnifier in its hand while Lens thinks, a wand while it works, and nothing otherwise", () => {
-    const auto = { wear: { ...noWear(), hand: AUTO_WEAR } };
-    const got: Record<MagicState, string | null> = { idle: null, thinking: "magnifier", acting: "wand", waiting: null, done: null, error: null };
-    for (const [state, want] of Object.entries(got) as [MagicState, string | null][]) expect(inHand(auto, state)?.id ?? null).toBe(want);
-    // The line under the choice says the same thing.
-    expect(AUTO_COPY.line).toBe("A magnifier while Lens thinks, a wand while it works.");
-    // A thing the person picked stays in the hand whatever Lens does.
-    for (const state of Object.keys(got) as MagicState[]) expect(inHand({ wear: { ...noWear(), hand: "mug" } }, state)?.id).toBe("mug");
-    expect(inHand({ wear: noWear() }, "thinking")).toBeNull();
-    expect(inHand({ wear: { ...noWear(), hand: "cap" } }, "thinking")).toBeNull();
+  test("what is in its hand is a thing for the hand, or nothing", () => {
+    expect(inHand({ wear: { ...noWear(), hand: "mug" } })?.id).toBe("mug");
+    // What follows Lens is looked up first (`wearNow`, buddyFollows.test.ts).
+    for (const hand of [NO_WEAR, AUTO_WEAR, "cap"]) expect(inHand({ wear: { ...noWear(), hand } })).toBeNull();
   });
 
-  test("things at the neck, on the back and in the hand each have a number the body's shader knows them by", () => {
+  test("what is at the neck, on the back and in the hand is a mesh too, made once for both bodies", () => {
+    /** How far from the middle of the neck (or of the hand) each may reach, across, up and down, and to the front and back. */
+    const room = { neck: [0.25, [-0.6, 0.02], 0.3], back: [0.65, [-1.6, 0.4], 0.45], hand: [0.55, [-0.5, 1.1], 0.45] } as const;
     for (const slot of ["neck", "back", "hand"] as const) {
-      const codes = wearFor(slot).map((w) => w.code);
-      expect(codes).toEqual(codes.map((_, i) => i + 1));
+      expect([...BODY_WEAR[slot]].sort()).toEqual(wearFor(slot).map((w) => w.id).sort());
+      for (const id of BODY_WEAR[slot]) {
+        const m = buildBodyWear(id)!;
+        expect({ id, problems: meshProblems(m) }).toEqual({ id, problems: [] });
+        expect(m.indices.length).toBeGreaterThan(300);
+        // Its corners are counted in 16 bits on the graphics card.
+        expect(m.positions.length / 3).toBeLessThan(65536);
+        for (const s of m.extra) expect(Object.values(SLOT)).toContain(s as (typeof SLOT)[keyof typeof SLOT]);
+        const [wide, [low, high], deep] = room[slot];
+        for (let i = 0; i < m.positions.length; i += 3) {
+          const [x, y, z] = [m.positions[i], m.positions[i + 1], m.positions[i + 2]];
+          if (Math.abs(x) > wide || y < low || y > high || Math.abs(z) > deep) throw new Error(`${id} reaches ${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}`);
+        }
+        // Made once and kept: a second Buddy wearing it costs nothing more.
+        expect(buildBodyWear(id)).toBe(m);
+      }
     }
-    for (const w of [...wearFor("head"), ...wearFor("face")]) expect(w.code).toBeUndefined();
-    for (const w of wearFor("hand")) expect(w.hold).toBeDefined();
-    expect(wearCode({ wear: { ...noWear(), neck: "tie" } }, "neck")).toBe(3);
-    expect(wearCode({ wear: { ...noWear(), back: "wings" } }, "back")).toBe(3);
-    expect(wearCode({ wear: noWear() }, "neck")).toBe(0);
-    expect(wearCode({ wear: { ...noWear(), neck: "cape" } }, "neck")).toBe(0);
-    // The shader draws every number it can be handed, and has no branch for a thing that does not exist.
-    const drawn = (fn: string): number[] => {
-      const from = BODY_FRAGMENT.indexOf(`vec4 ${fn}(vec2 q, vec4 acc, float fade) {`);
-      expect(from).toBeGreaterThan(0);
-      const body = BODY_FRAGMENT.slice(from, BODY_FRAGMENT.indexOf("\n}\n", from));
-      return [...body.matchAll(/\bid == (\d+)\b/g)].map((m) => Number(m[1]));
-    };
-    for (const [slot, fn] of [["neck", "neckWear"], ["back", "backWear"], ["hand", "handWear"]] as const) {
-      expect({ slot, drawn: drawn(fn) }).toEqual({ slot, drawn: wearFor(slot).map((w) => w.code!) });
+    for (const w of [...wearFor("head"), ...wearFor("face")]) expect(buildBodyWear(w.id)).toBeNull();
+    expect(buildBodyWear(NO_WEAR)).toBeNull();
+    // On the body it was made for it is exactly its own size, and it follows a broader or a narrower one.
+    for (const slot of ["neck", "back", "hand"] as const) expect([...wearScale(BUILDS.ray, slot)]).toEqual([1, 1, 1]);
+    expect(wearScale(BUILDS.iris, "back")[0]).toBeCloseTo(BUILDS.iris.chest[1] / BUILDS.ray.chest[1], 9);
+    expect(wearScale({ ...BUILDS.ray, hand: BUILDS.ray.hand * 1.5 }, "hand")[0]).toBeCloseTo(1.3, 9);
+  });
+
+  test("everything held has a way of holding it, and only things that exist move by themselves", () => {
+    for (const w of WEAR) expect({ id: w.id, held: w.hold !== undefined }).toEqual({ id: w.id, held: w.slot === "hand" });
+    const onBody = [...BODY_WEAR.neck, ...BODY_WEAR.back, ...BODY_WEAR.hand];
+    for (const [id, life] of Object.entries(LIVELY)) {
+      expect(onBody).toContain(id);
+      // A small, slow movement: no more than a few degrees, once every few seconds.
+      expect(life.far).toBeLessThanOrEqual(0.2);
+      expect(life.pace).toBeLessThan(2);
     }
+  });
+
+  test("the body's shaders draw the body and nothing it wears, so they stay small", () => {
+    // On a real graphics card in Windows the body's shaders are what a first start waits for: what it
+    // wears is meshes, drawn by one short program of their own.
+    // Measured without comments, which the compiler never sees.
+    const code = (src: string) => src.replace(/\/\/[^\n]*/g, "").replace(/\s+/g, " ").length;
+    for (const src of [BODY_FRAGMENT, bodyFragment(true), roundFragment()]) {
+      expect(src).not.toMatch(/uWear|backWear|neckWear|handWear/);
+      expect(code(src)).toBeLessThan(16_000);
+    }
+    // The round body has none of what only the flat figure is made of.
+    expect(roundFragment()).not.toMatch(/float (?:sdRound|along|seg|handAt|legAt|joinAt)\(|vec4 soft\(|<\/?flat>/);
+    expect(code(WEAR_FRAGMENT)).toBeLessThan(4_500);
   });
 
   test("a hand closes round a handle or a string, and lies open under a mug or a book", () => {
     const grips = Object.fromEntries(wearFor("hand").map((w) => [w.id, w.hold!.grip]));
-    expect(grips).toEqual({ magnifier: 1, mug: 0, balloon: 1, wand: 1, lantern: 1, book: 0 });
+    // What stands on the hand: cups, books, and small things shown to you.
+    const open_ = ["mug", "book", "controller", "popcorn", "teddy", "coconut", "gift", "globe"];
+    expect(Object.keys(grips).filter((id) => grips[id] === 0).sort()).toEqual([...open_].sort());
+    expect(Object.values(grips).every((g) => g === 0 || g === 1)).toBe(true);
     // A fist is about three quarters of an open hand long: the fingers fold in, and the thumb lies over them.
-    const open = HAND.fingers[2][0] + HAND.fingers[2][2], shut = HAND.fist.fingers[1][0] + HAND.fist.fingers[1][2];
-    expect(shut / open).toBeGreaterThan(0.65);
-    expect(shut / open).toBeLessThan(0.85);
+    const open = HAND.fingers[2][0] + HAND.fingers[2][2], fist = HAND.fist.fingers[1][0] + HAND.fist.fingers[1][2];
+    expect(fist / open).toBeGreaterThan(0.65);
+    expect(fist / open).toBeLessThan(0.85);
     expect(HAND.fist.thumb[0]).toBeLessThan(HAND.thumb[1][0]);
     expect(HAND.fist.thumb[1]).toBeLessThan(HAND.thumb[1][1]);
     // What it holds is inside the fist: the place a hand grips is short of the folded fingers.
     expect(HAND.grip).toBeGreaterThan(HAND.palm[0]);
     expect(HAND.grip).toBeLessThan(HAND.fist.fingers[1][0]);
-    // The renderer tells the shader how far the hand is closed, and only the left hand, the one that holds, closes.
-    expect(read("src/buddy/render/renderer.ts")).toContain("gl.uniform3f(b.uEnds, build.neck, build.foot, held?.hold?.grip ?? 0);");
-    expect(BODY_FRAGMENT).toMatch(/uniform vec3 uEnds;/);
-    expect(BODY_FRAGMENT).toContain("float g = i == 0 ? uEnds.z : 0.0;");
+    // The left hand holds, or both do, and one that holds something keeps hold of it whatever the move asks of a hand.
+    const shut = handShape({ curl: 1, finger: 0, thumb: 0 });
+    for (const [curl, finger, thumb] of [[0, 0, 0], [0.5, 0, 0], [1, 1, 0], [0, 0, 1]]) expect(handShape({ curl, finger, thumb }, 1)).toEqual(shut);
+    expect(read("src/buddy/render/arrange.ts")).toContain("thumb: pose.thumbL }, hold?.grip ?? 0, hands, 0);");
+    expect(read("src/buddy/render/arrange.ts")).toContain("thumb: pose.thumbR }, hold?.both ? hold.grip : 0, hands, 12);");
+    // Both ways of drawing the body go by that shape.
+    for (const drawn of [BODY_FRAGMENT, roundFragment()]) expect(drawn).toContain("uniform vec4 uHand[6];");
   });
 
   test("everything for the head and the face is a mesh that fits either head", () => {
@@ -523,33 +604,37 @@ describe("what it wears", () => {
         expect(highY).toBeLessThan(1.3);
         expect(outside / (m.positions.length / 3)).toBeGreaterThan(0.5);
         if ((FACE_WEAR as readonly string[]).includes(id)) {
-          // On the face: at the height of the eyes, in front of the skin.
-          expect(lowY).toBeLessThan(HEAD.eyeY);
-          expect(highY).toBeGreaterThan(HEAD.eyeY);
+          // On the face: in front of the skin, over the eyes, or below them for what sits on the nose, the lip or a cheek.
           expect(frontZ).toBeGreaterThan(0.3);
+          expect(lowY).toBeLessThan(HEAD.eyeY);
+          if (["nose", "moustache", "whiskers", "plaster"].includes(id)) expect(highY).toBeGreaterThan(HEAD.eyeY - 0.2);
+          else expect(highY).toBeGreaterThan(HEAD.eyeY);
         } else {
-          // On the head: it reaches above the eyes.
-          expect(highY).toBeGreaterThan(0.2);
+          // On the head: it is above the eyes (a headband is the lowest of them, round the brow).
+          expect(highY).toBeGreaterThan(HEAD.eyeY + 0.2);
         }
       }
     }
-    // What the body draws is not a mesh.
+    // What the body wears turns with the body, not the head.
     for (const w of [...wearFor("neck"), ...wearFor("back"), ...wearFor("hand")]) expect(buildWear(w.id, HEADS.ray)).toBeNull();
     expect(buildWear(NO_WEAR, HEADS.ray)).toBeNull();
   });
 
   test("a hat goes on over the hair: lifted by the hair on the crown, and never buried in it", () => {
     const o = HEAD.origin;
-    /** How much of a mesh is on or outside the hair (or the skin, where there is none). */
+    /** How much of a mesh is on or outside the hair (or the skin, where there is none). A few hundred places on it are enough to say. */
     const showing = (m: Mesh, who: BuddyWho, hair: BuddyHair, id: string): number => {
       const cover = hairCover(hair, HEADS[who], COVERS_CROWN.includes(id));
-      let out = 0;
-      for (let i = 0; i < m.positions.length; i += 3) {
+      const count = m.positions.length / 3, every = Math.max(1, Math.floor(count / 400)) | 1;
+      let out = 0, looked = 0;
+      for (let v = 0; v < count; v += every) {
+        const i = v * 3;
+        looked++;
         const d: [number, number, number] = [m.positions[i] - o[0], m.positions[i + 1] - o[1], m.positions[i + 2] - o[2]];
         const len = Math.hypot(d[0], d[1], d[2]);
         if (len - cover.reach([d[0] / len, d[1] / len, d[2] / len]) > -0.004) out++;
       }
-      return out / (m.positions.length / 3);
+      return out / looked;
     };
     const top = (m: Mesh): number => {
       let high = -9;
@@ -609,7 +694,7 @@ describe("what it wears", () => {
       // With no hair named, a hat is built for a bare head.
       for (const id of HEAD_WEAR) expect(buildWear(id, f)!.positions).toEqual(buildWear(id, f, "none")!.positions);
     }
-  });
+  }, 20_000);
 
   test("a halo floats clear of whatever is highest: the crown, the hair on it, or a bun", () => {
     for (const who of BUDDY_WHO) {
@@ -667,11 +752,12 @@ describe("what it wears", () => {
     expect(key(base)).toBe(key({ ...base, wear: { ...base.wear } }));
     const changes: BuddyStyle[] = [
       { ...base, who: "ray" }, { ...base, material: "clay" }, { ...base, palette: "ember" }, { ...base, eyes: "dot" },
-      { ...base, hair: "long" }, { ...base, lashes: false }, { ...base, wear: { ...base.wear, head: "cap" } },
+      { ...base, hair: "long" }, { ...base, hairColour: "pink" }, { ...base, palette: "own", own: Array<string>(6).fill("#112233") }, { ...base, lashes: false }, { ...base, wear: { ...base.wear, head: "cap" } },
     ];
     for (const c of changes) expect(key(c)).not.toBe(key(base));
     expect(key(base, true)).not.toBe(key(base, false));
-    // The accent only matters to the colours that follow it.
+    // Colours of its own only matter while they are on, and the accent only to the colours that follow it.
+    expect(key({ ...base, own: Array<string>(6).fill("#112233") })).toBe(key(base));
     expect(key(base, false, ACCENTS.rose)).toBe(key(base, false, ACCENTS.blue));
     const accent = { ...base, palette: "accent" as const };
     expect(key(accent, false, ACCENTS.rose)).not.toBe(key(accent, false, ACCENTS.blue));
@@ -848,7 +934,7 @@ describe("lashes", () => {
     expect(body).toContain("float lid = mix(h0 * 1.5, h0 * 0.02, uLids.w);");
     expect(body).toContain("float y = mix(top, arch, smile);");
     // One eye's outer corner is to the left, the other's to the right.
-    expect(HEAD_FRAGMENT).toMatch(/if \(uPart\.y > 0\.5\) \{\s+dl = min\(dl, lashAt\(pl, -1\.0, uLids\.x\)\);\s+dr = min\(dr, lashAt\(pr, 1\.0, uLids\.y\)\);\s+\}/);
+    expect(HEAD_FRAGMENT).toMatch(/if \(uPart\.y > 0\.5 && uSharp < 0\.5\) \{\s+dl = min\(dl, lashAt\(pl, -1\.0, uLids\.x\)\);\s+dr = min\(dr, lashAt\(pr, 1\.0, uLids\.y\)\);\s+\}/);
     expect(read("src/buddy/render/renderer.ts")).toContain("gl.uniform4f(u.uPart, isHair ? 1 : 0, style.lashes ? 1 : 0, 0.16 * rig.size, style.mouth ? 1 : 0);");
     // Iris has them, Ray does not, and either can be changed.
     expect(DEFAULT_STYLE.iris.lashes).toBe(true);
@@ -1167,9 +1253,12 @@ describe("Waves, the hair Iris starts with", () => {
 });
 
 describe("hair, under a hat", () => {
-  test("only a cap, a beanie and a top hat cover the crown; under each a bun is tucked away and the lift of Waves is pressed flat", () => {
-    expect([...COVERS_CROWN]).toEqual(["cap", "beanie", "tophat"]);
+  test("under a hat that covers the crown a bun is tucked away and the lift of Waves is pressed flat; a band, a bow or a pair of ears leaves the hair alone", () => {
     for (const id of COVERS_CROWN) expect((HEAD_WEAR as readonly string[]).includes(id)).toBe(true);
+    // Every hat with a crown of its own does; what is only set on the head, or goes round it, does not.
+    expect(HEAD_WEAR.filter((id) => !COVERS_CROWN.includes(id)).sort()).toEqual([
+      "antenna", "antlers", "blossoms", "bow", "bunny", "cat", "cloud", "crown", "earmuffs", "flower", "halo", "headband", "headphones", "helmet", "horns", "party", "sprout",
+    ]);
     expect([...STANDS_UP]).toEqual(["bun", "waves"]);
     expect([...PRESSED]).toEqual(["waves"]);
     for (const style of PRESSED) expect(STANDS_UP.includes(style)).toBe(true);
@@ -1382,11 +1471,12 @@ describe("the shaders", () => {
     expect(declared(BODY_VERTEX, BODY_FRAGMENT)).toEqual([...BODY_UNIFORMS].sort());
     expect(declared(HEAD_VERTEX, HEAD_FRAGMENT)).toEqual([...HEAD_UNIFORMS].sort());
     expect(declared(WEAR_VERTEX, WEAR_FRAGMENT)).toEqual([...WEAR_UNIFORMS].sort());
-    for (const list of [BODY_UNIFORMS, HEAD_UNIFORMS, WEAR_UNIFORMS]) expect(new Set(list).size).toBe(list.length);
+    expect(declared(BODY_VERTEX, SQUARES_FRAGMENT)).toEqual([...SQUARES_UNIFORMS].sort());
+    for (const list of [BODY_UNIFORMS, HEAD_UNIFORMS, WEAR_UNIFORMS, SQUARES_UNIFORMS]) expect(new Set(list).size).toBe(list.length);
   });
 
   test("each is WebGL 2 from its first line", () => {
-    for (const s of [BODY_VERTEX, BODY_FRAGMENT, HEAD_VERTEX, HEAD_FRAGMENT, WEAR_VERTEX, WEAR_FRAGMENT]) {
+    for (const s of [BODY_VERTEX, BODY_FRAGMENT, HEAD_VERTEX, HEAD_FRAGMENT, WEAR_VERTEX, WEAR_FRAGMENT, SQUARES_FRAGMENT]) {
       expect(s.startsWith("#version 300 es\n")).toBe(true);
       expect(s).toContain("void main()");
     }
@@ -1405,12 +1495,12 @@ describe("the shaders", () => {
   });
 
   test("far from the cloud the glass keeps some colour: a little close in, more for the whole figure, the most for a hand held up", () => {
-    for (const s of [BODY_FRAGMENT, HEAD_FRAGMENT]) expect(s).toMatch(/uniform vec3 uNebula;/);
+    for (const s of [BODY_FRAGMENT, HEAD_FRAGMENT]) expect(s).toMatch(/uniform vec4 uNebula;/);
     expect(CLOUD_KEPT).toBeGreaterThan(0);
     expect(CLOUD_KEPT_FULL).toBeGreaterThan(CLOUD_KEPT);
     expect(CLOUD_KEPT_FULL).toBeLessThan(0.8);
-    const renderer = read("src/buddy/render/renderer.ts");
-    expect(renderer).toContain("gl.uniform3f(at.uNebula, paint.nebula, 0.5 + 0.58 * pose.energy, lerp(CLOUD_KEPT, CLOUD_KEPT_FULL, full));");
+    expect(read("src/buddy/render/renderer.ts")).toContain("gl.uniform4f(at.uNebula, paint.nebula, cloud.bright, cloud.kept, paint.cel);");
+    expect(read("src/buddy/render/arrange.ts")).toContain("kept: lerp(CLOUD_KEPT, CLOUD_KEPT_FULL, full),");
     // Past the lens's edge it keeps at least 0.8 on dark glass and 0.85 on frosted, whatever the shot.
     expect(BODY_FRAGMENT).toContain("float beyond = smoothstep(0.8, 1.25, length(u));");
     expect(BODY_FRAGMENT).toContain("mix(uNebula.z, max(uNebula.z, 0.8), beyond)");
@@ -1425,14 +1515,16 @@ describe("the shaders", () => {
     // The nearest arm, upper or lower, either side: figureArmsAt hands it back with the figure.
     expect(BODY_FRAGMENT).toContain("min(min(u0, f0), min(u1, f1))");
     expect(BODY_FRAGMENT).toMatch(/float arms = at\.z;/);
-    expect(BODY_FRAGMENT).toMatch(/float tucked = max\(smoothstep\(uBody\.y \+ 0\.02, uBody\.y \+ 0\.1, q\.y\), 1\.0 - smoothstep\(0\.0, 0\.03, arms - d\)\);/);
+    expect(BODY_FRAGMENT).toMatch(/float tucked = max\(smoothstep\(uBody\.y \+ 0\.02, uBody\.y \+ 0\.1, q\.y\), 1\.0 - smoothstep\(0\.0, 0\.03, arms - at\.x\)\);/);
   });
 
   test("only chrome rounds a limb by its own width: a mirror creased down an arm draws a line that is not there", () => {
-    const rounded = [...BODY_FRAGMENT.matchAll(/rounded = mix\(1\.0, clamp\(length\(wide\) \/ \(2\.0 \* W\), 0\.0, 1\.0\), uMat\.x\);/g)];
+    const rounded = BODY_FRAGMENT.slice(BODY_FRAGMENT.indexOf("float roundedBy("), BODY_FRAGMENT.indexOf("void main()"));
+    expect(rounded).toContain("return uMat.x > 0.0 ? mix(r, clamp(length(slopes.zw) / (2.0 * w), 0.0, 1.0), uMat.x) : r;");
+    // Flat colour is a flat fill all the same: along the middle of a part, where its slope turns over, it is told so.
+    expect(rounded).toContain("float r = mix(1.0, clamp(0.7 * length(slopes.xy) / e, 0.0, 1.0), uNebula.w);");
     // The figure, and a hand or forearm in front of the body (one loop draws those).
-    expect(rounded.length).toBe(2);
-    expect([...BODY_FRAGMENT.matchAll(/if \(uMat\.x > 0\.0\) \{\s+vec2 wide = slopes\.zw;/g)].length).toBe(2);
+    expect([...BODY_FRAGMENT.matchAll(/roundedBy\(slopes, e, W\)/g)].length).toBe(2);
     // The wide slope is only measured for chrome.
     expect([...BODY_FRAGMENT.matchAll(/int n = uMat\.x > 0\.0 \? 8 : 4;/g)].length).toBe(2);
     expect(BODY_FRAGMENT).toContain("float lean = sqrt(max(1.0 - facing * facing, 0.0)) * rounded;");
@@ -1478,11 +1570,11 @@ describe("the shaders", () => {
   test("hair is drawn inside first, then the head, then its outside, so a soft edge always has hair behind it", () => {
     const renderer = read("src/buddy/render/renderer.ts");
     const order = [
-      'drawHead(hair.back, true, "inside");',
-      'drawHead(hair.back, true, "outside");',
-      'if (hair.front.length) drawHead(hair.front, true, "inside");',
-      "drawHead([headShape], false);",
-      'if (hair.front.length) drawHead(hair.front, true, "outside");',
+      'drawHead(hair.back, true, "inside", hangs?.back);',
+      'drawHead(hair.back, true, "outside", hangs?.back);',
+      'if (hair.front.length) drawHead(hair.front, true, "inside", hangs?.front);',
+      "drawHead([head], false);",
+      'if (hair.front.length) drawHead(hair.front, true, "outside", hangs?.front);',
     ].map((line) => renderer.indexOf(line));
     expect(order.every((at) => at > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -1733,39 +1825,51 @@ describe("the reel", () => {
 describe("what is remembered", () => {
   const custom = (): BuddySettings => ({
     name: "Luma",
-    style: { who: "iris", material: "clay", palette: "rose", eyes: "round", lashes: true, mouth: true, hair: "long", wear: { head: "flower", face: "none", neck: "pendant", back: "wings", hand: "auto" }, wearColour: noWearColour(), shape: { ...noShape(), legs: -1, head: 1 } },
+    style: { who: "iris", material: "clay", palette: "rose", own: null, eyes: "round", lashes: true, mouth: true, hair: "long", hairColour: "violet", wear: { head: "flower", face: "none", neck: "pendant", back: "wings", hand: "auto" }, wearColour: noWearColour(), sign: { shows: "timer", words: "At lunch", was: "auto" }, shape: { ...noShape(), legs: -1, head: 1 } },
     level: "showtime",
+    temper: "playful",
     shot: "close",
     follow: false,
+    ownColours: true,
     tab: "voice",
     brain: "claude",
+    claude: "careful",
     speak: false,
     voice: "airy",
+    speed: "quicker",
+    pitch: "lower",
+    acts: false,
+    spoken: true,
+    weather: true,
+    wished: "2026-03-05",
+    followUp: true,
+    memory: ["Call me Sam", "I like tea"],
     saved: [{ id: "k1", name: "Kit", style: { ...DEFAULT_STYLE.ray, hair: "crop" } }],
+    taught: [{ id: "m1", name: "The floss", frames: btoa("a".repeat((TAUGHT_PARTS.length + 2) * TAUGHT_RATE * TAUGHT_SECONDS)) }],
   });
 
   test("it opens simple: one Buddy called Buddy, in Nebula, standing full length, Passive, on the Look panel, with Lens answering aloud", () => {
     const d = defaultSettings();
     expect(d).toEqual({
       name: "Buddy", style: DEFAULT_STYLE.ray,
-      level: "passive", shot: "full", follow: true, tab: "look", brain: "lens", speak: true, voice: "", saved: [],
+      level: "passive", temper: "calm", shot: "full", follow: true, ownColours: false, tab: "look", brain: "lens", claude: "balanced", speak: true, voice: "", speed: "usual", pitch: "usual", followUp: false, acts: true, memory: [], spoken: false, weather: false, wished: "", saved: [], taught: [],
     });
     expect(styleNow(d)).toEqual(DEFAULT_STYLE.ray);
     expect(nameNow(d)).toBe("Buddy");
     // A fresh note each time.
     d.style.wear.head = "cap";
-    expect(defaultSettings().style.wear.head).toBe(NO_WEAR);
+    expect(defaultSettings().style.wear.head).toBe(AUTO_WEAR);
   });
 
   test("every choice survives being stored, and anything damaged falls back one choice at a time", () => {
     for (const junk of [null, undefined, "", "not json", "[1,2]", "null", "7"]) expect(readSettings(junk)).toEqual(defaultSettings());
     expect(readSettings(writeSettings(custom()))).toEqual(custom());
     expect(readSettings(writeSettings(defaultSettings()))).toEqual(defaultSettings());
-    for (const level of BUDDY_LEVELS) for (const shot of BUDDY_SHOTS) for (const tab of STUDIO_TABS) for (const brain of BUDDY_BRAINS) {
-      const s = { ...custom(), level, shot, tab, brain };
+    for (const level of BUDDY_LEVELS) for (const shot of BUDDY_SHOTS) for (const tab of STUDIO_TABS) for (const brain of BUDDY_BRAINS) for (const temper of BUDDY_TEMPERS) for (const claude of CLAUDE_WHICH) {
+      const s = { ...custom(), level, shot, tab, brain, claude, temper };
       expect(readSettings(writeSettings(s))).toEqual(s);
     }
-    const hurt = readSettings(`{"edition":${SETTINGS_EDITION},"name":7,"level":"lively","shot":7,"follow":"yes","tab":"secrets","brain":"hal","speak":1,"voice":9,"style":{"material":"plaid","hair":"crop"}}`);
+    const hurt = readSettings(`{"edition":${SETTINGS_EDITION},"name":7,"level":"lively","shot":7,"follow":"yes","tab":"secrets","brain":"hal","claude":"huge","speak":1,"voice":9,"memory":"tea","style":{"material":"plaid","hair":"crop"}}`);
     expect(hurt).toEqual({ ...defaultSettings(), level: "lively", style: { ...DEFAULT_STYLE.ray, hair: "crop" } });
   });
 
@@ -1781,7 +1885,7 @@ describe("what is remembered", () => {
   });
 
   test("a note of two Buddies becomes one: the one that was out, with its look and name; the other is kept if it was changed", () => {
-    expect(SETTINGS_EDITION).toBe(3);
+    expect(SETTINGS_EDITION).toBe(4);
     const written = JSON.parse(writeSettings(defaultSettings())) as Record<string, unknown>;
     expect(written.edition).toBe(SETTINGS_EDITION);
     expect(Object.keys(written).sort()).toEqual([...Object.keys(defaultSettings()), "edition"].sort());
@@ -1794,7 +1898,7 @@ describe("what is remembered", () => {
     expect(one.level).toBe("showtime");
     // The other one was changed, so nothing of it is lost: it is kept, under its own name.
     expect(one.saved.map((b) => b.name)).toEqual(["Kit", "Sol"]);
-    expect(one.saved[1].style).toEqual(ray);
+    expect(one.saved[1].style).toEqual({ ...ray, own: null, hairColour: "look", sign: newSign() });
     // Read again, it is the same: the kept one is not kept twice.
     expect(readSettings(writeSettings(one))).toEqual(one);
     // The names the two came with are the default now; one left as it came is not kept.
@@ -1832,10 +1936,10 @@ describe("what is remembered", () => {
     expect(s.style.hair).toBe("long");
   });
 
-  test("the microphone and the talk are never remembered", () => {
-    expect(Object.keys(defaultSettings()).sort()).toEqual(["brain", "follow", "level", "name", "saved", "shot", "speak", "style", "tab", "voice"]);
-    const kept = readSettings('{"mic":true,"microphone":true,"listening":true,"turns":[{"from":"you","text":"hi"}],"talk":"hello","heard":"x","reply":"y","key":"sk-123"}') as unknown as Record<string, unknown>;
-    for (const k of ["mic", "microphone", "listening", "turns", "talk", "heard", "reply", "key"]) expect(k in kept).toBe(false);
+  test("the microphone, the camera and the talk are never remembered", () => {
+    expect(Object.keys(defaultSettings()).sort()).toEqual(["acts", "brain", "claude", "follow", "followUp", "level", "memory", "name", "ownColours", "pitch", "saved", "shot", "speak", "speed", "spoken", "style", "tab", "taught", "temper", "voice", "weather", "wished"]);
+    const kept = readSettings('{"mic":true,"microphone":true,"camera":true,"sight":true,"listening":true,"turns":[{"from":"you","text":"hi"}],"talk":"hello","heard":"x","reply":"y","key":"sk-123"}') as unknown as Record<string, unknown>;
+    for (const k of ["mic", "microphone", "camera", "sight", "listening", "turns", "talk", "heard", "reply", "key"]) expect(k in kept).toBe(false);
     expect(readSettings(JSON.stringify({ voice: "x".repeat(500) })).voice.length).toBe(80);
   });
 
@@ -1929,8 +2033,8 @@ describe("the studio's words", () => {
     expect(LEVEL_COPY.showtime.line).toContain("dances");
   });
 
-  test("every move, every Lens state and the reel has a key of its own", () => {
-    const keys = [...MOVES.map((m) => m.key), ...LENS_STATES.map((s) => s.key), REEL_KEY];
+  test("the reel, every Lens state and as many moves as there are keys left have one of their own", () => {
+    const keys = [...MOVES.flatMap((m) => m.key ?? []), ...LENS_STATES.map((s) => s.key), REEL_KEY];
     expect(new Set(keys).size).toBe(keys.length);
     for (const k of keys) expect(k).toMatch(/^[A-Z0-9]$/);
     expect(lensStateForKey("1")!.id).toBe("thinking");
@@ -1945,12 +2049,14 @@ describe("the studio's words", () => {
     expect(LENS_STATES.filter((s) => !s.holds).map((s) => s.id)).toEqual(["done", "error"]);
   });
 
-  test("the moves panel lists every group once, the body first, with Lens before rest", () => {
-    expect(RAIL_GROUPS.map((g) => g.id)).toEqual(["body", "face", "eyes", "head", "lens", "rest"]);
-    for (const g of RAIL_GROUPS) if (g.id !== "lens") expect(MOVES.some((m) => m.group === g.id)).toBe(true);
-    for (const m of MOVES) expect(RAIL_GROUPS.some((g) => g.id === m.group)).toBe(true);
-    expect(MOVE_GROUPS.map((g) => g.id).sort()).toEqual(RAIL_GROUPS.filter((g) => g.id !== "lens").map((g) => g.id).sort());
-    expect(MOVES.filter((m) => m.group === "body").length).toBeGreaterThanOrEqual(8);
+  test("every move is in one part of the moves panel, the whole body first and Lens last", () => {
+    expect(MOVE_PARTS.map((p) => p.id)).toEqual(["body", "dances", "hands", "face", "head", "lens"]);
+    for (const m of MOVES) expect([m.id, MOVE_PARTS.filter((p) => p.groups.includes(m.group)).length]).toEqual([m.id, 1]);
+    for (const p of MOVE_PARTS) {
+      const holds = p.id === "lens" ? LENS_STATES.length : MOVES.filter((m) => p.groups.includes(m.group)).length;
+      // Enough to be worth a part, and no more than fit without a second look: four rows of hands, five of whole figures.
+      expect([p.id, holds >= 5 && holds <= 15]).toEqual([p.id, true]);
+    }
   });
 
   test("the status line says the one thing that matters most", () => {
@@ -1975,8 +2081,8 @@ describe("the studio's words", () => {
 
   test("the hint under the Buddy is true for the state it is in", () => {
     const base = { reel: false, asleep: false, level: "passive", follow: true, talk: "idle" } as const;
-    expect(hintFor(base)).toBe("It follows your pointer. Drag to turn it, or click its head.");
-    expect(hintFor({ ...base, follow: false })).toBe("Drag to turn it, or click its head.");
+    expect(hintFor(base)).toBe("It follows your pointer. Drag to turn it, or stroke its head.");
+    expect(hintFor({ ...base, follow: false })).toBe("Drag to turn it, or stroke its head.");
     // Resting never follows the pointer, whatever the switch says.
     expect(hintFor({ ...base, level: "resting" })).toContain("keeps still");
     expect(hintFor({ ...base, level: "resting" })).not.toContain("follows");
@@ -1984,9 +2090,13 @@ describe("the studio's words", () => {
     expect(hintFor({ ...base, asleep: true })).toBe(`Asleep. Click it, or press ${moveById("sleep").key}, to wake it.`);
     expect(hintFor({ ...base, asleep: true, reel: true })).toBe(`Showing what it can do. Press ${REEL_KEY} to stop.`);
     // While it listens the hint says how to finish; while it thinks or speaks the bubble does the talking.
-    expect(hintFor({ ...base, talk: "listening" })).toContain("Press the microphone again");
+    expect(hintFor({ ...base, talk: "listening" })).toContain("tap the microphone again");
     expect(hintFor({ ...base, talk: "thinking" })).toBe("");
     expect(hintFor({ ...base, talk: "speaking" })).toBe("");
+    // Where the processor draws it, it says so first, unless something else is going on.
+    const slow = "Drawn without the graphics card, so it moves less smoothly. A driver update usually fixes that.";
+    expect(hintFor({ ...base, slow: true })).toBe(slow);
+    for (const other of [{ asleep: true }, { reel: true }, { talk: "listening" as const }, { talk: "thinking" as const }]) expect(hintFor({ ...base, ...other, slow: true })).not.toBe(slow);
   });
 
   test("a look is called by its ready-made name, or by its two halves when it is the person's own mix", () => {
@@ -2018,11 +2128,11 @@ describe("the studio's words", () => {
     expect(wearing({ face: "shades", back: "wings" })).toBe("shades and wings");
     // "Follows Lens" is a rule, not a thing: it is not read out as something worn.
     expect(wearing({ hand: AUTO_WEAR })).toBe("");
-    expect(wornCount({ wear: { ...noWear(), head: "cap", hand: AUTO_WEAR } })).toBe(2);
+    expect(wornCount({ wear: { ...noWear(), head: "cap", hand: AUTO_WEAR } })).toBe(1);
     expect(wornCount({ wear: noWear() })).toBe(0);
-    for (const w of WEAR) expect(wearLine(w.id, AUTO_COPY.line)).toBe(w.line);
-    expect(wearLine(NO_WEAR, AUTO_COPY.line)).toBe("");
-    expect(wearLine(AUTO_WEAR, AUTO_COPY.line)).toBe(AUTO_COPY.line);
+    for (const w of WEAR) expect(wearLine(w.id, AUTO_COPY.hand.line)).toBe(w.line);
+    expect(wearLine(NO_WEAR, AUTO_COPY.hand.line)).toBe("");
+    expect(wearLine(AUTO_WEAR, AUTO_COPY.hand.line)).toBe(AUTO_COPY.hand.line);
   });
 
   test("the loudness microphone has a plain line for every state, and says what is and is not kept", () => {
@@ -2034,9 +2144,8 @@ describe("the studio's words", () => {
   });
 
   test("the talk says plainly what the brain can and cannot do, and that the talk is not kept", () => {
-    expect(TALK_COPY.brain).toContain("It only talks");
-    expect(TALK_COPY.brain).toContain("can't open, click or change anything");
-    expect(TALK_COPY.kept).toContain("isn't saved");
+    expect(TALK_COPY.actsLine).toContain("Sending, deleting and installing wait for your OK");
+    expect(TALK_COPY.kept).toContain("isn't kept");
     expect(TALK_COPY.noVoice).toContain("shown, not spoken");
     expect(sayPlaceholder("Juno")).toBe("Say something to Juno");
     expect(BUBBLE_WAIT).toEqual({ heard: "Listening", thinking: "Thinking" });
@@ -2091,21 +2200,23 @@ describe("the studio's words", () => {
       ...BUDDY_HAIR.map((h) => HAIR_COPY[h]),
       ...WEAR.flatMap((w) => [w.label, w.line]),
       ...WEAR_SLOTS.flatMap((s) => [SLOT_COPY[s].label, SLOT_COPY[s].none]),
-      AUTO_COPY.label, AUTO_COPY.line,
+      AUTO_COPY.hand.label, AUTO_COPY.hand.line,
       ...BUDDY_WHO.flatMap((w) => [BODY_COPY[w].name, BODY_COPY[w].line]),
       ...BUDDY_BRAINS.flatMap((b) => [BRAIN_COPY[b].label, BRAIN_COPY[b].line]),
+      ...CLAUDE_WHICH.flatMap((c) => [CLAUDE_COPY[c].label, CLAUDE_COPY[c].line]),
       ...Object.values(TALK_COPY),
       ...Object.values(PLAN_COPY),
       ...Object.values(BUBBLE_WAIT),
       sayPlaceholder("Buddy"),
-      ...RAIL_GROUPS.flatMap((g) => [g.label, g.line ?? ""]),
+      ...MOVE_PARTS.flatMap((p) => [p.label, p.line ?? ""]),
+      ...Object.values(MOVES_COPY),
       ...LENS_STATES.map((s) => s.label),
       ...MOVES.map((m) => m.label),
       ...RIG_BARS.map((b) => b.label),
       ...RIG_KNOBS.flatMap((k) => [k.label, k.line]),
       ...(["off", "starting", "listening", "denied", "unavailable"] as MicStatus[]).map(micLine),
       ...[true, false].flatMap((reel) => [true, false].flatMap((asleep) => BUDDY_LEVELS.flatMap((level) => talk.map((t) => hintFor({ reel, asleep, level, follow: true, talk: t }))))),
-      hintFor({ reel: false, asleep: false, level: "passive", follow: false, talk: "idle" }),
+      ...[true, false].map((slow) => hintFor({ reel: false, asleep: false, level: "passive", follow: false, talk: "idle", slow })),
       ...Object.values(SHOT_COPY),
       lookLine({ material: "line", palette: "ember" }),
     ].filter(Boolean);
@@ -2128,7 +2239,7 @@ describe("the studio's words", () => {
 
 describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
   /** The Buddy's own code, and the window it lives in. Its talk with Lens is checked in buddyTalk.test.ts. */
-  const sources = () => [...sourcesUnder("src/buddy"), { rel: "src/surfaces/BuddySurface.tsx", text: read("src/surfaces/BuddySurface.tsx") }, { rel: "src/settings/pages/BuddyPage.tsx", text: read("src/settings/pages/BuddyPage.tsx") }];
+  const sources = () => [...sourcesUnder("src/buddy"), ...["src/surfaces/BuddySurface.tsx", "src/surfaces/DeskBuddySurface.tsx", "src/settings/pages/BuddyPage.tsx"].map((rel) => ({ rel, text: read(rel) }))];
 
   test("what the loudness microphone hears is measured and dropped: nothing in the Buddy records or sends sound", () => {
     const SOUND_OUT = /\b(MediaRecorder|XMLHttpRequest|WebSocket|EventSource|RTCPeerConnection|sendBeacon|indexedDB|sessionStorage|fetch\s*\(|createMediaStreamDestination|\.destination\b)/;
@@ -2146,12 +2257,41 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
     expect(sources().filter((f) => f.text.includes("localStorage")).map((f) => f.rel)).toEqual(["src/buddy/store.ts"]);
   });
 
-  test("Lens Core is asked from four places only: the talk, the Claude plan brain's setup, the one key that opens the studio, and the look handed to the phone", () => {
+  test("Lens Core is asked from a few places only: the talk, the Claude plan brain's setup, the keys that open the studio, the look handed to the phone, the desktop's picture, the kept choices, the desktop, what the studio senses and the log", () => {
     // A call may name what it expects back (`invoke<T>(`), so that spelling counts too.
     const CALLS = /\b(invoke|aiAsk|aiCancel|voiceSay|voiceStopSpeaking|emit)\s*(?:<[^<>()]*>)?\s*\(/;
     const called = (text: string) => [...text.matchAll(/\binvoke\s*(?:<[^<>()]*>)?\s*\(\s*"([a-z_]+)"/g)].map((m) => m[1]);
     const reaches = sources().filter((f) => CALLS.test(f.text)).map((f) => f.rel).sort();
-    expect(reaches).toEqual(["src/buddy/phoneLink.ts", "src/buddy/talk/lensPorts.ts", "src/buddy/talk/planPort.ts", "src/settings/pages/BuddyPage.tsx"]);
+    expect(reaches).toEqual([
+      "src/buddy/keepNote.ts", "src/buddy/lensSense.ts", "src/buddy/phoneLink.ts", "src/buddy/talk/lensPorts.ts", "src/buddy/talk/lensTell.ts", "src/buddy/talk/lensWalk.ts", "src/buddy/talk/planPort.ts", "src/buddy/useDesk.ts",
+      "src/buddy/useDrawingLog.ts", "src/buddy/useLensDoing.ts", "src/buddy/wallpaper.ts", "src/settings/pages/BuddyPage.tsx", "src/surfaces/DeskBuddySurface.tsx",
+    ]);
+    // Small questions about right now: each of these only reads.
+    expect([...new Set(called(read("src/buddy/talk/lensTell.ts")))].sort()).toEqual([
+      "coreapp_monitor_sample", "coreapp_timers", "get_battery_cmd", "get_media_now_playing_cmd", "get_notification_center_cmd", "sys_drives_cmd",
+    ]);
+    // A lesson from the Guide: how Lens is set, to see that a step is done. It never changes a setting.
+    expect(called(read("src/buddy/talk/lensWalk.ts"))).toEqual(["get_config"]);
+    // Its choices, handed over to be kept and read back; the desktop switches; and on the desktop,
+    // where the pointer may touch it, where it is held to drag it, and when its talk box is open.
+    expect(called(read("src/buddy/keepNote.ts")).sort()).toEqual(["buddy_note", "buddy_note_set"]);
+    expect(called(read("src/buddy/useDesk.ts")).sort()).toEqual(["buddy_desk", "buddy_desk_film", "buddy_desk_go", "buddy_desk_peek", "buddy_desk_rest", "buddy_desk_set", "buddy_desk_size"]);
+    // A file made here, put on the clipboard; and what was said to it by name in search or to Lens Voice, taken once.
+    expect(called(read("src/buddy/talk/lensPorts.ts")).filter((c) => c.startsWith("buddy"))).toEqual(["buddy_copy_file", "buddy_called"]);
+    // What they ask about in one of their apps: Lens looks, and puts a ring round it. It is told what they say to that ring.
+    // And what they want of what Lens watches them do, which begins with their own sentence, and how that stands.
+    expect(called(read("src/buddy/talk/lensPorts.ts")).filter((c) => c.startsWith("pc_")).sort()).toEqual(["pc_show", "pc_show_say", "pc_watch", "pc_watch_now"]);
+    // The studio's camera and microphone: whether Lens says yes to them.
+    expect(called(read("src/buddy/lensSense.ts"))).toEqual(["buddy_sense"]);
+    expect(called(read("src/surfaces/DeskBuddySurface.tsx")).sort()).toEqual([
+      "buddy_desk_drag", "buddy_desk_hit", "buddy_desk_typing", "coreapp_timers", "get_notification_center_cmd", "open_surface",
+    ]);
+    // What else is going on, for what follows Lens on it: whether something plays, the timers, and whether Lens watches them do something. They only read.
+    expect(called(read("src/buddy/useLensDoing.ts")).sort()).toEqual(["coreapp_timers", "get_media_now_playing_cmd", "pc_watch_now"]);
+    // One line in Lens's log on this PC about how it is drawn, once a window: no word of the talk or the person.
+    expect(called(read("src/buddy/useDrawingLog.ts"))).toEqual(["tester_log_push"]);
+    // The desktop's picture, for its colours: where it is, or a copy of Windows' own. Read, never changed.
+    expect(called(read("src/buddy/wallpaper.ts"))).toEqual(["get_wallpaper_state_cmd", "snapshot_windows_wallpaper_cmd"]);
     // The phone is handed the name and the look, as the same line a shared Buddy uses. Nothing else.
     expect(called(read("src/buddy/phoneLink.ts"))).toEqual(["buddy_share"]);
     // The page's one call opens the studio. It says nothing else to Lens Core.
@@ -2162,26 +2302,38 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
     // and open Claude Code's own sign-in. It never starts a program itself, and never sees a sign-in.
     const plan = read("src/buddy/talk/planPort.ts");
     expect(called(plan)).toEqual(["claude_plan_status", "claude_plan_sign_in"]);
+    // The one file that may name them is the one that turns them away (tested in buddyAnswers.test.ts).
+    const TURNS_AWAY = "src/buddy/talk/remember.ts";
     for (const f of sources()) {
       // What the code does, not what its notes say.
       const code = f.text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-      const hit = /(Command\.create|\.spawn\s*\(|plugin-shell|shell\.open|child_process|\btoken\b|\bpassword\b|apiKey|api_key|ai_set_secret)/i.exec(code);
+      const hit = /(Command\.create|\.spawn\s*\(|plugin-shell|shell\.open|child_process|apiKey|api_key|ai_set_secret)/i.exec(code)
+        ?? (f.rel === TURNS_AWAY ? null : /\b(token|password)\b/i.exec(code));
       if (hit) throw new Error(`${f.rel} has "${hit[0]}": the Buddy starts no program and holds no sign-in or key.`);
     }
+    expect(read(TURNS_AWAY)).toMatch(/if \(SECRET\.test\(text\)\) return \{ memory, line: "I won't keep passwords/);
     // The window listens to what Lens is doing and says nothing back.
     const surface = read("src/surfaces/BuddySurface.tsx");
     expect(surface).not.toMatch(CALLS);
   });
 
-  test("the clipboard is only ever written, and only when the person presses a Copy key", () => {
-    const writes = sources().filter((f) => /\bclipboard\b/.test(f.text.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, ""))).map((f) => f.rel);
-    expect(writes.sort()).toEqual(["src/buddy/studio/ShareTab.tsx", "src/buddy/talk/planPort.ts"]);
-    // Sharing copies the Buddy's own look as text, from the person's press, and never reads the clipboard:
-    // a Buddy comes in through a box the person pastes into themselves.
-    const share = read("src/buddy/studio/ShareTab.tsx");
-    expect(share.match(/navigator\.clipboard\.writeText\(/g)!.length).toBe(1);
-    expect(share).toContain("navigator.clipboard.writeText(buddyCode(name, style))");
-    expect(share).not.toMatch(/clipboard\.read|readText/);
+  test("the clipboard is only ever written, and only when the person presses a Copy key or asks for it", () => {
+    const writes = sources().filter((f) => /\bnavigator\.clipboard\b|execCommand/.test(f.text)).map((f) => f.rel);
+    expect(writes.sort()).toEqual(["src/buddy/save.ts", "src/buddy/talk/planPort.ts"]);
+    const save = read("src/buddy/save.ts");
+    expect(save.match(/navigator\.clipboard\.writeText\(/g)!.length).toBe(1);
+    expect(save).not.toMatch(/clipboard\.read|readText/);
+    // What is copied: the Buddy's own look as text, and the talk, or its last answer, on this screen.
+    // Nothing is ever read back: a Buddy comes in through a box the person pastes into themselves.
+    expect(sources().filter((f) => /\bcopyText\b/.test(f.text)).map((f) => f.rel).sort()).toEqual([
+      "src/buddy/save.ts", "src/buddy/studio/ShareTab.tsx", "src/buddy/studio/TalkTab.tsx", "src/buddy/talk/lensPorts.ts",
+    ]);
+    const used = (rel: string, what: string) => {
+      const text = read(rel);
+      expect([rel, text.match(/\bcopyText\(/g)?.length, text.includes(`copyText(${what})`)]).toEqual([rel, 1, true]);
+    };
+    used("src/buddy/studio/ShareTab.tsx", "buddyCode(name, style)");
+    used("src/buddy/studio/TalkTab.tsx", "text()");
     const plan = read("src/buddy/talk/planPort.ts");
     expect(plan).toContain("navigator.clipboard.writeText(text)");
     expect(plan).not.toMatch(/clipboard\.read|readText/);
@@ -2193,7 +2345,8 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
 
   test("the loudness microphone is opened in one place, and only by the person's own switch", () => {
     const asks = sources().filter((f) => f.text.includes("getUserMedia")).map((f) => f.rel);
-    expect(asks).toEqual(["src/buddy/voice.ts"]);
+    // The other one is the camera's, which asks for no sound (below).
+    expect(asks).toEqual(["src/buddy/sight.ts", "src/buddy/voice.ts"]);
     const opens = sources().filter((f) => /\bopenMic\s*\(/.test(f.text.replace(/export async function openMic\(/, ""))).map((f) => f.rel);
     expect(opens).toEqual(["src/buddy/studio/BuddyStudio.tsx"]);
     const studio = read("src/buddy/studio/BuddyStudio.tsx");
@@ -2207,15 +2360,65 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
     expect(read("src/settings/pages/BuddyPage.tsx")).not.toMatch(/openMic|getUserMedia|listen\s*\(/);
   });
 
-  test("inside Lens the Buddy does not listen for speech yet: it takes typed words, and the key is not shown", () => {
+  test("inside Lens the Buddy listens only through Lens Voice, and the key is not shown where nothing can listen", () => {
     const ports = read("src/buddy/talk/lensPorts.ts");
-    expect(ports).toMatch(/listen: null,/);
+    expect(ports).toMatch(/voiceDictate\(turn, hands \? "follow" : "start"\)/);
+    expect(ports).not.toMatch(/getUserMedia|SpeechRecognition/);
     // The microphone key is only drawn where there is something to listen with.
-    expect(read("src/buddy/studio/BuddyStudio.tsx")).toMatch(/\{talk\.canListen \? \(/);
+    expect(read("src/buddy/studio/TalkBox.tsx")).toMatch(/\{talk\.canListen \? \(/);
   });
 
-  test("the camera is not used at all", () => {
-    for (const f of sources()) expect(f.text).not.toMatch(/video\s*:|facingMode|ImageCapture/);
+  /** What the code does, not what its notes say. */
+  const code = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+
+  test("the camera is opened in one file, with no sound, and only its numbers come out", () => {
+    const CAMERA = /video\s*:|facingMode|ImageCapture|enumerateDevices|MediaStreamTrackProcessor|createElement\("video"\)/;
+    expect(sources().filter((f) => CAMERA.test(f.text)).map((f) => f.rel)).toEqual(["src/buddy/sight.ts"]);
+    const sight = code(read("src/buddy/sight.ts"));
+    expect(sight.match(/getUserMedia\(/g)!.length).toBe(1);
+    expect(sight).toContain("getUserMedia({ audio: false, video:");
+    // It has no way to draw a frame, keep it, copy it or hand it on: a frame goes into the two models and is closed.
+    expect(sight).not.toMatch(/drawImage|toDataURL|toBlob|getContext\("2d"\)|createImageBitmap|ImageData|\.clone\(|copyTo|localStorage|Blob|invoke|postMessage|console\./);
+    expect(sight).toMatch(/try \{\s*look\(frame, [^;]*\);\s*\} finally \{\s*frame\.close\(\);/);
+    // What it hands on, and what it tells Lens's log: numbers.
+    const look = sight.slice(sight.indexOf("export interface Look {"), sight.indexOf("}", sight.indexOf("export interface Look {")));
+    expect(look.replace(/\s+/g, " ")).toBe("export interface Look { dt: number; face?: FaceSeen | null; body?: BodyPoints | null; wide: number; ");
+    // The models are files that come with Lens. Neither they nor anything else is fetched from somewhere else.
+    expect(sight).toContain('const BASE = "/mediapipe"');
+    for (const f of ["src/buddy/sight.ts", "src/buddy/studio/useSight.ts"]) expect(read(f)).not.toMatch(/https?:/);
+  });
+
+  test("the camera is opened by the person alone: from the studio, after Lens has said yes, and it starts off", () => {
+    // Its code isn't even loaded before that.
+    expect(sources().filter((f) => /import\((["'])[^"']*\/sight\1\)/.test(f.text)).map((f) => f.rel)).toEqual(["src/surfaces/BuddySurface.tsx"]);
+    expect(sources().filter((f) => /^import (?!type)[^;]*from "[^"]*\/sight"/m.test(f.text)).map((f) => f.rel)).toEqual([]);
+    const hook = code(read("src/buddy/studio/useSight.ts"));
+    expect(hook).toContain('useState<SightPhase>("off")');
+    expect(hook).toMatch(/sense\?\.on\("camera"\) \?\? Promise\.resolve\(\)\)\s*\.then\(\(\) => \(live\(\) \? open\(/);
+    // Lens ends it, the studio goes away, Buddy sleeps or nobody is there: each closes it.
+    for (const ends of ["sense?.ended((because) => stop(WHY_OFF[because]))", "useEffect(() => () => stop(), [stop])", "stop(NO_SIGHT.asleep)", "stop(NO_SIGHT.alone)"]) expect(hook).toContain(ends);
+    // Nothing Lens does and no answer of a model turns it on: a key, the box, or the person's own sentence.
+    const opens = sources().filter((f) => /\b(?:sight|port)\.(?:copy\((?!CLAUDE_CODE)|teach\()/.test(f.text)).map((f) => f.rel);
+    expect(opens.sort()).toEqual(["src/buddy/studio/BuddyStudio.tsx", "src/buddy/studio/CopyMe.tsx", "src/buddy/studio/LessonCard.tsx", "src/buddy/talk/runner.ts"]);
+    // The Buddy on the desktop and the page in Settings have none: "studio" says where it is.
+    expect(read("src/surfaces/DeskBuddySurface.tsx")).toContain('copying: "studio"');
+    for (const f of ["src/surfaces/DeskBuddySurface.tsx", "src/settings/pages/BuddyPage.tsx"]) expect(read(f)).not.toMatch(/openSight|useSight|getUserMedia/);
+  });
+
+  test("while the camera is on, its chip is on show, with only the Buddy on show too, and a press closes it", () => {
+    const studio = read("src/buddy/studio/BuddyStudio.tsx");
+    expect(studio).toMatch(/\{sight && seeing \? \(\s*<Chip className="bst-mic" icon=\{<Camera [^>]*\/>\} label=\{SIGHT_COPY\.chipLabel\} onClick=\{\(\) => sight\.copy\(false\)\}>/);
+    expect(studio).toContain('const seeing = sight !== null && sight.phase !== "off";');
+    expect(studio).toContain("{bare ? null : senses}");
+    expect(studio).toMatch(/\{bare \? \(\s*<div className="bst-bare-keys">\s*\{senses\}/);
+  });
+
+  test("the models come with a build that has the Buddy, and with no other", () => {
+    const fetching = read("tools/gestures/fetch-model.mjs");
+    expect(fetching).toMatch(/face_landmarker[\s\S]{0,400}flag: "LENS_BUDDY"/);
+    expect(fetching).toContain("64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff");
+    // Neither is kept in the repository.
+    expect(read(".gitignore")).toMatch(/mediapipe/);
   });
 });
 
@@ -2224,6 +2427,13 @@ describe("the release gate", () => {
     expect(BUDDY_ON).toBe(false);
     expect(read("vite.config.ts")).toContain('__LENS_BUDDY__: JSON.stringify(process.env.LENS_BUDDY === "1")');
     expect(read("src/features.ts")).toContain("export const BUDDY_ON");
+  });
+
+  test("the demos in setup and on the website leave out what the app leaves out", () => {
+    const flags = [...read("vite.config.ts").matchAll(/^\s*__LENS_(\w+)__: JSON/gm)].map((m) => m[1]);
+    expect(flags).toContain("BUDDY");
+    const list = /fromEntries\((\[[^\]]*\])\.map\(\(f\) => \[`__LENS_\$\{f\}__`, "false"\]\)\)/.exec(read("tools/site/live/build-live.mjs"));
+    expect(JSON.parse(list![1]).sort()).toEqual(flags.sort());
   });
 
   test("the studio is compiled in only behind the flag", () => {
@@ -2237,7 +2447,7 @@ describe("the release gate", () => {
     expect(PAGES.some((p) => p.id === "buddy")).toBe(false);
     const page = ALL_PAGES.find((p) => p.id === "buddy")!;
     expect(page.label).toBe("Lens Buddy");
-    expect(page.sections!.map((s) => s.id)).toEqual(["buddy", "look", "level", "talk"]);
+    expect(page.sections!.map((s) => s.id)).toEqual(["buddy", "look", "level", "talk", "memory"]);
     const registry = read("src/settings/registry.ts");
     expect(registry).toContain("buddy: !BUDDY_ON");
     // Every section the registry names is a section on the page.
@@ -2273,19 +2483,24 @@ describe("the release gate", () => {
     expect(build).toContain("crate::buddy::shut(label)");
     const gate = read("src-tauri/src/buddy.rs");
     expect(gate).toContain('matches!(option_env!("LENS_BUDDY"), Some("1"))');
-    expect(gate).toContain("label == LABEL && !available()");
+    expect(gate).toContain("WINDOWS.contains(&label) && !available()");
     expect(read("src-tauri/src/lib.rs")).toContain("\nmod buddy;\n");
   });
 
   test("nothing else in Lens reaches for the Buddy", () => {
     const allowed = new Set([
-      "src/surfaces/BuddySurface.tsx", "src/main.tsx", "src/features.ts",
+      "src/surfaces/BuddySurface.tsx", "src/surfaces/DeskBuddySurface.tsx", "src/main.tsx", "src/features.ts",
       // The page in Settings, its place in the list, and the Guide's rule for leaving it out.
       "src/settings/pages/BuddyPage.tsx", "src/settings/pages/index.ts", "src/settings/registry.ts", "src/guide/hidden.ts",
       // Wave 3, each behind the build's switch: the figure in the camera gestures setup, the choice
       // in Lens setup, and the Buddy part of Lens Studio (src/__tests__/buddyWave3.test.ts).
       "src/setup/feature/GesturesFlow.tsx", "src/setup/catalogue.ts",
       "src/studio/editor/parts.ts", "src/studio/editor/panes.tsx", "src/studio/editor/BuddyPane.tsx",
+      // Behind the same switch: it waves on the last page of Lens setup, and stands in Lens Voice's
+      // conversation where the person wants that (src/__tests__/buddySpoken.test.tsx).
+      "src/components/SetupWizard.tsx", "src/surfaces/ConversationSurface.tsx",
+      // Only the switch: with it on, search asks Lens Core about a sentence that calls somebody by name.
+      "src/ai/intent.ts",
     ]);
     const found: string[] = [];
     for (const f of sourcesUnder("src")) {

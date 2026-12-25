@@ -1,7 +1,7 @@
 @echo off
 rem Lens Live: runs this folder's Lens with the dev server, so interface changes show up in a
-rem second or two and Rust changes rebuild and restart Lens by themselves. live-pull.ps1 brings
-rem in new commits from this folder's branch every minute. Lens-Stable.bat switches back to the
+rem second or two. GitHub builds the program and Lens restarts into it by itself. live-pull.ps1
+rem brings in new commits from this folder's branch every minute. Lens-Stable.bat switches back to the
 rem installed Lens. docs/plans/lens-live.md has the whole picture.
 setlocal EnableExtensions
 title Lens Live
@@ -12,10 +12,22 @@ for /f "delims=" %%b in ('git rev-parse --abbrev-ref HEAD') do set "BRANCH=%%b"
 if "%BRANCH%"=="" goto :nobranch
 if "%BRANCH%"=="HEAD" goto :nobranch
 
-rem --- Catch up with the branch first (only a fast-forward; local work is never touched) -------
+rem --- Get the newest version's program from GitHub (nothing is compiled on this PC) ----------
+rem Then catch up with the branch: only a fast-forward; local work is never touched.
+where bun >nul 2>&1 || goto :nobun
 echo [Lens Live] Getting the newest %BRANCH%...
-git fetch origin %BRANCH% --quiet && git merge --ff-only --quiet origin/%BRANCH%
-if errorlevel 1 echo [Lens Live] Couldn't move to the newest %BRANCH% ^(local commits or edits^). Starting with what's here.
+git fetch origin %BRANCH% --quiet
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0live-exe.ps1" -Repo "%CD%" -Commit "origin/%BRANCH%" -WaitMinutes 45
+if errorlevel 1 goto :oldprogram
+git merge --ff-only --quiet origin/%BRANCH%
+if errorlevel 1 goto :local
+goto :haveprogram
+:oldprogram
+echo [Lens Live] The newest version isn't ready. Trying the one in this folder...
+:local
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0live-exe.ps1" -Repo "%CD%" -Commit HEAD
+if errorlevel 1 goto :fail
+:haveprogram
 
 rem --- Dependencies: "bun install" only when bun.lock changed since the last install ---------
 set "NEED_INSTALL="
@@ -37,16 +49,10 @@ if exist "%APPDATA%\LensUI\" (
     powershell -NoProfile -Command "Get-ChildItem -Directory \"$env:APPDATA\LensUI-backups\" -Filter 'before-live-*' | Sort-Object Name -Descending | Select-Object -Skip 5 | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue"
 )
 
-rem --- Room to build: under 30 GB free, clear idle and merged worktrees' build folders first --
-powershell -NoProfile -ExecutionPolicy Bypass -File "%CD%\tools\dev\rust-cleanup.ps1" -Apply -OnlyIfBelowGb 30
-if errorlevel 2 echo [Lens Live] The disk is nearly full; the build may fail. See the cleanup report above.
-
-rem --- Build first, while the current Lens keeps running, so the switch takes seconds ----------
-rem (tauri dev below reuses this build. If Lens Live is already running its exe is locked and
-rem this step fails; tauri dev then finishes the build after the switch.)
-echo [Lens Live] Building (your current Lens keeps running; the first build takes a while)...
-cargo build --release --manifest-path src-tauri\Cargo.toml
-if errorlevel 1 echo [Lens Live] The early build didn't finish; Lens Live finishes it after the switch.
+rem --- Hidden features Campton develops with, on in Lens Live only (src/features.ts) ----------
+rem The program has them from live-build.yml. Released builds never read this file.
+if not defined LENS_BUDDY set "LENS_BUDDY=1"
+if not defined LENS_PC_CONTROL set "LENS_PC_CONTROL=1"
 
 rem --- Keep following the branch while Lens Live runs -----------------------------------------
 start "" /min powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%CD%\tools\live\live-pull.ps1" -Repo "%CD%" -Branch "%BRANCH%"
@@ -59,28 +65,20 @@ taskkill /F /IM lens-ui.exe >nul 2>&1
 rem Only Lens's own dev server on port 1420, never whatever else holds it (docs/SAFETY_STANDARDS.md S3).
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\dev\free-dev-port.ps1"
 
-rem Release-speed Rust (smooth enough to use all day), interface from the dev server. No Mission
-rem Control: the admin feature is for debug builds only (src-tauri/src/mission/mod.rs).
+rem The interface comes from the dev server, the program from GitHub. Both run without a window
+rem (live-run.ps1); quitting Lens ends them.
 set "LENS_LIVE_BRANCH=%BRANCH%"
-rem Lens leaves this note when it quits so Windows' display engine can come back cleanly
-rem (src-tauri/src/app/fresh_start.rs): Lens Live then starts again, at most 3 times a session.
-set "RESTART_NOTE=%LOCALAPPDATA%\LensUI\guardian\dev-restart"
-set "LIVE_RESTARTS=0"
-del /q "%RESTART_NOTE%" >nul 2>&1
-:run
-echo [Lens Live] Starting Lens Live on %BRANCH%. Leave this window open; closing it closes Lens Live.
-call bun run tauri dev --release
-if not exist "%RESTART_NOTE%" goto :end
-del /q "%RESTART_NOTE%" >nul 2>&1
-set /a LIVE_RESTARTS+=1
-if %LIVE_RESTARTS% GTR 3 goto :end
-echo [Lens Live] Windows' display engine restarted, so Lens closed to give your desktop back. Starting it again...
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\dev\free-dev-port.ps1"
-goto :run
+echo [Lens Live] Starting Lens Live on %BRANCH%. This window closes by itself.
+start "" /min powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%CD%\tools\live\live-run.ps1" -Repo "%CD%"
+goto :end
+
+:nobun
+echo [Lens Live] bun isn't installed or isn't on the PATH.
+goto :fail
 
 :nobranch
 echo [Lens Live] This folder isn't on a branch. Check out the release branch first, for example:
-echo     git switch release/0.7.2
+echo     git switch release/0.7.7
 goto :fail
 
 :fail

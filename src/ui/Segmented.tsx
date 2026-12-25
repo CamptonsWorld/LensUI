@@ -30,8 +30,12 @@ export function Segmented<T extends string>({
   useSlidingIndicator(box, ind, value);
   const move = (dir: 1 | -1) => {
     const i = options.findIndex((o) => o.id === value);
-    const next = options[(i + dir + options.length) % options.length];
-    if (next) onChange(next.id);
+    const to = (i + dir + options.length) % options.length;
+    const next = options[to];
+    if (!next) return;
+    onChange(next.id);
+    // The focus goes with the choice, so the ring is on it and a screen reader says what it is.
+    box.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[to]?.focus();
   };
   return (
     <div

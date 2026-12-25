@@ -157,7 +157,6 @@ body,
   display: flex;
   flex-direction: column;
   gap: var(--ca-gap);
-  scrollbar-width: thin;
 }
 .ca-grid {
   display: grid;

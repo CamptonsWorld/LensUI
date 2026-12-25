@@ -227,6 +227,7 @@ export const ALL_PAGES: PageDef[] = [
     sections: [
       { id: "gestures", label: "Camera gestures", keywords: ["gesture", "webcam", "camera", "hand", "wave", "swipe", "pinch", "point", "fist", "volume", "hints", "remap", "always looking", "calibrate", "recalibrate", "where you sit", "sensitivity", "swipe direction", "practice", "usb webcam"] },
       { id: "voice", label: "Voice", keywords: ["voice", "speech", "hold to talk", "wake word", "lens", "dictation", "conversation", "microphone", "read aloud"] },
+      { id: "voice-commands", label: "Voice commands", keywords: ["voice commands", "spoken commands", "what can I say", "turn a command off", "your phrases"] },
     ],
   },
   {
@@ -256,10 +257,11 @@ export const ALL_PAGES: PageDef[] = [
     controls: ["Your Buddy", "Look", "How lively", "Talk"],
     keywords: ["buddy", "lens buddy", "name", "companion", "character", "avatar", "persona", "talk to lens", "studio", "accessories", "outfit"],
     sections: [
-      { id: "buddy", label: "Your Buddy", keywords: ["buddy name", "rename", "open the studio", "buddy studio", "pop out"] },
-      { id: "look", label: "Look", keywords: ["nebula", "obsidian", "chrome", "hologram", "buddy colours", "buddy look"] },
-      { id: "level", label: "How lively", keywords: ["resting", "passive", "lively", "showtime", "buddy level", "follow the pointer"] },
+      { id: "buddy", label: "Your Buddy", keywords: ["buddy name", "rename", "open the studio", "buddy studio", "pop out", "buddy in conversation", "spoken talk"] },
+      { id: "look", label: "Look", keywords: ["nebula", "obsidian", "chrome", "hologram", "cartoon", "pencil", "pixel", "buddy colours", "buddy look"] },
+      { id: "level", label: "How lively", keywords: ["resting", "passive", "lively", "showtime", "buddy level", "follow the pointer", "buddy on the desktop"] },
       { id: "talk", label: "Talk", keywords: ["brain", "claude", "claude plan", "claude code", "headless", "chatgpt", "gemini", "on this pc", "say answers aloud", "buddy name", "voice"] },
+      { id: "memory", label: "What it remembers", keywords: ["buddy memory", "remember that", "forget that", "what buddy knows", "call me"] },
     ],
   },
   // "Lens Apps", not "Apps": "Apps & Startup" (installed Windows apps) sits further down.

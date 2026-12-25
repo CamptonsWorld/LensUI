@@ -285,6 +285,21 @@ describe("time", () => {
     now = 20_033;
     expect(close(c.tick(), 0.383)).toBe(true);
   });
+
+  test("screens come into step without a jump: a clock runs a little faster or slower until its loop is where it should be", () => {
+    for (const apart of [3, -4, 9]) {
+      let now = 0;
+      const c = new LoopClock(20, 0.25, () => now);
+      let last = c.tick();
+      for (let i = 1; i <= 600; i++) {
+        now = i * 100;
+        const t = c.tick(i / 10 + apart + 40);
+        expect(t - last).toBeWithin(0.0749, 0.1251);
+        last = t;
+      }
+      expect(close(last, 60 + apart, 0.01)).toBe(true);
+    }
+  });
 });
 
 describe("inspire and words", () => {

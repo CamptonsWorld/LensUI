@@ -2,6 +2,7 @@
 //! contract-shape checks. No network, no Windows APIs.
 
 use super::providers::{script::ScriptProvider, Output};
+use crate::pc::showing::{ShowAsked, ShowHow, ShowNews};
 use super::*;
 
 #[derive(Default)]
@@ -69,9 +70,53 @@ struct Host {
     calls: Mutex<Vec<(String, Value)>>,
     /// What a tool returns instead of its description: (tool, text).
     reply: Option<(&'static str, String)>,
+    /// What a command for another app turns into.
+    direct: Option<tools::Direct>,
+    /// What a window says when it is read out.
+    read: Option<String>,
+    /// What comes of a question about something in an app.
+    show: Option<ShowNews>,
+    /// Apps a routine waited for.
+    waited: Mutex<Vec<String>>,
+    /// They never came to the front.
+    never: bool,
+    /// Whether each command for an app came right after another one.
+    next: Mutex<Vec<bool>>,
+    /// A command about this doesn't find it.
+    fails: Option<&'static str>,
+    /// What comes of "watch me".
+    watched: tools::Watched,
+    /// Their routine, whatever they call it.
+    routine: Option<magic::Named>,
 }
 
 impl ToolHost for Host {
+    fn direct(&self, say: &str, next: bool) -> Result<tools::Direct, String> {
+        self.next.lock().unwrap().push(next);
+        if self.fails.is_some_and(|f| say.contains(f)) {
+            return Err(format!("There's no \"{}\" there.", self.fails.unwrap()));
+        }
+        self.direct.clone().ok_or_else(|| "No app window is open.".into())
+    }
+    fn watch(&self, say: &str) -> Result<tools::Watched, String> {
+        self.calls.lock().unwrap().push(("watch".into(), json!({ "say": say })));
+        Ok(self.watched.clone())
+    }
+    fn routine(&self, say: &str) -> Option<magic::Named> {
+        self.calls.lock().unwrap().push(("routine".into(), json!({ "say": say })));
+        self.routine.clone()
+    }
+    fn read_window(&self, _say: &str) -> Result<String, String> {
+        self.read.clone().ok_or_else(|| "No app window is open.".into())
+    }
+    fn show(&self, say: &str, typed: bool, need: crate::pc::show::ShowNeed) -> Result<Option<ShowNews>, String> {
+        self.calls.lock().unwrap().push(("show".into(), json!({ "say": say, "typed": typed, "any": need == crate::pc::show::ShowNeed::Any })));
+        self.show.clone().map(Some).ok_or_else(|| "No app window is open.".into())
+    }
+    fn wait_for_app(&self, name: &str, _opened: bool, _was: Option<i64>) -> bool {
+        self.waited.lock().unwrap().push(name.into());
+        !self.never
+    }
     fn run(&self, tool: &str, args: &Value) -> Result<String, String> {
         self.calls.lock().unwrap().push((tool.into(), args.clone()));
         if let Some((_, text)) = self.reply.as_ref().filter(|(t, _)| *t == tool) {
@@ -188,7 +233,7 @@ fn script_confirm_tools_wait_for_approval() {
     run(&ScriptProvider, &ask("close notepad", true), PrivacyMode::LocalOnly, &rec, &host);
     assert!(host.calls.lock().unwrap().is_empty());
     assert_eq!(rec.all("result")[0]["ok"], false);
-    assert!(rec.text().contains("declined"));
+    assert!(rec.text().contains(LEFT));
 
     // Never answered: times out as declined
     let rec = Recorder::with(None);
@@ -399,6 +444,36 @@ fn tool_loops_are_capped() {
     assert_eq!(host.calls.lock().unwrap().len(), MAX_ROUNDS);
 }
 
+/// Taking somebody through something in an app is as long as it is: what they do themself isn't the AI's work.
+#[test]
+fn steps_that_the_person_did_are_no_work() {
+    let guide = |n: usize, told: &'static str| {
+        let outputs = (0..n).map(|i| Output { tool_calls: vec![(format!("t{i}"), "lens_pc_show".into(), json!({ "window": "word", "on": i + 1 }))], stop: "tool_use".into(), ..Default::default() }).collect();
+        let (cloud, rec, host) = (FakeCloud::new(outputs), Recorder::with(None), Host { reply: Some(("lens_pc_show", told.into())), ..Default::default() });
+        let d = run(&cloud, &ask("how do I add a table", true), PrivacyMode::AllowCloud, &rec, &host);
+        let ran = host.calls.lock().unwrap().len();
+        (d.error.is_none(), ran)
+    };
+    if !crate::pc::available() {
+        assert_eq!(guide(3, "The user pressed \"Insert\".").1, 0, "hidden: refused");
+        return;
+    }
+    assert_eq!(guide(15, "The user pressed \"Insert\".\nWord (v3)"), (true, 15));
+    assert_eq!(guide(15, "The user hasn't used \"Insert\" yet."), (false, MAX_ROUNDS), "nobody is there");
+    assert_eq!(guide(MAX_SHOWN + 20, "The user pressed \"Insert\"."), (false, MAX_SHOWN + MAX_ROUNDS), "and not for ever");
+}
+
+#[test]
+fn a_step_that_waits_hears_that_its_request_was_called_off() {
+    let rt = Runtime::default();
+    let (id, _) = rt.start();
+    assert!(!rt.called_off(&id));
+    rt.cancel(&id);
+    assert!(rt.called_off(&id) && !rt.called_off("another"));
+    rt.finish(&id);
+    assert!(!rt.called_off(&id));
+}
+
 #[test]
 fn cancelling_stops_and_clears_approvals() {
     let rt = Runtime::default();
@@ -534,6 +609,8 @@ fn intents_over_ipc() {
     assert_eq!(i.action, "convert");
     assert!(i.args.get("_tool").is_none());
     assert!(intent_for("write a haiku").is_none());
+    assert_eq!(intent_for("timer for five minutes").unwrap().args["seconds"], json!(300));
+    assert_eq!(intent_for("volume thirty percent and mute Spotify").unwrap().args["steps"], json!(["set_volume", "app_volume"]));
 }
 
 #[test]
@@ -577,7 +654,7 @@ fn run_intent_uses_the_same_gating() {
     // Confirm waits; declining means nothing runs.
     let (rec, host) = (Recorder::with(Some(false)), Host::default());
     let (d, _) = run_intent("i2", &intent_for("close notepad").unwrap(), &deps_for(&rec, &host, &cancel));
-    assert!(d.error.unwrap().contains("declined"));
+    assert!(d.error.unwrap().contains(LEFT));
     assert!(host.calls.lock().unwrap().is_empty());
     assert_eq!(rec.all("proposal")[0]["risk"], "confirm");
 
@@ -599,6 +676,369 @@ fn run_intent_uses_the_same_gating() {
     let (d, _) = run_intent("i6", &intent_for("2+2").unwrap(), &deps_for(&rec, &host, &cancel));
     assert!(d.error.is_none());
     assert_eq!(rec.text(), "2+2 = 4");
+}
+
+#[test]
+fn what_is_said_to_buddy_by_name_goes_to_it_whole() {
+    let read = |t: &str| intent_for(t).map(|i| (i.action, i.args["say"].as_str().unwrap_or("").to_string()));
+    if !crate::buddy::available() {
+        assert_eq!(read("Buddy, tell me a joke"), None);
+        return;
+    }
+    for (t, say) in [
+        ("Buddy, tell me a joke", "tell me a joke"),
+        ("hey Buddy, my name is Dana", "my name is Dana"),
+        // Its own to do, in its own talk, and not half of it here.
+        ("Buddy, open Notepad and type hello", "open Notepad and type hello"),
+        ("ask Buddy to mute Spotify", "mute Spotify"),
+        ("make Buddy blue", "blue"),
+        // Where it goes there is its own as well, however that is said.
+        ("Buddy, come here", "come here"),
+        ("let Buddy sit on the Dock", "sit on the Dock"),
+        ("bring Buddy here", "come here"),
+        ("put my buddy on the dock", "sit on the Dock"),
+    ] {
+        assert_eq!(read(t), Some(("ask_buddy".into(), say.into())), "{t}");
+    }
+    let i = intent_for("make Buddy blue").unwrap();
+    assert_eq!((i.summary.as_str(), &i.args["make"], &i.args["aloud"], &i.args["_tool"]), ("Make Buddy blue", &json!(true), &json!(false), &json!("ask_buddy")));
+    assert_eq!(intent_for("Buddy, what's the time?").unwrap().summary, "Ask Buddy \"what's the time?\"");
+    // Where it is and how big is Lens's own: it may be put away.
+    for (t, what) in [("Buddy, be huge", "huge"), ("hey Buddy, come out", "out"), ("make Buddy smaller", "smaller"), ("hide Buddy", "away")] {
+        let i = intent_for(t).unwrap();
+        assert_eq!((i.action.as_str(), i.args["do"].as_str()), ("desk_buddy", Some(what)), "{t}");
+    }
+    assert!(read("buddy holly").is_none_or(|(action, _)| action != "ask_buddy"));
+}
+
+#[test]
+fn a_command_for_another_app_runs_as_said() {
+    let cancel = AtomicBool::new(false);
+    let args = json!({ "window": "notepad", "steps": [{ "do": "click", "on": "=Save" }], "look": false });
+    let host = |ask: bool, text: &str| Host {
+        direct: Some(tools::Direct { args: args.clone(), did: "Clicked \"Save\" in Notepad".into(), ask }),
+        reply: Some(("lens_pc_do", text.into())),
+        ..Default::default()
+    };
+    let intent = pc_intent_for("click Save", &|_| false).unwrap();
+    assert_eq!((intent.action.as_str(), &intent.args), (USE_APP, &json!({ "say": "click Save", "app": null })));
+    if !crate::pc::available() {
+        // Hidden, the tool itself is refused, whatever the client sends.
+        let (rec, h) = (Recorder::with(None), host(false, "Done: 1 step."));
+        assert!(run_intent("p0", &intent, &deps_for(&rec, &h, &cancel)).0.error.is_some());
+        assert!(h.calls.lock().unwrap().is_empty());
+        return;
+    }
+
+    // Nothing in it needs a card: it runs at once, and says so in one line.
+    let (rec, h) = (Recorder::with(None), host(false, "Done: 1 step.\nv4"));
+    let (d, ran) = run_intent("p1", &intent, &deps_for(&rec, &h, &cancel));
+    assert_eq!((d.error, ran), (None, vec!["lens_pc_do".to_string()]));
+    assert_eq!(rec.all("proposal")[0]["risk"], "low");
+    assert_eq!(rec.text(), "Clicked \"Save\" in Notepad.");
+
+    // One that sends waits for the person, and declining means nothing runs.
+    let (rec, h) = (Recorder::with(Some(false)), host(true, "Done: 1 step."));
+    let (d, _) = run_intent("p2", &intent, &deps_for(&rec, &h, &cancel));
+    assert!(d.error.unwrap().contains(LEFT));
+    assert_eq!(rec.all("proposal")[0]["risk"], "confirm");
+    assert!(h.calls.lock().unwrap().is_empty());
+
+    // Stopped part-way or nothing to use: said as a failure, in plain words.
+    let (rec, h) = (Recorder::with(None), host(false, "Did 0 of 1 steps. Stopped at step 1: Nothing called \"Save\" is showing.\nv4"));
+    assert_eq!(run_intent("p3", &intent, &deps_for(&rec, &h, &cancel)).0.error.as_deref(), Some("Nothing called \"Save\" is showing."));
+    let (rec, h) = (Recorder::with(None), Host::default());
+    assert!(run_intent("p4", &intent, &deps_for(&rec, &h, &cancel)).0.error.unwrap().contains("No app window"));
+}
+
+#[test]
+fn a_window_is_read_out_and_never_changed() {
+    let cancel = AtomicBool::new(false);
+    let intent = pc_intent_for("read this window to me", &|_| false).unwrap();
+    assert_eq!((intent.action.as_str(), intent.summary.as_str()), (READ_APP, "Read this window"));
+    let (rec, h) = (Recorder::with(None), Host { read: Some("Dear Ada. All is well.".into()), ..Default::default() });
+    let (d, ran) = run_intent("r1", &intent, &deps_for(&rec, &h, &cancel));
+    assert_eq!((d.error, ran, rec.text()), (None, vec!["lens_pc_look".to_string()], "Dear Ada. All is well.".to_string()));
+    assert!(h.calls.lock().unwrap().is_empty());
+    let (rec, h) = (Recorder::with(None), Host::default());
+    assert!(run_intent("r2", &intent, &deps_for(&rec, &h, &cancel)).0.error.is_some());
+}
+
+#[test]
+fn something_in_an_app_is_shown_and_said_where_it_is() {
+    let cancel = AtomicBool::new(false);
+    for (say, summary) in [("what's this button?", "Say what you're pointing at"), ("Where's the Save button in Notepad?", "Show \"Save\" in Notepad"), ("where's my mouse", "Show your pointer")] {
+        let i = pc_intent_for(say, &|app| app == "notepad").unwrap();
+        assert_eq!((i.action.as_str(), i.summary.as_str(), &i.args), (SHOW_APP, summary, &json!({ "say": say })), "{say}");
+    }
+    // What may be about something else is looked for by whoever can go on without it.
+    for say in ["how do I print", "where's Save", "show me my calendar", "the next one"] {
+        assert!(pc_intent_for(say, &|_| false).is_none(), "{say}");
+    }
+    // A command and reading out come first.
+    assert_eq!(pc_intent_for("click Save", &|_| false).unwrap().action, USE_APP);
+    assert_eq!(pc_intent_for("what does this say?", &|_| false).unwrap().action, READ_APP);
+
+    let intent = pc_intent_for("where's the Save button", &|_| false).unwrap();
+    let news = |id: u64| ShowNews { id, asked: ShowAsked::Place, how: ShowHow::On, words: "Here's \"Save\".".into(), name: "Save".into(), kind: "button".into(), app: "Notepad".into(), at: None, press: None, never: false, more: false, steps: false };
+    // While a ring is up the words stand at that. Without one, they are the answer.
+    for (id, said) in [(7, ""), (0, "Here's \"Save\".")] {
+        let (rec, h) = (Recorder::with(None), Host { show: Some(news(id)), ..Default::default() });
+        let (d, ran) = run_intent("s1", &intent, &deps_for(&rec, &h, &cancel));
+        assert_eq!((d.error, ran, rec.text().as_str()), (None, vec!["lens_pc_show".to_string()], said));
+        assert_eq!(*h.calls.lock().unwrap(), vec![("show".to_string(), json!({ "say": "where's the Save button", "typed": true, "any": true }))]);
+    }
+    let (rec, h) = (Recorder::with(None), Host::default());
+    assert!(run_intent("s2", &intent, &deps_for(&rec, &h, &cancel)).0.error.unwrap().contains("No app window"));
+}
+
+#[test]
+fn a_routine_can_use_another_app() {
+    if !crate::pc::available() {
+        assert!(!preview_steps(&["click Save".into()])[0].ok, "hidden: not a step Lens can run");
+        return;
+    }
+    let cancel = AtomicBool::new(false);
+    let args = json!({ "window": "notepad", "steps": [{ "do": "key", "keys": "ctrl+s" }], "look": false });
+    let h = Host {
+        direct: Some(tools::Direct { args, did: "Pressed Ctrl+S in Notepad".into(), ask: false }),
+        reply: Some(("lens_pc_do", "Done: 1 step.".into())),
+        ..Default::default()
+    };
+    let rec = Recorder::with(None);
+    let (d, ran) = run_routine("q1", "Save", &["open Notepad".into(), "press ctrl s".into()], &deps_for(&rec, &h, &cancel));
+    assert_eq!((d.error, ran), (None, vec!["launch_app".to_string(), "lens_pc_do".to_string()]));
+    assert!(rec.text().contains("Pressed Ctrl+S in Notepad."), "{}", rec.text());
+    assert_eq!(*h.waited.lock().unwrap(), vec!["notepad".to_string()], "the app gets a moment to open");
+    assert!(preview_steps(&["press ctrl s".into()])[0].ok);
+}
+
+#[test]
+fn watching_starts_from_the_persons_sentence_and_what_it_learned_runs_like_a_routine() {
+    let cancel = AtomicBool::new(false);
+    if !crate::pc::available() {
+        assert_eq!(watch_intent("watch me"), None);
+        return;
+    }
+    let i = watch_intent("let me show you how to do the weekly report").unwrap();
+    assert_eq!((i.action.as_str(), i.summary.as_str()), (WATCH, "Watch what you do, and learn \"Weekly report\""));
+    assert_eq!(i.args, json!({ "say": "let me show you how to do the weekly report", "shows": true }));
+    for other in ["done", "keep it", "do it now", "forget it", "dark mode"] {
+        assert_eq!(watch_intent(other), None, "nothing goes on that \"{other}\" could be about");
+    }
+    // It is nothing that a routine, an AI or another app can do.
+    assert!(!preview_steps(&["watch me".into()])[0].ok);
+    assert!(tools::spec(WATCH).is_none() && intent_for("watch me").is_none_or(|i| i.action != WATCH));
+
+    let (rec, h) = (Recorder::with(None), Host { watched: tools::Watched { text: "Go ahead, I'm watching.".into(), run: None }, ..Default::default() });
+    let (d, ran) = run_intent("w1", &i, &deps_for(&rec, &h, &cancel));
+    assert_eq!((d.error, ran.len(), rec.text().as_str()), (None, 0, "Go ahead, I'm watching."));
+    let steps = vec!["volume 40".to_string(), "blorp".into()];
+    let (rec, h) = (Recorder::with(None), Host { watched: tools::Watched { text: String::new(), run: Some(("Quiet".into(), steps)) }, ..Default::default() });
+    let (_, ran) = run_intent("w2", &Intent { args: json!({ "say": "do it now" }), ..i }, &deps_for(&rec, &h, &cancel));
+    assert_eq!(ran, ["set_volume"]);
+    assert!(rec.text().starts_with("Running Quiet.\n✓ "), "{}", rec.text());
+    assert_eq!(rec.all("done").len(), 1, "it ends once");
+    assert!(steps_told("dark mode").is_empty(), "nobody is watching");
+}
+
+#[test]
+fn what_lens_learned_is_understood_while_the_app_is_closed() {
+    if !crate::pc::available() {
+        return;
+    }
+    // Settings shows what each step of a routine does, and none of its apps has to be open then.
+    let learned = [
+        ("go to Notepad", "Switch to Notepad"),
+        ("click \"Format\" in Notepad, then turn on \"Word Wrap\"", "Click \"Format\", then turn on \"Word Wrap\" in Notepad"),
+        ("type \"Dear team,\" in Notepad, then press Enter, then press F5", "Type \"Dear team,\", then press Enter, then press F5 in Notepad"),
+        ("press F5 in Notepad", "Press F5 in Notepad"),
+        ("go to Try sign-in", "Switch to Try Sign-in"),
+        ("fill in \"User name\" with \"Ada\" in Try sign-in", "Fill in \"User name\" with \"Ada\" in Try sign-in"),
+        ("tick \"Keep me signed in\" in Try sign-in", "Turn on \"Keep me signed in\" in Try sign-in"),
+        ("click the second \"Open\" in Try sign-in", "Click the second \"Open\" in Try sign-in"),
+        ("close Notepad", "Close Notepad"),
+    ];
+    let steps: Vec<String> = learned.iter().map(|(s, _)| s.to_string()).collect();
+    for (p, (step, does)) in preview_steps(&steps).iter().zip(learned) {
+        assert!(p.ok && p.tool.is_some(), "{step}");
+        assert_eq!(p.summary, does, "{step}");
+    }
+}
+
+#[test]
+fn a_routine_runs_by_its_name() {
+    let i = Intent { action: ROUTINE.into(), args: json!({ "say": "run Quiet" }), confidence: 0.95, summary: "Run Quiet".into() };
+    let cancel = AtomicBool::new(false);
+    let run = |routine: Option<magic::Named>| {
+        let (rec, h) = (Recorder::with(None), Host { routine, ..Default::default() });
+        let (d, ran) = run_intent("n1", &i, &deps_for(&rec, &h, &cancel));
+        assert_eq!((rec.all("done").len(), h.calls.lock().unwrap()[0].1["say"].as_str()), (1, Some("run Quiet")));
+        (d.error, ran, rec.text())
+    };
+    let typed = |steps: &[&str]| Some(magic::Named::Typed(magic::Routine { id: "r-1".into(), name: "Quiet".into(), steps: steps.iter().map(|s| s.to_string()).collect() }));
+    let (error, ran, text) = run(typed(&["volume 40", "blorp"]));
+    assert_eq!((error, ran, ran_line(&text).as_deref()), (None, vec!["set_volume".to_string()], Some("Quiet did 1 of 2 steps. Lens didn't understand \"blorp\".")));
+    assert_eq!(run(typed(&[])).0.as_deref(), Some("Quiet has no steps yet."));
+    assert_eq!(run(None).0.as_deref(), Some("That routine doesn't exist any more."));
+    let saved = magic::SavedRun { id: "run-1".into(), name: "Quiet".into(), steps: vec![magic::SavedStep { tool: "set_volume".into(), args: json!({ "level": 40 }) }] };
+    assert_eq!(run(Some(magic::Named::Saved(saved))).1, ["set_volume"]);
+
+    // A routine can't run another one, and no AI or other app can run any by name.
+    assert!(step_intent("run quiet").is_none_or(|i| i.action != ROUTINE) && tools::spec(ROUTINE).is_none());
+    // For a voice, a list is one sentence.
+    for (list, line) in [
+        ("Running Quiet.\n✓ Volume 40%\n", "Quiet is done."),
+        ("Running Quiet.\n✗ No Word.\n", "Quiet didn't work. No Word."),
+        ("Running Quiet.\n✗ No Word.\n✗ No Excel.\n", "Quiet did none of its 2 steps. No Word. No Excel."),
+    ] {
+        assert_eq!(ran_line(list).as_deref(), Some(line));
+    }
+    assert_eq!((ran_line("Opened Word."), ran_line("")), (None, None));
+}
+
+#[test]
+fn what_counts_on_a_step_that_did_not_work_is_left_out() {
+    if !crate::pc::available() {
+        return;
+    }
+    let cancel = AtomicBool::new(false);
+    let run = |steps: &[&str], never: bool| {
+        let h = Host {
+            direct: Some(tools::Direct { args: json!({ "window": "word", "steps": [{ "do": "key", "keys": "enter" }], "look": false }), did: "Did it".into(), ask: false }),
+            reply: Some(("lens_pc_do", "Done: 1 step.".into())),
+            fails: Some("Insert"),
+            never,
+            ..Default::default()
+        };
+        let rec = Recorder::with(None);
+        run_routine("b1", "Report", &steps.iter().map(|s| s.to_string()).collect::<Vec<_>>(), &deps_for(&rec, &h, &cancel));
+        let calls: Vec<String> = h.calls.lock().unwrap().iter().map(|(t, _)| t.clone()).collect();
+        let next = h.next.lock().unwrap().clone();
+        (calls.join(" "), next, rec.text())
+    };
+    // Each one after the first may have to wait for what the one before it opens.
+    let (calls, next, text) = run(&["press Enter", "click \"Save\"", "volume 40", "press Enter"], false);
+    assert_eq!((calls.as_str(), next.as_slice()), ("lens_pc_do lens_pc_do set_volume lens_pc_do", &[false, true, true][..]), "{text}");
+    // It ends there for the window in front. What Lens does by itself goes on, and so does what names its app.
+    let (calls, _, text) = run(&["press Enter", "click \"Insert\"", "type \"hello\"", "volume 40", "press Enter", "go to Outlook", "press ctrl s"], false);
+    assert_eq!(calls, "lens_pc_do set_volume focus_app", "{text}");
+    assert!(text.contains("✗ There's no \"Insert\" there.\n✗ Lens left out \"type \"hello\"\" and the 2 steps after it, because the step before them didn't work.\n✓"), "{text}");
+    assert_eq!(text.matches("left out").count(), 1, "said once: {text}");
+    let (_, _, text) = run(&["click \"Insert\"", "press Enter"], false);
+    assert!(text.contains("Lens left out \"press Enter\", because the step before it didn't work."), "{text}");
+    // An app that never came: only what comes before the next one is left out.
+    let (calls, _, text) = run(&["open Word", "press Enter", "press ctrl s", "volume 40"], true);
+    assert_eq!(calls, "launch_app set_volume", "{text}");
+    assert!(text.contains("Lens left out \"press Enter\" and the step after it, because Word isn't in front."), "{text}");
+    // What it types is not taken for commands.
+    let (calls, _, text) = run(&["type \"mute Spotify and open Notepad\""], false);
+    assert_eq!(calls, "lens_pc_do", "{text}");
+}
+
+#[test]
+fn several_things_in_one_sentence_run_in_order() {
+    let cancel = AtomicBool::new(false);
+    let i = intent_for("Volume 40, dark mode and close Notepad").unwrap();
+    assert_eq!((i.action.as_str(), i.summary.as_str()), (SEVERAL, "Set volume to 40%, then switch to dark mode, then close Notepad"));
+    assert_eq!(i.args["steps"], json!(["set_volume", "set_color_mode", "close_app"]));
+    assert!(i.confidence >= 0.8);
+
+    // Each step has its own card where it needs one, and declining it skips only that one.
+    let (rec, h) = (Recorder::with(Some(false)), Host::default());
+    let (d, ran) = run_intent("s1", &i, &deps_for(&rec, &h, &cancel));
+    assert_eq!((d.error, ran), (None, vec!["set_volume".to_string(), "set_color_mode".to_string()]));
+    assert_eq!(rec.all("proposal").iter().map(|p| p["risk"].as_str().unwrap().to_string()).collect::<Vec<_>>(), ["low", "low", "confirm"]);
+    assert!(!rec.text().contains(['✓', '\n']), "said in sentences: {}", rec.text());
+
+    // The sentence is read again here: what the client says the steps are doesn't matter.
+    let forged = Intent { args: json!({ "say": "tell me a joke and dance", "steps": ["close_app"] }), ..i.clone() };
+    let (rec, h) = (Recorder::with(None), Host::default());
+    assert!(run_intent("s2", &forged, &deps_for(&rec, &h, &cancel)).0.error.unwrap().contains("didn't understand"));
+    assert!(h.calls.lock().unwrap().is_empty());
+
+    // In a routine, and with the offline assistant.
+    assert!(preview_steps(&["volume 40 and dark mode".into()])[0].ok);
+    let (rec, h) = (Recorder::with(None), Host::default());
+    let (_, ran) = run_routine("s3", "Evening", &["volume 40 and dark mode".into()], &deps_for(&rec, &h, &cancel));
+    assert_eq!(ran, ["set_volume", "set_color_mode"]);
+    assert_eq!(rec.text().matches('✓').count(), 2);
+    let (text, calls) = providers::script::respond("volume 40 and dark mode", true);
+    assert_eq!((text.as_str(), calls.len()), ("", 2));
+    assert!(providers::script::respond("volume 40 and dark mode", false).0.contains("then switch to dark mode"));
+}
+
+#[test]
+fn half_a_sentence_is_no_command() {
+    let i = intent_for("open notepad and write a poem about the sea").unwrap();
+    assert!(i.confidence < 0.75, "asks first in search, and Buddy hands it to its brain: {}", i.confidence);
+    assert!(intent_for("open notepad").unwrap().confidence >= 0.8);
+}
+
+#[test]
+fn typing_waits_for_the_app_and_never_lands_elsewhere() {
+    let cancel = AtomicBool::new(false);
+    let row = |never: bool| Host {
+        direct: Some(tools::Direct { args: json!({ "window": "notepad", "steps": [{ "do": "type", "text": "hello" }], "look": false }), did: "Typed \"hello\" in Notepad".into(), ask: false }),
+        reply: Some(("lens_pc_do", "Done: 1 step.".into())),
+        never,
+        ..Default::default()
+    };
+    let calls = |h: &Host| h.calls.lock().unwrap().iter().map(|(t, _)| t.clone()).collect::<Vec<_>>();
+
+    // What comes next has to be in the window the app opens, for windows as for typing.
+    let snap = intent_for("open Notepad and snap left").unwrap();
+    let (rec, h) = (Recorder::with(None), row(false));
+    run_intent("w0", &snap, &deps_for(&rec, &h, &cancel));
+    assert_eq!((calls(&h), h.waited.lock().unwrap().clone()), (vec!["launch_app".to_string(), "snap_window".to_string()], vec!["notepad".to_string()]));
+    let (rec, h) = (Recorder::with(None), row(true));
+    run_intent("w1", &snap, &deps_for(&rec, &h, &cancel));
+    assert_eq!(calls(&h), ["launch_app"]);
+    assert!(rec.text().contains("because Notepad isn't in front"), "{}", rec.text());
+    // Nothing to wait for.
+    let (rec, h) = (Recorder::with(None), row(true));
+    run_intent("w2", &intent_for("open Notepad and volume 40").unwrap(), &deps_for(&rec, &h, &cancel));
+    assert_eq!((calls(&h), h.waited.lock().unwrap().len()), (vec!["launch_app".to_string(), "set_volume".to_string()], 0));
+
+    if !crate::pc::available() {
+        assert!(intent_for("open Notepad and type hello").unwrap().confidence < 0.75, "hidden: only half of it is known");
+        return;
+    }
+    let typing = intent_for("Open Notepad, type hello and press enter").unwrap();
+    assert_eq!((typing.summary.as_str(), &typing.args["steps"]), ("Open Notepad, then type \"hello\", then press Enter", &json!(["open_app", USE_APP])), "one turn in the app");
+    let (rec, h) = (Recorder::with(None), row(false));
+    let (d, _) = run_intent("w3", &typing, &deps_for(&rec, &h, &cancel));
+    assert_eq!((d.error, calls(&h)), (None, vec!["launch_app".to_string(), "lens_pc_do".to_string()]));
+    assert!(rec.text().ends_with("Typed \"hello\" in Notepad."), "{}", rec.text());
+    let (rec, h) = (Recorder::with(None), row(true));
+    run_intent("w4", &typing, &deps_for(&rec, &h, &cancel));
+    assert_eq!(calls(&h), ["launch_app"], "nothing is typed anywhere else");
+    // Steps in one app are one command for that app.
+    assert_eq!(several_now("click File and click Save").map(|i| i.action), Some(USE_APP.into()));
+    assert_eq!(intent_for("click Save and hide the Dock").unwrap().args["steps"], json!([USE_APP, "change_setting"]));
+}
+
+#[test]
+fn an_app_has_arrived_when_its_window_is_in_front() {
+    use crate::pc::{arrived, Seen};
+    let s = Seen { opened: true, changed: true, named: true, open: true, ms: 0 };
+    assert!(arrived(s));
+    assert!(!arrived(Seen { changed: false, ..s }), "its old window is in front, the new one is still coming");
+    assert!(arrived(Seen { changed: false, ms: 1500, ..s }), "it opens no second window");
+    assert!(!arrived(Seen { named: false, ..s }), "something else came to the front");
+    assert!(arrived(Seen { named: false, open: false, ..s }), "an app Windows calls something else");
+    assert!(!arrived(Seen { named: false, open: false, changed: false, ms: 7000, ..s }), "nothing came");
+    assert!(arrived(Seen { opened: false, changed: false, ..s }), "switched to the one in front");
+}
+
+/// A model's own plan for another app still waits for the person: only what they said themself is
+/// ever cleared.
+#[test]
+fn a_models_steps_are_never_cleared() {
+    assert!(!StepSafety::person().cleared && !StepSafety::default().cleared);
+    let (_, safety, _) = scan_context(&AiContext::default());
+    assert!(!safety.cleared);
+    assert_eq!(tools::risk_of("lens_pc_do"), Risk::Confirm);
 }
 
 #[test]
@@ -723,6 +1163,99 @@ fn a_single_step_is_not_a_plan() {
     let host = Host::default();
     run(&ScriptProvider, &ask("close notepad", true), PrivacyMode::LocalOnly, &rec, &host);
     assert!(rec.all("proposal")[0].get("plan").is_none());
+}
+
+// --- an answerer that stays open for a talk (providers::claude_talk) ------------------------------
+
+/// Goes on by itself after a step, has rules of its own, and remembers the asks before this one.
+struct FakeTalk {
+    cloud: FakeCloud,
+    /// Steps its own rules stop: (id, why).
+    stops: Vec<(&'static str, &'static str)>,
+    /// Someone else's text has been read, now or in an earlier ask.
+    read: AtomicBool,
+    /// How it was told each step went: (id, the words, whether that is an error).
+    told: Mutex<Vec<(String, String, bool)>>,
+}
+
+impl FakeTalk {
+    fn new(cloud: FakeCloud) -> Self {
+        FakeTalk { cloud, stops: Vec::new(), read: AtomicBool::new(false), told: Mutex::default() }
+    }
+}
+
+impl Provider for FakeTalk {
+    fn id(&self) -> &'static str {
+        self.cloud.id()
+    }
+    fn label(&self) -> String {
+        self.cloud.label()
+    }
+    fn model(&self) -> String {
+        self.cloud.model()
+    }
+    fn is_local(&self) -> bool {
+        false
+    }
+    fn complete(&self, req: &ChatRequest, on_text: &mut dyn FnMut(&str), cancel: &AtomicBool) -> Result<Output, String> {
+        self.cloud.complete(req, on_text, cancel)
+    }
+    fn may_run(&self, id: &str, _: &AtomicBool) -> Result<(), String> {
+        self.stops.iter().find(|(s, _)| *s == id).map_or(Ok(()), |(_, why)| Err(why.to_string()))
+    }
+    fn step_ended(&self, id: &str, text: &str, is_error: bool) {
+        self.told.lock().unwrap().push((id.into(), text.into(), is_error));
+    }
+    fn has_read(&self, now: bool) -> bool {
+        self.read.fetch_or(now, Ordering::Relaxed) || now
+    }
+}
+
+#[test]
+fn a_step_the_answerers_own_rules_stop_never_runs_even_approved() {
+    let talk = FakeTalk { stops: vec![("t2", "Not today.")], ..FakeTalk::new(three_step_plan()) };
+    let rec = Recorder::with(Some(true));
+    let host = Host::default();
+    let d = run(&talk, &ask("quiet down and lock up", true), PrivacyMode::AllowCloud, &rec, &host);
+    assert_eq!(d.error, None);
+    let ran: Vec<String> = host.calls.lock().unwrap().iter().map(|(t, _)| t.clone()).collect();
+    assert_eq!(ran, ["set_volume", "lock_screen"]);
+    assert_eq!((rec.all("result")[1]["ok"].as_bool(), rec.all("result")[1]["message"].as_str()), (Some(false), Some("Not today.")));
+    let told = talk.told.lock().unwrap();
+    assert_eq!(told.iter().map(|(id, _, bad)| (id.as_str(), *bad)).collect::<Vec<_>>(), [("t1", false), ("t2", true), ("t3", false)]);
+    assert_eq!(told[1].1, "Not today.");
+}
+
+#[test]
+fn a_card_for_a_step_that_was_called_off_can_no_longer_be_answered() {
+    // Nobody answers the cards here: a step still waiting would hold this up until it times out.
+    let steps = Output { tool_calls: vec![("t1".into(), "close_app".into(), json!({"name": "notepad"}))], stop: "tool_use".into(), ..Default::default() };
+    let talk = FakeTalk { stops: vec![("t1", "Not today.")], ..FakeTalk::new(FakeCloud::new(vec![steps])) };
+    let rec = Recorder::with(None);
+    run(&talk, &ask("close it", true), PrivacyMode::AllowCloud, &rec, &Host::default());
+    assert_eq!(rec.all("result")[0]["message"], "Not today.");
+    let p = &rec.all("proposal")[0];
+    assert!(rec.approvals.resolve(p["call_id"].as_str().unwrap(), true, p["approval_token"].as_str()).is_err());
+}
+
+#[test]
+fn what_an_earlier_ask_of_the_talk_read_still_makes_steps_wait() {
+    let risk = |talk: &FakeTalk| {
+        let rec = Recorder::with(Some(true));
+        run(talk, &ask("volume to max", true), PrivacyMode::AllowCloud, &rec, &Host::default());
+        rec.all("proposal")[0]["risk"].clone()
+    };
+    assert_eq!(risk(&FakeTalk::new(volume_then_done())), "low");
+    let after = FakeTalk::new(volume_then_done());
+    after.read.store(true, Ordering::Relaxed);
+    assert_eq!(risk(&after), "confirm");
+
+    // It is told when this ask has read something, so the next one knows.
+    let read = Output { tool_calls: vec![("t1".into(), "lens_browser_read".into(), json!({}))], stop: "tool_use".into(), ..Default::default() };
+    let talk = FakeTalk::new(FakeCloud::new(vec![read]));
+    let host = Host { reply: Some(("lens_browser_read", "The meeting moved to 3 pm.".into())), ..Default::default() };
+    run(&talk, &ask("what does it say", true), PrivacyMode::AllowCloud, &Recorder::with(Some(true)), &host);
+    assert!(talk.read.load(Ordering::Relaxed));
 }
 
 // --- agent safety: the gate sits inside the runner (Fable wave 1, B-04) -----------------------
@@ -923,7 +1456,7 @@ fn scan_context_leaves_clean_text_alone() {
     assert!(safety.untrusted && !safety.granted && safety.injection.is_none());
     let (_, safety, _) = scan_context(&AiContext { url: Some("https://example.com".into()), ..Default::default() });
     assert!(!safety.untrusted);
-    assert_eq!(StepSafety::person(), StepSafety { untrusted: false, granted: true, injection: None });
+    assert_eq!(StepSafety::person(), StepSafety { untrusted: false, granted: true, injection: None, cleared: false });
 }
 
 #[test]
@@ -1173,4 +1706,14 @@ fn what_the_person_typed_runs_while_agents_are_paused() {
     let (rec, host) = (Recorder::default(), Host::default());
     let (before, _) = run_paused(&ScriptProvider, &ask("set volume to 20", true), &rec, &host, false);
     assert_eq!(before, 1);
+}
+
+#[test]
+fn a_name_nothing_has_is_a_guess() {
+    let here = |_: &str, name: &str| ["spotify", "notepad"].contains(&name);
+    let named = |say: &str| super::names_something(&super::intent::parse(say).unwrap(), &here);
+    assert!(named("open spotify") && named("close this window") && named("mute notepad"));
+    // Not about an app at all, so there is no name to look for.
+    assert!(named("dark mode") && named("note buy milk") && named("use the speakers"));
+    assert!(!named("open the pod bay doors") && !named("close the door") && !named("close my account") && !named("mute swan") && !named("show me the money"));
 }

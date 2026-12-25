@@ -1,11 +1,15 @@
 import React, { useEffect, useRef, useState } from "react";
+import { sliderKey } from "../ui/sliderKeys";
 
 interface ColorWheelProps {
   value: string;
-  windowsAccentHex: string;
-  accentMode: string;
   onSelectColor: (hex: string) => void;
-  onSelectWindowsLive: () => void;
+  /** What the colour is for: read out with each part of the wheel and each swatch. */
+  label?: string;
+  /** The Windows accent, where following it is a choice. Left out, there is no key for it. */
+  windowsAccentHex?: string;
+  accentMode?: string;
+  onSelectWindowsLive?: () => void;
 }
 
 function hsvToHex(h: number, s: number, v: number): string {
@@ -56,9 +60,10 @@ const SWATCHES: { hex: string; name: string }[] = [
 
 export const ColorWheel: React.FC<ColorWheelProps> = ({
   value,
-  windowsAccentHex,
-  accentMode,
   onSelectColor,
+  label = "Accent",
+  windowsAccentHex,
+  accentMode = "custom",
   onSelectWindowsLive,
 }) => {
   const ringCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -76,9 +81,10 @@ export const ColorWheel: React.FC<ColorWheelProps> = ({
 
   useEffect(() => {
     const parsed = hexToHsv(value);
+    // Grey has no hue and black has no strength either: the wheel stays where it was on both.
     setHsv((prev) => ({
       h: parsed.s === 0 ? prev.h : parsed.h,
-      s: parsed.s,
+      s: parsed.v === 0 ? prev.s : parsed.s,
       v: parsed.v,
     }));
   }, [value]);
@@ -115,19 +121,20 @@ export const ColorWheel: React.FC<ColorWheelProps> = ({
     ctx.putImageData(img, 0, 0);
   }, []);
 
+  const goTo = (next: { h: number; s: number; v: number }) => {
+    setHsv(next);
+    onSelectColor(hsvToHex(next.h, next.s, next.v));
+  };
+  // Turning the ring on a grey or a black gives it some colour, or the ring would seem to do nothing.
+  const goToHue = (deg: number) => goTo({ h: (deg + 360) % 360, s: hsv.s < 0.05 ? 0.75 : hsv.s, v: hsv.v < 0.15 ? 0.9 : hsv.v });
+
   const updateHue = (clientX: number, clientY: number) => {
     const canvas = ringCanvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
     const dx = clientX - rect.left - center;
     const dy = clientY - rect.top - center;
-    let deg = (Math.atan2(dy, dx) * 180) / Math.PI;
-    if (deg < 0) deg += 360;
-    const nextS = hsv.s < 0.05 ? 0.75 : hsv.s;
-    const nextV = hsv.v < 0.15 ? 0.9 : hsv.v;
-    const next = { h: deg, s: nextS, v: nextV };
-    setHsv(next);
-    onSelectColor(hsvToHex(next.h, next.s, next.v));
+    goToHue((Math.atan2(dy, dx) * 180) / Math.PI);
   };
 
   const updateSV = (clientX: number, clientY: number) => {
@@ -136,9 +143,23 @@ export const ColorWheel: React.FC<ColorWheelProps> = ({
     const rect = box.getBoundingClientRect();
     const s = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
     const v = Math.min(1, Math.max(0, 1 - (clientY - rect.top) / rect.height));
-    const next = { h: hsv.h, s, v };
-    setHsv(next);
-    onSelectColor(hsvToHex(next.h, next.s, next.v));
+    goTo({ h: hsv.h, s, v });
+  };
+
+  // The arrow keys do what the pointer does: round the ring, and both ways across the square.
+  const onRingKey = (e: React.KeyboardEvent) => {
+    const to = sliderKey(e.key, Math.round(hsv.h), { min: 0, max: 359, step: 3 });
+    if (to === null) return;
+    e.preventDefault();
+    goToHue(to);
+  };
+  const onSquareKey = (e: React.KeyboardEvent) => {
+    const up = e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "PageUp" || e.key === "PageDown";
+    const to = sliderKey(e.key, Math.round((up ? hsv.v : hsv.s) * 100), { min: 0, max: 100, step: 2 });
+    if (to === null) return;
+    e.preventDefault();
+    const part = Math.min(1, Math.max(0, to / 100));
+    goTo(up ? { ...hsv, v: part } : { ...hsv, s: part });
   };
 
   const ringMidR = (outerR + innerR) / 2;
@@ -164,7 +185,15 @@ export const ColorWheel: React.FC<ColorWheelProps> = ({
           ref={ringCanvasRef}
           width={size}
           height={size}
-          style={{ width: size, height: size, cursor: "pointer", display: "block" }}
+          role="slider"
+          tabIndex={0}
+          aria-label={`${label}: hue`}
+          aria-valuemin={0}
+          aria-valuemax={359}
+          aria-valuenow={Math.round(hsv.h)}
+          aria-valuetext={`${Math.round(hsv.h)} degrees`}
+          onKeyDown={onRingKey}
+          style={{ width: size, height: size, cursor: "pointer", display: "block", borderRadius: "50%" }}
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);
             dragModeRef.current = "ring";
@@ -198,6 +227,14 @@ export const ColorWheel: React.FC<ColorWheelProps> = ({
         {/* Inner Saturation / Value Square (White top-left, Black bottom, Hue top-right) */}
         <div
           ref={svBoxRef}
+          role="slider"
+          tabIndex={0}
+          aria-label={`${label}: strength and brightness`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(hsv.s * 100)}
+          aria-valuetext={`Strength ${Math.round(hsv.s * 100)}%, brightness ${Math.round(hsv.v * 100)}%`}
+          onKeyDown={onSquareKey}
           style={{
             position: "absolute",
             width: svSize,
@@ -304,7 +341,7 @@ export const ColorWheel: React.FC<ColorWheelProps> = ({
             <button data-weight="medium"
               key={hex}
               type="button"
-              aria-label={`Accent ${name}`}
+              aria-label={`${label}: ${name}`}
               aria-pressed={isSelected}
               onClick={() => onSelectColor(hex)}
               style={{
@@ -320,23 +357,25 @@ export const ColorWheel: React.FC<ColorWheelProps> = ({
             />
           );
         })}
-        <button data-weight="medium"
-          type="button"
-          aria-label={`Win: sync Windows accent (${windowsAccentHex})`}
-          onClick={onSelectWindowsLive}
-          style={{
-            height: 18,
-            padding: "0 6px",
-            borderRadius: 5,
-            fontSize: 10,
-            background: accentMode === "windows" ? "var(--lens-accent)" : "rgb(255 255 255 / 0.06)",
-            color: accentMode === "windows" ? "#09090b" : "var(--lens-fg-secondary)",
-            border: "1px solid var(--lens-border)",
-            fontWeight: 600,
-          }}
-        >
-          Win
-        </button>
+        {onSelectWindowsLive ? (
+          <button data-weight="medium"
+            type="button"
+            aria-label={`Win: sync Windows accent (${windowsAccentHex})`}
+            onClick={onSelectWindowsLive}
+            style={{
+              height: 18,
+              padding: "0 6px",
+              borderRadius: 5,
+              fontSize: 10,
+              background: accentMode === "windows" ? "var(--lens-accent)" : "rgb(255 255 255 / 0.06)",
+              color: accentMode === "windows" ? "#09090b" : "var(--lens-fg-secondary)",
+              border: "1px solid var(--lens-border)",
+              fontWeight: 600,
+            }}
+          >
+            Win
+          </button>
+        ) : null}
       </div>
     </div>
   );

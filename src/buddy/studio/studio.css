@@ -219,6 +219,9 @@ html.lens-buddy-page body {
   line-height: 1.5;
   color: var(--lens-fg);
   overflow-wrap: anywhere;
+  /* A window read out is longer than a reply: it scrolls inside the bubble. */
+  max-height: min(46vh, 380px);
+  overflow-y: auto;
 }
 .bst-bubble p > svg {
   margin-right: 6px;
@@ -227,6 +230,28 @@ html.lens-buddy-page body {
 .bst-bubble.is-heard p,
 .bst-bubble.is-trouble p {
   color: var(--lens-fg-secondary);
+}
+/* Why the microphone heard nothing, under the step that it was opened for. */
+.bst-bubble .bst-bubble-snag {
+  font-size: 12px;
+  color: var(--lens-fg-secondary);
+}
+/* What it learned by watching, a line for each thing they did. */
+.bst-bubble-steps {
+  grid-column: 1 / -1;
+  /* As long as it may be without reaching the view keys, which stand in the middle of that edge. */
+  max-height: clamp(66px, 50vh - 280px, 260px);
+  margin: 3px 0 2px;
+  padding: 0 0 0 1.9em;
+  overflow-y: auto;
+  list-style: decimal;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--lens-fg-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.bst-bubble-steps li {
+  overflow-wrap: anywhere;
 }
 /* Words it has not said yet. */
 .bst-bubble .is-unsaid {
@@ -238,6 +263,74 @@ html.lens-buddy-page body {
   align-self: start;
   display: inline-flex;
   gap: 2px;
+}
+/* What can be done about the answer: be shown the place, or have it done. */
+.bst-bubble-do {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 5px;
+}
+/* Being taken through a lesson: how far, and the way out at the other end from Next. */
+.bst-bubble-at {
+  margin-left: 5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.bst-bubble-out {
+  margin-right: auto;
+}
+/* What to do now, together with it (TogetherNow.tsx). It is as wide for every step, so nothing jumps. */
+.bst-bubble.is-together {
+  width: 272px;
+  padding: 11px 12px 12px 16px;
+}
+.bst-bubble .bst-now {
+  grid-column: 1 / -1;
+  margin-top: 3px;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.bst-bubble .bst-now-how {
+  grid-column: 1 / -1;
+  min-height: 1.45em;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--lens-fg-secondary);
+}
+/* A breath fills it and empties it. It glides from one tell to the next. */
+.bst-now-pace {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 7px 0 4px;
+}
+.bst-now-pace i {
+  position: relative;
+  flex: 1;
+  height: 10px;
+  border-radius: 5px;
+  background: rgb(var(--lens-ink) / 0.12);
+}
+.bst-now-pace i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--lens-accent-ui);
+  clip-path: inset(0 calc(100% - 100% * var(--at, 0)) 0 0 round 5px);
+  transition: clip-path 250ms linear;
+}
+.bst-now-pace b {
+  min-width: 1.4em;
+  font-size: 14px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--lens-fg);
 }
 /* Three dots that take turns, while there are no words yet. */
 .bst-dots {
@@ -281,11 +374,31 @@ html.lens-buddy-page body {
   align-items: center;
   gap: 8px;
 }
+.bst-talk-field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
 .bst-talk-box {
   flex: 1;
   min-width: 0;
   height: 40px;
   font-size: 13.5px;
+  text-overflow: ellipsis;
+}
+/* The key that jumps to the box, until the box has the keyboard. */
+.bst-talk-key {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  display: inline-flex;
+  opacity: 0.72;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.bst-talk-box:focus ~ .bst-talk-key {
+  display: none;
 }
 .bst-talk-mic,
 .bst-talk-send {
@@ -322,7 +435,6 @@ html.lens-buddy-page body {
   /* Room for the keys' lips and focus rings inside the scroller. */
   padding: 2px 6px 6px 2px;
   overflow: auto;
-  scrollbar-width: thin;
   animation: bst-panel-in var(--lens-dur-pop) var(--lens-ease-open) both;
 }
 @keyframes bst-panel-in {
@@ -354,6 +466,14 @@ html.lens-buddy-page body {
 .bst-line b {
   font-weight: 700;
   color: var(--lens-fg-secondary);
+}
+.bst-try {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+.bst-try > button {
+  min-height: 32px;
 }
 .bst-line.is-lead {
   margin-top: -3px;
@@ -406,6 +526,23 @@ html.lens-buddy-page body {
 .bst-opt-name {
   overflow-wrap: anywhere;
 }
+.bst-opt-line {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--lens-fg-muted);
+}
+.bst-choice.is-on .bst-opt-line {
+  color: inherit;
+}
+/* Speed and pitch, each with its word before it. */
+.bst-sound {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
 
 /* Ready-made looks: the Buddy itself in each, four to a row. */
 .bst-looks {
@@ -452,25 +589,84 @@ html.lens-buddy-page body {
   text-overflow: ellipsis;
 }
 
-/* Colour sets: round keys, five to a row, each showing its four colours. */
+/* Colour sets: round keys, all in one row, each showing its four colours. */
 .bst-swatches {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(32px, 1fr));
   justify-items: center;
-  gap: 8px 6px;
+  gap: 6px 3px;
 }
 .bst-swatches .bst-choice {
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   min-height: 0;
   padding: 0;
   border-radius: 50%;
 }
 .bst-swatch {
   display: block;
-  width: 28px;
-  height: 28px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px rgb(var(--lens-ink) / 0.14);
+}
+
+/* A heading with what is chosen under it named at its end. */
+.bst-sec-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.bst-sec-top.is-keyed {
+  align-items: center;
+}
+.bst-sec-now {
+  color: var(--lens-fg-secondary);
+  font-size: 12px;
+}
+/* The other places colours come from: a key for each, with its picture and its word. */
+.bst-from {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+.bst-from .bst-choice {
+  min-height: 48px;
+  padding: 6px 4px 5px;
+  gap: 3px;
+}
+/* Six colours of the person's own, one dot each. A solid body shows two, each with its word. */
+.bst-own {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.bst-own .bst-choice {
+  min-height: 40px;
+  padding: 4px;
+}
+.bst-own .bst-dot {
+  width: 24px;
+  height: 24px;
+}
+.bst-own.is-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.bst-own.is-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.bst-own.is-few .bst-choice {
+  grid-auto-flow: column;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+.bst-wheel {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px rgb(var(--lens-ink) / 0.08);
 }
 
 /* Two eyes in each shape. */
@@ -651,6 +847,36 @@ html.lens-buddy-page body {
 .bst-turns li.is-buddy b {
   color: var(--lens-accent-ui);
 }
+/* Two lines tall whatever it says, so the keys under it stay where they were pressed. */
+.bst-talk-kept {
+  min-height: 2lh;
+}
+
+/* What it remembers: the person's own lines, each with a key to take it out. */
+.bst-memory {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bst-memory li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 4px 4px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--lens-border);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.bst-memory-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 
 /* ── The moves pad ────────────────────────────────────────────────────────────────────────── */
 .bst-keys {
@@ -676,8 +902,76 @@ html.lens-buddy-page body {
 .bst-key-label {
   overflow-wrap: anywhere;
 }
+/* The two keys of the person's own corner: a picture and its words, side by side. */
+.bst-keys.is-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.bst-key.is-wide {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 11px;
+  text-align: left;
+}
+.bst-key.is-plain {
+  align-content: center;
+}
+.bst-key:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+/* Moves as pictures of this Buddy in the middle of each, the key that plays it in the corner. */
+.bst-keys.is-pictures {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 6px;
+}
+.bst-keys.is-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.bst-keys.is-pictures .bst-key {
+  justify-items: center;
+  align-content: start;
+  gap: 5px;
+  padding: 5px 5px 6px;
+  border-radius: 14px;
+  text-align: center;
+}
+.bst-thing-pic .bst-key-chip {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+}
+.bst-key-sign {
+  position: absolute;
+  left: 5px;
+  bottom: 6px;
+  display: grid;
+  color: var(--lens-fg-secondary);
+}
+.bst-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  margin: -6px 0;
+}
+/* Its taught moves, to be renamed and taken away. */
+.bst-taught {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bst-taught li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
 /* A held key (asleep, Lens thinking) stays sunk, and says so with the accent. */
-.bst-key[aria-pressed="true"] {
+.bst-key:is([aria-pressed="true"], .is-on) {
   background: color-mix(in srgb, rgb(0 0 0) 20%, var(--bst-on-face));
   box-shadow: 0 0 0 1px var(--lens-key-edge), inset 0 1px 2px rgb(0 0 0 / calc(0.5 * var(--lens-shade-k, 1) + 0.08));
   color: var(--lens-accent-ui);
@@ -782,6 +1076,9 @@ html.lens-buddy-page body {
   .bst-dots i {
     animation: none;
   }
+  .bst-now-pace i::after {
+    transition: none;
+  }
   .bst-pad-knob {
     transition: none;
   }
@@ -849,15 +1146,76 @@ html.lens-buddy-page body {
   object-fit: cover;
   -webkit-user-drag: none;
 }
-/* The colour of the thing in one place: a row of small round keys. */
-.bst-dots {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
+/* Whole outfits stand full height, so they get wider pictures: three to a row. */
+.bst-things.is-outfits {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.bst-dots .bst-choice {
-  width: 28px;
-  height: 28px;
+.bst-things.is-outfits .bst-thing-pic {
+  aspect-ratio: 4 / 5;
+}
+/* What it holds is always on the left, so the picture leaves more room there. */
+.bst-things.is-outfits .bst-thing-pic img {
+  object-position: 22% 50%;
+}
+/* Where a thing goes: whole outfits, then one key for each place, six across. */
+.bst-places {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+.bst-places .bst-choice {
+  position: relative;
+  min-height: 44px;
+  padding: 6px 2px 5px;
+  gap: 3px;
+  border-radius: 12px;
+  color: var(--lens-fg-secondary);
+}
+.bst-places .bst-choice.is-on {
+  color: var(--lens-fg);
+}
+/* Something is on there. */
+.bst-place-worn {
+  position: absolute;
+  top: 5px;
+  right: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lens-accent-ui);
+}
+/* What is on, at the foot of the panel while the pictures scroll above it. */
+.bst-tray {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 9px 10px 10px;
+  border-radius: 12px;
+  background: var(--lens-surface-solid, var(--lens-bg-base));
+  box-shadow: 0 0 0 1px var(--lens-border);
+}
+.bst-tray-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.bst-tray-top .lens-btn {
+  flex: none;
+}
+.bst-tray .lens-seg {
+  justify-self: start;
+}
+/* A colour for one thing: a row of small round keys. */
+.bst-dots-row {
+  grid-template-columns: repeat(12, minmax(0, 28px));
+  justify-content: space-between;
+  gap: 3px;
+}
+.bst-dots-row .bst-choice {
+  aspect-ratio: 1;
   min-height: 0;
   padding: 0;
   border-radius: 50%;
@@ -895,6 +1253,17 @@ html.lens-buddy-page body {
   font-size: 11px;
   font-weight: 700;
 }
+/* The AI that answers for it, under its name. */
+.bst-kept-ai {
+  max-width: 100%;
+  margin-top: -3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--lens-fg-muted);
+  font-size: 10px;
+  font-weight: 600;
+}
 .bst-kept-key:focus-visible {
   outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring);
   outline-offset: 2px;
@@ -915,14 +1284,6 @@ html.lens-buddy-page body {
   align-items: center;
   gap: 6px;
 }
-/* The file picker itself is never seen: "Open a file" presses it. */
-.bst-file {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
-}
 .bst-said:empty {
   display: none;
 }
@@ -941,6 +1302,8 @@ html.lens-buddy-page body {
   grid-template-rows: none;
   border: 0;
   background: none;
+  /* The other window scrolls it: a ring round a key is not cut, and the foot stays in sight. */
+  overflow: visible;
 }
 
 /* A small panel under (or over) its key. */
@@ -959,7 +1322,6 @@ html.lens-buddy-page body {
   border-radius: calc(var(--lens-radius, 14px) + 4px);
   background: var(--lens-surface-solid, var(--lens-bg-base));
   box-shadow: 0 0 0 1px var(--lens-border-strong), 0 14px 40px rgb(0 0 0 / 0.45);
-  scrollbar-width: thin;
   animation: bst-panel-in var(--lens-dur-pop) var(--lens-ease-open) both;
 }
 .bst-pop.is-end {
@@ -971,6 +1333,187 @@ html.lens-buddy-page body {
 .bst-pop.is-up {
   top: auto;
   bottom: calc(100% + 8px);
+}
+/* Making a clip: what plays on one side, what it is made of on the other. */
+.bst-share-pop .bst-pop:has(.bst-clip) {
+  width: min(664px, calc(100vw - 32px));
+}
+.bst-clip {
+  gap: 12px;
+}
+.bst-clip-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bst-clip-top .bst-clip-kind {
+  margin-left: auto;
+}
+.bst-clip-top h2 {
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--lens-fg);
+}
+.bst-clip .lens-seg {
+  justify-self: start;
+}
+.bst-clip h3 {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--lens-fg-secondary);
+}
+.bst-clip-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.bst-clip-left {
+  flex: 0 0 300px;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.bst-clip-view {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  text-align: center;
+}
+/* Who is in it: a small face for each of the others, pressed in while it is there. */
+.bst-clip-who-top {
+  align-items: center;
+}
+.bst-clip-who {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.bst-clip-who .bst-choice {
+  padding: 3px;
+}
+.bst-clip-who .bst-thing-pic {
+  border-radius: 8px;
+}
+.bst-clip-who .bst-choice:not(.is-on) .bst-thing-pic {
+  opacity: 0.55;
+}
+.bst-clip-stage {
+  display: grid;
+  place-items: center;
+  height: 300px;
+}
+.bst-clip-stage :is(canvas, img) {
+  display: block;
+  /* Twice as sharp on a sharp screen, and no larger. */
+  max-width: min(100%, 300px);
+  max-height: 300px;
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px var(--lens-border);
+}
+/* With nothing behind it: half on a dark chat, half on a light one. */
+.bst-clip-stage.is-clear :is(canvas, img) {
+  background: linear-gradient(90deg, #313338 50%, #ffffff 50%);
+}
+/* An emoji on both, as large as it is, and as small as in a line of text. */
+.bst-clip-stage.is-emoji {
+  grid-template-columns: 1fr 1fr;
+  height: 200px;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--lens-border);
+}
+.bst-clip-stage.is-emoji > span {
+  /* The colours of a chat, not of the theme. */
+  forced-color-adjust: none;
+  display: grid;
+  gap: 12px;
+  align-content: center;
+  justify-items: center;
+  width: 100%;
+  height: 100%;
+}
+.bst-clip-stage.is-emoji > .is-dark {
+  background: #313338;
+}
+.bst-clip-stage.is-emoji > .is-light {
+  background: #ffffff;
+}
+.bst-clip-stage.is-emoji :is(canvas, img) {
+  width: 128px;
+  height: 128px;
+  border-radius: 0;
+  box-shadow: none;
+}
+.bst-clip-stage.is-emoji .is-small {
+  width: 32px;
+  height: 32px;
+}
+.bst-clip-set {
+  flex: 1 1 270px;
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+/* What it does: small pictures of it at each, six across, the name of the chosen one beside the heading. */
+.bst-acts {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+.bst-acts .bst-choice {
+  padding: 3px;
+  min-height: 0;
+  border-radius: 11px;
+}
+.bst-acts .bst-thing-pic {
+  border-radius: 8px;
+}
+.bst-clip .bst-sec-top > :is(.lens-btn, .lens-seg) {
+  margin-left: auto;
+}
+.bst-clip-ground {
+  display: block;
+  width: 100%;
+  height: 18px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgb(var(--lens-ink) / 0.16);
+}
+.bst-clip-grounds .bst-choice {
+  min-height: 48px;
+}
+.bst-clip-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+}
+.bst-clip-foot > .lens-btn {
+  flex: 1;
+}
+.bst-clip-bar + .lens-btn {
+  flex: none;
+}
+.bst-clip-bar {
+  flex: 1;
+  display: grid;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--lens-fg-secondary);
+}
+.bst-clip-bar .lens-meter {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: rgb(var(--lens-ink) / 0.12);
+}
+.bst-clip-bar .lens-meter-fill {
+  display: block;
+  border-radius: 3px;
+  background: var(--lens-accent-ui);
 }
 .bst-moves-pop .bst-pop {
   width: min(460px, calc(100vw - 32px));
@@ -1024,9 +1567,11 @@ html.lens-buddy-page body {
 .bst.is-bare .bst-stage-view .buddy-view {
   inset: 0;
 }
+/* A long one, such as a window read out, goes over the view keys and not under them. */
 .bst-stage-view .bst-bubble {
   top: 68px;
   left: 18px;
+  z-index: 3;
 }
 .bst-stage-view .bst-hint {
   bottom: 74px;
@@ -1164,8 +1709,101 @@ html.lens-buddy-page body {
   min-width: 0;
   padding: 12px 10px 12px 12px;
 }
-.bst-reel-row {
-  margin-bottom: 14px;
+/* Here the tray is the panel's own foot, from edge to edge: it sits over the panel's padding too. */
+.bst > .bst-side .bst-tray {
+  bottom: -12px;
+  margin: 0 -10px -12px -12px;
+  padding: 10px 12px 12px;
+  border-radius: 0;
+  box-shadow: 0 -1px 0 var(--lens-border);
+}
+/* A move being taught. Whoever shows it stands back from the screen, so the count is large. */
+.bst-lesson {
+  position: absolute;
+  left: 50%;
+  bottom: 74px;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  max-width: calc(100% - 28px);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--lens-surface-solid, var(--lens-bg-base)) 88%, transparent);
+  box-shadow: 0 0 0 1px var(--lens-border), 0 10px 30px rgb(0 0 0 / calc(0.3 * var(--lens-shade-k, 1)));
+  color: var(--lens-fg);
+  /* It comes in with a transform of its own, so this is not one. */
+  translate: -50% 0;
+}
+.bst-lesson:is(.is-count, .is-show) {
+  min-width: 180px;
+  padding: 10px 22px 14px;
+  pointer-events: none;
+}
+.bst-lesson.is-count b {
+  font-size: 64px;
+  font-weight: 750;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  animation: bst-count-in var(--lens-dur-pop) var(--lens-ease-open) both;
+}
+@keyframes bst-count-in {
+  from {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.bst-lesson.is-count span {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--lens-fg-secondary);
+}
+.bst-lesson.is-show b {
+  font-size: 26px;
+  font-weight: 750;
+  line-height: 1.3;
+}
+/* How long is left. It says so by itself, so it isn't one of the things that hold still. */
+.bst-lesson.is-show i {
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(var(--lens-accent-ui) 0 0) no-repeat left / 100% 100% rgb(var(--lens-ink) / 0.14);
+  animation: bst-lesson-left 4s linear both;
+}
+@keyframes bst-lesson-left {
+  to {
+    background-size: 0% 100%;
+  }
+}
+.bst-lesson.is-name {
+  justify-items: stretch;
+  width: 300px;
+  padding: 12px 14px 14px;
+  animation: bst-panel-in var(--lens-dur-pop) var(--lens-ease-open) both;
+}
+.bst-lesson.is-name label {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.bst-lesson-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bst-lesson-row > input {
+  flex: 1;
+  min-width: 0;
+}
+.bst-lesson-row > :last-child:not(:first-child) {
+  margin-left: auto;
+}
+.bst-lesson .bst-line:empty {
+  display: none;
 }
 /* Just the Buddy: everything but the stage goes, and one quiet key brings it back. */
 .bst.is-bare > :is(.bst-head, .bst-view, .bst-talk, .bst-side) {
@@ -1173,11 +1811,17 @@ html.lens-buddy-page body {
   pointer-events: none;
   visibility: hidden;
 }
-.bst-unbare {
+/* What is on stays in sight here too. */
+.bst-bare-keys {
   position: absolute;
   top: 12px;
   right: 12px;
   z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bst-unbare {
   opacity: 0.35;
   transition: opacity var(--lens-dur-fast, 120ms);
 }
@@ -1235,8 +1879,40 @@ html.lens-buddy-page body {
   .bst-stage-view .buddy-view {
     inset: 52px 0 40px;
   }
-  .bst-stage-view .bst-hint {
+  .bst-stage-view .bst-hint:not(.is-sight) {
     display: none;
+  }
+  .bst-stage-view .bst-hint {
+    bottom: 10px;
+  }
+  /* The stage is low here, so the card is too: whoever shows a move, or watches it back, still sees the Buddy. */
+  .bst-lesson {
+    bottom: 8px;
+  }
+  .bst-lesson.is-count {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+    padding: 6px 18px 8px;
+  }
+  .bst-lesson.is-count b {
+    font-size: 44px;
+  }
+  .bst-lesson.is-name {
+    display: flex;
+    flex-wrap: wrap;
+    width: min(100% - 24px, 520px);
+    padding: 9px 12px 11px;
+  }
+  .bst-lesson.is-name :is(label, .bst-line) {
+    flex-basis: 100%;
+  }
+  .bst-lesson.is-name .bst-line {
+    order: 1;
+  }
+  .bst-lesson-row:first-of-type {
+    flex: 1 1 200px;
   }
   .bst > .bst-side {
     top: auto;
@@ -1299,6 +1975,23 @@ html.lens-buddy-page body {
     flex: 1;
     min-width: 0;
   }
+  /* A popover spans the window under the header: its key is too near the middle to hang it from. */
+  .bst-head .bst-pop-at {
+    position: static;
+  }
+  .bst-head .bst-pop-at .bst-pop {
+    left: 12px;
+    right: 12px;
+    top: calc(100% + 2px);
+    width: auto;
+    max-height: calc(100vh - 82px);
+  }
+  .bst-clip-left {
+    flex-basis: 100%;
+  }
+  .bst-clip-stage {
+    height: auto;
+  }
   .bst-name-title {
     width: 100%;
   }
@@ -1316,6 +2009,32 @@ html.lens-buddy-page body {
   .bst-side .bst-choice:hover:not(:disabled):not(.is-on),
   .bst-side .bst-choice:active:not(:disabled) {
     transform: none;
+  }
+}
+/* A contrast theme takes shadows away and paints fills in the page's colour. What is told only by
+   one of those is told by a line, or by a system colour, instead. */
+@media (forced-colors: active) {
+  .bst-pop {
+    border: 1px solid CanvasText;
+  }
+  .bst-shot:not(:focus-visible) {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+  .bst-eyes i {
+    forced-color-adjust: none;
+  }
+  .bst-pad-knob {
+    background: Highlight;
+  }
+  .bst-now-pace i {
+    outline: 1px solid CanvasText;
+  }
+  .bst-now-pace i::after {
+    background: Highlight;
+  }
+  .bst-swatch {
+    forced-color-adjust: none;
   }
 }
 /* The Look panel shows everything at once: its pictures and keys say enough, so its lines go, and

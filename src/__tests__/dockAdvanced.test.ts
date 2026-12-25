@@ -5,6 +5,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { LensConfig } from "../types/lens";
 import {
+  AUTOHIDE_CHOICES,
+  autoHideOf,
+  setAutoHide,
   DOCK_ADVANCED_PATHS,
   LAUNCH_CHOICES,
   MAGNIFICATION_CHOICES,
@@ -82,6 +85,27 @@ describe("Dock & Bar › Advanced: what the rows show", () => {
     expect(v.launchAnimation).toBe("lift");
     expect(v.style).toBe("floating");
     expect(v.customSizes).toEqual([{ style: "studio", label: "Studio", size: 30 }]);
+  });
+
+  test("Auto-hide always shows the choice in use, on a new PC and on one set in an older Settings", () => {
+    const rust = readFileSync(join(import.meta.dir, "../../src-tauri/src/config.rs"), "utf8");
+    const fresh = /auto_hide: "(\w+)"\.into\(\),/g;
+    const defaults = [...rust.matchAll(fresh)].map((m) => m[1]);
+    // The Top Bar's own default is "overlap"; the Dock's is "smart".
+    expect(defaults).toContain("smart");
+    const c = sampleConfig();
+    const at = (autoHide: string) => autoHideOf({ ...c, dock: { ...c.dock, autoHide } });
+    expect(AUTOHIDE_CHOICES.map((choice) => at(choice.id))).toEqual(["never", "smart", "always"]);
+    expect(setAutoHide(c, "always").dock.autoHide).toBe("always");
+    expect(at("overlap")).toBe("smart");
+    expect(at("nonsense")).toBe("never");
+    // Lens Core understands every one that Settings writes, and every one it shows.
+    const core = readFileSync(join(import.meta.dir, "../../src-tauri/src/control/catalogue.rs"), "utf8");
+    const field = core.slice(core.indexOf('("dock.autoHide"'), core.indexOf("\n", core.indexOf('("dock.autoHide"')));
+    for (const choice of AUTOHIDE_CHOICES) expect(field).toContain(`"${choice.id}"`);
+    for (const file of ["../themeux/DockTab.tsx", "../settings/simple/SimpleView.tsx", "../settings/pages/QuickPage.tsx"]) {
+      expect(readFileSync(join(import.meta.dir, file), "utf8")).not.toMatch(/autoHide[^\n]*"overlap"/);
+    }
   });
 
   test("the choices offered are exactly the ones the Dock understands", () => {

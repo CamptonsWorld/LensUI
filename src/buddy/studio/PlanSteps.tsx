@@ -8,15 +8,16 @@
 // talk/plan.ts (PlanWatch); this is the view of it.
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Check } from "lucide-react";
-import { Button } from "../../ui";
+import { Button, Segmented } from "../../ui";
 import { logFail } from "../../failsafe/calls";
+import { CLAUDE_COPY, CLAUDE_WHICH, type ClaudeWhich } from "../talk/brains";
 import { CLAUDE_CODE_INSTALL, PLAN_COPY, PlanWatch, type PlanPort } from "../talk/plan";
 
 const TICK = { size: 12, strokeWidth: 3, "aria-hidden": true } as const;
 
-export const PlanSteps: React.FC<{ port: PlanPort }> = ({ port }) => {
+export const PlanSteps: React.FC<{ port: PlanPort; which: ClaudeWhich; onWhich: (which: ClaudeWhich) => void }> = ({ port, which, onWhich }) => {
   const watch = useMemo(() => new PlanWatch(port, logFail("Lens Buddy", "check for Claude Code")), [port]);
-  const { step, state, checking } = useSyncExternalStore(watch.watch, watch.now);
+  const { step, state, checking } = useSyncExternalStore(watch.watch, watch.now, watch.now);
   const [copied, setCopied] = useState(false);
   const [trouble, setTrouble] = useState<string | null>(null);
   const shown = useRef(true);
@@ -122,6 +123,18 @@ export const PlanSteps: React.FC<{ port: PlanPort }> = ({ port }) => {
           </Button>
         </p>
       )}
+      {ready || step === "unknown" ? (
+        <>
+          <Segmented<ClaudeWhich>
+            label={PLAN_COPY.which}
+            className="bst-level"
+            value={which}
+            options={CLAUDE_WHICH.map((w) => ({ id: w, label: CLAUDE_COPY[w].label }))}
+            onChange={onWhich}
+          />
+          <p className="bst-line">{CLAUDE_COPY[which].line}</p>
+        </>
+      ) : null}
     </div>
   );
 };

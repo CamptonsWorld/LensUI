@@ -229,6 +229,17 @@ describe("thread", () => {
     c = threadReducer(c, { type: "clear" });
     expect(c).toEqual([]);
   });
+  test("an answer that is there to be seen goes when it has nothing to say", () => {
+    const run = (over: Partial<typeof ans>, said: string, error?: string) => {
+      let s = threadReducer([], { type: "push", item: { ...ans, ...over, reqId: "r1" } as ThreadItem });
+      if (said) s = threadReducer(s, { type: "delta", reqId: "r1", text: said });
+      return threadReducer(s, { type: "done", done: { id: "r1", provider: "script", model: "script", error } }).map((i) => i.kind === "answer" && [i.status, i.text]);
+    };
+    expect(run({ passing: true }, "")).toEqual([]);
+    expect(run({ passing: true }, "\"Frob\" isn't showing in Notepad.")).toEqual([["done", "\"Frob\" isn't showing in Notepad."]]);
+    expect(run({ passing: true }, "", "No app window is open.")).toEqual([["error", ""]]);
+    expect(run({}, "")).toEqual([["done", ""]]);
+  });
   test("tool proposals: blocked are never pending; decisions and results", () => {
     const p = { id: "r", call_id: "c1", tool: "set_theme", args: { pack: "nord" }, summary: "Switch to Nord", risk: "confirm" as const };
     let s = threadReducer([], { type: "proposal", proposal: p, ts: 1 });

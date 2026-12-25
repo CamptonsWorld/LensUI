@@ -89,6 +89,9 @@ mod worker {
     pub enum Req {
         Now(Sender<MediaNowPlaying>),
         Control(String, Option<f64>, Sender<bool>),
+        /// What one app is playing; its Windows name has one of these in it.
+        AppNow(Vec<String>, Sender<Option<MediaNowPlaying>>),
+        AppControl(Vec<String>, String, Sender<bool>),
         /// Windows said something changed (current session, track, play state).
         Dirty,
         /// The session list changed: watch the new sessions too.
@@ -126,6 +129,18 @@ mod worker {
             return false;
         }
         rx.recv_timeout(Duration::from_secs(3)).unwrap_or(false)
+    }
+
+    pub fn app_now(ids: &[&str]) -> Option<MediaNowPlaying> {
+        let (tx, rx) = channel();
+        sender().send(Req::AppNow(ids.iter().map(|s| s.to_string()).collect(), tx)).ok()?;
+        rx.recv_timeout(Duration::from_secs(3)).ok()?
+    }
+
+    pub fn app_control(ids: &[&str], action: &str) -> bool {
+        let (tx, rx) = channel();
+        let req = Req::AppControl(ids.iter().map(|s| s.to_string()).collect(), action.to_string(), tx);
+        sender().send(req).is_ok() && rx.recv_timeout(Duration::from_secs(3)).unwrap_or(false)
     }
 
     struct ThumbCache {
@@ -258,42 +273,51 @@ mod worker {
                     let _ = reply.send(out);
                 }
                 Req::Control(action, value, reply) => {
-                    let handled = manager
-                        .as_ref()
-                        .and_then(pick_session)
-                        .map(|session| match action.as_str() {
-                            "play_pause" => session
-                                .TryTogglePlayPauseAsync()
-                                .and_then(|o| o.get())
-                                .unwrap_or(false),
-                            "next" => session
-                                .TrySkipNextAsync()
-                                .and_then(|o| o.get())
-                                .unwrap_or(false),
-                            "prev" => session
-                                .TrySkipPreviousAsync()
-                                .and_then(|o| o.get())
-                                .unwrap_or(false),
-                            "seek" => {
-                                // Positions are relative to the timeline's start, in 100 ns ticks.
-                                let start = session
-                                    .GetTimelineProperties()
-                                    .and_then(|t| t.StartTime())
-                                    .map(|v| v.Duration)
-                                    .unwrap_or(0);
-                                let ms = value.filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(0.0) as i64;
-                                session
-                                    .TryChangePlaybackPositionAsync(start + ms * 10_000)
-                                    .and_then(|o| o.get())
-                                    .unwrap_or(false)
-                            }
-                            _ => false,
-                        })
-                        .unwrap_or(false);
+                    let handled = manager.as_ref().and_then(pick_session).is_some_and(|s| transport(&s, &action, value));
+                    let _ = reply.send(handled);
+                }
+                Req::AppNow(ids, reply) => {
+                    // Its own art cache: the shared one belongs to the song the pages show.
+                    let mut art = ThumbCache { key: String::new(), url: None };
+                    let out = manager.as_ref().and_then(|m| app_session(m, &ids)).map(|s| read_session(&s, &mut art));
+                    let _ = reply.send(out);
+                }
+                Req::AppControl(ids, action, reply) => {
+                    let handled = manager.as_ref().and_then(|m| app_session(m, &ids)).is_some_and(|s| transport(&s, &action, None));
                     let _ = reply.send(handled);
                 }
             }
         }
+    }
+
+    fn transport(session: &GlobalSystemMediaTransportControlsSession, action: &str, value: Option<f64>) -> bool {
+        match action {
+            "play_pause" => session.TryTogglePlayPauseAsync().and_then(|o| o.get()).unwrap_or(false),
+            "next" => session.TrySkipNextAsync().and_then(|o| o.get()).unwrap_or(false),
+            "prev" => session.TrySkipPreviousAsync().and_then(|o| o.get()).unwrap_or(false),
+            "seek" => {
+                // Positions are relative to the timeline's start, in 100 ns ticks.
+                let start = session.GetTimelineProperties().and_then(|t| t.StartTime()).map(|v| v.Duration).unwrap_or(0);
+                let ms = value.filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(0.0) as i64;
+                session.TryChangePlaybackPositionAsync(start + ms * 10_000).and_then(|o| o.get()).unwrap_or(false)
+            }
+            _ => false,
+        }
+    }
+
+    /// The session of an app: the one that is playing, when it has several.
+    fn app_session(manager: &GlobalSystemMediaTransportControlsSessionManager, ids: &[String]) -> Option<GlobalSystemMediaTransportControlsSession> {
+        use windows::Media::Control::GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status;
+        let list = manager.GetSessions().ok()?;
+        let of_app: Vec<_> = (0..list.Size().unwrap_or(0))
+            .filter_map(|i| list.GetAt(i).ok())
+            .filter(|s| {
+                let id = s.SourceAppUserModelId().map(|h| h.to_string_lossy().to_lowercase()).unwrap_or_default();
+                ids.iter().any(|want| id.contains(want.as_str()))
+            })
+            .collect();
+        let playing = |s: &&GlobalSystemMediaTransportControlsSession| s.GetPlaybackInfo().and_then(|i| i.PlaybackStatus()).is_ok_and(|st| st == Status::Playing);
+        of_app.iter().find(playing).or_else(|| of_app.first()).cloned()
     }
 
     /// Prefer a Spotify session if active, otherwise the current session.
@@ -436,6 +460,29 @@ pub fn get_media_now_playing() -> MediaNowPlaying {
 #[cfg(not(windows))]
 pub fn get_media_now_playing() -> MediaNowPlaying {
     MediaNowPlaying::default()
+}
+
+/// What one app is playing, or `None` when it isn't playing anything. `ids`: parts of the name
+/// Windows gives it.
+#[cfg(windows)]
+pub fn app_now_playing(ids: &[&str]) -> Option<MediaNowPlaying> {
+    worker::app_now(ids)
+}
+
+#[cfg(not(windows))]
+pub fn app_now_playing(_ids: &[&str]) -> Option<MediaNowPlaying> {
+    None
+}
+
+/// Plays, pauses or skips in one app. False when it didn't take it.
+#[cfg(windows)]
+pub fn app_media_control(ids: &[&str], action: &str) -> bool {
+    worker::app_control(ids, action)
+}
+
+#[cfg(not(windows))]
+pub fn app_media_control(_ids: &[&str], _action: &str) -> bool {
+    false
 }
 
 #[cfg(windows)]

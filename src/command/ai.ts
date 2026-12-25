@@ -14,7 +14,7 @@ import type {
   AiToolResultEvent,
 } from "../ai/contract";
 
-export { aiAsk, aiCancel, aiConfirmTool, aiIntent, aiRunIntent, aiStatus } from "../ai/client";
+export { aiAsk, aiCancel, aiConfirmTool, aiCommand, aiIntent, aiRunIntent, aiStatus } from "../ai/client";
 export type { AiContext, AiRequest, AiStatus, Intent, PrivacyMode, ProviderInfo, ProviderKind } from "../ai/contract";
 
 export type AiDelta = AiDeltaEvent;

@@ -637,7 +637,7 @@ fn mcp_tool_list_snapshot() {
         "lens_browser_reload", "lens_browser_console", "lens_browser_split",
     ];
     if crate::pc::available() {
-        want.extend(["lens_pc_look", "lens_pc_do"]);
+        want.extend(["lens_pc_look", "lens_pc_do", "lens_pc_show"]);
     }
     // The pet tools only while Pets are offered (pets::available, docs/plans/pets.md "Release gate").
     if crate::pets::available() {
@@ -1203,7 +1203,7 @@ fn using_an_app_asks_once_per_app_and_always_to_send() {
     if !crate::pc::available() {
         // Hidden until it ships (docs/plans/fast-pc-control.md, "Release gate").
         assert!(tools::shown().all(|t| !crate::pc::is_tool(t.name)));
-        for name in ["lens_pc_look", "lens_pc_do"] {
+        for name in ["lens_pc_look", "lens_pc_do", "lens_pc_show"] {
             assert_eq!(tools::parse(name, &json!({})).err().as_deref(), Some(crate::pc::HIDDEN), "{name}");
         }
         assert!(!crate::ai::feature_map_text().contains("lens_pc_") && !crate::ai::feature_map_text().contains("uses your apps"));
@@ -1221,4 +1221,9 @@ fn using_an_app_asks_once_per_app_and_always_to_send() {
 
     assert_eq!(tools::internal_risk("lens_pc_look"), Some(Risk::Low));
     assert_eq!(tools::internal_risk("lens_pc_do"), Some(Risk::Confirm));
+
+    // Showing a step presses nothing: it needs what reading the app needs, and it hands out what the window has.
+    let show = tools::parse_any("lens_pc_show", &json!({ "window": "notepad", "on": "Save", "say": "Press Save." })).unwrap();
+    let facts = super::safety::facts(&show, Some("notepad.exe"));
+    assert_eq!((facts.action, facts.reads_untrusted.is_some(), tools::internal_risk("lens_pc_show")), ("read", true, Some(Risk::Low)));
 }

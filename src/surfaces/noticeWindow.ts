@@ -28,7 +28,7 @@ function restBox(el: HTMLElement) {
 }
 
 /** Keeps Lens Core told where the elements matching `selector` inside `root` are. */
-export function useNoticeArea(label: "notifications" | "approval", root: RefObject<HTMLElement | null>, selector: string): void {
+export function useNoticeArea(label: "notifications" | "approval" | "voicehud", root: RefObject<HTMLElement | null>, selector: string): void {
   const last = useRef<string | null>(null);
   useEffect(() => {
     const el = root.current;
@@ -47,7 +47,7 @@ export function useNoticeArea(label: "notifications" | "approval", root: RefObje
       report();
     };
     const nodes = new MutationObserver(track);
-    nodes.observe(el, { childList: true, subtree: true });
+    nodes.observe(el, { childList: true, subtree: true, attributeFilter: ["data-leaving"] });
     track();
     return () => {
       nodes.disconnect();

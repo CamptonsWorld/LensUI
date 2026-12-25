@@ -5,8 +5,10 @@
 Lens has no telemetry, analytics or ads. This is every internet host named in Lens's shipped code,
 what uses it and when. Besides these, Lens contacts only what you point it at: sites you open in
 Lens Browser (and their icons), feeds and servers you add, the AI provider you set up, and apps you
-install through Lens Apps (winget). A test fails the build when code names a host that isn't listed
-here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
+install through Lens Apps (winget). A site or a search you ask for in words ("open Gmail", "search
+YouTube for cat videos") opens in your browser, on a host listed here or the address you said. A test
+fails the build when code names a host that isn't listed here. Plain-language summary:
+[PRIVACY.md](../PRIVACY.md).
 
 ## Lens connects to these
 
@@ -73,6 +75,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `campton.live` | Settings › Help & Feedback › About Lens: the founder's website | Only when you click the campton.live button |
 | `camptonsworld.github.io` | Lens website | When you click |
 | `chat.google.com` | Messages hub web app | When you open it |
+| `chatgpt.com` | Sites Lens opens when you name them ("open Netflix") | Only when you ask for that site, typed or by voice |
 | `cider.sh` | Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json) | Only when you press that project's card or row |
 | `claude.ai` | Open Claude | When you click |
 | `code.claude.com` | Connect Claude: Claude Code docs and Anthropic's policy on Claude plans | When you click |
@@ -131,6 +134,7 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `www.beeper.com` | Beeper link | When you press Get Beeper |
 | `www.bing.com` | Search engine choice in Lens Browser | When you search with it chosen |
 | `www.deezer.com` | Lens Music playlists: Open searches Deezer for a song that played there | Only when you press Open on a playlist song; the song's title and artist are in the link |
+| `www.disneyplus.com` | Sites Lens opens when you name them ("open Netflix") | Only when you ask for that site, typed or by voice |
 | `www.ebay.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.ecosia.org` | Search engine choice in Lens Browser | When you search with it chosen |
 | `www.facebook.com` | Feeds side-by-side channel | When you open it from Lens Feeds |
@@ -143,17 +147,21 @@ here. Plain-language summary: [PRIVACY.md](../PRIVACY.md).
 | `www.merriam-webster.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.messenger.com` | Messages hub web app | When you open it |
 | `www.nayuki.io` | Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json) | Only when you press that project's card or row |
+| `www.netflix.com` | Sites Lens opens when you name them ("open Netflix") | Only when you ask for that site, typed or by voice |
 | `www.npmjs.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.openstreetmap.org` | Show a place on a map (Lens Browser, and Open map on a place answer in the search box) | When you click a map link or Open map |
 | `www.perplexity.ai` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.pinterest.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
+| `www.primevideo.com` | Sites Lens opens when you name them ("open Netflix") | Only when you ask for that site, typed or by voice |
 | `www.rust-lang.org` | Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json) | Only when you press that project's card or row |
 | `www.thesaurus.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.threads.com` | Feeds side-by-side channel | When you open it from Lens Feeds |
 | `www.tiktok.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
+| `www.twitch.tv` | Sites Lens opens when you name them ("open Netflix") | Only when you ask for that site, typed or by voice |
 | `www.typescriptlang.org` | Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json) | Only when you press that project's card or row |
 | `www.urbandictionary.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `www.wikimedia.org` | Settings › Help & Feedback › Open source: the credited project's own page (src/credits/credits.json) | Only when you press that project's card or row |
+| `www.wikipedia.org` | Sites Lens opens when you name them ("open Netflix") | Only when you ask for that site, typed or by voice |
 | `www.wolframalpha.com` | !bang shortcuts in the Lens Browser address bar ("!yt cats") | Only when you type that bang and press Enter |
 | `x.com` | X post links and Open X | When you click |
 

@@ -851,7 +851,7 @@ pub(crate) fn init_timers(app: &AppHandle) {
                 (fired, st.store.sleep_ms(now, 5000))
             };
             for f in fired {
-                crate::commands::notifications::push_notification_cmd(app.clone(), f.title, f.body, Some("Lens Timer".into()), Some("system".into()));
+                crate::commands::notifications::push_notification_cmd(app.clone(), f.title, f.body, Some("Lens Timer".into()), Some("alarm".into()));
             }
             std::thread::sleep(Duration::from_millis(wait.max(50) as u64));
         }
@@ -885,6 +885,11 @@ pub(crate) fn coreapp_timer_add(app: AppHandle, label: String, seconds: Option<u
 #[tauri::command]
 pub(crate) fn coreapp_alarm_add(app: AppHandle, label: String, hour: u8, minute: u8, weekdays: u8, tz_offset_min: i32) -> Result<Vec<timers::TimerItem>, String> {
     with_timers(&app, |st| st.store.add_alarm(&label, hour, minute, weekdays, tz_offset_min, now_ms()))
+}
+
+/// "Wake me at 7 tomorrow": an alarm that rings once, `in_days` from today.
+pub(crate) fn alarm_on(app: AppHandle, label: String, hour: u8, minute: u8, in_days: i64, tz_offset_min: i32) -> Result<(), String> {
+    with_timers(&app, |st| st.store.add_alarm_on(&label, hour, minute, in_days, tz_offset_min, now_ms())).map(|_| ())
 }
 
 #[tauri::command]

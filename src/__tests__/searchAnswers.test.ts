@@ -64,5 +64,5 @@ test("answers show in the search box and copy as text", () => {
   const r = specialItems("days until christmas", { copy: (t) => (copied = t), openUrl: () => {}, runShell: () => {} });
   expect(r.items[0].badge).toBe("Date");
   r.items[0].run();
-  expect(copied).toMatch(/days$/);
+  expect(copied).toMatch(/days?$/);
 });

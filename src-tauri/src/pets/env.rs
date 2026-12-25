@@ -34,6 +34,18 @@ pub fn sample() -> PetEnv {
     PetEnv { dnd: crate::win_notifications::is_dnd(), idle_ms: crate::win_desktop_input::idle_ms(), ..PetEnv::default() }
 }
 
+/// Something fills the screen, or the PC is locked. Two questions to Windows, so it can be asked often.
+#[cfg(windows)]
+pub fn covered() -> bool {
+    let p = crate::presence::win::env();
+    p.fullscreen || p.locked
+}
+
+#[cfg(not(windows))]
+pub fn covered() -> bool {
+    false
+}
+
 /// Visible app windows (not Lens's own), front to back, in physical screen px.
 pub fn app_windows() -> Vec<ScreenRect> {
     crate::app::watcher::collect_overlap_rects()

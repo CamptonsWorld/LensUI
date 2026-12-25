@@ -70,7 +70,8 @@ read their answers with lens_pet_listen; lens_pet_do asks it for one move (handy
 
 /// Added to [`INSTRUCTIONS`] only while using other apps is offered (`crate::pc::available`).
 const PC_INSTRUCTIONS: &str = " Using another app: lens_pc_look lists a window's controls by number, lens_pc_do runs \
-several steps at once and answers with what changed; it's much faster than pictures and single clicks.";
+several steps at once and answers with what changed; it's much faster than pictures and single clicks. Asked how to do \
+something in an app, or where something is, show it with lens_pc_show, one step at a time, instead of doing it.";
 
 /// What an AI app reads first about this server.
 fn instructions() -> String {
@@ -2046,15 +2047,7 @@ pub mod lens_host {
                 return;
             }
             if action.status == "pending" {
-                // "Needs your OK" slides into the corner without taking the keyboard from the app in
-                // front (docs/CLAUDE_CONTROL.md). Built on first use: build it, then show it.
-                if crate::app::setup::ensure_window(&self.app, "approval", |a| {
-                    crate::commands::surfaces::glide_show_surface(&a, "approval", false);
-                })
-                .is_some()
-                {
-                    crate::commands::surfaces::glide_show_surface(&self.app, "approval", false);
-                }
+                crate::app::notices::show_approval(&self.app);
                 // The card is the notice. The Notification Center keeps a line; no second pop-up.
                 crate::win_notifications::record_notification(
                     "An AI app is asking Lens",

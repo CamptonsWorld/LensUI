@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { sliderKey } from "../ui/sliderKeys";
 
 interface PillFillBarProps {
   label: string;
@@ -7,6 +8,8 @@ interface PillFillBarProps {
   max?: number;
   step?: number;
   unit?: string;
+  /** What the value is called, where a number and its unit don't say it. */
+  valueText?: string;
   fillColor: string;
   icon: React.ReactNode;
   disabled?: boolean;
@@ -23,6 +26,7 @@ export const PillFillBar: React.FC<PillFillBarProps> = ({
   max = 100,
   step = 2,
   unit = "%",
+  valueText = `${value}${unit}`,
   fillColor,
   icon,
   disabled = false,
@@ -67,23 +71,12 @@ export const PillFillBar: React.FC<PillFillBarProps> = ({
 
   const pct = Math.min(100, Math.max(0, ((value - min) / (max - min || 1)) * 100));
 
-  const valueText = `${value}${unit}`;
   const onKey = (e: React.KeyboardEvent) => {
     if (disabled) return;
-    const big = Math.max(step, Math.round((max - min) / 10));
-    const map: Record<string, number> = {
-      ArrowRight: value + step,
-      ArrowUp: value + step,
-      ArrowLeft: value - step,
-      ArrowDown: value - step,
-      PageUp: value + big,
-      PageDown: value - big,
-      Home: min,
-      End: max,
-    };
-    if (!(e.key in map)) return;
+    const to = sliderKey(e.key, value, { min, max, step });
+    if (to === null) return;
     e.preventDefault();
-    const next = clampStep(map[e.key]);
+    const next = clampStep(to);
     if (next !== value) onChange(next);
   };
 
@@ -147,6 +140,7 @@ export const PillFillBar: React.FC<PillFillBarProps> = ({
         }}
       >
         <div
+          className="lens-pill-fill"
           style={{
             position: "absolute",
             inset: 0,

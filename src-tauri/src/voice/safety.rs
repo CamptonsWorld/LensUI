@@ -143,11 +143,13 @@ pub fn ptt_allowed(env: &Env) -> Result<(), PauseReason> {
     }
 }
 
-/// Parses the microphone consent store: (subkey name, LastUsedTimeStart, LastUsedTimeStop).
-/// An app is using the mic when it started and hasn't stopped. Lens itself is skipped.
-pub fn mic_busy(entries: &[(String, u64, u64)], own_exe: &str) -> bool {
+/// The apps using a microphone or a camera, from Windows' list of who last did: (subkey name,
+/// LastUsedTimeStart, LastUsedTimeStop). An app is using it when it started and hasn't stopped.
+/// Lens itself is skipped.
+pub fn using(entries: &[(String, u64, u64)], own_exe: &str) -> Vec<String> {
     let own = own_exe.to_lowercase().replace('\\', "#");
-    entries.iter().any(|(name, start, stop)| *start != 0 && *stop == 0 && (own.is_empty() || !name.to_lowercase().ends_with(&own)))
+    let others = entries.iter().filter(|(name, start, stop)| *start != 0 && *stop == 0 && (own.is_empty() || !name.to_lowercase().ends_with(&own)));
+    others.map(|(name, ..)| name.clone()).collect()
 }
 
 #[cfg(test)]
@@ -201,9 +203,9 @@ mod tests {
             ("C:#Program Files#Lens UI#lens-ui.exe".to_string(), 133, 0),
             ("C:#Program Files#Zoom#zoom.exe".to_string(), 120, 130),
         ];
-        assert!(!mic_busy(&entries, own));
+        assert!(using(&entries, own).is_empty());
         let mut busy = entries.clone();
         busy.push(("Microsoft.WindowsSoundRecorder_8wekyb3d8bbwe".into(), 140, 0));
-        assert!(mic_busy(&busy, own));
+        assert_eq!(using(&busy, own), ["Microsoft.WindowsSoundRecorder_8wekyb3d8bbwe"]);
     }
 }

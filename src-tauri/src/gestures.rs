@@ -319,47 +319,12 @@ mod tests {
     }
 }
 
-/// Camera permission for Lens's own gestures window only: WebView2 asks, Lens answers yes for the
-/// camera (the person turned gestures on) and no for everything else. No other Lens window gets
-/// this handler, so the camera stays refused everywhere else (Lens Browser keeps its own per-site
-/// prompt).
-#[cfg(windows)]
+/// Camera permission for Lens's own gestures window: yes for the camera while gestures or Practice
+/// are on, and no for everything else.
 pub fn allow_camera_for(win: &tauri::WebviewWindow) {
-    use webview2_com::Microsoft::Web::WebView2::Win32::{
-        ICoreWebView2PermissionRequestedEventArgs3, COREWEBVIEW2_PERMISSION_KIND, COREWEBVIEW2_PERMISSION_KIND_CAMERA, COREWEBVIEW2_PERMISSION_STATE_ALLOW,
-        COREWEBVIEW2_PERMISSION_STATE_DENY,
-    };
-    use webview2_com::PermissionRequestedEventHandler;
-    use windows_core::Interface;
-    let _ = win.with_webview(move |pv| {
-        let Ok(core) = (unsafe { pv.controller().CoreWebView2() }) else { return };
-        let handler = PermissionRequestedEventHandler::create(Box::new(move |_sender, args| {
-            crate::failsafe::guard::ffi_guard("gestures.permission_requested", Ok(()), || {
-                if let Some(args) = args {
-                    let mut k = COREWEBVIEW2_PERMISSION_KIND::default();
-                    let camera = unsafe { args.PermissionKind(&mut k) }.is_ok() && k == COREWEBVIEW2_PERMISSION_KIND_CAMERA;
-                    let on = crate::config::snapshot().gestures.enabled || crate::commands::mobile::practice_on();
-                    if let Ok(a3) = args.cast::<ICoreWebView2PermissionRequestedEventArgs3>() {
-                        let _ = unsafe { a3.SetSavesInProfile(false.into()) };
-                    }
-                    let state = if camera && on { COREWEBVIEW2_PERMISSION_STATE_ALLOW } else { COREWEBVIEW2_PERMISSION_STATE_DENY };
-                    let _ = unsafe { args.SetState(state) };
-                }
-                Ok(())
-            })
-        }));
-        let mut token = 0i64;
-        if unsafe { core.add_PermissionRequested(&handler, &mut token) }.is_ok() {
-            // Only now may the page ask for the camera: before this, WebView2 would try to show
-            // its own prompt in a window nobody can see, and the request would hang.
-            crate::commands::mobile::camera_answered(true);
-        }
-    });
-}
-
-#[cfg(not(windows))]
-pub fn allow_camera_for(_win: &tauri::WebviewWindow) {
-    crate::commands::mobile::camera_answered(true);
+    use crate::app::sensors::{answer_for, Sensor};
+    let may = |s: Option<Sensor>| Some(s == Some(Sensor::Camera) && (crate::config::snapshot().gestures.enabled || crate::commands::mobile::practice_on()));
+    answer_for(win, may, || crate::commands::mobile::camera_answered(true));
 }
 
 /// The PC is locked (lock screen, sign-in, UAC or Ctrl+Alt+Del showing). The camera closes then.

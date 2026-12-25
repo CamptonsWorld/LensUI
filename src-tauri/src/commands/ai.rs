@@ -10,10 +10,12 @@ use crate::ai::providers::script::ScriptProvider;
 use crate::ai::providers::{HttpTransport, Provider, Transport};
 use crate::ai::secrets::SecretStore;
 use crate::ai::tools::lens::LensToolHost;
+use crate::pc::watch::session;
 use crate::ai::{
     self, AiConfig, AiRequest, AiSink, AiStatus, DeltaEvent, DoneEvent, Intent, RunDeps, ToolProposalEvent, ToolResultEvent,
 };
-use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
 
@@ -58,6 +60,23 @@ impl AiSink for TauriSink {
     }
 }
 
+/// The card for a step only Lens itself takes, such as restarting the PC (`control::lens` knows what
+/// other apps are offered).
+fn own_card(tool: &str, args: &serde_json::Value, summary: &str) -> serde_json::Value {
+    serde_json::json!({
+        "question": format!("{}?", summary.trim_end_matches(['.', '?'])),
+        "reason": ai::everyday::beforehand(tool, args),
+        "noUndoLine": matches!(tool, "power" | "lock_screen" | "when_ask"),
+        "verb": "Allow",
+        "kind": "none",
+        "details": [],
+        "reversible": true,
+        "risk": "low",
+        "holdToConfirm": false,
+        "capabilities": [],
+    })
+}
+
 /// The shared approval card's data for a step the assistant proposed.
 fn proposal_preview(app: &AppHandle, ev: &ToolProposalEvent) -> serde_json::Value {
     use serde_json::json;
@@ -79,18 +98,7 @@ fn proposal_preview(app: &AppHandle, ev: &ToolProposalEvent) -> serde_json::Valu
             "capabilities": [],
         })
     } else {
-        crate::control::lens::preview(app, "internal", &ev.tool, &ev.args).unwrap_or_else(|_| {
-            json!({
-                "question": format!("{}?", ev.summary.trim_end_matches(['.', '?'])),
-                "verb": "Allow",
-                "kind": "none",
-                "details": [],
-                "reversible": true,
-                "risk": "low",
-                "holdToConfirm": false,
-                "capabilities": [],
-            })
-        })
+        crate::control::lens::preview(app, "internal", &ev.tool, &ev.args).unwrap_or_else(|_| own_card(&ev.tool, &ev.args, &ev.summary))
     };
     if !ev.safety.is_empty() {
         pv["safetyReasons"] = json!(ev.safety);
@@ -130,13 +138,17 @@ fn detect_for(cfg: &AiConfig, t: &dyn Transport) -> Vec<Detected> {
 }
 
 /// Builds the provider for a request. Call only off the async runtime (it may probe).
-fn build_provider(cfg: &AiConfig, id: &str) -> Result<Box<dyn Provider>, String> {
+fn build_provider(cfg: &AiConfig, id: &str, talk: Option<ai::TalkPart>) -> Result<Box<dyn Provider>, String> {
+    use crate::ai::providers::claude_plan;
     let store = SecretStore::system();
     match id {
         "script" => Ok(Box::new(ScriptProvider)),
         "claude" => match crate::ai::providers::claude_app::ClaudeApp::from_via(&cfg.claude_via) {
             Some(app) => Ok(Box::new(crate::ai::providers::claude_app::ClaudeAppProvider::new(app))),
-            None if cfg.claude_via == crate::ai::providers::claude_plan::VIA => Ok(Box::new(crate::ai::providers::claude_plan::ClaudePlanProvider::new())),
+            None if cfg.claude_via == claude_plan::VIA => Ok(Box::new(match talk {
+                Some(part) => claude_plan::ClaudePlanProvider::for_talk(part.sanitized()),
+                None => claude_plan::ClaudePlanProvider::new(),
+            })),
             None => Ok(Box::new(ClaudeProvider::new(&cfg.claude_model, store.get("claude")?, transport()))),
         },
         "local" => {
@@ -288,7 +300,7 @@ pub(crate) fn ai_ask(app: AppHandle, req: AiRequest) -> Result<String, String> {
         if living_notes {
             fields.push("living_notes");
         }
-        let (done, tools_run) = match build_provider(&cfg, &provider_id) {
+        let (done, tools_run) = match build_provider(&cfg, &provider_id, req.talk.clone()) {
             Ok(provider) => {
                 let host = LensToolHost { app: app.clone() };
                 let deps = RunDeps {
@@ -320,6 +332,31 @@ pub(crate) fn ai_ask(app: AppHandle, req: AiRequest) -> Result<String, String> {
     Ok(id)
 }
 
+/// A talk with Claude on a Claude plan is about to begin (the person has started to type or holds
+/// the key to talk): Claude Code is started now, so the first answer comes as fast as the ones after
+/// it. Nothing is sent to Claude, and nothing starts when Lens Magic is off or keeps to this PC.
+#[tauri::command]
+pub(crate) async fn ai_talk_ready(app: AppHandle, talk: ai::TalkPart, allow_tools: bool) -> Result<(), String> {
+    let cfg = ai_config(&app);
+    if !cfg.enabled || matches!(crate::ai::privacy::gate(cfg.privacy, false, "Claude"), crate::ai::privacy::Gate::Deny(_)) {
+        return Ok(());
+    }
+    let tools = allow_tools && cfg.allow_tools;
+    tauri::async_runtime::spawn_blocking(move || {
+        let system = ai::system_prompt(tools, &system_extra(&cfg).0);
+        crate::ai::providers::claude_plan::ClaudePlanProvider::for_talk(talk.sanitized()).ready(&system, tools)
+    })
+    .await
+    .map_err(|_| "Couldn't start Claude Code.".to_string())?
+}
+
+/// A talk is over: cleared by the person, or its window is gone.
+#[tauri::command]
+pub(crate) async fn ai_talk_over(id: String) -> Result<(), String> {
+    // Off the main thread: it waits for the program to end.
+    tauri::async_runtime::spawn_blocking(move || crate::ai::providers::claude_talk::over(&id)).await.map_err(|_| "Couldn't end Claude Code.".to_string())
+}
+
 /// Runs a parsed intent (from `ai_intent`) through the tool registry with the usual risk gating —
 /// no model, no network. Works while Lens Magic is off, like `ai_intent`, because it is
 /// purely local; `allow_tools: false` in settings still disables it.
@@ -332,29 +369,97 @@ pub(crate) fn ai_run_intent(app: AppHandle, intent: Intent) -> Result<String, St
     let (id, cancel) = ai::runtime().start();
     let request_id = id.clone();
     std::thread::spawn(move || {
-        let started = Instant::now();
         let sink = TauriSink { app: app.clone() };
-        let host = LensToolHost { app: app.clone() };
-        let deps = RunDeps {
-            provider: &ScriptProvider,
-            host: &host,
-            sink: &sink,
-            approvals: &ai::runtime().approvals,
-            cancel: &cancel,
-            privacy: cfg.privacy,
-            max_tokens: cfg.max_tokens,
-            system_extra: String::new(),
-            living_notes: false,
-            approval_timeout: APPROVAL_TIMEOUT,
-            paused: &crate::presence::pause::paused,
-        };
-        let (done, tools_run) = ai::run_intent(&request_id, &intent, &deps);
-        if cfg.usage_log {
-            ai::append_usage(&ai::usage_line(&done, &[], &tools_run, started.elapsed().as_millis() as u64));
+        // While Lens watches what they do, what they tell it is part of that (pc/watch.rs).
+        let steps = intent.args[SAID].as_str().map(|said| (session::told(None), ai::steps_told(said)).1).unwrap_or_default();
+        let done = without_model(&app, &cfg, &request_id, &cancel, &sink, |deps| ai::run_intent(&request_id, &intent, deps));
+        for step in steps.iter().filter(|_| done.error.is_none()) {
+            session::told(Some(step));
         }
-        ai::runtime().finish(&request_id);
     });
     Ok(id)
+}
+
+/// Beside an intent's own arguments: the sentence it was read from, only while Lens watches what they do.
+const SAID: &str = "_said";
+
+/// Runs something that needs no model, on this thread: the same tools, cards, Pause and Undo.
+fn without_model(app: &AppHandle, cfg: &AiConfig, id: &str, cancel: &AtomicBool, sink: &dyn AiSink, run: impl FnOnce(&RunDeps) -> (DoneEvent, Vec<String>)) -> DoneEvent {
+    let started = Instant::now();
+    let host = LensToolHost { app: app.clone() };
+    let deps = RunDeps {
+        provider: &ScriptProvider,
+        host: &host,
+        sink,
+        approvals: &ai::runtime().approvals,
+        cancel,
+        privacy: cfg.privacy,
+        max_tokens: cfg.max_tokens,
+        system_extra: String::new(),
+        living_notes: false,
+        approval_timeout: APPROVAL_TIMEOUT,
+        paused: &crate::presence::pause::paused,
+    };
+    let (done, tools_run) = run(&deps);
+    if cfg.usage_log {
+        ai::append_usage(&ai::usage_line(&done, &[], &tools_run, started.elapsed().as_millis() as u64));
+    }
+    ai::runtime().finish(id);
+    done
+}
+
+/// How something said out loud went ([`run_here`]).
+pub(crate) struct Said {
+    pub text: String,
+    /// What takes back each change, in the order they were made.
+    pub undo: Vec<String>,
+    pub error: Option<String>,
+}
+
+/// `ai_run_intent` for Lens Voice: runs on the thread it is called on and gives back how it went.
+/// `waits` is called when a step puts its card in front of the person.
+pub(crate) fn run_here(app: &AppHandle, intent: &Intent, waits: &(dyn Fn() + Sync)) -> Result<Said, String> {
+    struct Listening<'a> {
+        ui: TauriSink,
+        waits: &'a (dyn Fn() + Sync),
+        said: Mutex<Said>,
+    }
+    impl Listening<'_> {
+        fn said(&self) -> std::sync::MutexGuard<'_, Said> {
+            self.said.lock().unwrap_or_else(|e| e.into_inner())
+        }
+    }
+    impl AiSink for Listening<'_> {
+        fn delta(&self, ev: &DeltaEvent) {
+            self.said().text.push_str(&ev.text);
+            self.ui.delta(ev);
+        }
+        fn done(&self, ev: &DoneEvent) {
+            self.ui.done(ev);
+        }
+        fn tool_proposal(&self, ev: &ToolProposalEvent) {
+            self.ui.tool_proposal(ev);
+            if ev.risk == crate::ai::tools::Risk::Confirm {
+                (self.waits)();
+            }
+        }
+        fn tool_result(&self, ev: &ToolResultEvent) {
+            self.said().undo.extend(ev.undo_id.clone());
+            self.ui.tool_result(ev);
+        }
+        fn safety(&self, ev: &ai::SafetyFlagEvent) {
+            self.ui.safety(ev);
+        }
+    }
+    let cfg = ai_config(app);
+    if !cfg.allow_tools {
+        return Err("AI actions are turned off in Lens settings › Lens Magic.".into());
+    }
+    let sink = Listening { ui: TauriSink { app: app.clone() }, waits, said: Mutex::new(Said { text: String::new(), undo: Vec::new(), error: None }) };
+    let (id, cancel) = ai::runtime().start();
+    let done = without_model(app, &cfg, &id, &cancel, &sink, |deps| ai::run_intent(&id, intent, deps));
+    let said = sink.said.into_inner().unwrap_or_else(|e| e.into_inner());
+    Ok(Said { error: done.error, ..said })
 }
 
 #[tauri::command]
@@ -373,9 +478,26 @@ pub(crate) fn ai_confirm_tool(call_id: String, approve: bool, token: Option<Stri
     ai::runtime().approvals.resolve(&call_id, approve, token.as_deref())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn ai_intent(text: String) -> Option<Intent> {
-    ai::intent_for(&text)
+    ai::watch_intent(&text).or_else(|| with_words(ai::routine_intent(&text, false).or_else(|| ai::intent_for(&text)), &text))
+}
+
+fn with_words(intent: Option<Intent>, text: &str) -> Option<Intent> {
+    let mut intent = intent?;
+    if let Some(args) = intent.args.as_object_mut().filter(|_| session::watching().is_some()) {
+        args.insert(SAID.into(), text.into());
+    }
+    Some(intent)
+}
+
+/// "click Save", "type hello in Notepad", "open Notepad and type hello": what the person asks for in
+/// another app, read with no model. Nothing runs here; `ai_run_intent` runs it. `None` while using
+/// other apps is hidden.
+#[tauri::command(async)]
+pub(crate) fn ai_pc_intent(text: String) -> Option<Intent> {
+    let read = || with_words(ai::several_now(&text).or_else(|| ai::pc_intent_for(&text, &crate::pc::is_open)), &text);
+    ai::watch_intent(&text).or_else(|| crate::pc::available().then(read).flatten())
 }
 
 /// Extra (not in the fixed contract): the transparency log behind Lens settings › Lens Magic › Usage.
@@ -501,31 +623,17 @@ pub(crate) fn magic_run_routine(app: AppHandle, id: String) -> Result<String, St
     }
     let (rid, cancel) = ai::runtime().start();
     let request_id = rid.clone();
+    // An app that comes up now is nothing that they opened.
+    let watched = session::told(None);
     std::thread::spawn(move || {
-        let started = Instant::now();
         let sink = TauriSink { app: app.clone() };
-        let host = LensToolHost { app: app.clone() };
-        let deps = RunDeps {
-            provider: &ScriptProvider,
-            host: &host,
-            sink: &sink,
-            approvals: &ai::runtime().approvals,
-            cancel: &cancel,
-            privacy: cfg.privacy,
-            max_tokens: cfg.max_tokens,
-            system_extra: String::new(),
-            living_notes: false,
-            approval_timeout: APPROVAL_TIMEOUT,
-            paused: &crate::presence::pause::paused,
-        };
-        let (done, tools_run) = match &saved {
-            Some(run) => ai::run_saved(&request_id, &run.name, &run.steps, &deps),
-            None => ai::run_routine(&request_id, &routine.name, &routine.steps, &deps),
-        };
-        if cfg.usage_log {
-            ai::append_usage(&ai::usage_line(&done, &[], &tools_run, started.elapsed().as_millis() as u64));
+        let done = without_model(&app, &cfg, &request_id, &cancel, &sink, |deps| match &saved {
+            Some(run) => ai::run_saved(&request_id, &run.name, &run.steps, deps),
+            None => ai::run_routine(&request_id, &routine.name, &routine.steps, deps),
+        });
+        for step in routine.steps.iter().filter(|_| watched && done.error.is_none()) {
+            session::told(Some(step));
         }
-        ai::runtime().finish(&request_id);
     });
     Ok(rid)
 }
@@ -595,6 +703,22 @@ pub(crate) fn ai_local_pull(app: AppHandle, model: Option<String>) -> Result<Str
         emit(if last_error.is_none() { "success" } else { "" }, 0, 0, true, last_error);
     });
     Ok(model)
+}
+
+#[cfg(test)]
+mod card_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_step_of_lenss_own_says_what_happens_and_can_be_allowed() {
+        let shutdown = json!({ "do": "shutdown" });
+        let card = own_card("power", &shutdown, "Shut down the PC.");
+        assert_eq!((card["question"].as_str(), card["verb"].as_str(), card["risk"].as_str()), (Some("Shut down the PC?"), Some("Allow"), Some("low")));
+        assert_eq!(card["reason"], "An app with unsaved work asks you first.");
+        let later = json!({ "when": { "what": "download" }, "do": [{ "tool": "power", "args": shutdown }] });
+        assert!(own_card("when_ask", &later, "Shut down the PC when the download is done")["reason"].as_str().unwrap().contains("a minute's notice"));
+    }
 }
 
 #[cfg(test)]

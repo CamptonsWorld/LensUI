@@ -9,7 +9,11 @@ const EXE = resolve(process.env.LENS_EXE || join(root, "src-tauri/target/debug/l
 const PORT = Number(process.env.E2E_CDP_PORT || 9222);
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function startLens() {
+/**
+ * `asItIs`: the pages hear which window has the keyboard and whether Windows' animations are on, as they do on
+ * everyone's PC. Without it Playwright tells every page that it has the keyboard, and that animations are on.
+ */
+export async function startLens({ asItIs = false } = {}) {
   const logs = [];
   const proc = spawn(EXE, [], { stdio: ["ignore", "pipe", "pipe"] });
   proc.stdout.on("data", (b) => logs.push(String(b)));
@@ -18,7 +22,7 @@ export async function startLens() {
     if (proc.exitCode !== null) throw new Error(`lens-ui exited early:\n${logs.join("").slice(-2000)}`);
     try { if ((await fetch(`http://127.0.0.1:${PORT}/json/version`)).ok) break; } catch {}
   }
-  const browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`, { timeout: 30000 });
+  const browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`, { timeout: 30000, noDefaults: asItIs });
   return { proc, browser, logs };
 }
 export function surfaces(s) {

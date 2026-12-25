@@ -2,16 +2,20 @@
 // the Lens website both show the same figure, drawn by the same renderer and moved by the same
 // engine as the studio's. This is the small plain-script way in: hand it a box and it keeps a
 // Buddy in it. No React, and nothing here asks for anything from the network.
+import { Wardrobe } from "./changing";
 import { BuddyEngine } from "./engine";
 import { paintFor, type RGB } from "./looks";
 import type { MoveId } from "./moves";
-import { soleY } from "./render/body";
+import { legsOf, soleY } from "./render/body";
+import { Petting } from "./petting";
 import { HEADS } from "./render/head";
-import { SHOTS, fitFigure, lookAt, onHead, withHeadroom, type Frame } from "./render/layout";
+import { turnOver } from "./render/flip";
+import { SHOTS, fitFigure, goneOver, headIn, headPoint, lookAt, onHead, seatedFrame, withHeadroom, type Frame } from "./render/layout";
 import { BuddyRenderError, BuddyRenderer } from "./render/renderer";
 import { buildFor, headScale } from "./render/shape";
 import { riseOver } from "./render/wearMeshes";
 import type { BuddyLevel, BuddyShot, BuddyStyle, MagicState, TalkPhase } from "./types";
+import { signNow } from "./sign";
 import { inHand } from "./wear";
 
 export interface MountOptions {
@@ -72,7 +76,7 @@ export function mountBuddy(host: HTMLElement, opts: MountOptions): Mounted {
   const noop = (): void => {};
   let renderer: BuddyRenderer;
   try {
-    renderer = new BuddyRenderer(canvas, noop, { round: opts.turnable === true });
+    renderer = new BuddyRenderer(canvas, noop, { round: opts.turnable || "turning" });
   } catch (e) {
     if (!(e instanceof BuddyRenderError)) throw e;
     canvas.remove();
@@ -94,13 +98,15 @@ export function mountBuddy(host: HTMLElement, opts: MountOptions): Mounted {
   const sized = typeof ResizeObserver === "function" ? new ResizeObserver(fit) : null;
   sized?.observe(host);
 
+  const wardrobe = new Wardrobe(style, engine);
   let frame: Frame = SHOTS[shot];
   let paint = paintFor(style, light, accent);
   let raf = 0, last = 0, taps = 0, alive = true, paused = false;
   const frameNow = (): Frame => {
-    const size = engine.rig.size * headScale(style.shape);
-    const fitted = opts.frame && shot === (opts.shot ?? "bust") ? opts.frame : fitFigure(shot, SHOTS[shot], soleY(buildFor(style.who, style.shape)));
-    return withHeadroom(fitted, riseOver(HEADS[style.who], style.hair, style.wear.head), canvas.width, canvas.height, size);
+    const size = engine.rig.size * headScale(style.shape), build = buildFor(style.who, style.shape), sole = soleY(build), lower = engine.lower * legsOf(build);
+    const own = shot === (opts.shot ?? "bust") ? opts.frame : undefined;
+    const fitted = own ?? fitFigure(shot, SHOTS[shot], sole, !!inHand(wardrobe.shown)?.hold?.both || engine.fives);
+    return withHeadroom(seatedFrame(own ? "bust" : shot, fitted, lower, sole), riseOver(HEADS[style.who], style.hair, wardrobe.shown.wear.head), canvas.width, canvas.height, size, lower);
   };
   const tick = (now: number): void => {
     if (!alive) return;
@@ -110,14 +116,17 @@ export function mountBuddy(host: HTMLElement, opts: MountOptions): Mounted {
       last = 0;
       return;
     }
-    const dt = last ? Math.min(0.25, (now - last) / 1000) : 0;
-    if (opts.maxFps && last && dt < 1 / opts.maxFps - 0.003) return;
+    const since = last ? (now - last) / 1000 : 0;
+    if (opts.maxFps && last && since < 1 / opts.maxFps - 0.003) return;
+    const dt = Math.min(0.25, since);
     last = now;
-    const held = inHand(style, engine.magic);
+    wardrobe.step(style, engine, dt, engine.calm);
+    const held = inHand(wardrobe.shown);
     engine.hold = held?.hold ?? null;
     const pose = engine.step(dt);
     frame = frameNow();
-    renderer.draw({ pose, rig: engine.rig, style, paint, light, frame, held });
+    renderer.draw({ pose, rig: engine.rig, style: wardrobe.shown, paint, light, frame, held, sizes: wardrobe.size, words: signNow(wardrobe.shown, engine.around) });
+    turnOver(canvas, goneOver(renderer.layout({ frame, pose }), frame, pose, paint.squares > 0));
   };
   const run = (): void => {
     if (document.hidden || paused) {
@@ -131,8 +140,9 @@ export function mountBuddy(host: HTMLElement, opts: MountOptions): Mounted {
   document.addEventListener("visibilitychange", run);
   run();
 
+  // The box it is in, not the canvas itself: that is turned while the Buddy flips.
   const at = (e: PointerEvent): { x: number; y: number } => {
-    const rect = canvas.getBoundingClientRect();
+    const rect = host.getBoundingClientRect();
     return { x: ((e.clientX - rect.left) / Math.max(1, rect.width)) * canvas.width, y: ((e.clientY - rect.top) / Math.max(1, rect.height)) * canvas.height };
   };
   let drag: { x: number; y: number; turn: number; moved: boolean } | null = null;
@@ -157,7 +167,20 @@ export function mountBuddy(host: HTMLElement, opts: MountOptions): Mounted {
       }
     }, LONG_PRESS_MS);
   };
+  const petting = new Petting();
   const onMove = (e: PointerEvent): void => {
+    const p = at(e);
+    const l = headIn(renderer.layout({ frame, pose: engine.pose }), engine.pose, buildFor(style.who, style.shape));
+    // Back and forth over the head, with a finger or a pointer, strokes it. That is no turn, and no tap.
+    const hand = headPoint(l, p.x, p.y, engine.rig.size * headScale(style.shape));
+    if (petting.move(hand, e.timeStamp / 1000)) {
+      engine.pet(hand.x);
+      if (drag) {
+        engine.turn = { x: drag.turn, y: 0 };
+        drag = { ...drag, x: e.clientX, y: e.clientY, moved: true };
+      }
+      return;
+    }
     if (drag && e.buttons) {
       const dx = e.clientX - drag.x;
       if (!drag.moved && Math.hypot(dx, e.clientY - drag.y) >= 8) window.clearTimeout(press);
@@ -167,9 +190,7 @@ export function mountBuddy(host: HTMLElement, opts: MountOptions): Mounted {
       engine.turn = { x: drag.turn + (dx / across) * Math.PI * 2, y: 0 };
       return;
     }
-    if (opts.follow === false) return;
-    const p = at(e);
-    engine.attend(lookAt(renderer.layout({ frame, pose: engine.pose }), p.x, p.y), "pointer");
+    if (opts.follow !== false) engine.attend(lookAt(l, p.x, p.y), "pointer");
   };
   const onUp = (e: PointerEvent): void => {
     const was = drag;
@@ -191,8 +212,10 @@ export function mountBuddy(host: HTMLElement, opts: MountOptions): Mounted {
     lastTap = now;
     const p = at(e);
     const tap = (): void => {
-      const size = engine.rig.size * headScale(style.shape);
-      if (onHead(renderer.layout({ frame, pose: engine.pose }), p.x, p.y, size)) engine.perform(HEAD_TAPS[taps++ % HEAD_TAPS.length]);
+      const size = engine.rig.size * headScale(style.shape), { offers, pose } = engine;
+      // A hand it holds up is there to be met.
+      if (offers) engine.perform(offers);
+      else if (onHead(headIn(renderer.layout({ frame, pose }), pose, buildFor(style.who, style.shape)), p.x, p.y, size)) engine.perform(HEAD_TAPS[taps++ % HEAD_TAPS.length]);
       else engine.perform("blink");
     };
     if (opts.shots && opts.shots.length > 1) single = window.setTimeout(tap, DOUBLE_TAP_MS);

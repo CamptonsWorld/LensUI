@@ -10,7 +10,7 @@ pub const OUTLINE_MAX: usize = 24_000;
 const CHANGES_MAX: usize = 60;
 
 /// Accessibility patterns the control offers.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct Can {
     pub invoke: bool,
     pub toggle: bool,
@@ -261,6 +261,15 @@ pub fn moved(a: &View, b: &View) -> bool {
         || a.elems.iter().zip(&b.elems).any(|(x, y)| x.kind != y.kind || x.name != y.name || words(x, false) != words(y, false))
 }
 
+/// What a look answers: for someone who has seen this window before only what changed since, and otherwise all of it.
+pub fn answer(prev: Option<&View>, v: &View, find: Option<&str>) -> String {
+    match prev.filter(|_| find.is_none()) {
+        Some(p) if p.id == v.id => format!("{}\nNothing changed since {}.", head(v), v.id),
+        Some(p) => changes(p, v).unwrap_or_else(|| outline(v, None)),
+        None => outline(v, find),
+    }
+}
+
 /// What changed, in a few lines; None when the whole outline is the clearer answer: too much
 /// changed, or there are look-alike controls that only make sense beside the text around them.
 pub fn changes(old: &View, new: &View) -> Option<String> {
@@ -317,31 +326,68 @@ pub fn changes(old: &View, new: &View) -> Option<String> {
     Some(s)
 }
 
+/// Quotes go too: a sentence has a name in quotes, so it can't have any in it.
 fn plain(s: &str) -> String {
-    s.to_lowercase().replace(['&', '…', '\u{200b}'], "").replace("...", "").split_whitespace().collect::<Vec<_>>().join(" ")
+    s.to_lowercase().replace(['&', '…', '\u{200b}', '"', '“', '”'], "").replace("...", "").split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Finds a control by its name: the exact name, then one that starts with it, then one that holds
-/// it. Two that fit equally well is an error that lists them, never a guess.
-pub fn find<'a>(elems: &'a [Elem], name: &str, to_type: bool) -> Result<&'a Elem, String> {
+/// Everything that goes by this name, in the order it is read: those with the exact name, or else those that have it and
+/// their keys behind it ("Save\tCtrl+S"), or start with it, or hold it.
+pub fn fits<'a>(elems: &'a [Elem], name: &str, to_type: bool) -> Vec<&'a Elem> {
     let want = plain(name);
     if want.is_empty() {
-        return Err("Give the control's name or number.".into());
+        return Vec::new();
     }
-    let pool: Vec<(&Elem, String)> = elems.iter().filter(|e| e.id > 0 && (!to_type || editable(e) || e.password)).map(|e| (e, plain(&e.name))).collect();
-    let tries: [&dyn Fn(&str) -> bool; 3] = [&|n| n == want, &|n| n.starts_with(&want), &|n| n.contains(&want)];
-    for t in tries {
-        let hits: Vec<&Elem> = pool.iter().filter(|(_, n)| !n.is_empty() && t(n)).map(|(e, _)| *e).collect();
-        match hits.as_slice() {
-            [] => continue,
-            [one] => return Ok(one),
-            many => {
-                let list: Vec<String> = many.iter().take(6).map(|e| line(e)).collect();
-                return Err(format!("{} things fit \"{}\". Use a number: {}", many.len(), crate::win_mcp::clean_text(name, 60), list.join("; ")));
-            }
+    let pool: Vec<(&Elem, String)> = elems.iter().filter(|e| e.id > 0 && (!to_type || editable(e) || e.password)).map(|e| (e, plain(&e.name))).filter(|(_, n)| !n.is_empty()).collect();
+    let of = |t: &dyn Fn(&Elem, &str) -> bool| -> Vec<&'a Elem> { pool.iter().filter(|(e, n)| t(e, n)).map(|(e, _)| *e).collect() };
+    let tries: [&dyn Fn(&Elem, &str) -> bool; 4] = [&|_, n| n == want, &|e, n| n.starts_with(&want) && plain(&super::show::split_keys(&e.name).0) == want, &|_, n| n.starts_with(&want), &|_, n| n.contains(&want)];
+    tries.iter().map(|t| one_a_place(of(t))).find(|hits| !hits.is_empty()).unwrap_or_default()
+}
+
+/// Two things that fill the same place are one to a person: a tab, and the button inside it. The one that does something when
+/// it is pressed stands for both.
+fn one_a_place(hits: Vec<&Elem>) -> Vec<&Elem> {
+    let size = |r: &[i32; 4]| r[2] as i64 * r[3] as i64;
+    let fills = |a: &[i32; 4], b: &[i32; 4]| inside(a, b) && size(a) * 10 >= size(b) * 6;
+    let does = |e: &Elem| e.can.invoke || e.can.toggle || e.can.expand;
+    let mut out: Vec<&Elem> = Vec::with_capacity(hits.len());
+    for e in hits {
+        match out.iter_mut().find(|o| fills(&e.rect, &o.rect) || fills(&o.rect, &e.rect)) {
+            Some(o) if does(e) && !does(o) => *o = e,
+            Some(_) => {}
+            None => out.push(e),
         }
     }
-    Err(format!("Nothing called \"{}\" is showing.", crate::win_mcp::clean_text(name, 60)))
+    out
+}
+
+/// Finds a control by its name. Two that fit equally well is an error that lists them, never a guess.
+pub fn find<'a>(elems: &'a [Elem], name: &str, to_type: bool) -> Result<&'a Elem, String> {
+    if plain(name).is_empty() {
+        return Err("Give the control's name or number.".into());
+    }
+    match fits(elems, name, to_type).as_slice() {
+        [] => Err(format!("Nothing called \"{}\" is showing.", crate::win_mcp::clean_text(name, 60))),
+        [one] => Ok(one),
+        many => {
+            let list: Vec<String> = many.iter().take(6).map(|e| line(e)).collect();
+            Err(format!("{} things fit \"{}\". Use a number: {}", many.len(), crate::win_mcp::clean_text(name, 60), list.join("; ")))
+        }
+    }
+}
+
+/// The second of that name, or the last (-1).
+pub fn nth<'a>(elems: &'a [Elem], name: &str, nth: i32, to_type: bool) -> Result<&'a Elem, String> {
+    let all = fits(elems, name, to_type);
+    let name = crate::win_mcp::clean_text(name, 60);
+    if all.is_empty() {
+        return Err(format!("Nothing called \"{name}\" is showing."));
+    }
+    let at = if nth < 0 { all.len() as i64 + nth as i64 } else { nth as i64 - 1 };
+    usize::try_from(at).ok().and_then(|i| all.get(i).copied()).ok_or_else(|| match all.len() {
+        1 => format!("Only one thing called \"{name}\" is showing."),
+        n => format!("Only {n} things called \"{name}\" are showing."),
+    })
 }
 
 /// The smallest control under a point on the screen.
@@ -363,6 +409,68 @@ pub fn spot(v: &View, x: i32, y: i32) -> Result<(i32, i32), String> {
     Ok((on(x, pw, l, w), on(y, ph, t, h)))
 }
 
+/// Whether a window shows some words, in one place or run on from one piece of text to the next. Big
+/// and small letters are the same, and a password never counts.
+pub fn shows(view: &View, words: &str) -> bool {
+    let even = |s: &str| s.to_lowercase().split_whitespace().collect::<Vec<_>>().join(" ");
+    let words = even(words);
+    let mut all = String::new();
+    for e in view.elems.iter().filter(|e| !e.password) {
+        for text in [Some(e.name.as_str()), e.value.as_deref()].into_iter().flatten().filter(|t| !t.trim().is_empty()) {
+            all.push_str(&even(text));
+            all.push(' ');
+        }
+    }
+    !words.is_empty() && all.contains(&words)
+}
+
+/// The words a person would read in a window, in order: the document on its own when a text box
+/// takes up a good part of the window or holds a lot of text, otherwise the text on show. Buttons,
+/// menus and password fields are left out. A link counts only inside a line of text, so a page's
+/// menu isn't read out. Ends at a sentence where it can.
+pub fn readable(view: &View, max: usize) -> String {
+    let elems = &view.elems;
+    let area = |r: &[i32; 4]| r[2].max(0) as i64 * r[3].max(0) as i64;
+    let boxes = || elems.iter().filter(|e| matches!(e.kind, "text area" | "field") && !e.password && e.value.is_some());
+    // What the window is for, however little is in it: a page with one line on it is that line,
+    // not the words in the bar below it.
+    let page = boxes().filter(|e| area(&e.rect) * 3 >= area(&view.win.rect).max(1)).max_by_key(|e| area(&e.rect)).and_then(|e| e.value.as_deref());
+    let doc = boxes().filter(|e| e.kind == "text area").filter_map(|e| e.value.as_deref()).map(str::trim).max_by_key(|v| v.len());
+    let mut out = String::new();
+    if let Some(d) = page.or(doc.filter(|d| d.chars().count() >= 40)) {
+        out.push_str(d);
+    } else {
+        let mut line: Option<[i32; 4]> = None;
+        for e in elems.iter().filter(|e| !e.password) {
+            let words = e.name.trim();
+            let middle = e.rect[1] + e.rect[3] / 2;
+            let in_line = e.kind == "link" && line.is_some_and(|l| middle >= l[1] && middle < l[1] + l[3]);
+            if words.is_empty() || !(e.kind == "text" || in_line) {
+                continue;
+            }
+            if !out.is_empty() {
+                let same = line.is_some_and(|l| middle >= l[1] && middle < l[1] + l[3]);
+                out.push_str(if same || out.ends_with(['.', '!', '?', ':', ',', ';']) { " " } else { ". " });
+            }
+            out.push_str(words);
+            line = Some(e.rect);
+        }
+        if out.is_empty() {
+            out.push_str(doc.unwrap_or(""));
+        }
+    }
+    let out = out.split_whitespace().collect::<Vec<_>>().join(" ");
+    if out.chars().count() <= max {
+        return out;
+    }
+    let cut: String = out.chars().take(max).collect();
+    let end = [". ", "! ", "? "].iter().filter_map(|m| cut.rfind(m)).max().map(|i| i + 1).filter(|i| *i > cut.len() / 2);
+    match end {
+        Some(i) => cut[..i].to_string(),
+        None => format!("{}…", cut.rsplit_once(' ').map(|(a, _)| a).unwrap_or(&cut)),
+    }
+}
+
 pub fn inside(a: &[i32; 4], b: &[i32; 4]) -> bool {
     a[0] >= b[0] && a[1] >= b[1] && a[0] + a[2] <= b[0] + b[2] && a[1] + a[3] <= b[1] + b[3]
 }
@@ -370,12 +478,17 @@ pub fn inside(a: &[i32; 4], b: &[i32; 4]) -> bool {
 /// Leaves out what only repeats something: text that says the name of the control it sits in
 /// ("Save" inside the Save button), a list row that only holds a link of the same name, and the
 /// name cell of a file in File Explorer (which would also rename the file). Anything inside a
-/// password field goes too.
+/// password field goes too. An open menu can come twice, as a window of its own and as a part of
+/// the one it opened from: its lines count once.
 pub fn tidy(elems: Vec<Elem>) -> Vec<Elem> {
     let secret: Vec<[i32; 4]> = elems.iter().filter(|e| e.password).map(|e| e.rect).collect();
+    let mut had = std::collections::HashSet::with_capacity(elems.len());
     let mut out: Vec<Elem> = Vec::with_capacity(elems.len());
     for e in elems {
         if !e.password && (secret.iter().any(|r| inside(&e.rect, r)) || e.auto_id == "System.ItemNameDisplay") {
+            continue;
+        }
+        if !had.insert((e.kind, e.name.clone(), e.auto_id.clone(), e.rect, e.can)) {
             continue;
         }
         if out.last().is_some_and(|p| p.kind == "item" && p.can == Can::default() && e.kind != "text" && p.name == e.name && inside(&e.rect, &p.rect)) {

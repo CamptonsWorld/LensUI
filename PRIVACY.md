@@ -1,6 +1,6 @@
 # Lens privacy policy
 
-_Last changed: 4 December 2026 (camera gestures: pinch and slide for volume). Before that: 30 November 2026 (Lens 0.6: Lens Magic providers, routines and skills; camera gestures and Lens Mobile)._
+_Last changed: 23 December 2026 (sites and searches you ask for in words). Before that: 4 December 2026 (camera gestures: pinch and slide for volume), 30 November 2026 (Lens 0.6: Lens Magic providers, routines and skills; camera gestures and Lens Mobile)._
 
 Lens is a desktop app that runs on your Windows PC. It has no account, no telemetry, no analytics
 and no ads, and the people who make it receive nothing from your copy of Lens. This page says what
@@ -81,7 +81,8 @@ adds a host that isn't listed there. In short:
 | Your AI provider | `api.anthropic.com` (Claude), `api.openai.com` (OpenAI), `generativelanguage.googleapis.com` (Gemini), `openrouter.ai`, `api.groq.com`, `api.mistral.ai`, or the address you set | Only the one you picked, with Lens Magic on, your own key, and a privacy mode that allows it | The request and its context |
 
 Links you click (search engines, web apps in the Messages hub, help pages) open in your browser or
-Lens Browser; those sites' own policies apply.
+Lens Browser. So do the sites and searches you ask for in words: "search YouTube for cat videos" opens
+YouTube with those words in the address. Those sites' own policies apply.
 
 **Lens Remote** (Tester mode preview, off by default) lets a phone on your home network control
 music; it stays on your network and stops after 10 minutes without use. **Discord activity**

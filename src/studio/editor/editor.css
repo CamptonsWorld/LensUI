@@ -1137,3 +1137,11 @@
 .lse-buddy-rail.bst-rail {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+/* What it wears stays in sight at the very foot of the scroller, over its padding. */
+.lse-buddy .bst-tray {
+  bottom: -18px;
+  margin: 0 -14px;
+  padding: 10px 14px;
+  border-radius: 0;
+  box-shadow: 0 -1px 0 var(--lens-border);
+}

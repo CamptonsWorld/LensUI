@@ -106,6 +106,7 @@ const FeedsCard = React.lazy(() => import("../components/FeedsCard").then((m) =>
 const MessagesCard = React.lazy(() => import("../components/MessagesCard").then((m) => ({ default: m.MessagesCard })));
 import { PageErrorBoundary } from "../settings/ui/ErrorBoundary";
 import { failText, markReported, oops, quiet } from "../ui/oops";
+import { logFail } from "../failsafe/calls";
 import { t as tr } from "../i18n";
 import { systemTimeZone } from "../playground/living/settings";
 import { statsWanted } from "./surfaceRules";
@@ -142,11 +143,16 @@ export const ControlCenterSurface: React.FC = () => {
   const [navTab, setNavTab] = useState<PageId>(tab);
   // Section a deep link asked for (`lens://settings/<page>#<section>`); cleared on manual navigation.
   const [section, setSection] = useState<string | undefined>(() => initial?.section);
+  const [asked, setAsked] = useState(0); // the same link a second time goes there again
   const navigate = (page: PageId, sec?: string) => {
     setNavTab(page);
     startTransition(() => {
       setPage(page);
       setSection(sec);
+      if (sec) {
+        setMoreToggled(null);
+        setAsked((n) => n + 1);
+      }
     });
   };
   /** Accepts page ids, legacy tab ids and `page#section`. */
@@ -188,12 +194,16 @@ export const ControlCenterSurface: React.FC = () => {
   }, [tab]);
   useEffect(() => {
     if (!section) return;
-    const t = window.setTimeout(() => {
+    // A page opened for the first time is still loading: it goes there once the section is drawn.
+    let tries = 40;
+    const go = () => {
       const el = contentRef.current?.querySelector<HTMLElement>(`#sec-${CSS.escape(section)}`);
-      el?.scrollIntoView({ block: "start", behavior: "smooth" });
-    }, 80);
+      if (el) el.scrollIntoView({ block: "start", behavior: "smooth" });
+      else if (tries-- > 0) t = window.setTimeout(go, 80);
+    };
+    let t = window.setTimeout(go, 80);
     return () => window.clearTimeout(t);
-  }, [tab, section]);
+  }, [tab, section, asked]);
   // Sticky page header gets a hairline once the page scrolls.
   const [stuck, setStuck] = useState(false);
   // Lens setup has its own full-screen window (src/setup/SetupSurface.tsx, docs/SETUP.md).
@@ -264,6 +274,11 @@ export const ControlCenterSurface: React.FC = () => {
         setTab(e.payload);
       }
     });
+    // A page asked for before this one was listening (commands/surfaces.rs, `watch_settings_asks`).
+    unlistenTab
+      .then(() => invoke<string | null>("settings_asked_cmd"))
+      .then((asked) => asked && setTab(asked))
+      .catch(logFail("Settings", "go to the page asked for"));
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
@@ -385,7 +400,7 @@ export const ControlCenterSurface: React.FC = () => {
           onWizard={openSetup}
         />
 
-        <main className="cc-content" ref={contentRef} onScroll={(e) => setStuck(e.currentTarget.scrollTop > 4)}>
+        <main className="cc-content" aria-busy={navTab !== tab || undefined} ref={contentRef} onScroll={(e) => setStuck(e.currentTarget.scrollTop > 4)}>
           <header className={`sh-pagehead ${stuck ? "stuck" : ""}`}>
             <span className="sh-pagehead-icon">
               <PageIcon id={tab} size={17} />

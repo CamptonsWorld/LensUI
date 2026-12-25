@@ -6,6 +6,7 @@
 //!   lens browse reload [--hard] | console [--errors] [--limit n] | split <url>   (the build loop)
 //!   lens computer windows | focus <id> | window <id> <minimize|maximize|restore|close|pin|unpin>
 //!   lens computer do <action> [key=value …]       (Lens desktop actions: focus_app, snap_window…)
+//!   lens computer look | press | type | keys | show | steps   (other apps; hidden until that is offered)
 //!   lens setup                                     (writes %APPDATA%\LensUI\bin\lens.cmd)
 //!
 //! Every call goes to the running Lens over its local MCP endpoint (Settings › Lens Magic ›
@@ -62,6 +63,8 @@ const PC_HELP: &str = "  lens computer look [app or window id] [--find <word>] [
   lens computer press <n or name> --view <view>
   lens computer type <n or name> <text…> --view <view>
   lens computer keys <ctrl+s> --view <view>
+  lens computer show <n or name> --view <view> [--say <a short line>]
+                                           rings it for you and waits until you have pressed it
   lens computer steps <json> --view <view> several steps at once: [{\"do\":\"click\",\"on\":7},{\"do\":\"key\",\"keys\":\"ctrl+s\"}]
                                            (--app <name> instead of --view when you haven't looked yet)
 ";
@@ -85,7 +88,7 @@ fn positional(args: &[String]) -> Vec<String> {
             skip = false;
             continue;
         }
-        if matches!(a.as_str(), "--tab" | "--mode" | "--wait" | "--limit" | "--view" | "--app" | "--find" | "--since") {
+        if matches!(a.as_str(), "--tab" | "--mode" | "--wait" | "--limit" | "--view" | "--app" | "--find" | "--since" | "--say") {
             skip = true;
             continue;
         }
@@ -108,15 +111,18 @@ fn with_tab(mut v: Value, args: &[String]) -> Value {
     v
 }
 
-/// Steps for `lens_pc_do`, in the window from the last look (`--view`) or an app by name (`--app`).
-fn pc_do(steps: Value, args: &[String]) -> Result<Cmd, String> {
-    let mut v = json!({ "steps": steps });
+/// A call in the window from the last look (`--view`) or in an app by name (`--app`).
+fn in_window(tool: &str, mut v: Value, args: &[String]) -> Result<Cmd, String> {
     match (flag(args, "--view"), flag(args, "--app")) {
         (Some(id), _) => v["view"] = json!(id),
         (None, Some(app)) => v["window"] = json!(app),
         _ => return Err("In which window? Run `lens computer look <app>` and add `--view v3` with the view it gives you, or `--app Notepad`.".into()),
     }
-    Ok(Cmd::Tool { name: "lens_pc_do".into(), args: v })
+    Ok(Cmd::Tool { name: tool.into(), args: v })
+}
+
+fn pc_do(steps: Value, args: &[String]) -> Result<Cmd, String> {
+    in_window("lens_pc_do", json!({ "steps": steps }), args)
 }
 
 /// A control: its number from the last look, or its name.
@@ -216,6 +222,13 @@ pub fn parse(args: &[String]) -> Result<Cmd, String> {
         (Some("computer"), Some("keys")) => {
             let keys = p.get(2).ok_or("Which keys? `lens computer keys ctrl+s --view v3`")?;
             pc_do(json!([{ "do": "key", "keys": keys }]), args)
+        }
+        (Some("computer"), Some("show")) => {
+            let mut v = json!({ "on": control(p.get(2))? });
+            if let Some(say) = flag(args, "--say") {
+                v["say"] = json!(say);
+            }
+            in_window("lens_pc_show", v, args)
         }
         (Some("computer"), Some("steps")) => {
             let steps: Value = serde_json::from_str(&p[2..].join(" ")).map_err(|e| format!("The steps aren't valid JSON ({e}). Example: [{{\"do\":\"click\",\"on\":7}}]"))?;
@@ -475,6 +488,9 @@ mod tests {
         assert_eq!(tool("computer press Save --app Notepad").1, json!({ "window": "Notepad", "steps": [{ "do": "click", "on": "Save" }] }));
         assert_eq!(tool("computer type 9 two words --view v3").1["steps"][0]["text"], "two words");
         assert_eq!(tool("computer keys ctrl+s --view v3").1["steps"][0]["keys"], "ctrl+s");
+        assert_eq!(tool("computer show 7 --view v3 --say Here"), ("lens_pc_show".into(), json!({ "view": "v3", "on": 7, "say": "Here" })));
+        assert_eq!(tool("computer show Save --app Notepad").1, json!({ "window": "Notepad", "on": "Save" }));
+        assert!(parse(&a("computer show 7")).is_err(), "in which window");
         assert_eq!(tool(r#"computer steps [{"do":"wait","ms":100}] --view v3"#).1["steps"][0]["ms"], 100);
         assert!(parse(&a("computer press 12")).unwrap_err().contains("--view"));
         assert!(parse(&a("computer steps nope --view v3")).unwrap_err().contains("JSON"));

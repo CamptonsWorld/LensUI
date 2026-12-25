@@ -3,11 +3,14 @@
 import { ARCADE_ON, BUDDY_ON, PC_CONTROL_ON, PETS_ON } from "../features";
 import type { GuideEntry, GuideIndex, Lesson } from "./types";
 
+/** What tells whose an entry is. */
+type Known = Pick<GuideEntry, "id" | "title" | "target"> & { source?: string };
+
 /** Lens Pets: its Settings page, its feature card and its two docs. */
 const PET_SOURCES = new Set(["docs/PETS.md", "docs/pet.md"]);
 
-export function isPetEntry(e: GuideEntry): boolean {
-  return e.target?.tab === "pets" || e.id === "feature.pets" || PET_SOURCES.has(e.source);
+export function isPetEntry(e: Known): boolean {
+  return e.target?.tab === "pets" || e.id === "feature.pets" || (!!e.source && PET_SOURCES.has(e.source));
 }
 
 /**
@@ -15,18 +18,17 @@ export function isPetEntry(e: GuideEntry): boolean {
  * hidden (guide/features.json, `internal.tabs`), so this only has to catch what a doc says about
  * it: today, its credit in the third-party notices.
  */
-export function isBuddyEntry(e: GuideEntry): boolean {
+export function isBuddyEntry(e: Known): boolean {
   return e.target?.tab === "buddy" || e.id === "feature.buddy" || /\bLens Buddy\b/.test(e.title);
 }
 
-
 /** Lens working in other apps (docs/plans/fast-pc-control.md): its feature card. */
-export function isPcControlEntry(e: GuideEntry): boolean {
+export function isPcControlEntry(e: Known): boolean {
   return e.id === "feature.pc-control";
 }
 
 /** Lens Arcade: its feature card, its Settings section and its part of docs/MOBILE.md. */
-export function isArcadeEntry(e: GuideEntry): boolean {
+export function isArcadeEntry(e: Known): boolean {
   return (
     e.id === "feature.arcade" ||
     e.target?.section === "arcade" ||
@@ -34,6 +36,10 @@ export function isArcadeEntry(e: GuideEntry): boolean {
     (e.target?.heading ?? "").toLowerCase().includes("arcade")
   );
 }
+
+/** About something this build has and doesn't show. */
+export const isHiddenEntry = (e: Known): boolean =>
+  (!PETS_ON && isPetEntry(e)) || (!BUDDY_ON && isBuddyEntry(e)) || (!PC_CONTROL_ON && isPcControlEntry(e)) || (!ARCADE_ON && isArcadeEntry(e));
 
 /** Sentences about the Arcade inside text that is otherwise about something still shown, as
  *  they read without it. Exact phrases from the docs and lessons; guideHidden tests check each one

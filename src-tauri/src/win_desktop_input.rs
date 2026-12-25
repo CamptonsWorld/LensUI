@@ -1,24 +1,25 @@
-//! Desktop input for the Playground ("living desktop") wallpaper scenes.
+//! Desktop input for wallpaper scenes that react to the pointer: a world in Backdrop Lab, and the
+//! older Playground scenes.
 //!
-//! The wallpaper window lives behind the desktop icons (re-parented into WorkerW), so it never
-//! receives mouse input of its own. This module claims the mouse on the shared input service
-//! (`input.rs`, the only `WH_MOUSE_LL` hook in Lens) and forwards *only* what happens over the bare desktop to the wallpaper
-//! surface, as `lens://desktop-input` events.
+//! The wallpaper windows live behind the desktop icons (re-parented into WorkerW), so they never
+//! receive mouse input of their own. While a scene that reacts is showing, one thread looks where
+//! the pointer is and which buttons are down, and tells the wallpaper of that screen what happens
+//! over the bare desktop, as `lens://desktop-input` events.
 //!
 //! Safety rules, in order of importance:
-//! 1. Never swallow input: the handler always answers "pass on".
-//! 2. Never block the hook proc: it copies the event into a bounded channel with `try_send`
-//!    (dropped if full) and returns. All window queries, the icon hit test and emitting run on
-//!    a separate worker thread.
-//! 3. Only the desktop: an event is forwarded only when the window under the cursor is the
-//!    desktop (`Progman` / `WorkerW` / `SHELLDLL_DefView` / `SysListView32`, or the wallpaper
-//!    itself inside WorkerW). Button presses are forwarded only when no desktop icon is under
-//!    the cursor, so icons keep working exactly as before.
-//! 4. Cheap: moves are coalesced to the scene's frame rate (30 or 60 per second), and the hook
-//!    is installed only while an interactive scene is showing (`start` / `stop`).
+//! 1. No hook. Lens only looks (`GetCursorPos`, `GetAsyncKeyState`), so nothing here can slow the
+//!    pointer down or keep a click from an app, whatever state this thread is in.
+//! 2. Only the desktop: an event is sent only while the window under the pointer is the desktop
+//!    (`Progman` / `WorkerW` / `SHELLDLL_DefView` / `SysListView32`, or a Lens wallpaper inside
+//!    WorkerW). A press counts only when it began there with no desktop icon under the pointer, so
+//!    icons keep working exactly as before.
+//! 3. Cheap: Lens looks as often as the scene draws while the pointer moves over the desktop, 16
+//!    times a second while it rests there and 8 times a second elsewhere. It doesn't look at all
+//!    while a game, a fullscreen video or a presentation is in front, or once nothing on show
+//!    reacts (`start` / `stop`).
 //!
-//! Coordinates are normalised to the primary monitor (0..1), which is where the wallpaper
-//! window is attached, so the frontend needs no DPI or window-position maths.
+//! Each screen has its own wallpaper window. Places are 0..1 of that screen, so the page needs no
+//! DPI or window-position maths.
 
 use serde::Serialize;
 
@@ -26,25 +27,36 @@ use serde::Serialize;
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DesktopInput {
-    /// "move" | "down" | "up" | "wheel" | "leave"
+    /// "move" | "down" | "up" | "leave"
     pub kind: &'static str,
-    /// 0..1 across the primary monitor.
+    /// 0..1 across the wallpaper's own screen.
     pub x: f32,
     pub y: f32,
-    /// 0 = left, 1 = middle, 2 = right (DOM numbering). -1 for move/wheel/leave.
+    /// 0 = left, 1 = middle, 2 = right (DOM numbering). -1 for move/leave.
     pub button: i8,
     /// Bitmask of held buttons: 1 = left, 2 = right, 4 = middle (DOM numbering).
     pub buttons: u8,
-    /// Wheel notches (+1 = away from the user).
-    pub delta: f32,
     pub alt: bool,
     pub ctrl: bool,
     pub shift: bool,
 }
 
-/// Pure filtering / throttling logic. No Win32 here, so it is unit-tested on any platform
-/// (`cargo test`, or standalone with rustc — see docs/PLAYGROUND.md).
+/// One screen with a wallpaper that reacts, in physical px.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Screen {
+    /// Its wallpaper window: "wallpaper", or "wallpaper-<key>" for another screen.
+    pub label: String,
+    pub left: i32,
+    pub top: i32,
+    pub width: i32,
+    pub height: i32,
+}
+
+/// What to tell which screen, worked out from one look at the pointer to the next. No Win32 here,
+/// so it is unit-tested on any platform (`cargo test`).
 pub mod logic {
+    use super::{DesktopInput, Screen};
+
     /// Window classes that make up the desktop.
     pub const DESKTOP_CLASSES: [&str; 4] =
         ["Progman", "WorkerW", "SHELLDLL_DefView", "SysListView32"];
@@ -61,24 +73,6 @@ pub mod logic {
         hit_is_ours || DESKTOP_CLASSES.contains(&hit_class)
     }
 
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub enum Raw {
-        Move,
-        Down(u8),
-        Up(u8),
-        Wheel,
-    }
-
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub enum Verdict {
-        /// Drop it.
-        Skip,
-        /// Forward it.
-        Forward,
-        /// The cursor just left the desktop: forward one "leave" instead.
-        Leave,
-    }
-
     /// Button bits in DOM numbering: 0 = left -> 1, 1 = middle -> 4, 2 = right -> 2.
     pub fn button_bit(button: u8) -> u8 {
         match button {
@@ -89,130 +83,138 @@ pub mod logic {
         }
     }
 
-    /// Tracks which presses the scene has seen, so a release is always delivered for every
-    /// forwarded press (no "stuck" paint brush), even if the cursor has left the desktop.
+    /// How long Lens waits before it looks again: while the pointer rests over the desktop, and
+    /// while it is anywhere else. A press lasts about 0.1 s, so a look every 60 ms sees it.
+    const RESTING_MS: u64 = 60;
+    const ELSEWHERE_MS: u64 = 125;
+    /// The pointer rests when it hasn't moved for this long.
+    const RESTS_AFTER_MS: u64 = 1500;
+
+    /// What one look at the pointer found.
+    #[derive(Debug, Clone, Copy, Default, PartialEq)]
+    pub struct Look {
+        pub at_ms: u64,
+        /// Where the pointer is, in physical px.
+        pub x: i32,
+        pub y: i32,
+        /// The window under it is the desktop.
+        pub on_desktop: bool,
+        /// Buttons down now, and buttons that went down and up again since the last look (bits as
+        /// in [`button_bit`]).
+        pub down: u8,
+        pub tapped: u8,
+        pub alt: bool,
+        pub ctrl: bool,
+        pub shift: bool,
+    }
+
+    /// Follows the pointer from one look to the next. Every press it reports gets its release (no
+    /// "stuck" paint brush), even when the button comes up over another window or screen.
     #[derive(Debug, Default, Clone)]
-    pub struct Gate {
-        pub pressed: u8,
-        pub inside: bool,
+    pub struct Follower {
+        /// The screen whose scene has the pointer, and the last place that scene was told.
+        on: Option<(usize, f32, f32)>,
+        /// Buttons whose press that scene was told about.
+        pressed: u8,
+        /// From the look before this one: the pointer was over the bare desktop, and what was down.
+        was_on_desktop: bool,
+        was_down: u8,
+        moved_ms: u64,
     }
 
-    impl Gate {
-        /// `on_desktop`: the window under the cursor is the desktop. `over_icon`: a desktop
-        /// icon is under the cursor (only computed for presses and wheel). `ctrl`: Ctrl held
-        /// (Ctrl+wheel resizes desktop icons; leave that alone).
-        pub fn decide(
+    impl Follower {
+        /// What to tell which of `screens` after this look. `over_icon` (a desktop icon is under
+        /// the pointer) is asked only when a press would count.
+        pub fn step(
             &mut self,
-            raw: Raw,
-            on_desktop: bool,
-            over_icon: bool,
-            ctrl: bool,
-        ) -> Verdict {
-            match raw {
-                Raw::Move => {
-                    if on_desktop {
-                        self.inside = true;
-                        Verdict::Forward
-                    } else if self.pressed != 0 {
-                        // Keep a drag going smoothly until the button comes up.
-                        Verdict::Forward
-                    } else if self.inside {
-                        self.inside = false;
-                        Verdict::Leave
-                    } else {
-                        Verdict::Skip
+            look: &Look,
+            screens: &[Screen],
+            over_icon: impl FnOnce() -> bool,
+        ) -> Vec<(usize, DesktopInput)> {
+            let mut told = Vec::new();
+            let under = screens
+                .iter()
+                .position(|s| look.on_desktop && place(s, look.x, look.y).is_some());
+            // A drag stays with the screen it began on until the button comes up.
+            let screen = if self.pressed != 0 { self.on.map(|(i, ..)| i) } else { under };
+            if self.on.is_some_and(|(i, ..)| screen != Some(i)) {
+                told.extend(self.leave());
+            }
+            if let Some((i, s)) = screen.and_then(|i| Some((i, screens.get(i)?))) {
+                let (x, y) = nearest_place(s, look.x, look.y);
+                let event = |kind, button, buttons| DesktopInput {
+                    kind,
+                    x,
+                    y,
+                    button,
+                    buttons,
+                    alt: look.alt,
+                    ctrl: look.ctrl,
+                    shift: look.shift,
+                };
+                if self.on != Some((i, x, y)) {
+                    self.on = Some((i, x, y));
+                    self.moved_ms = look.at_ms;
+                    told.push((i, event("move", -1, self.pressed)));
+                }
+                // A press counts when the pointer was already over the desktop: a button that is
+                // down as it arrives belongs to a window, or to one that has just closed.
+                let began = (look.down | look.tapped) & !self.was_down;
+                if began != 0 && self.was_on_desktop && under == Some(i) && !over_icon() {
+                    for button in 0..3 {
+                        if began & button_bit(button) != 0 {
+                            self.pressed |= button_bit(button);
+                            told.push((i, event("down", button as i8, self.pressed)));
+                        }
                     }
                 }
-                Raw::Down(b) => {
-                    if on_desktop && !over_icon {
-                        self.pressed |= button_bit(b);
-                        self.inside = true;
-                        Verdict::Forward
-                    } else {
-                        Verdict::Skip
-                    }
-                }
-                Raw::Up(b) => {
-                    let bit = button_bit(b);
-                    if self.pressed & bit != 0 {
-                        self.pressed &= !bit;
-                        Verdict::Forward
-                    } else {
-                        Verdict::Skip
-                    }
-                }
-                Raw::Wheel => {
-                    if on_desktop && !over_icon && !ctrl {
-                        Verdict::Forward
-                    } else {
-                        Verdict::Skip
+                for button in 0..3 {
+                    if self.pressed & !look.down & button_bit(button) != 0 {
+                        self.pressed &= !button_bit(button);
+                        told.push((i, event("up", button as i8, self.pressed)));
                     }
                 }
             }
+            self.was_on_desktop = under.is_some();
+            self.was_down = look.down;
+            told
         }
-    }
 
-    /// Coalesces cursor moves to at most one per `interval_ms`. The newest position always
-    /// wins; nothing is queued.
-    #[derive(Debug, Clone)]
-    pub struct Coalescer<T: Copy> {
-        pub interval_ms: u64,
-        last_emit: Option<u64>,
-        pending: Option<T>,
-    }
-
-    impl<T: Copy> Coalescer<T> {
-        pub fn new(fps: u32) -> Self {
-            let fps = if fps >= 60 { 60 } else { 30 };
-            Coalescer {
-                interval_ms: 1000 / fps as u64,
-                last_emit: None,
-                pending: None,
-            }
-        }
-        /// A new move arrived at `now_ms`. Returns the move to emit right now, if any.
-        pub fn push(&mut self, now_ms: u64, m: T) -> Option<T> {
-            self.pending = Some(m);
-            self.tick(now_ms)
-        }
-        /// Emit the pending move if the interval has passed.
-        pub fn tick(&mut self, now_ms: u64) -> Option<T> {
-            let due = match self.last_emit {
-                None => true,
-                Some(t) => now_ms.saturating_sub(t) >= self.interval_ms,
-            };
-            if due {
-                if let Some(m) = self.pending.take() {
-                    self.last_emit = Some(now_ms);
-                    return Some(m);
-                }
-            }
-            None
-        }
-        /// Flush the pending move unconditionally (before a press/release, so order is kept).
-        pub fn flush(&mut self, now_ms: u64) -> Option<T> {
-            let m = self.pending.take();
-            if m.is_some() {
-                self.last_emit = Some(now_ms);
-            }
-            m
-        }
-        /// How long the worker may sleep before the pending move is due.
-        pub fn wait_ms(&self, now_ms: u64) -> Option<u64> {
-            self.pending?;
-            Some(match self.last_emit {
-                None => 0,
-                Some(t) => self.interval_ms.saturating_sub(now_ms.saturating_sub(t)),
+        /// The scene that has the pointer loses it (Lens stops looking, or the screens changed).
+        pub fn leave(&mut self) -> Option<(usize, DesktopInput)> {
+            self.pressed = 0;
+            self.was_on_desktop = false;
+            self.on.take().map(|(i, x, y)| {
+                let (button, buttons) = (-1, 0);
+                (i, DesktopInput { kind: "leave", x, y, button, buttons, alt: false, ctrl: false, shift: false })
             })
         }
+
+        /// How long to wait before the next look: `fps` looks a second while the pointer moves over
+        /// the desktop or holds a button there, fewer once it rests, fewest elsewhere.
+        pub fn wait_ms(&self, now_ms: u64, fps: u32) -> u64 {
+            let rests = self.pressed == 0 && now_ms.saturating_sub(self.moved_ms) >= RESTS_AFTER_MS;
+            match self.on {
+                None => ELSEWHERE_MS,
+                Some(_) if rests => RESTING_MS,
+                Some(_) => 1000 / u64::from(fps.clamp(30, 60)),
+            }
+        }
     }
 
-    /// Maps a screen point to 0..1 on the primary monitor (origin 0,0). None when outside.
-    pub fn normalise(x: i32, y: i32, width: i32, height: i32) -> Option<(f32, f32)> {
-        if width <= 0 || height <= 0 || x < 0 || y < 0 || x >= width || y >= height {
-            return None;
-        }
-        Some((x as f32 / width as f32, y as f32 / height as f32))
+    /// A point as 0..1 of `screen`. None when it is outside.
+    pub fn place(screen: &Screen, x: i32, y: i32) -> Option<(f32, f32)> {
+        let inside = (screen.left..screen.left.saturating_add(screen.width)).contains(&x)
+            && (screen.top..screen.top.saturating_add(screen.height)).contains(&y);
+        inside.then(|| nearest_place(screen, x, y))
+    }
+
+    /// [`place`], held to the edge of the screen.
+    fn nearest_place(screen: &Screen, x: i32, y: i32) -> (f32, f32) {
+        let along = |at: i32, from: i32, size: i32| {
+            (at as f32 - from as f32).clamp(0.0, (size - 1).max(0) as f32) / size.max(1) as f32
+        };
+        (along(x, screen.left, screen.width), along(y, screen.top, screen.height))
     }
 
     /// Foreground apps that usually mean "in a call / presenting": idle mode stays away.
@@ -305,43 +307,120 @@ pub mod logic {
             assert!(!is_desktop_target("Shell_TrayWnd", "Shell_TrayWnd", false));
         }
 
+        /// Three screens as on a real desk: one at 2560x1600 up and to the left of the main one.
+        fn desk() -> Vec<Screen> {
+            let screen = |label: &str, left, top, width, height| Screen { label: label.into(), left, top, width, height };
+            vec![
+                screen("wallpaper", 0, 0, 1920, 1080),
+                screen("wallpaper-1920_0", 1920, 0, 1920, 1080),
+                screen("wallpaper-m2560_m517", -2560, -517, 2560, 1600),
+            ]
+        }
+
+        /// The pointer over the desktop at (`x`, `y`) with these buttons down.
+        fn at(x: i32, y: i32, down: u8) -> Look {
+            Look { x, y, down, on_desktop: true, ..Default::default() }
+        }
+
+        /// What a look led to, in short: (screen, kind, button).
+        fn steps(f: &mut Follower, look: Look, icon: bool) -> Vec<(usize, &'static str, i8)> {
+            f.step(&look, &desk(), || icon).into_iter().map(|(i, e)| (i, e.kind, e.button)).collect()
+        }
+
+        #[test]
+        fn a_click_on_the_bare_desktop_is_told_in_order() {
+            let mut f = Follower::default();
+            assert_eq!(steps(&mut f, at(960, 540, 0), false), [(0, "move", -1)]);
+            assert_eq!(steps(&mut f, at(960, 540, 0), false), [], "nothing moved");
+            // The pointer reaches the place of the press before the press does.
+            let look = at(480, 270, 1);
+            let told = f.step(&look, &desk(), || false);
+            assert_eq!(told.iter().map(|(_, e)| (e.kind, e.x, e.y, e.buttons)).collect::<Vec<_>>(), [("move", 0.25, 0.25, 0), ("down", 0.25, 0.25, 1)]);
+            assert_eq!(steps(&mut f, at(480, 270, 1), false), []);
+            assert_eq!(steps(&mut f, at(480, 270, 0), false), [(0, "up", 0)]);
+        }
+
+        #[test]
+        fn a_tap_between_two_looks_is_still_a_click() {
+            let mut f = Follower::default();
+            steps(&mut f, at(10, 10, 0), false);
+            let tap = Look { tapped: button_bit(2), ..at(10, 10, 0) };
+            assert_eq!(steps(&mut f, tap, false), [(0, "down", 2), (0, "up", 2)]);
+        }
+
         #[test]
         fn presses_skip_icons_and_other_windows() {
-            let mut g = Gate::default();
-            assert_eq!(g.decide(Raw::Down(0), true, true, false), Verdict::Skip);
-            assert_eq!(g.decide(Raw::Up(0), true, true, false), Verdict::Skip);
-            assert_eq!(g.decide(Raw::Down(0), false, false, false), Verdict::Skip);
-            assert_eq!(g.pressed, 0);
+            let mut f = Follower::default();
+            steps(&mut f, at(10, 10, 0), false);
+            assert_eq!(steps(&mut f, at(10, 10, 1), true), [], "an icon keeps its press");
+            assert_eq!(steps(&mut f, at(10, 10, 0), false), [], "and its release");
+            let window = |down| Look { on_desktop: false, ..at(10, 10, down) };
+            assert_eq!(steps(&mut f, window(1), false), [(0, "leave", -1)]);
+            assert_eq!(steps(&mut f, window(0), false), []);
+        }
+
+        #[test]
+        fn a_button_held_on_arrival_is_not_a_press() {
+            // A window dragged by its title bar, a menu that closed on the press, the first look.
+            let mut f = Follower::default();
+            assert_eq!(steps(&mut f, at(10, 10, 1), false), [(0, "move", -1)]);
+            assert_eq!(steps(&mut f, at(12, 10, 1), false), [(0, "move", -1)]);
+            assert_eq!(steps(&mut f, at(12, 10, 0), false), []);
+            // The desktop is under the pointer because a click closed the window that was there.
+            steps(&mut f, Look { on_desktop: false, ..at(12, 10, 0) }, false);
+            let closed = Look { tapped: 1, ..at(12, 10, 0) };
+            assert_eq!(steps(&mut f, closed, false), [(0, "move", -1)]);
         }
 
         #[test]
         fn release_always_follows_forwarded_press() {
-            let mut g = Gate::default();
-            assert_eq!(g.decide(Raw::Down(0), true, false, false), Verdict::Forward);
-            assert_eq!(g.pressed, 1);
-            // Dragged off the desktop: moves keep flowing, release still delivered.
-            assert_eq!(g.decide(Raw::Move, false, false, false), Verdict::Forward);
-            assert_eq!(g.decide(Raw::Up(0), false, false, false), Verdict::Forward);
-            assert_eq!(g.pressed, 0);
-            assert_eq!(g.decide(Raw::Up(0), true, false, false), Verdict::Skip);
+            let mut f = Follower::default();
+            steps(&mut f, at(1900, 500, 0), false);
+            assert_eq!(steps(&mut f, at(1900, 500, 1), false), [(0, "down", 0)]);
+            // Dragged over another window and on to the next screen: the first one keeps the
+            // drag, held to its edge, and hears the release.
+            let off = Look { on_desktop: false, ..at(1910, 500, 1) };
+            assert_eq!(steps(&mut f, off, false), [(0, "move", -1)]);
+            let told = f.step(&at(2500, 500, 1), &desk(), || false);
+            assert!(told.len() == 1 && told[0].0 == 0 && told[0].1.x < 1.0 && told[0].1.x > 0.99);
+            assert_eq!(steps(&mut f, at(2500, 500, 0), false), [(0, "up", 0)]);
+            assert_eq!(steps(&mut f, at(2500, 500, 0), false), [(0, "leave", -1), (1, "move", -1)]);
         }
 
         #[test]
         fn leave_once() {
-            let mut g = Gate::default();
-            assert_eq!(g.decide(Raw::Move, false, false, false), Verdict::Skip);
-            assert_eq!(g.decide(Raw::Move, true, false, false), Verdict::Forward);
-            assert_eq!(g.decide(Raw::Move, false, false, false), Verdict::Leave);
-            assert_eq!(g.decide(Raw::Move, false, false, false), Verdict::Skip);
+            let mut f = Follower::default();
+            let off = Look { on_desktop: false, ..at(10, 10, 0) };
+            assert_eq!(steps(&mut f, off, false), []);
+            assert_eq!(steps(&mut f, at(10, 10, 0), false), [(0, "move", -1)]);
+            assert_eq!(steps(&mut f, off, false), [(0, "leave", -1)]);
+            assert_eq!(steps(&mut f, off, false), []);
+            // The same when Lens stops looking with a button down.
+            steps(&mut f, at(10, 10, 0), false);
+            steps(&mut f, at(10, 10, 1), false);
+            assert_eq!(f.leave().map(|(i, e)| (i, e.kind, e.buttons)), Some((0, "leave", 0)));
+            assert_eq!(f.leave(), None);
         }
 
         #[test]
-        fn wheel_rules() {
-            let mut g = Gate::default();
-            assert_eq!(g.decide(Raw::Wheel, true, false, false), Verdict::Forward);
-            assert_eq!(g.decide(Raw::Wheel, true, false, true), Verdict::Skip);
-            assert_eq!(g.decide(Raw::Wheel, true, true, false), Verdict::Skip);
-            assert_eq!(g.decide(Raw::Wheel, false, false, false), Verdict::Skip);
+        fn a_screen_without_a_scene_that_reacts_hears_nothing() {
+            let mut f = Follower::default();
+            let only_main = &desk()[..1];
+            assert_eq!(f.step(&at(2500, 500, 0), only_main, || false), []);
+            assert_eq!(f.step(&at(2500, 500, 1), only_main, || panic!("nobody to press")), []);
+        }
+
+        #[test]
+        fn it_looks_less_often_when_nothing_moves() {
+            let mut f = Follower::default();
+            assert_eq!(f.wait_ms(0, 30), 125);
+            steps(&mut f, Look { at_ms: 1000, ..at(10, 10, 0) }, false);
+            assert_eq!(f.wait_ms(1033, 30), 33);
+            assert_eq!(f.wait_ms(1033, 60), 16);
+            assert_eq!(f.wait_ms(1033, 144), 16);
+            assert_eq!(f.wait_ms(2600, 30), 60);
+            steps(&mut f, Look { at_ms: 2600, ..at(10, 10, 1) }, false);
+            assert_eq!(f.wait_ms(9000, 30), 33, "a button is held");
         }
 
         #[test]
@@ -353,34 +432,15 @@ pub mod logic {
         }
 
         #[test]
-        fn coalescing() {
-            let mut c: Coalescer<u32> = Coalescer::new(30);
-            assert_eq!(c.interval_ms, 33);
-            assert_eq!(c.push(0, 1), Some(1));
-            assert_eq!(c.push(5, 2), None);
-            assert_eq!(c.push(10, 3), None);
-            assert_eq!(c.wait_ms(10), Some(23));
-            assert_eq!(c.tick(20), None);
-            assert_eq!(c.tick(33), Some(3));
-            assert_eq!(c.tick(80), None);
-            assert_eq!(c.wait_ms(80), None);
-            assert_eq!(c.push(81, 4), Some(4));
-            assert_eq!(c.push(82, 5), None);
-            assert_eq!(c.flush(83), Some(5));
-            assert_eq!(c.flush(84), None);
-            let c60: Coalescer<u32> = Coalescer::new(60);
-            assert_eq!(c60.interval_ms, 16);
-            let c_odd: Coalescer<u32> = Coalescer::new(144);
-            assert_eq!(c_odd.interval_ms, 16);
-        }
-
-        #[test]
-        fn normalising() {
-            assert_eq!(normalise(0, 0, 1920, 1080), Some((0.0, 0.0)));
-            assert_eq!(normalise(960, 540, 1920, 1080), Some((0.5, 0.5)));
-            assert_eq!(normalise(1920, 10, 1920, 1080), None);
-            assert_eq!(normalise(-1, 10, 1920, 1080), None);
-            assert_eq!(normalise(10, 10, 0, 1080), None);
+        fn places() {
+            let desk = desk();
+            assert_eq!(place(&desk[0], 0, 0), Some((0.0, 0.0)));
+            assert_eq!(place(&desk[0], 960, 540), Some((0.5, 0.5)));
+            assert_eq!(place(&desk[0], 1920, 10), None);
+            assert_eq!(place(&desk[0], -1, 10), None);
+            assert_eq!(place(&desk[1], 1920, 0), Some((0.0, 0.0)));
+            assert_eq!(place(&desk[2], -1280, 283), Some((0.5, 0.5)));
+            assert_eq!(place(&Screen { width: 0, ..desk[0].clone() }, 0, 0), None);
         }
 
         #[test]
@@ -432,12 +492,11 @@ pub mod logic {
 
 #[cfg(windows)]
 mod imp {
-    use super::logic::{is_desktop_target, normalise, Coalescer, Gate, Raw, Verdict};
-    use super::DesktopInput;
+    use super::logic::{button_bit, is_desktop_target, Follower, Look};
+    use super::{DesktopInput, Screen};
     use std::ffi::c_void;
-    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-    use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError, SyncSender};
-    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
 
     #[allow(non_snake_case, non_camel_case_types, clippy::upper_case_acronyms)]
@@ -465,19 +524,13 @@ mod imp {
             pub iGroup: i32,
         }
 
-        pub const WM_MOUSEMOVE: u32 = 0x0200;
-        pub const WM_LBUTTONDOWN: u32 = 0x0201;
-        pub const WM_LBUTTONUP: u32 = 0x0202;
-        pub const WM_RBUTTONDOWN: u32 = 0x0204;
-        pub const WM_RBUTTONUP: u32 = 0x0205;
-        pub const WM_MBUTTONDOWN: u32 = 0x0207;
-        pub const WM_MBUTTONUP: u32 = 0x0208;
-        pub const WM_MOUSEWHEEL: u32 = 0x020A;
         pub const LVM_HITTEST: u32 = 0x1000 + 18;
         pub const SMTO_ABORTIFHUNG: u32 = 0x0002;
         pub const GA_ROOT: u32 = 2;
-        pub const SM_CXSCREEN: i32 = 0;
-        pub const SM_CYSCREEN: i32 = 1;
+        pub const SM_SWAPBUTTON: i32 = 23;
+        pub const VK_LBUTTON: i32 = 0x01;
+        pub const VK_RBUTTON: i32 = 0x02;
+        pub const VK_MBUTTON: i32 = 0x04;
         pub const VK_SHIFT: i32 = 0x10;
         pub const VK_CONTROL: i32 = 0x11;
         pub const VK_MENU: i32 = 0x12;
@@ -490,6 +543,7 @@ mod imp {
 
         #[link(name = "user32")]
         extern "system" {
+            pub fn GetCursorPos(pt: *mut POINT) -> i32;
             pub fn WindowFromPoint(pt: POINT) -> HWND;
             pub fn GetAncestor(hwnd: HWND, flags: u32) -> HWND;
             pub fn GetClassNameW(hwnd: HWND, buf: *mut u16, len: i32) -> i32;
@@ -534,51 +588,6 @@ mod imp {
                 r: *mut usize,
             ) -> i32;
         }
-    }
-
-    /// What the hook proc hands to the worker: just the message, point, wheel data and time.
-    #[derive(Clone, Copy)]
-    struct RawEvent {
-        msg: u32,
-        x: i32,
-        y: i32,
-        wheel: i16,
-        at: Instant,
-    }
-
-    /// Where the input handler puts events for the worker. `None` while the feature holds no claim.
-    static HOOK_TX: Mutex<Option<SyncSender<RawEvent>>> = Mutex::new(None);
-
-    /// The mouse handler the input service dispatches to. Copies the event into the channel
-    /// without blocking and never swallows it. Nothing else happens here.
-    pub fn on_mouse(m: &crate::input::MouseEvent) -> bool {
-        let wanted = matches!(
-            m.msg,
-            ffi::WM_MOUSEMOVE
-                | ffi::WM_LBUTTONDOWN
-                | ffi::WM_LBUTTONUP
-                | ffi::WM_RBUTTONDOWN
-                | ffi::WM_RBUTTONUP
-                | ffi::WM_MBUTTONDOWN
-                | ffi::WM_MBUTTONUP
-                | ffi::WM_MOUSEWHEEL
-        );
-        if wanted {
-            let ev = RawEvent {
-                msg: m.msg,
-                x: m.x,
-                y: m.y,
-                wheel: (m.mouse_data >> 16) as i16,
-                at: Instant::now(),
-            };
-            if let Ok(guard) = HOOK_TX.try_lock() {
-                if let Some(tx) = guard.as_ref() {
-                    // Full channel (worker busy): drop the event rather than wait.
-                    let _ = tx.try_send(ev);
-                }
-            }
-        }
-        false
     }
 
     fn class_of(hwnd: ffi::HWND) -> String {
@@ -688,241 +697,126 @@ mod imp {
         unsafe { (ffi::GetAsyncKeyState(vk) as u16 & 0x8000) != 0 }
     }
 
-    type Emit = Box<dyn Fn(DesktopInput) + Send + 'static>;
+    type Emit = Arc<dyn Fn(&str, DesktopInput) + Send + Sync + 'static>;
 
-    fn worker(rx: Receiver<RawEvent>, fps: u32, emit: Emit) {
-        let me = unsafe { ffi::GetCurrentProcessId() };
-        let mut gate = Gate::default();
-        let mut moves: Coalescer<DesktopInput> = Coalescer::new(fps);
-        let start = Instant::now();
-        let ms = |t: Instant| t.saturating_duration_since(start).as_millis() as u64;
+    /// What the thread works with: set by `start`, taken away by `stop`.
+    struct Wanted {
+        run: u32,
+        fps: u32,
+        screens: Vec<Screen>,
+        emit: Emit,
+    }
+
+    static WANTED: Mutex<Option<Arc<Wanted>>> = Mutex::new(None);
+    /// The run that counts. A thread with an older number ends at its next look, so a stop with a
+    /// start right behind it never leaves Lens without one.
+    static RUN: AtomicU32 = AtomicU32::new(0);
+
+    /// The pointer, what is under it and the buttons, and the window itself for [`icon_under`].
+    fn look(started: Instant) -> (Look, ffi::HWND, ffi::POINT) {
+        let mut look = Look { at_ms: started.elapsed().as_millis() as u64, ..Default::default() };
+        let mut pt = ffi::POINT::default();
+        // The buttons are read wherever the pointer is: Windows keeps "pressed since you last
+        // asked" for each of them, and a click elsewhere must not count here later.
+        let swapped = unsafe { ffi::GetSystemMetrics(ffi::SM_SWAPBUTTON) } != 0;
+        let (left, right) = if swapped { (ffi::VK_RBUTTON, ffi::VK_LBUTTON) } else { (ffi::VK_LBUTTON, ffi::VK_RBUTTON) };
+        for (button, vk) in [(0, left), (1, ffi::VK_MBUTTON), (2, right)] {
+            let state = unsafe { ffi::GetAsyncKeyState(vk) } as u16;
+            if state & 0x8000 != 0 {
+                look.down |= button_bit(button);
+            } else if state & 1 != 0 {
+                look.tapped |= button_bit(button);
+            }
+        }
+        // No answer while the lock screen or a permission prompt has the pointer.
+        if unsafe { ffi::GetCursorPos(&mut pt) } == 0 {
+            return (look, 0, pt);
+        }
+        (look.x, look.y) = (pt.x, pt.y);
+        let hit = unsafe { ffi::WindowFromPoint(pt) };
+        if hit != 0 {
+            let root = unsafe { ffi::GetAncestor(hit, ffi::GA_ROOT) };
+            let ours = pid_of(hit) == unsafe { ffi::GetCurrentProcessId() };
+            look.on_desktop = is_desktop_target(&class_of(hit), &class_of(root), ours);
+        }
+        look.alt = key_down(ffi::VK_MENU);
+        look.ctrl = key_down(ffi::VK_CONTROL);
+        look.shift = key_down(ffi::VK_SHIFT);
+        (look, hit, pt)
+    }
+
+    /// Looks at the pointer again and again until `run` is over.
+    fn follow_pointer(run: u32) {
+        let started = Instant::now();
+        let mut pointer = Follower::default();
+        let mut last: Option<Arc<Wanted>> = None;
+        let mut busy = super::idle_imp::shell_busy();
+        let mut busy_asked = started;
         loop {
-            let wait = moves.wait_ms(ms(Instant::now())).unwrap_or(250);
-            let ev = match rx.recv_timeout(Duration::from_millis(wait.max(1))) {
-                Ok(ev) => ev,
-                Err(RecvTimeoutError::Timeout) => {
-                    if let Some(m) = moves.tick(ms(Instant::now())) {
-                        emit(m);
-                    }
-                    continue;
-                }
-                Err(RecvTimeoutError::Disconnected) => break,
-            };
-            let (w, h) = unsafe {
-                (
-                    ffi::GetSystemMetrics(ffi::SM_CXSCREEN),
-                    ffi::GetSystemMetrics(ffi::SM_CYSCREEN),
-                )
-            };
-            let pt = ffi::POINT { x: ev.x, y: ev.y };
-            let hit = unsafe { ffi::WindowFromPoint(pt) };
-            let root = if hit != 0 {
-                unsafe { ffi::GetAncestor(hit, ffi::GA_ROOT) }
-            } else {
-                0
-            };
-            let hit_class = if hit != 0 {
-                class_of(hit)
-            } else {
-                String::new()
-            };
-            let on_desktop = hit != 0
-                && normalise(ev.x, ev.y, w, h).is_some()
-                && is_desktop_target(&hit_class, &class_of(root), pid_of(hit) == me);
-            let raw = match ev.msg {
-                ffi::WM_MOUSEMOVE => Raw::Move,
-                ffi::WM_LBUTTONDOWN => Raw::Down(0),
-                ffi::WM_MBUTTONDOWN => Raw::Down(1),
-                ffi::WM_RBUTTONDOWN => Raw::Down(2),
-                ffi::WM_LBUTTONUP => Raw::Up(0),
-                ffi::WM_MBUTTONUP => Raw::Up(1),
-                ffi::WM_RBUTTONUP => Raw::Up(2),
-                _ => Raw::Wheel,
-            };
-            let ctrl = key_down(ffi::VK_CONTROL);
-            let needs_icon_test = on_desktop && matches!(raw, Raw::Down(_) | Raw::Wheel);
-            let over_icon = needs_icon_test && hit_class == "SysListView32" && icon_under(hit, pt);
-            let verdict = gate.decide(raw, on_desktop, over_icon, ctrl);
-            if verdict == Verdict::Skip {
-                continue;
+            let wanted = WANTED.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            let wanted = wanted.filter(|w| w.run == run && run == RUN.load(Ordering::SeqCst));
+            // A game, a fullscreen video or a presentation in front: Lens doesn't look at all.
+            if busy_asked.elapsed() >= Duration::from_secs(1) {
+                (busy, busy_asked) = (super::idle_imp::shell_busy(), Instant::now());
             }
-            let (x, y) = normalise(
-                ev.x.clamp(0, w.max(1) - 1),
-                ev.y.clamp(0, h.max(1) - 1),
-                w,
-                h,
-            )
-            .unwrap_or((0.0, 0.0));
-            let mut out = DesktopInput {
-                kind: "move",
-                x,
-                y,
-                button: -1,
-                buttons: gate.pressed,
-                delta: 0.0,
-                alt: key_down(ffi::VK_MENU),
-                ctrl,
-                shift: key_down(ffi::VK_SHIFT),
+            let same_screens = match (&last, &wanted) {
+                (Some(a), Some(b)) => a.screens == b.screens,
+                _ => false,
             };
-            let now = ms(ev.at);
-            match (verdict, raw) {
-                (Verdict::Leave, _) => {
-                    let _ = moves.flush(now);
-                    out.kind = "leave";
-                    emit(out);
-                }
-                (_, Raw::Move) => {
-                    if let Some(m) = moves.push(now, out) {
-                        emit(m);
-                    }
-                }
-                (_, other) => {
-                    if let Some(m) = moves.flush(now) {
-                        emit(m);
-                    }
-                    match other {
-                        Raw::Down(b) => {
-                            out.kind = "down";
-                            out.button = b as i8;
-                        }
-                        Raw::Up(b) => {
-                            out.kind = "up";
-                            out.button = b as i8;
-                        }
-                        _ => {
-                            out.kind = "wheel";
-                            out.delta = ev.wheel as f32 / 120.0;
-                        }
-                    }
-                    emit(out);
+            if busy || !same_screens {
+                if let (Some(w), Some((i, ev))) = (&last, pointer.leave()) {
+                    (w.emit)(&w.screens[i].label, ev);
                 }
             }
+            let Some(wanted) = wanted else { return };
+            let wait = if busy {
+                1000
+            } else {
+                let (now, hit, pt) = look(started);
+                let over_icon = || class_of(hit) == "SysListView32" && icon_under(hit, pt);
+                for (i, ev) in pointer.step(&now, &wanted.screens, over_icon) {
+                    (wanted.emit)(&wanted.screens[i].label, ev);
+                }
+                pointer.wait_ms(now.at_ms, wanted.fps)
+            };
+            last = Some(wanted);
+            std::thread::sleep(Duration::from_millis(wait));
         }
     }
 
-    type SharedEmit = std::sync::Arc<dyn Fn(DesktopInput) + Send + Sync + 'static>;
-
-    /// The feature holds its mouse claim on the input service and its worker is running.
-    static HOOK_ON: AtomicBool = AtomicBool::new(false);
-    static HOOK_FPS: AtomicU32 = AtomicU32::new(30);
-    /// The app wants input (an interactive scene is showing). The guard thread installs the
-    /// hook only while this is set AND no fullscreen / maximised app or game is in front.
-    static WANTED: AtomicBool = AtomicBool::new(false);
-    static GUARD_STARTED: AtomicBool = AtomicBool::new(false);
-    static LOCK: Mutex<Option<SharedEmit>> = Mutex::new(None);
-
-    fn hook_running() -> bool {
-        HOOK_ON.load(Ordering::SeqCst)
-    }
-
-    /// Something fills the screen (game, video, maximised app, presentation): no global hook.
-    fn screen_taken() -> bool {
-        crate::win_wallpaper::foreground_covers_primary() || super::idle_imp::shell_busy()
-    }
-
-    fn install(emit: SharedEmit, fps: u32) -> Result<(), String> {
-        if hook_running() {
+    pub fn start(fps: u32, screens: Vec<Screen>, emit: Emit) -> Result<(), String> {
+        let mut wanted = WANTED.lock().unwrap_or_else(|e| e.into_inner());
+        let run = RUN.load(Ordering::SeqCst);
+        if wanted.as_ref().is_some_and(|w| w.run == run) {
+            // Running already: it goes on with these from its next look.
+            *wanted = Some(Arc::new(Wanted { run, fps, screens, emit }));
             return Ok(());
         }
-        // 256 raw events is ~1 s of a 240 Hz mouse; beyond that we drop, never wait.
-        let (tx, rx) = sync_channel::<RawEvent>(256);
+        let run = RUN.fetch_add(1, Ordering::SeqCst).wrapping_add(1);
         std::thread::Builder::new()
-            .name("lens-desktop-input-worker".into())
-            .spawn(move || worker(rx, fps, Box::new(move |e| emit(e))))
+            .name("lens-desktop-input".into())
+            .spawn(move || follow_pointer(run))
             .map_err(|e| e.to_string())?;
-        *HOOK_TX.lock().map_err(|_| "desktop input lock poisoned")? = Some(tx);
-        HOOK_FPS.store(fps, Ordering::SeqCst);
-        HOOK_ON.store(true, Ordering::SeqCst);
-        crate::input::claim_mouse(crate::input::Feature::DesktopInput);
+        *wanted = Some(Arc::new(Wanted { run, fps, screens, emit }));
         Ok(())
     }
 
-    fn remove() {
-        if HOOK_ON.swap(false, Ordering::SeqCst) {
-            crate::input::release_mouse(crate::input::Feature::DesktopInput);
-        }
-        // Dropping the sender ends the worker. try_lock: this also runs from the panic hook.
-        if let Ok(mut guard) = HOOK_TX.try_lock() {
-            *guard = None;
-        }
-    }
-
-    /// Once a second: hook on while wanted and the desktop can be seen, off otherwise.
-    fn start_guard() {
-        if GUARD_STARTED.swap(true, Ordering::SeqCst) {
-            return;
-        }
-        let _ = std::thread::Builder::new()
-            .name("lens-desktop-input-guard".into())
-            .spawn(|| loop {
-                std::thread::sleep(Duration::from_millis(1000));
-                let Ok(guard) = LOCK.lock() else { continue };
-                let want = WANTED.load(Ordering::SeqCst);
-                if !want {
-                    remove();
-                    continue;
-                }
-                let taken = screen_taken();
-                if taken && hook_running() {
-                    remove();
-                } else if !taken && !hook_running() {
-                    if let Some(emit) = guard.clone() {
-                        let _ = install(emit, HOOK_FPS.load(Ordering::SeqCst));
-                    }
-                }
-            });
-    }
-
-    pub fn start<F>(fps: u32, emit: F) -> Result<(), String>
-    where
-        F: Fn(DesktopInput) + Send + Sync + 'static,
-    {
-        let mut guard = LOCK.lock().map_err(|_| "desktop input lock poisoned")?;
-        let fps = if fps >= 60 { 60 } else { 30 };
-        let emit: SharedEmit = std::sync::Arc::new(emit);
-        *guard = Some(emit.clone());
-        if hook_running() && HOOK_FPS.load(Ordering::SeqCst) != fps {
-            remove();
-        }
-        HOOK_FPS.store(fps, Ordering::SeqCst);
-        WANTED.store(true, Ordering::SeqCst);
-        start_guard();
-        if hook_running() || screen_taken() {
-            // A new emitter takes effect on the next install; the running hook keeps the old one,
-            // which targets the same window.
-            return Ok(());
-        }
-        install(emit, fps)
-    }
-
     pub fn stop() {
-        WANTED.store(false, Ordering::SeqCst);
-        // try_lock: stop() also runs from the panic hook, which must never block.
-        if let Ok(mut g) = LOCK.try_lock() {
-            *g = None;
+        RUN.fetch_add(1, Ordering::SeqCst);
+        // try_lock: this also runs from the panic hook, which must never block.
+        if let Ok(mut wanted) = WANTED.try_lock() {
+            *wanted = None;
         }
-        remove();
-    }
-
-    #[allow(dead_code)] // only reached through the top-level `is_running`
-    pub fn is_running() -> bool {
-        hook_running()
     }
 }
 
 #[cfg(not(windows))]
 mod imp {
-    use super::DesktopInput;
-    pub fn start<F>(_fps: u32, _emit: F) -> Result<(), String>
-    where
-        F: Fn(DesktopInput) + Send + Sync + 'static,
-    {
+    use super::{DesktopInput, Screen};
+    pub fn start(_fps: u32, _screens: Vec<Screen>, _emit: std::sync::Arc<dyn Fn(&str, DesktopInput) + Send + Sync>) -> Result<(), String> {
         Ok(())
     }
     pub fn stop() {}
-    pub fn is_running() -> bool {
-        false
-    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1199,28 +1093,17 @@ pub fn idle_dismissed() {
     }
 }
 
-/// Starts forwarding desktop mouse input to `emit` (idempotent; a new `fps` restarts it).
-/// The hook is removed automatically while a fullscreen or maximised app, a game or a
-/// presentation is in front, and comes back when the desktop can be seen again.
-pub fn start<F>(fps: u32, emit: F) -> Result<(), String>
+/// Tells the wallpaper of each of `screens` what the pointer does over its bare desktop, through
+/// `emit(label, event)`. Safe to call again: the newest `fps`, screens and `emit` count.
+pub fn start<F>(fps: u32, screens: Vec<Screen>, emit: F) -> Result<(), String>
 where
-    F: Fn(DesktopInput) + Send + Sync + 'static,
+    F: Fn(&str, DesktopInput) + Send + Sync + 'static,
 {
-    imp::start(fps, emit)
+    imp::start(fps, screens, std::sync::Arc::new(emit))
 }
 
-/// Removes the hook and ends both threads (idempotent; safe from panic and exit paths).
+/// Stops looking (idempotent, never blocks: safe from panic and exit paths). The scene that had the
+/// pointer is told it left.
 pub fn stop() {
     imp::stop()
-}
-
-/// The mouse handler the input service dispatches to (`input.rs`, `MOUSE_TABLE`).
-#[cfg(windows)]
-pub(crate) fn input_mouse(ev: &crate::input::MouseEvent) -> bool {
-    imp::on_mouse(ev)
-}
-
-#[allow(dead_code)] // status probe for diagnostics / the self-test; nothing polls it yet
-pub fn is_running() -> bool {
-    imp::is_running()
 }

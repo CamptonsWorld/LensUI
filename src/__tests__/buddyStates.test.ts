@@ -4,6 +4,7 @@ import { BuddyEngine } from "../buddy/engine";
 import { HEAD_FRAGMENT } from "../buddy/render/shaders";
 import { readBuddyFile, writeBuddyFile } from "../buddy/share";
 import { BUDDY_STATES, ENTER_FROM, ENTER_SECONDS, STATE_LOOPS, enterGrow, mouthOpen, stateFor, stateLayer } from "../buddy/states";
+import { newSign } from "../buddy/sign";
 import { readStyle, styleFor } from "../buddy/style";
 
 const run = (e: BuddyEngine, seconds: number, each?: () => void): void => {
@@ -194,7 +195,7 @@ describe("the mouth", () => {
     // A look kept before there was a mouth.
     const old = { who: "iris", material: "clay", palette: "rose", eyes: "round", lashes: false, hair: "pony", wear: { head: "crown", face: "none", neck: "none", back: "none", hand: "none" }, wearColour: { head: "gold", face: "look", neck: "look", back: "look", hand: "look" }, shape: { head: 0.2, shoulders: 0, waist: 0, hips: 0, torso: 0, arms: 0, legs: 0, limbs: 0, hands: 0 } };
     const read = readStyle(old);
-    expect(read).toEqual({ ...old, mouth: true } as never);
+    expect(read).toEqual({ ...old, mouth: true, own: null, hairColour: "look", sign: newSign() } as never);
     // Turned off, it stays off, in the note and in a shared file.
     expect(readStyle({ ...old, mouth: false }).mouth).toBe(false);
     const back = readBuddyFile(writeBuddyFile("Juno", { ...read, mouth: false }));

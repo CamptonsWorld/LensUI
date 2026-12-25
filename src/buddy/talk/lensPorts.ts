@@ -1,96 +1,188 @@
 // Lens Buddy: a talk inside Lens. The brain is Lens Magic's own way of asking (src/ai/client.ts),
-// routed to the AI the person picked exactly as Lens Chat routes an agent's, with tools off. Claude
+// routed to the AI the person picked exactly as Lens Chat routes an agent's. Its tools are off unless
+// the person lets the Buddy do things on this PC (act.ts). Claude
 // on the person's Claude plan is one of them: Lens Core runs their own Claude Code headless for it
 // (brains.ts, planPort.ts). The voice is Lens Voice's (src/voice/contract.ts): it speaks through
 // Windows and reports each word.
 //
-// Listening by voice is not wired here yet. Lens Voice turns what it hears into commands, and it
-// has no way to hand one sentence to a window instead: that is a small addition to Lens Core that
-// needs a PC to build and test (docs/plans/lens-buddy.md, "Where the Buddy lives in Lens"). Until
-// then the Buddy takes typed words in Lens, and the microphone key is not shown.
+// Listening is Lens Voice's too: it opens its own microphone for one sentence and hands this window
+// the words instead of reading them as a command (src-tauri/src/voice/dictate.rs). Its switch, its
+// mute and its key all still hold.
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { AI_EVENTS, aiAsk, aiCancel, type AiDeltaEvent, type AiDoneEvent } from "../../ai/client";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { aiAsk, aiIntent, aiPcIntent, aiRunIntent, aiTalkOver, aiTalkReady, type Intent } from "../../ai/client";
+import { follow as followRun, followSteps, ranLine, routineLine } from "../../ai/follow";
 import { logFail, quiet } from "../../failsafe/calls";
-import { VOICE_EVENTS, voiceSay, voiceStopSpeaking, type VoiceSpeechEvent } from "../../voice/contract";
-import { voiceboxName, voiceboxSay, voiceboxVoices } from "./voicebox";
+import { PC_CONTROL_ON } from "../../features";
+import { EVT_WATCH } from "../../presence/watching";
+import { placeOf } from "../../guide/settingPlaces";
+import type { ShowAnswer, ShowNews, UndoneAll, WatchAnswer, WatchNews } from "../../types/generated";
+import {
+  VOICE_EVENTS, voiceDictate, voiceListTtsVoices, voiceSay, voiceStopSpeaking, type SpokenVoice, type VoiceDictationEvent, type VoiceKeyAct, type VoiceSpeechEvent,
+} from "../../voice/contract";
+import { magicGet, magicRunRoutine, magicSave, matchRoutine, newId, runnable } from "../../lensmagic/magicApi";
+import { languageLabel, sortedVoices, voiceLabel } from "../../voice/voices";
+import { mannerOf, windowsId } from "../sounds";
+import type { ActPlan, ActPort, ActStep } from "./act";
 import { BRAIN_ROUTE, BUDDY_BRAINS } from "./brains";
+import { lensGuide } from "./lensGuide";
+import { lensWalk } from "./lensWalk";
+import { lensTell } from "./lensTell";
 import { wordMs, wordsOf } from "./machine";
 import { lensPlanPort } from "./planPort";
-import type { AskRequest, SpeakOptions, TalkPorts } from "./ports";
+import type { AskRequest, Called, ListenHandlers, ListenMore, ShowPort, SpeakOptions, TalkPorts, VoiceChoice, WatchPort } from "./ports";
+import { voiceboxName, voiceboxSay, voiceboxVoices } from "./voicebox";
+import { copyText } from "../save";
+import { lensWallpaper, lensWallpaperPicture } from "../wallpaper";
+
+/** A clip or a sticker, as a file to paste: Lens Core keeps it for a day and puts it on the clipboard (src-tauri/src/buddy/sticker.rs). */
+async function copyFile(name: string, file: Blob): Promise<boolean> {
+  try {
+    const bytes = await new Promise<string>((got, failed) => {
+      const reader = new FileReader();
+      reader.onload = () => got(String(reader.result).replace(/^[^,]*,/, ""));
+      reader.onerror = () => failed(reader.error);
+      reader.readAsDataURL(file);
+    });
+    // Lens Core gives it the ending that goes with what it is.
+    await invoke("buddy_copy_file", { name: name.replace(/\.\w+$/, ""), bytes });
+    return true;
+  } catch (e) {
+    logFail("Lens Buddy", "put a file on the clipboard")(e);
+    return false;
+  }
+}
 
 /** How long to wait for Windows speech to report a word before showing the words by a guess. */
 export const SPEECH_WAIT_MS = 1500;
+const NOTHING_HEARD = "I didn't catch that. Try again.";
+const NO_MIC = "The microphone couldn't be opened.";
 
-/** One streamed answer from the brain the person picked. Stopping it cancels the request in Lens Core. */
-function ask({ prompt, brain }: AskRequest, onText: (soFar: string) => void, signal: AbortSignal): Promise<string> {
-  let text = "";
-  let id = "";
-  // What arrives before Lens Core has said which request is this one. Other windows' requests are
-  // in here too, so all of it is kept until this one's id is known.
-  const early: { delta: AiDeltaEvent[]; done: AiDoneEvent[] } = { delta: [], done: [] };
-  return new Promise<string>((resolve, reject) => {
-    let offDelta = () => {};
-    let offDone = () => {};
-    let over = false;
-    // Stopped by the person. Once the answer is whole there is nothing left to stop, so a later
-    // stop (of the voice saying it, say) asks Lens Core for nothing.
-    const stopped = () => {
-      if (over) return;
-      if (id) aiCancel(id).catch(logFail("Lens Buddy", "stop the answer"));
-      end(() => reject(new Error("Stopped.")));
-    };
-    const end = (how: () => void) => {
-      if (over) return;
-      over = true;
-      signal.removeEventListener("abort", stopped);
-      offDelta();
-      offDone();
-      how();
-    };
-    const finish = (d: AiDoneEvent) => end(() => (d.error ? reject(new Error(d.error)) : resolve(text)));
-    const onDelta = (d: AiDeltaEvent) => {
-      if (over) return;
-      text += d.text;
-      onText(text);
-    };
-    if (signal.aborted) {
-      end(() => reject(new Error("Stopped.")));
-      return;
-    }
-    signal.addEventListener("abort", stopped, { once: true });
-    Promise.all([
-      listen<AiDeltaEvent>(AI_EVENTS.delta, (e) => (id ? e.payload.id === id && onDelta(e.payload) : early.delta.push(e.payload))).then((un) => {
-        offDelta = un;
-        if (over) un();
-      }),
-      listen<AiDoneEvent>(AI_EVENTS.done, (e) => (id ? e.payload.id === id && finish(e.payload) : early.done.push(e.payload))).then((un) => {
-        offDone = un;
-        if (over) un();
-      }),
-    ])
-      // Tools off and no hand-off: the Buddy only talks, and the answer comes back here.
-      .then(() => (over ? null : aiAsk({ prompt, context: {}, ...BRAIN_ROUTE[brain], allow_tools: false, handoff: false })))
-      .then((rid) => {
-        if (rid === null) return;
-        id = rid;
-        if (over) {
-          aiCancel(id).catch(quiet);
-          return;
-        }
-        early.delta.filter((d) => d.id === id).forEach(onDelta);
-        const done = early.done.find((d) => d.id === id);
-        if (done) finish(done);
-      })
-      .catch((err: unknown) => end(() => reject(err instanceof Error ? err : new Error(String(err)))));
-  });
+/** One of Lens Core's requests, from start to end. */
+const follow = (start: () => Promise<string>, onText: (soFar: string) => void, signal: AbortSignal, onStep?: (step: ActStep) => void): Promise<string> =>
+  followRun("Lens Buddy", start, onText, signal, onStep);
+
+/**
+ * One streamed answer from the brain the person picked. No hand-off: the answer comes back here.
+ * Lens's tools are offered only when the person lets the Buddy do things; each step then passes the
+ * same rules and approval cards as in Lens Magic.
+ */
+const ask = ({ prompt, about, brain, talk, acts, onStep }: AskRequest, onText: (soFar: string) => void, signal: AbortSignal): Promise<string> =>
+  follow(() => aiAsk({ prompt, context: about ? { selection: about } : {}, ...BRAIN_ROUTE[brain], allow_tools: acts === true, handoff: false, ...(talk ? { talk } : {}) }), onText, signal, onStep);
+
+/** Claude on a Claude plan stays open between the asks of a talk. If it can't start, the ask itself says why. */
+const keep: TalkPorts["keep"] = {
+  ready: (talk, acts) => void aiTalkReady(talk, acts).catch(logFail("Lens Buddy", "start Claude Code")),
+  over: (id) => void aiTalkOver(id).catch(logFail("Lens Buddy", "end Claude Code")),
+};
+
+/** Below this Lens is guessing, and the brain gets the words instead. */
+const SURE = 0.8;
+const isSum = (i: Intent): boolean => i.action === "calculate" || i.action === "convert";
+/** What Lens is waiting for, and calling it off. Asked and stopped, whatever the Buddy may do. */
+const isWait = (i: Intent): boolean => i.action === "waiting";
+
+/** The person's own Lens Magic routines (Settings › Lens Magic): run by name, or listed. */
+async function routineAsked(say: string): Promise<ActPlan | null> {
+  const all = runnable((await magicGet().catch(quiet)) ?? null);
+  if (/^(what (are my|routines do i have|routines are there)|(show|list|tell me)( me)?( my| the)?|my)( routines)?[.?!]*$/i.test(say) && /routines/i.test(say)) {
+    const line = all.length ? `You have ${all.map((r) => r.name).join(", ")}. Say a name to run it.` : "You have none yet. Tell me what to do, then say \"remember that as\" and a name.";
+    return { summary: "List your routines", run: async () => line };
+  }
+  const one = matchRoutine(say, all);
+  if (!one) return null;
+  return { summary: `Run ${one.name}`, run: async (onStep, signal) => routineLine(one.name, await followSteps("Lens Buddy", () => magicRunRoutine(one.id), signal, onStep)) };
 }
+
+const MAX_ROUTINES = 30;
+
+/** Turned up and down all day: nobody needs the way to these. */
+const EVERYDAY = ["set_volume", "change_volume", "set_mute", "app_volume", "switch_sound", "set_brightness", "change_brightness", "switch_workspace"];
+
+/** Commands with no model: first for another app ("click Save"), then for Lens and Windows ("dark mode"). */
+const act: ActPort = {
+  read: async (say, acts) => {
+    const routine = acts ? await routineAsked(say) : null;
+    if (routine) return routine;
+    const plan = (acts ? await aiPcIntent(say) : null) ?? (await aiIntent(say));
+    // "Ask Buddy to dance", said to it: it would only be asked again. And what it shows or learns, it is asked for first (`shows`, `watches`).
+    if (!plan || ["ask_buddy", "show_app", "watch_me"].includes(plan.action) || !(acts || isSum(plan) || isWait(plan))) return null;
+    const guess = plan.confidence < SURE;
+    if (guess && plan.args._not_here !== true) return null;
+    const run: ActPlan["run"] = (onStep, signal) => follow(() => aiRunIntent(plan), () => undefined, signal, onStep);
+    if (plan.action === "run_routine") return { summary: plan.summary, run: async (onStep, signal) => ranLine(await followSteps("Lens Buddy", () => aiRunIntent(plan), signal, onStep)) };
+    if (plan.action === "read_app") return { summary: plan.summary, noted: `${plan.summary} to you.`, run };
+    const place = EVERYDAY.includes(plan.action) ? undefined : placeOf(plan.action, plan.args);
+    return { summary: plan.summary, repeats: !guess && !isSum(plan) && !isWait(plan), ...(guess ? { guess } : {}), ...(place ? { place } : {}), run };
+  },
+  callOff: async (say) => {
+    const plan = await aiIntent(say);
+    if (!plan || !isWait(plan) || plan.args.do !== "stop") return null;
+    return follow(() => aiRunIntent(plan), () => undefined, new AbortController().signal);
+  },
+  undo: async (ids) => {
+    return (await invoke<UndoneAll>("control_undo_all", { ids: [...ids] })).text;
+  },
+  keep: async (name, steps) => {
+    const store = await magicGet();
+    const same = (n: string) => n.toLowerCase() === name.toLowerCase();
+    if (runnable(store, true).some((r) => same(r.name))) return `You already have a routine called ${name}. Pick another name.`;
+    if (store.routines.length >= MAX_ROUTINES) return `You have ${MAX_ROUTINES} routines. Delete one in Settings › Lens Magic first.`;
+    await magicSave({ ...store, routines: [...store.routines, { id: newId("r", store.routines.map((r) => r.id)), name, steps: [...steps] }] });
+    return `${name} is saved: ${steps.join(", then ")}. Say "run ${name}" and I'll do it again.`;
+  },
+};
+
+/** Lens Core looks and puts the ring up (src-tauri/src/control/lens/shows.rs). How it goes on with one is told to every window. */
+export const lensShows: ShowPort = {
+  show: (say, typed, need) => invoke<ShowAnswer | null>("pc_show", { say, typed, need }),
+  word: (id, word) => void invoke<boolean>("pc_show_say", { id, word }).catch(logFail("Lens Buddy", "say something to the ring")),
+  heard: (on) => {
+    let over = false;
+    const off = listen<ShowNews>("lens://pc/show", ({ payload }) => {
+      if (!over) on(payload);
+    });
+    off.catch(logFail("Lens Buddy", "follow what is shown"));
+    return () => {
+      over = true;
+      off.then((stop) => stop()).catch(quiet);
+    };
+  },
+};
+
+/** Lens Core watches, and keeps what it learned (src-tauri/src/control/lens/watches.rs). How it goes is told to every window. */
+export const lensWatches: WatchPort = {
+  watch: (say) => invoke<WatchAnswer | null>("pc_watch", { say }),
+  run: async (onStep, signal) => {
+    const plan = await aiIntent("do it now");
+    if (plan?.action !== "watch_me") throw new Error("There's nothing to do any more.");
+    return followSteps("Lens Buddy", () => aiRunIntent(plan), signal, onStep);
+  },
+  heard: (on) => {
+    let over = false, told = false;
+    const off = listen<WatchNews>(EVT_WATCH, ({ payload }) => {
+      told = true;
+      if (!over) on(payload);
+    });
+    // It may have begun before this window was there.
+    off
+      .then(() => invoke<WatchNews | null>("pc_watch_now"))
+      .then((news) => news && !over && !told && on(news))
+      .catch(logFail("Lens Buddy", "follow what is watched"));
+    return () => {
+      over = true;
+      off.then((stop) => stop()).catch(quiet);
+    };
+  },
+};
 
 /**
  * Says a line through Lens Voice. Lens Voice names each line it says and reports that line's words;
  * only this line's are followed, so something else Lens says can't move the Buddy's mouth. Where
  * Windows speech reports no words, they are shown by a guess.
  */
-function lensVoiceSpeak(text: string, { onWord, signal }: SpeakOptions): Promise<void> {
+function lensVoiceSpeak(text: string, { onWord, onSound, signal, ...sound }: SpeakOptions): Promise<void> {
   return new Promise<void>((resolve) => {
     let off = () => {};
     let timer: number | undefined;
@@ -132,6 +224,7 @@ function lensVoiceSpeak(text: string, { onWord, signal }: SpeakOptions): Promise
       reported = true;
       window.clearTimeout(timer);
       if (e.done) end();
+      else if (e.sound) onSound?.(e.sound);
       else onWord(e.word);
     };
     // Stopped before it began: nothing is said, and nobody is left waiting.
@@ -152,7 +245,7 @@ function lensVoiceSpeak(text: string, { onWord, signal }: SpeakOptions): Promise
         if (over) un();
       })
       .catch(logFail("Lens Buddy", "follow the spoken words"));
-    voiceSay(text).then(
+    voiceSay(text, mannerOf(sound)).then(
       (id) => {
         line = id;
         early.splice(0).forEach(heard);
@@ -198,16 +291,138 @@ async function speak(text: string, opts: SpeakOptions): Promise<void> {
   return lensVoiceSpeak(text, opts);
 }
 
+/** A Windows voice as a choice, with its language where that isn't the person's own. */
+const windowsVoice = ({ name, language }: SpokenVoice): VoiceChoice => ({ id: windowsId(name), label: voiceLabel(name), line: languageLabel(language) });
+
+/** Every voice this PC has: Windows' newer ones and Voicebox's at once, and a moment later those only its older speech has. */
+async function findVoices(more?: (voices: readonly VoiceChoice[]) => void): Promise<readonly VoiceChoice[]> {
+  const windows = (older: boolean) =>
+    voiceListTtsVoices(older).then((all) => sortedVoices(all, navigator.languages).map(windowsVoice), (e: unknown) => {
+      logFail("Lens Buddy", "list the voices")(e);
+      return [];
+    });
+  const [newer, made] = await Promise.all([windows(false), voiceboxVoices()]);
+  if (more) void windows(true).then((all) => all.length > newer.length && more([...all, ...made]));
+  return [...newer, ...made];
+}
+
+let turns = 0;
+
+/** Only what Lens Core sends to this very window. The studio and the Buddy on the desktop can both be
+ * open, and a plain `listen` hears what was sent to the other one too. */
+const toThisWindow = () => ({ target: getCurrentWindow().label });
+
+/** Opens Lens Voice's microphone for one sentence. What it hears comes here as words and runs nothing. */
+function listenOnce(on: ListenHandlers, { follow: hands = false }: ListenMore = {}): { stop: () => void; drop: () => void } {
+  const turn = ++turns;
+  let over = false;
+  let off: (() => void) | undefined;
+  const end = () => {
+    over = true;
+    off?.();
+  };
+  const heard = (e: VoiceDictationEvent) => {
+    if (over || e.turn !== turn) return;
+    if (e.kind === "partial") {
+      on.partial(e.text);
+      return;
+    }
+    end();
+    if (e.kind === "kept") on.kept(e.text);
+    else if (e.kind === "trouble") on.trouble(e.line, e.text);
+    else if (e.text) on.final(e.text);
+    // Nobody pressed anything, so hearing nothing is no trouble: the talk just rests.
+    else if (hands) on.kept("");
+    else on.trouble(NOTHING_HEARD);
+  };
+  // Closing waits for the opening, so a quick press can't leave the microphone open behind it.
+  const opened = listen<VoiceDictationEvent>(VOICE_EVENTS.dictation, (e) => heard(e.payload), toThisWindow()).then((un) => {
+    off = un;
+    if (over) un();
+    else return voiceDictate(turn, hands ? "follow" : "start");
+  });
+  opened.catch((e: unknown) => {
+    if (over) return;
+    end();
+    on.trouble(typeof e === "string" ? e : NO_MIC);
+  });
+  const close = (step: "send" | "drop") => void opened.then(() => voiceDictate(turn, step)).catch(logFail("Lens Buddy", "close the microphone"));
+  return {
+    stop: () => {
+      if (!over) close("send");
+    },
+    drop: () => {
+      if (over) return;
+      end();
+      close("drop");
+    },
+  };
+}
+
+/** The key Lens Voice is held with talks to the Buddy while its window is in front (Lens Core decides). */
+function holdKey(on: { start: () => void; send: () => void; cancel: () => void }): () => void {
+  let over = false;
+  let off: (() => void) | undefined;
+  const heard = ({ payload }: { payload: VoiceKeyAct }) => {
+    if (payload === "start") on.start();
+    else if (payload === "send") on.send();
+    else if (payload === "cancel") on.cancel();
+  };
+  listen<VoiceKeyAct>(VOICE_EVENTS.key, heard, toThisWindow())
+    .then((un) => {
+      off = un;
+      if (over) un();
+    })
+    .catch(logFail("Lens Buddy", "follow the voice key"));
+  return () => {
+    over = true;
+    off?.();
+  };
+}
+
+/**
+ * "Buddy, tell me a joke" in Lens search or to Lens Voice. Lens Core says that there is something, and
+ * the window fetches it: one that has only just opened, because it was called, finds it waiting.
+ */
+function called(on: (said: Called) => void): () => void {
+  let over = false;
+  const fetch = () => {
+    invoke<Called | null>("buddy_called")
+      .then((said) => said && !over && on(said))
+      .catch(logFail("Lens Buddy", "hear what was said to it"));
+  };
+  const off = listen("lens://buddy/called", fetch, toThisWindow());
+  off.then(fetch).catch(logFail("Lens Buddy", "hear its name"));
+  return () => {
+    over = true;
+    off.then((stop) => stop()).catch(quiet);
+  };
+}
+
 /** The talk ports for a Lens window. */
 export function lensTalkPorts(): TalkPorts {
   return {
     brains: BUDDY_BRAINS,
     plan: lensPlanPort(),
     ask,
+    keep,
+    act,
+    guide: lensGuide,
+    walk: lensWalk,
+    shows: PC_CONTROL_ON ? lensShows : null,
+    watches: PC_CONTROL_ON ? lensWatches : null,
+    tell: lensTell,
+    wallpaper: lensWallpaper,
+    wallpaperPicture: lensWallpaperPicture,
+    copy: copyText,
+    copyFile,
+    now: () => new Date().toLocaleString([], { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" }),
     speak,
     voices: [],
     voiceLine: "Lens Voice is the voice chosen in Settings › Hands-free › Voice.",
-    findVoices: voiceboxVoices,
-    listen: null,
+    findVoices,
+    listen: listenOnce,
+    holdKey,
+    called,
   };
 }

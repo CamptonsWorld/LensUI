@@ -88,7 +88,7 @@ In the Lens Arcade, and in Practice, gestures are always awake. There, your hand
 - A hidden `gestures` window runs MediaPipe Tasks Vision (`@mediapipe/tasks-vision` 1.2.3, Apache-2.0). It uses one hand and the GPU, falling back to the CPU.
 - It checks about 5 times a second while no hand is in view, and every camera frame (up to 30 a second) once a hand appears, for 2 s after it leaves, and while awake. So a move made the moment a hand comes up is seen. A webcam in low light may give only 15 frames a second.
 - **Test trace.** A test build started with `LENS_GESTURE_TRACE=1` (never a normal run) appends one line per check and per event to `gesture-trace.log` next to the exe: rate, cost, pose, hand size and place, awake, why a hand didn't count, each gesture, what it ran and each volume step. Numbers only; no picture.
-- The model and runtime ship inside Lens (`public/mediapipe/`). `tools/gestures/fetch-model.mjs` downloads them at build time and checks the model against a pinned SHA-256. Lens downloads nothing at run time.
+- The model and runtime ship inside Lens (`public/mediapipe/`). `tools/gestures/fetch-model.mjs` downloads them at build time, and beside the dev server, and checks each model against a pinned SHA-256. Lens downloads nothing at run time.
 - The camera is allowed only in that window. Every other Lens window is refused camera access. The
   page may ask for the camera only after Lens has put its permission answer on the window, so the
   request never waits on a prompt nobody can see.

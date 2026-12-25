@@ -15,14 +15,17 @@ import { Section } from "../settings/ui/primitives";
 import {
   INDICATOR_CHOICES,
   SPACING_CHOICES,
+  AUTOHIDE_CHOICES,
   LAUNCH_CHOICES,
   MAGNIFICATION_CHOICES,
   STYLE_ICON_MAX,
   STYLE_ICON_MIN,
+  autoHideOf,
   clearSeparators,
   dockAdvancedSummary,
   dockAdvancedView,
   setAutoClosePopouts,
+  setAutoHide,
   setPopoutCloseDelay,
   POPOUT_DELAY_CHOICES,
   setFileDropOpen,
@@ -104,7 +107,7 @@ export const DockTab: React.FC<Props> = ({ config, accent, updateConfig, section
   const styleInfo = DOCK_STYLES.find((d) => d.id === style);
   const label = (list: readonly { id: string; label: string }[], id: string) => list.find((o) => o.id === id)?.label ?? id;
   const edgeLabel = label(EDGE_CHOICES, dock.position ?? "bottom");
-  const autoHideLabel = label(AUTOHIDE_CHOICES, dock.autoHide);
+  const autoHideLabel = label(AUTOHIDE_CHOICES, autoHideOf(config));
 
   return (
     <>
@@ -189,7 +192,7 @@ export const DockTab: React.FC<Props> = ({ config, accent, updateConfig, section
         forceOpen={section === "layout"}
       >
         <div className="cc-card">
-          <Seg label="Screen edge" value={dock.position ?? "bottom"} options={EDGE_CHOICES} onChange={(id) => setDock({ position: id })} />
+          <Seg label="Screen edge" desc="Move the Dock to the bottom, left, right or top." value={dock.position ?? "bottom"} options={EDGE_CHOICES} onChange={(id) => setDock({ position: id })} />
           <Seg
             label="App alignment"
             desc={style === "taskbar" ? "Start matches the classic Windows 10 taskbar." : "Where the apps sit along the edge."}
@@ -225,7 +228,7 @@ export const DockTab: React.FC<Props> = ({ config, accent, updateConfig, section
         forceOpen={section === "behaviour"}
       >
         <div className="cc-card">
-          <Seg label="Auto-hide" desc="Slides away so it never covers your windows." value={dock.autoHide} options={AUTOHIDE_CHOICES} onChange={(id) => setDock({ autoHide: id })} />
+          <Seg label="Auto-hide" desc="The Dock slides away so it never covers your windows." value={autoHideOf(config)} options={AUTOHIDE_CHOICES} onChange={(id) => updateConfig(setAutoHide(config, id))} />
           <ValueSlider label="Hover zoom" value={Math.round(dock.hoverScale * 100)} min={100} max={140} step={2} unit="%" onChange={(v) => setDock({ hoverScale: v / 100 })} />
           <Seg label="Running app marks" desc="How open apps are marked under their icons." value={adv.indicator} options={INDICATOR_CHOICES} onChange={(id) => updateConfig(setIndicator(config, id))} />
           <Toggle label="Live window previews" desc="Hover a running app to see its windows." on={!!dock.livePreviews} onChange={(v) => setDock({ livePreviews: v })} />
@@ -255,12 +258,6 @@ const EDGE_CHOICES: { id: string; label: string }[] = [
   { id: "left", label: "Left" },
   { id: "right", label: "Right" },
   { id: "top", label: "Top" },
-];
-
-const AUTOHIDE_CHOICES: { id: string; label: string }[] = [
-  { id: "never", label: "Never" },
-  { id: "overlap", label: "When covered" },
-  { id: "always", label: "Always" },
 ];
 
 /**
@@ -353,7 +350,7 @@ const DockAdvanced: React.FC<{ config: LensConfig; updateConfig: (next: LensConf
       <div className="cc-card">
         <div className="tux-row">
           <div className="tux-row-text">
-            <div className="cc-label">Icon size for {styleName}</div>
+            <div className="cc-label">Icon size for this style</div>
             <div className="cc-desc">
               {view.styleIconSizeIsCustom
                 ? `${styleName} keeps its own size. The other styles use the size above.`

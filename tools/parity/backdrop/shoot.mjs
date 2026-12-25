@@ -2,7 +2,8 @@
 // Fails on: a shader that doesn't compile, NaN/Inf pixels, a visible jump at the loop seam, a
 // blank frame, a flash while switching wallpaper looks, or any page error.
 // Env: PARITY_CHROME, PARITY_PLAYWRIGHT, BACKDROP_OUT (default ./shots),
-//      BACKDROP_LOOPS=1 to also record loops and live captures (needs ffmpeg; off in CI).
+//      BACKDROP_LOOPS=1 to also record loops and live captures (needs ffmpeg; off in CI),
+//      LENS_WORLDS=1 to check the worlds too (build.mjs needs it as well; docs/plans/splat-worlds.md).
 import { createServer } from "node:http";
 import { readFile, mkdir, writeFile, rm } from "node:fs/promises";
 import { dirname, extname, join, normalize } from "node:path";
@@ -32,8 +33,8 @@ const browser = await chromium.launch({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"],
 });
 const errors = [];
-const page = async (q, vp = { width: 1440, height: 900 }) => {
-  const p = await browser.newPage({ viewport: vp, deviceScaleFactor: 1 });
+const page = async (q, vp = { width: 1440, height: 900 }, scale = 1) => {
+  const p = await browser.newPage({ viewport: vp, deviceScaleFactor: scale });
   p.on("pageerror", (e) => errors.push(`${q}: ${e.message}`));
   p.on("console", (m) => m.type() === "error" && !/favicon|Failed to load resource|GL Driver/.test(m.text()) && errors.push(`${q}: ${m.text()}`));
   await p.goto(`${base}?${q}`, { waitUntil: "commit" });
@@ -45,6 +46,7 @@ const result = async (p, timeout = 240000) => {
   return p.evaluate(() => window.result);
 };
 const log = (...a) => console.log("[backdrop]", ...a);
+const worldsOn = process.env.LENS_WORLDS === "1";
 
 // 1. Engine checks: compile, NaN, seam, blank.
 {
@@ -75,7 +77,7 @@ const log = (...a) => console.log("[backdrop]", ...a);
 
 // 3. No flash when switching wallpaper looks (incl. to and from another scene).
 {
-  const p = await page("scene=flash&wp=lens-nebula", { width: 640, height: 360 });
+  const p = await page(`scene=flash&wp=lens-nebula${worldsOn ? "&worlds=1" : ""}`, { width: 640, height: 360 });
   const r = await result(p, 60000);
   await writeFile(join(shots, "flash.json"), JSON.stringify(r, null, 2));
   for (const s of r.report ?? []) if (s.flash) errors.push(`flash during "${s.step}": min ${s.min.toFixed(1)} max ${s.max.toFixed(1)} (looks ${s.lo.toFixed(1)}–${s.hi.toFixed(1)})`);
@@ -131,7 +133,44 @@ for (const id of PRESETS8) (await snap(`scene=frame&id=${id}&w=1920&h=1080`, `pr
   await p.close();
 }
 
-// 5. Loops and live captures (local; needs ffmpeg).
+// 5. Worlds, while they are built in.
+if (worldsOn) {
+  // All of them in their own weather, then the busiest four in the weathers that put the most in the air.
+  const worlds = {};
+  for (const weather of ["own", "rain", "snow", "autumn"]) {
+    const p = await page(`scene=worlds&weather=${weather}${weather === "own" ? "" : "&only=bamboo-grove,fairground,storm-ship,windmill"}`, { width: 640, height: 360 });
+    const found = (await result(p)).worlds;
+    for (const [id, w] of Object.entries(found)) worlds[weather === "own" ? id : `${id} in ${weather}`] = w;
+    await p.close();
+  }
+  await writeFile(join(shots, "worlds.json"), JSON.stringify(worlds, null, 2));
+  for (const [id, w] of Object.entries(worlds)) {
+    if (w.error) errors.push(`world ${id}: the graphics card reports error ${w.error}`);
+    if (w.seam > 0.5) errors.push(`world ${id}: loop seam ${w.seam.toFixed(2)} (> 0.5 of 255)`);
+    if (w.flicker > 0.06) errors.push(`world ${id}: ${(w.flicker * 100).toFixed(1)}% of the picture changes in one step (> 6%)`);
+    // The sky stays in the picture. A place on a line runs from edge to edge, so it may cover more.
+    const limit = w.line ? 0.82 : 0.6;
+    if (w.covers < 0.08 || w.covers > limit) errors.push(`world ${id}: covers ${(w.covers * 100).toFixed(0)}% of the picture (8% to ${limit * 100}%)`);
+  }
+  const most = (key) => Object.entries(worlds).sort((a, b) => b[1][key] - a[1][key])[0];
+  log(`${Object.keys(worlds).length} worlds checked; most flicker ${most("flicker")[0]} ${(most("flicker")[1].flicker * 100).toFixed(1)}%, worst seam ${most("seam")[0]} ${most("seam")[1].seam.toFixed(3)}`);
+
+  const lab = await page("scene=lab&preset=obsidian&world=lighthouse", { width: 1440, height: 900 });
+  await lab.waitForTimeout(2000);
+  await lab.getByRole("radio", { name: "Worlds" }).or(lab.getByRole("tab", { name: "Worlds" })).first().click();
+  await lab.mouse.move(820, 560);
+  await lab.waitForTimeout(900);
+  await lab.screenshot({ path: join(shots, "lab-worlds.png") });
+  await lab.close();
+  for (const scale of [1, 1.75]) {
+    const wall = await page("scene=wallpaper&world=snow-cabin", { width: 960, height: 540 }, scale);
+    await wall.waitForTimeout(2000);
+    await wall.screenshot({ path: join(shots, `wallpaper-world-${scale * 100}.png`) });
+    await wall.close();
+  }
+}
+
+// 6. Loops and live captures (local; needs ffmpeg).
 if (process.env.BACKDROP_LOOPS === "1") {
   const tmp = join(shots, "_frames");
   const ff = (args) => execFileSync("ffmpeg", ["-loglevel", "error", "-y", ...args]);

@@ -23,7 +23,11 @@
 //! So Claude here can only talk: it answers in the chat and can't touch files, run commands or
 //! use Lens's tools. Pages and files the person @-mentions go to Claude in the question, under
 //! the same Lens Magic privacy setting as an API key (Local only refuses, Ask each time asks).
+//!
+//! An ask that belongs to a talk with Lens Buddy (`AiRequest::talk`) goes to `claude_talk`
+//! instead: one Claude Code stays open for the talk, and it may be offered Lens's tools.
 
+use super::claude_talk::Talking;
 use super::{Block, ChatRequest, Output, Provider, Role};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -285,11 +289,25 @@ pub struct ClaudePlanProvider {
     pub exe: Option<PathBuf>,
     pub dir: PathBuf,
     pub runner: Arc<dyn Runner>,
+    /// The talk this ask belongs to.
+    pub talk: Option<Talking>,
 }
 
 impl ClaudePlanProvider {
     pub fn new() -> Self {
-        ClaudePlanProvider { exe: locate(), dir: work_dir(), runner: Arc::new(ProcessRunner) }
+        ClaudePlanProvider { exe: locate(), dir: work_dir(), runner: Arc::new(ProcessRunner), talk: None }
+    }
+
+    /// For an ask that belongs to a talk.
+    pub fn for_talk(part: crate::ai::TalkPart) -> Self {
+        let p = Self::new();
+        let talk = p.exe.clone().map(|exe| Talking::new(part, exe, p.dir.clone()));
+        ClaudePlanProvider { talk, ..p }
+    }
+
+    /// Starts Claude Code for a talk that is about to begin. Does nothing when it is already there.
+    pub fn ready(&self, system: &str, tools: bool) -> Result<(), String> {
+        self.talk.as_ref().map_or(Ok(()), |t| t.ready(system, tools))
     }
 }
 
@@ -314,6 +332,9 @@ impl Provider for ClaudePlanProvider {
     }
     fn complete(&self, req: &ChatRequest, on_text: &mut dyn FnMut(&str), cancel: &AtomicBool) -> Result<Output, String> {
         let exe = self.exe.as_ref().ok_or(NOT_INSTALLED)?;
+        if let Some(talk) = &self.talk {
+            return talk.complete(req, on_text, cancel);
+        }
         std::fs::create_dir_all(&self.dir).map_err(|_| "Couldn't make Lens's Claude folder.".to_string())?;
         // Lens's instructions go in a file Lens writes, never on the command line.
         let system_file = self.dir.join("lens-instructions.md");
@@ -359,6 +380,17 @@ impl Provider for ClaudePlanProvider {
             Some((false, text)) => Err(failure_text(if text.is_empty() { &printed_err } else { &text })),
             None => Err(failure_text(&printed_err)),
         }
+    }
+    fn may_run(&self, id: &str, cancel: &AtomicBool) -> Result<(), String> {
+        self.talk.as_ref().map_or(Ok(()), |t| t.may_run(id, cancel))
+    }
+    fn step_ended(&self, id: &str, text: &str, is_error: bool) {
+        if let Some(t) = &self.talk {
+            t.ended(id, text, is_error);
+        }
+    }
+    fn has_read(&self, now: bool) -> bool {
+        self.talk.as_ref().map_or(now, |t| t.has_read(now))
     }
 }
 
@@ -455,7 +487,7 @@ mod tests {
     fn provider(lines: &[&str], err: &str) -> (ClaudePlanProvider, Arc<Spy>) {
         let spy = Arc::new(Spy { lines: lines.iter().map(|s| s.to_string()).collect(), err: err.into(), seen: Mutex::new(None) });
         let dir = std::env::temp_dir().join(format!("lens-claude-plan-test-{}", std::process::id()));
-        (ClaudePlanProvider { exe: Some(PathBuf::from(if cfg!(windows) { "C:/x/claude.exe" } else { "/x/claude" })), dir, runner: spy.clone() }, spy)
+        (ClaudePlanProvider { exe: Some(PathBuf::from(if cfg!(windows) { "C:/x/claude.exe" } else { "/x/claude" })), dir, runner: spy.clone(), talk: None }, spy)
     }
     fn req(msgs: Vec<ChatMessage>) -> ChatRequest {
         ChatRequest { system: "Be Lens.".into(), messages: msgs, tools: true, max_tokens: 1000 }

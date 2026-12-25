@@ -10,15 +10,20 @@ pub(crate) fn push_notification_cmd(
     app_name: Option<String>,
     category: Option<String>,
 ) {
-    let app_name = app_name.unwrap_or_else(|| "Lens".into());
-    let category = category.unwrap_or_else(|| "system".into());
+    push_with(&app, &title, &body, app_name.as_deref().unwrap_or("Lens"), category.as_deref().unwrap_or("system"), Vec::new());
+}
+
+/// A notification of Lens's own, with up to two buttons (id, label). What a button does is up to the
+/// page (`runAction` in NotificationOverlaySurface.tsx). Gives back its id in the Notification Center.
+pub(crate) fn push_with(app: &AppHandle, title: &str, body: &str, app_name: &str, category: &str, buttons: Vec<(String, String)>) -> String {
     // Always keep it in the Notification Center; only pop up when Do Not Disturb allows.
-    let item = win_notifications::record_notification(&title, &body, &app_name, &category);
+    let item = win_notifications::record_notification(title, body, app_name, category);
     let _ = app.emit("lens://notifications-changed", ());
-    if !win_notifications::should_show_popup(&category) {
-        return;
+    if !win_notifications::should_show_popup(category) {
+        return item.id;
     }
-    crate::app::notices::show_toasts(&app);
+    crate::app::notices::show_toasts(app);
+    let buttons: Vec<_> = buttons.into_iter().map(|(id, label)| serde_json::json!({ "id": id, "label": label })).collect();
     let _ = app.emit(
         "lens://notification",
         serde_json::json!({
@@ -27,8 +32,22 @@ pub(crate) fn push_notification_cmd(
             "body": item.body,
             "appName": item.app_name,
             "category": item.category,
+            "actions": buttons,
         }),
     );
+    item.id
+}
+
+/// Takes notifications of Lens's own off the list: what they said is over.
+pub(crate) fn take_back(app: &AppHandle, ids: &[String]) {
+    for id in ids {
+        if let Err(e) = win_notifications::dismiss_notification(id) {
+            crate::tester::log("warn", "timers", &format!("A notification that is over stays in the list: {e}"));
+        }
+    }
+    if !ids.is_empty() {
+        let _ = app.emit("lens://notifications-changed", ());
+    }
 }
 
 // ===== Notification center =====

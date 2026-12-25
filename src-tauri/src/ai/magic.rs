@@ -24,7 +24,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 pub const MAX_ROUTINES: usize = 30;
-pub const MAX_ROUTINE_STEPS: usize = 12;
+pub const MAX_ROUTINE_STEPS: usize = 24;
 pub const MAX_STEP_CHARS: usize = 160;
 /// The most steps one saved run keeps.
 pub const MAX_SAVED_STEPS: usize = 24;
@@ -307,6 +307,118 @@ pub fn save_to(path: &std::path::Path, store: MagicStore) -> Result<MagicStore, 
     Ok(store)
 }
 
+/// What became of a routine that Lens learned by watching ([`add_learned`]).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Learned {
+    Kept(Routine, MagicStore),
+    /// There is one of that name.
+    Taken,
+}
+
+/// Keeps what Lens learned by watching the person (`pc::watch`), as a routine in words. `replace`: the one of that name goes.
+pub fn add_learned(name: &str, steps: &[String], replace: bool) -> Result<Learned, String> {
+    let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    add_learned_to(&store_path(), name, steps, replace)
+}
+
+pub fn add_learned_to(path: &std::path::Path, name: &str, steps: &[String], replace: bool) -> Result<Learned, String> {
+    let name = clean_line(name, 60);
+    if name.is_empty() {
+        return Err("Give it a name first.".into());
+    }
+    if steps.is_empty() {
+        return Err("There are no steps to keep.".into());
+    }
+    let mut store = load_from(path);
+    let same = |n: &str| n.to_lowercase() == name.to_lowercase();
+    let there = store.routines.iter().position(|r| same(&r.name));
+    if !replace && (there.is_some() || store.saved_runs.iter().any(|r| same(&r.name))) {
+        return Ok(Learned::Taken);
+    }
+    store.saved_runs.retain(|r| !same(&r.name));
+    let at = match there {
+        // It stays where it was in the list, and what it is known by.
+        Some(at) => {
+            (store.routines[at].name, store.routines[at].steps) = (name, steps.to_vec());
+            at
+        }
+        None if store.routines.len() >= MAX_ROUTINES => return Err(format!("You have {MAX_ROUTINES} routines. Delete one in Settings › Lens Magic first.")),
+        None => {
+            store.routines.push(Routine { id: String::new(), name, steps: steps.to_vec() });
+            store.routines.len() - 1
+        }
+    };
+    let store = save_to(path, store)?;
+    let routine = store.routines.get(at).cloned().ok_or("Couldn't keep that routine.")?;
+    Ok(Learned::Kept(routine, store))
+}
+
+/// A routine that can be run: its steps in words, or saved from a run.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Named {
+    Typed(Routine),
+    Saved(SavedRun),
+}
+
+impl Named {
+    pub fn name(&self) -> &str {
+        match self {
+            Named::Typed(r) => &r.name,
+            Named::Saved(r) => &r.name,
+        }
+    }
+}
+
+const RUN: &[&str] = &["run ", "start ", "do ", "begin "];
+const AGAIN: &[&str] = &[" again", " once more", " one more time"];
+/// How much of a name has to be right when it was heard, and not typed.
+const HEARD: f32 = 0.85;
+
+/// Letters, digits and single spaces.
+fn plain(s: &str) -> String {
+    let t: String = s.chars().flat_map(char::to_lowercase).map(|c| if c.is_alphanumeric() { c } else { ' ' }).collect();
+    t.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// "The weekly report" and "my weekly report routine" are both "weekly report".
+fn key(name: &str) -> &str {
+    let own = ["the ", "my "].iter().find_map(|p| name.strip_prefix(p)).unwrap_or(name);
+    own.strip_suffix(" routine").unwrap_or(own)
+}
+
+/// The names that this may ask for, the likeliest first. A name alone could be a word for anything, so it needs "run", "do" or
+/// "routine" with it.
+fn names_in(said: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    for t in [plain(super::intent::bare(said)), plain(&super::intent::normalize(said))] {
+        let asked = RUN.iter().find_map(|r| t.strip_prefix(r)).or_else(|| Some(t.as_str()).filter(|t| t.ends_with(" routine")));
+        let less = asked.and_then(|n| AGAIN.iter().find_map(|a| n.strip_suffix(a)));
+        names.extend(asked.into_iter().chain(less).filter(|n| !key(n).is_empty()).map(str::to_string));
+    }
+    names
+}
+
+/// The routine that somebody asks for by its name: "run focus", "do the weekly report again", "start my wind down routine".
+/// The ones saved from a run come first, newest first, as in Lens search. `nearly`: it was heard, and nothing else fits, so a
+/// letter or two may be wrong.
+pub fn asked_for(said: &str, nearly: bool, store: impl FnOnce() -> MagicStore) -> Option<Named> {
+    let names = names_in(said);
+    if names.is_empty() {
+        return None;
+    }
+    let MagicStore { routines, saved_runs, .. } = store();
+    let all: Vec<Named> = saved_runs.into_iter().rev().map(Named::Saved).chain(routines.into_iter().map(Named::Typed)).collect();
+    let by = |fits: &dyn Fn(&str, &str) -> bool| names.iter().find_map(|n| all.iter().find(|r| fits(&plain(r.name()), n))).cloned();
+    by(&|name, asked| name == asked).or_else(|| by(&|name, asked| key(name) == key(asked))).or_else(|| {
+        let near = |r: &Named| {
+            let name = plain(r.name());
+            names.iter().map(|n| crate::voice::fuzzy::ratio(key(n), key(&name))).fold(0.0, f32::max)
+        };
+        let best = all.iter().filter(|_| nearly).map(|r| (r, near(r))).max_by(|a, b| a.1.total_cmp(&b.1))?;
+        (best.1 >= HEARD).then(|| best.0.clone())
+    })
+}
+
 /// Save as routine: adds what Lens just did, as a routine. Refuses the lot if one step can't be
 /// kept, so what the person ticked is what they get.
 pub fn add_run(name: &str, steps: &[SavedStep]) -> Result<(SavedRun, MagicStore), String> {
@@ -441,6 +553,85 @@ mod tests {
         assert!(!path.exists());
         assert_eq!(load_from(&path), MagicStore::default());
         forget_at(&path).unwrap();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_routine_is_asked_for_by_its_name() {
+        let typed = |name: &str| Routine { id: name.to_lowercase(), name: name.into(), steps: vec!["dark mode".into()] };
+        let saved = |id: &str, name: &str| SavedRun { id: id.into(), name: name.into(), steps: vec![] };
+        let store = || MagicStore {
+            routines: ["Focus", "Weekly report", "Morning routine", "Ship it now", "My focus", "Отчёт"].map(typed).into(),
+            saved_runs: vec![saved("run-1", "Movie night"), saved("run-2", "Movie night")],
+            ..Default::default()
+        };
+        let asked = |said: &str, nearly: bool| asked_for(said, nearly, store).map(|r| r.name().to_string());
+        for (said, name) in [
+            ("run focus", "Focus"),
+            ("Start Focus.", "Focus"),
+            ("run my focus", "My focus"),
+            ("do the weekly report", "Weekly report"),
+            ("Hey Lens, can you run the weekly report again please", "Weekly report"),
+            ("run weekly report for me", "Weekly report"),
+            ("my weekly report routine", "Weekly report"),
+            ("begin the morning routine", "Morning routine"),
+            ("run ship it now", "Ship it now"),
+            ("run отчёт", "Отчёт"),
+            ("do movie night once more", "Movie night"),
+        ] {
+            assert_eq!(asked(said, false).as_deref(), Some(name), "{said}");
+        }
+        assert_eq!(asked_for("run movie night", false, store), Some(Named::Saved(saved("run-2", "Movie night"))), "the newest");
+        for other in ["focus", "weekly report", "run", "run the", "routine", "run notepad", "do not disturb", "open focus", "run weekly reports", "what is the weekly report", "focus mode on"] {
+            assert_eq!(asked(other, false), None, "{other}");
+        }
+        // Heard, a letter or two may be wrong. Another name isn't.
+        assert_eq!(asked("run weekly reports", true).as_deref(), Some("Weekly report"));
+        for other in ["run notepad", "do not disturb", "run the monthly report", "start the daily report"] {
+            assert_eq!(asked(other, true), None, "{other}");
+        }
+        // What asks for none doesn't read the file.
+        assert_eq!(asked_for("what's the time", true, || panic!("read for nothing")), None);
+    }
+
+    #[test]
+    fn what_lens_learned_by_watching_becomes_a_routine() {
+        let dir = std::env::temp_dir().join(format!("lens-magic-learned-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("magic.json");
+        let steps = |s: &[&str]| s.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let learn = |name: &str, s: &[&str], replace| add_learned_to(&path, name, &steps(s), replace);
+        let kept = |l: Result<Learned, String>| match l {
+            Ok(Learned::Kept(routine, store)) => (routine, store),
+            other => panic!("{other:?}"),
+        };
+        let (first, store) = kept(learn("  Weekly   report ", &["go to Notepad", "click \"Format\""], false));
+        assert_eq!((first.name.as_str(), first.steps.len(), store.routines.len()), ("Weekly report", 2, 1));
+        kept(learn("Wind down", &["turn on dark mode"], false));
+        assert_eq!(load_from(&path).routines[0], first);
+
+        // The name is taken, however it is written: they choose, and until then nothing changes.
+        assert_eq!(learn("weekly REPORT", &["go to Word"], false), Ok(Learned::Taken));
+        assert_eq!(load_from(&path).routines[0], first);
+        // The new one goes where the old one was, and whatever knew that one knows this one.
+        let (next, store) = kept(learn("weekly REPORT", &["go to Word"], true));
+        assert_eq!((next.id.as_str(), next.name.as_str(), next.steps.as_slice()), (first.id.as_str(), "weekly REPORT", steps(&["go to Word"]).as_slice()));
+        assert_eq!(store.routines.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(), ["weekly REPORT", "Wind down"]);
+
+        // What Lens did once and they saved is run by its name too.
+        add_run_to(&path, "Movie night", &[volume(30)]).unwrap();
+        assert_eq!(learn("movie night", &["go to Netflix"], false), Ok(Learned::Taken));
+        let (_, store) = kept(learn("movie night", &["go to Netflix"], true));
+        assert_eq!((store.saved_runs.len(), store.routines.len()), (0, 3));
+
+        for (name, steps) in [("", &["go to Word"][..]), ("Empty", &[])] {
+            assert!(learn(name, steps, false).is_err(), "{name}");
+        }
+        for i in store.routines.len()..MAX_ROUTINES {
+            kept(learn(&format!("Routine {i}"), &["go to Word"], false));
+        }
+        assert!(learn("One more", &["go to Word"], false).unwrap_err().contains("Delete one"));
+        kept(learn("Wind down", &["turn on night light"], true));
         let _ = std::fs::remove_dir_all(dir);
     }
 

@@ -34,7 +34,7 @@ pub mod win;
 mod tests;
 
 use crate::config::{PetConfig, PetDisplays, PetLevel};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -148,7 +148,7 @@ pub fn world_every_ms(level: PetLevel) -> u64 {
 // ------------------------------------------------------------------------------------------ world
 
 /// A rectangle in the pet window's logical px.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 pub struct PetRect {
     pub x: f64,
     pub y: f64,

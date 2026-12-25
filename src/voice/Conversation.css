@@ -26,7 +26,19 @@
   height: min(760px, calc(100vh - 32px));
   border-radius: 28px;
   border: 1px solid var(--lens-border);
-  box-shadow: var(--lens-shadow-panel, 0 24px 64px rgb(0 0 0 / 0.45));
+  /* Its window leaves 20 px around it (app/conversation.rs), and this shadow ends inside them. */
+  box-shadow: var(--lens-shadow-notice, 0 4px 12px rgb(0 0 0 / 0.34));
+}
+
+/* A whole display fades in and out where it is. */
+.lc.lc-fullscreen {
+  --lens-glide-from: none;
+}
+
+.lc-grip {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 48px;
 }
 
 .lc-inner {
@@ -67,7 +79,7 @@
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--lc-accent) 22%, transparent);
 }
 
-.lc[data-status="listening"] .lc-dot {
+.lc-dot.is-live {
   background: var(--lens-danger, #ef4444);
 }
 
@@ -107,15 +119,23 @@
   font-weight: 600;
   letter-spacing: -0.015em;
   color: var(--lens-fg);
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 9;
-  -webkit-box-orient: vertical;
+  /* Nine lines, and the rest a scroll away: it follows the voice (useWordInView). */
+  position: relative;
+  min-height: 0;
+  max-height: calc(9 * 36px);
+  overflow-y: auto;
+  scrollbar-width: none;
 }
 
 .lc-fullscreen .lc-answer {
   font-size: 40px;
   line-height: 48px;
+  max-height: calc(9 * 48px);
+}
+
+.lc-question,
+.lc-caption {
+  flex: none;
 }
 
 .lc-w {
@@ -155,6 +175,84 @@
   background: radial-gradient(circle at 35% 35%, var(--lens-fg) 0 22%, transparent 24%), repeating-conic-gradient(var(--lens-fg-muted) 0 15deg, transparent 15deg 30deg);
   opacity: 0.8;
   flex: 0 0 auto;
+}
+
+/* With someone in the panel (`figure`), the words keep to the top and they stand under them, behind the light. */
+.lc.has-figure .lc-inner {
+  max-height: 41%;
+  margin-bottom: auto;
+}
+
+.lc.has-figure .lc-main {
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 16px 0 0;
+}
+
+.lc-panel.has-figure .lc-answer {
+  font-size: 20px;
+  line-height: 28px;
+}
+
+.lc-fullscreen.has-figure .lc-answer {
+  font-size: 32px;
+  line-height: 40px;
+}
+
+.lc-figure {
+  position: absolute;
+  inset: auto 0 12%;
+  height: 48%;
+  /* Its waist goes over into the light in front of it. */
+  -webkit-mask-image: linear-gradient(to top, transparent 2%, #000 34%);
+  mask-image: linear-gradient(to top, transparent 2%, #000 34%);
+}
+
+.lc .lc-corner {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--lens-fg-secondary);
+  cursor: pointer;
+  transition: background var(--lens-dur-fast) var(--lens-ease-out), color var(--lens-dur-fast) var(--lens-ease-out);
+}
+
+.lc.lc-fullscreen .lc-corner {
+  top: 32px;
+  right: 32px;
+}
+
+.lc-corner:hover,
+.lc-corner.is-on {
+  background: color-mix(in srgb, var(--lens-fg) 10%, transparent);
+  color: var(--lens-fg);
+}
+
+/* The panel cuts off what sticks out of it, so the tip hangs from its own edge. */
+.lc .lc-corner[data-tip]::after {
+  left: auto;
+  right: 0;
+  transform: none;
+  animation-name: lc-tip-in;
+}
+
+@keyframes lc-tip-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.lc-corner:focus-visible {
+  outline: var(--lens-focus-width, 2px) solid var(--lens-focus-ring, var(--lc-accent));
+  outline-offset: 2px;
 }
 
 /* Aurora */
@@ -267,7 +365,7 @@
   color: var(--lens-danger, #ef4444);
 }
 
-.lc-close {
+.lc-btn.lc-close {
   width: 64px;
   height: 64px;
   background: var(--lens-fg);
@@ -275,7 +373,7 @@
   border-color: transparent;
 }
 
-.lc-close:hover:not(:disabled) {
+.lc-btn.lc-close:hover:not(:disabled) {
   background: var(--lens-fg);
   transform: scale(1.04);
 }

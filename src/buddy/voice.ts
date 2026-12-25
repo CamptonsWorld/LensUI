@@ -7,6 +7,7 @@
 //   - the person turns it on, in the Buddy's own window, and a microphone chip shows while it is on;
 //   - nothing here can click, type, approve or run anything. It only moves a face.
 import { quiet } from "../ui/oops";
+import type { WhyOff } from "./sense";
 import { clamp, smooth } from "./spring";
 import { noDelta, type PoseDelta } from "./types";
 
@@ -82,7 +83,8 @@ export function loudness(samples: ArrayLike<number>): number {
   return rms > 0 ? Math.max(SILENCE_DB, 20 * Math.log10(rms)) : SILENCE_DB;
 }
 
-export type MicStatus = "off" | "starting" | "listening" | "denied" | "unavailable";
+/** With a `WhyOff`, it is off and Lens ended it, or wouldn't let it start. */
+export type MicStatus = "off" | "starting" | "listening" | "denied" | "unavailable" | WhyOff;
 
 /** A microphone that only ever answers "how loud is it now?". */
 export interface Mic {

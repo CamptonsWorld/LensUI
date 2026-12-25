@@ -116,7 +116,8 @@ so nothing is re-encoded.
   helpers `astro.sunPosition`, `settings.resolveLocation` and `weather.currentWeather`), follow theme
   colours (switching packs crossfades), soft pulse on notifications, warm slightly when the PC is busy,
   colours from what's playing, rotate looks every 15/60 minutes, and morning / noon / evening / night
-  keyframes that ease into each other.
+  keyframes that ease into each other. The Lab opens with the options that play now (`asPlaying` in
+  `apply.ts`), so setting another look keeps them.
 - **Settings › Desktop › Playground** lists **Backdrop Lab** with 12 card presets and the same options.
 - The Windows wallpaper is never changed. Turning the Lens wallpaper off (or quitting Lens, or “Remove all
   Lens changes”) shows the original wallpaper again.
@@ -171,8 +172,8 @@ Cut for this pass (listed so nothing is lost):
 2. **Real-Windows E2E** for apply / switch / resume / multi-monitor with pixel checks around the swap
    (the browser-side flash check exists; tests/e2e needs a wallpaper step).
 3. Video-loop fallback when WebGL2 is missing (today: still gradient).
-5. Cursor parallax on the desktop: the shader supports it (`setCursor`), the scene keeps it at 0 until the
-   desktop input hook is opt-in per scene with a game guard.
+5. Cursor parallax for looks on the desktop: the shader supports it (`setCursor`), the scene keeps it at 0.
+   Lens can now follow the pointer over the desktop without a hook (docs/PLAYGROUND.md, Desktop input).
 6. Use the gradient in Snip “beautify”, Lens Browser new-tab, Top Bar / Dock tint and the Lens Music
    visualiser.
 7. QR code on the share card; WebCodecs encoding (faster than real time) with a small WebM muxer.

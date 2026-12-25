@@ -14,7 +14,7 @@ use crate::*;
 pub(crate) type Rect = (i32, i32, i32, i32);
 
 /// The app windows this applies to. Lens Music is left out: it has its own modes and sizes.
-pub(crate) const KEPT_CLEAR: [&str; 4] = ["apps", "cleaner", "studio", "arcade"];
+pub(crate) const KEPT_CLEAR: [&str; 5] = ["apps", "cleaner", "studio", "arcade", "buddy"];
 
 /// Space kept between a fitted window and the edges of the free space, in logical px.
 const MARGIN: f64 = 12.0;

@@ -619,26 +619,41 @@ fn enumerate_windows(_own_apps: &[isize]) -> Vec<RunningWindow> {
     vec![]
 }
 
+/// A click on an app's icon, as on the Windows taskbar: its window comes to the front, or is
+/// minimised when it is there already. To only bring a window forward use [`bring_forward`].
 #[cfg(windows)]
 pub fn focus_window(hwnd_raw: isize) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsIconic, ShowWindowAsync, SW_MINIMIZE};
+    unsafe {
+        let hwnd = HWND(hwnd_raw as *mut _);
+        if GetForegroundWindow() == hwnd && !IsIconic(hwnd).as_bool() {
+            // Another app's window: asked, never waited for (docs/SAFETY_STANDARDS.md S3).
+            let _ = ShowWindowAsync(hwnd, SW_MINIMIZE);
+            return;
+        }
+    }
+    bring_forward(hwnd_raw);
+}
+
+/// Brings another app's window to the front. In front already, it stays there.
+#[cfg(windows)]
+pub fn bring_forward(hwnd_raw: isize) {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
     use windows::Win32::UI::WindowsAndMessaging::{
         BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, IsHungAppWindow, IsIconic,
-        SetForegroundWindow, ShowWindowAsync, SW_MINIMIZE, SW_RESTORE, SW_SHOW,
+        SetForegroundWindow, ShowWindowAsync, SW_RESTORE, SW_SHOW,
     };
     unsafe {
         let hwnd = HWND(hwnd_raw as *mut _);
         let fg = GetForegroundWindow();
-
-        // These are other apps' windows: Lens asks and never waits for them (the async form,
-        // docs/SAFETY_STANDARDS.md S3). A frozen app gets the request when it wakes up.
-        // Intuitive toggle: clicking an already-focused, non-minimized window minimizes it (like Windows taskbar)
         if fg == hwnd && !IsIconic(hwnd).as_bool() {
-            let _ = ShowWindowAsync(hwnd, SW_MINIMIZE);
             return;
         }
 
+        // These are other apps' windows: Lens asks and never waits for them (the async form,
+        // docs/SAFETY_STANDARDS.md S3). A frozen app gets the request when it wakes up.
         if IsIconic(hwnd).as_bool() {
             let _ = ShowWindowAsync(hwnd, SW_RESTORE);
         } else {
@@ -776,6 +791,8 @@ pub fn launch_path_advanced(path: &str, mode: &str) -> Result<(), String> {
 
 #[cfg(not(windows))]
 pub fn focus_window(_hwnd_raw: isize) {}
+#[cfg(not(windows))]
+pub fn bring_forward(_hwnd_raw: isize) {}
 #[cfg(not(windows))]
 pub fn window_action(_hwnd_raw: isize, _action: &str) {}
 

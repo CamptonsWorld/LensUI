@@ -90,6 +90,20 @@ export const PRESETS = [
   { label: "1 h", secs: 3600 },
 ];
 
+/** "Asked at 14:20", with the day when that wasn't today. */
+export function askedAt(at: number, now: number): string {
+  const d = new Date(at);
+  const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return d.toDateString() === new Date(now).toDateString() ? `Asked at ${time}` : `Asked on ${d.toLocaleDateString([], { weekday: "long" })} at ${time}`;
+}
+
+/** What Lens waits for, in Lens Timer's list: "Then shut down the PC · Asked at 14:20", "Every hour · Asked at 9:05". */
+export function waitLine(w: { then: string; often: string; soon: boolean; askedAt: number }, now: number): string {
+  const asked = askedAt(w.askedAt, now);
+  if (w.often) return `${w.often[0].toUpperCase()}${w.often.slice(1)} · ${asked}`;
+  return w.then && !w.soon ? `Then ${w.then} · ${asked}` : asked;
+}
+
 /** Progress 0–1 of a countdown. */
 export function progress(durationMs: number, remainingMs: number): number {
   if (durationMs <= 0) return 0;

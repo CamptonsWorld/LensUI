@@ -1,0 +1,36 @@
+// The website and the user docs are made from the Guide's index by scripts (tools/site). What the
+// app's Guide leaves out because it isn't ready, they leave out too (tools/guide/hidden.mjs).
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { withoutHidden } from "../guide/hidden";
+import type { GuideIndex } from "../guide/types";
+import { shownOnly } from "../../tools/guide/hidden.mjs";
+
+const ROOT = join(import.meta.dir, "../..");
+const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+const raw = JSON.parse(read("src/guide/index.json")) as GuideIndex;
+const ids = (i: GuideIndex) => i.entries.map((e) => e.id);
+const flags = ["LENS_PETS", "LENS_ARCADE", "LENS_BUDDY", "LENS_PC_CONTROL"];
+
+describe("what isn't ready stays off the website", () => {
+  test("the scripts and the app leave out the same entries and pages, whatever is switched on", () => {
+    for (let n = 0; n < 2 ** flags.length; n++) {
+      const on = flags.map((_, i) => !!(n & (1 << i)));
+      const env = Object.fromEntries(flags.map((f, i) => [f, on[i] ? "1" : ""]));
+      const app = withoutHidden(raw, ...(on as [boolean, boolean, boolean, boolean]));
+      const site = shownOnly(raw, env);
+      expect(ids(site), JSON.stringify(env)).toEqual(ids(app));
+      expect(site.tabs).toEqual(app.tabs);
+    }
+    expect(ids(shownOnly(raw, {})).length).toBeLessThan(raw.entries.length - 60);
+  });
+
+  test("both scripts read the index through it", () => {
+    for (const file of ["tools/site/gen-user-docs.mjs", "tools/site/build.mjs"]) expect(read(file), file).toContain("shownOnly(JSON.parse(");
+    const reference = read("docs/guide-for-users/settings-reference.md");
+    expect(reference).toContain("## Display");
+    expect(reference).not.toMatch(/^## Pets$/m);
+    expect(reference).not.toMatch(/\bpets?\b/i);
+  });
+});

@@ -242,20 +242,45 @@ unsafe fn on_update(hwnd: isize) {
     service::on_capture(Capture { text, html, files, thumb_png, image_size, source_app: app, url, signals });
 }
 
-unsafe fn set_global(format: u32, bytes: &[u8]) {
+unsafe fn set_global(format: u32, bytes: &[u8]) -> bool {
     let mem = GlobalAlloc(GMEM_MOVEABLE, bytes.len());
     if mem == 0 {
-        return;
+        return false;
     }
     let dst = GlobalLock(mem) as *mut u8;
     if dst.is_null() {
         GlobalFree(mem);
-        return;
+        return false;
     }
     std::ptr::copy_nonoverlapping(bytes.as_ptr(), dst, bytes.len());
     GlobalUnlock(mem);
     if SetClipboardData(format, mem) == 0 {
         GlobalFree(mem);
+        return false;
+    }
+    true
+}
+
+/// Puts a file on the clipboard the way Copy in a folder does, to be pasted as a copy of it.
+pub fn set_file(path: &std::path::Path) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    // DROPFILES: the names start 20 bytes in, a point and a flag nobody reads, and they are UTF-16.
+    // An empty name ends the list.
+    let names = path.as_os_str().encode_wide().chain([0, 0]).flat_map(u16::to_le_bytes);
+    let list: Vec<u8> = [20u32, 0, 0, 0, 1].into_iter().flat_map(u32::to_le_bytes).chain(names).collect();
+    const DROPEFFECT_COPY: u32 = 1;
+    unsafe {
+        if !open_retry(0) {
+            return Err("The clipboard is busy. Try again.".into());
+        }
+        EmptyClipboard();
+        let put = set_global(CF_HDROP, &list);
+        let effect = RegisterClipboardFormatW(wide("Preferred DropEffect").as_ptr());
+        if put && effect != 0 {
+            set_global(effect, &DROPEFFECT_COPY.to_le_bytes());
+        }
+        CloseClipboard();
+        if put { Ok(()) } else { Err("Windows didn't take it on the clipboard.".into()) }
     }
 }
 

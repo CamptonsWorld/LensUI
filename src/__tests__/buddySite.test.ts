@@ -32,7 +32,7 @@ describe("the site's Buddy page is the app's studio", () => {
     expect(script).toContain("LensBuddyStudio.mount(host)");
     const built = file("docs/site/js/buddystudio.js");
     // The studio's own words are in what the site serves: the steps, the strip and the keys.
-    for (const words of ["Surprise me", "Start over", "Just the Buddy", "Play the reel", "Match my Lens colours", "Fold the panel away"]) expect(built).toContain(words);
+    for (const words of ["Surprise me", "Start over", "Just the Buddy", "Play the reel", "Colour by colour", "Fold the panel away"]) expect(built).toContain(words);
   });
 
   test("the site's built studio is what today's sources give, and the site build makes it", () => {

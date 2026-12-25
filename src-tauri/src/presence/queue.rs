@@ -33,6 +33,8 @@ struct RunState {
     run: u64,
     steps: u32,
     last_ms: u64,
+    /// When its last step was announced. [`Queue::touch`] leaves this as it is.
+    stepped_ms: u64,
 }
 
 #[derive(Debug, Default)]
@@ -59,11 +61,11 @@ impl Queue {
         let fresh = self.runs.get(kind).map(|r| now.saturating_sub(r.last_ms) > RUN_IDLE_MS).unwrap_or(true);
         if fresh {
             self.next_run += 1;
-            self.runs.insert(kind.to_string(), RunState { run: self.next_run, steps: 0, last_ms: now });
+            self.runs.insert(kind.to_string(), RunState { run: self.next_run, steps: 0, last_ms: now, stepped_ms: now });
         }
         let r = self.runs.get_mut(kind).expect("inserted above");
         r.steps = explicit_index.unwrap_or(r.steps + 1).max(1);
-        r.last_ms = now;
+        (r.last_ms, r.stepped_ms) = (now, now);
         (r.run, r.steps)
     }
 
@@ -149,6 +151,11 @@ impl Queue {
     /// Whether `kind` took a step in the last `within` ms, even if its run has gone idle.
     pub fn stepped_within(&self, kind: &str, now: u64, within: u64) -> bool {
         self.runs.get(kind).is_some_and(|r| now.saturating_sub(r.last_ms) <= within)
+    }
+
+    /// Whether anybody announced a step in the last `within` ms. A run that only waits for the person didn't.
+    pub fn announced(&self, now: u64, within: u64) -> bool {
+        self.runs.values().any(|r| now.saturating_sub(r.stepped_ms) <= within)
     }
 
     /// Lets an actor run again before the hold expires (the user started something new).

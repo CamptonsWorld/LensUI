@@ -41,9 +41,15 @@ static BEHIND: Mutex<Option<HashMap<String, bool>>> = Mutex::new(None);
 
 static DOCK_SHOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 
-/// The watcher showed or hid the Dock: the pet windows follow it.
+/// Whether the Dock is out, as the watcher last had it.
+pub fn dock_is_shown() -> bool {
+    DOCK_SHOWN.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The watcher showed or hid the Dock: the pet windows follow it, and so does the Buddy on the desktop.
 pub fn dock_shown(app: &AppHandle, shown: bool) {
     DOCK_SHOWN.store(shown, std::sync::atomic::Ordering::Relaxed);
+    crate::buddy::desk::look();
     for label in app.webview_windows().into_keys().filter(|l| super::is_pet_label(l)) {
         let _ = app.emit_to(label.as_str(), EVT_DOCK, serde_json::json!({ "shown": shown }));
     }

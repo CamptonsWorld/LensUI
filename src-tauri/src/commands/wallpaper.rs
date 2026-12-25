@@ -61,6 +61,32 @@ pub(crate) fn plan_extras(base: &win_wallpaper::WallpaperState, screens: &[(Stri
         .collect()
 }
 
+/// The screens whose wallpaper reacts to the pointer right now: it shows a scene that does, its
+/// window is there and it isn't paused.
+pub(crate) fn screens_that_react(app: &AppHandle, state: &win_wallpaper::WallpaperState) -> Vec<win_desktop_input::Screen> {
+    if !win_wallpaper::wants_desktop_input(state) {
+        return Vec::new();
+    }
+    let all = screens(app);
+    let rects: Vec<_> = all.iter().map(|s| s.1).collect();
+    all.iter()
+        .filter_map(|(key, rect, main, _)| {
+            let label = if *main { "wallpaper".to_string() } else { format!("{EXTRA_PREFIX}{key}") };
+            let shown = win_wallpaper::screen_state(state, key, *main, *rect, &rects, win_wallpaper::resolve_wallpaper);
+            let reacts = win_wallpaper::wants_desktop_input(&shown)
+                && win_wallpaper::pause_now(&label).is_none()
+                && app.get_webview_window(&label).is_some();
+            reacts.then(|| win_desktop_input::Screen {
+                label,
+                left: rect.left,
+                top: rect.top,
+                width: rect.right - rect.left,
+                height: rect.bottom - rect.top,
+            })
+        })
+        .collect()
+}
+
 /// Labels being built right now (a build runs on its own thread, and waits for the page to draw).
 static BUILDING: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
@@ -246,7 +272,7 @@ pub(crate) fn sync_wallpaper(app: &AppHandle) {
         }
         sync_extra_wallpapers(app);
         let _ = app.emit("lens://wallpaper-changed", ());
-        crate::app::integration::sync_desktop_input(app, &state, false);
+        crate::app::integration::sync_desktop_input(app, &state);
         return;
     };
     if wanted && MAIN_BUILDING.load(std::sync::atomic::Ordering::SeqCst) {
@@ -277,7 +303,7 @@ pub(crate) fn sync_wallpaper(app: &AppHandle) {
     }
     sync_extra_wallpapers(app);
     let _ = app.emit("lens://wallpaper-changed", ());
-    crate::app::integration::sync_desktop_input(app, &state, false);
+    crate::app::integration::sync_desktop_input(app, &state);
 }
 
 /// The state a wallpaper window shows. `label` is the asking window's own label: "wallpaper"

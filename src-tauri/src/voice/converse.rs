@@ -1,21 +1,25 @@
-//! Conversation mode's spoken answers: Windows text-to-speech that reports which word it is
-//! on, so the conversation view can reveal the answer in sync. Speech can be stopped at any
-//! moment (barge-in, the Stop button, Esc).
+//! One spoken line at a time, and which word of it is being said: a talk's answers, what Lens reads
+//! out, and Lens Buddy. Lens says it by itself (`say.rs`); a voice only Windows' older speech has
+//! goes through a small PowerShell. A line stops at any moment (speaking over it, Stop, Esc).
 
+use super::say::{self, Manner, Trouble};
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
-/// What one line from the speaking process means.
+/// How far a line is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Progress {
     Started,
     /// Character offset (UTF-16 units into the text) of the word being spoken.
     Word(usize),
+    /// How loud it is from now on, 0 to 100 for each `say::STEP_MS`.
+    Sound(Vec<u8>),
     Done,
 }
 
-/// "S" | "W <pos> <len>" | "E" (pure, tested).
+/// What a line from the older way's process means: "S" | "W <pos> <len>" | "E" (pure, tested).
 pub fn parse_line(line: &str) -> Option<Progress> {
     let mut it = line.split_whitespace();
     match it.next()? {
@@ -49,12 +53,14 @@ pub fn word_index(text: &str, pos: usize) -> usize {
     idx.saturating_sub(1)
 }
 
-/// PowerShell that speaks stdin and prints progress lines. The voice name arrives in an
-/// environment variable; nothing is interpolated into the script.
+/// PowerShell that speaks stdin (UTF-8, whatever the PC's code page is) and prints progress lines.
+/// The voice's name and speed arrive in environment variables; nothing is interpolated into the
+/// script. It gives up when nothing has begun after four seconds.
 pub const SCRIPT: &str = "Add-Type -AssemblyName System.Speech; \
 $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; \
 if ($env:LENS_TTS_VOICE) { try { $s.SelectVoice($env:LENS_TTS_VOICE) } catch {} }; \
-$t = [Console]::In.ReadToEnd(); \
+if ($env:LENS_TTS_RATE) { try { $s.Rate = [int]$env:LENS_TTS_RATE } catch {} }; \
+$t = (New-Object IO.StreamReader([Console]::OpenStandardInput(), [Text.Encoding]::UTF8)).ReadToEnd(); \
 Register-ObjectEvent -InputObject $s -EventName SpeakProgress -SourceIdentifier lensp | Out-Null; \
 $null = $s.SpeakAsync($t); [Console]::Out.WriteLine('S'); [Console]::Out.Flush(); \
 $started = $false; $t0 = Get-Date; \
@@ -63,18 +69,47 @@ do { Start-Sleep -Milliseconds 25; \
   foreach ($e in @(Get-Event -SourceIdentifier lensp -ErrorAction SilentlyContinue)) { \
     [Console]::Out.WriteLine('W ' + $e.SourceEventArgs.CharacterPosition + ' ' + $e.SourceEventArgs.CharacterCount); \
     Remove-Event -EventIdentifier $e.EventIdentifier }; \
-  [Console]::Out.Flush() \
-} while (-not ($started -and $s.State -eq 'Ready') -and ((Get-Date) - $t0).TotalSeconds -lt 600); \
+  [Console]::Out.Flush(); \
+  $for = ((Get-Date) - $t0).TotalSeconds \
+} while (-not ($started -and $s.State -eq 'Ready') -and ($started -or $for -lt 4) -and $for -lt 600); \
 [Console]::Out.WriteLine('E'); [Console]::Out.Flush()";
+
+/// Who is saying the line.
+enum By {
+    /// Lens itself: set this and it falls silent.
+    Lens(Arc<AtomicBool>),
+    /// Windows' older speech, in its own program.
+    Older(Child),
+}
 
 struct Speaking {
     id: u64,
-    child: Child,
+    by: By,
+}
+
+impl Speaking {
+    fn hush(self) {
+        match self.by {
+            By::Lens(flag) => flag.store(true, Ordering::Relaxed),
+            By::Older(mut child) => {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+        }
+    }
 }
 
 fn current() -> &'static Mutex<Option<Speaking>> {
     static CUR: OnceLock<Mutex<Option<Speaking>>> = OnceLock::new();
     CUR.get_or_init(|| Mutex::new(None))
+}
+
+/// A line begins. Two at once would talk over each other, so the one before it falls silent.
+fn begin(id: u64, by: By) {
+    let before = current().lock().ok().and_then(|mut c| c.replace(Speaking { id, by }));
+    if let Some(s) = before {
+        s.hush();
+    }
 }
 
 fn next_id() -> u64 {
@@ -85,33 +120,88 @@ fn next_id() -> u64 {
 }
 
 pub fn is_speaking() -> bool {
-    current().lock().map(|c| c.is_some()).unwrap_or(false)
+    speaking().is_some()
+}
+
+/// The answer being spoken now.
+pub fn speaking() -> Option<u64> {
+    current().lock().ok().and_then(|c| c.as_ref().map(|s| s.id))
+}
+
+/// The answer `id`, if it is still the current one: from here on nothing is being spoken.
+fn over(id: u64) -> Option<Speaking> {
+    let mut c = current().lock().ok()?;
+    if c.as_ref().is_some_and(|s| s.id == id) {
+        c.take()
+    } else {
+        None
+    }
 }
 
 /// Stops the current answer, if any. Returns true when something was speaking.
 pub fn stop() -> bool {
     let taken = current().lock().ok().and_then(|mut c| c.take());
-    match taken {
-        Some(mut s) => {
-            let _ = s.child.kill();
-            let _ = s.child.wait();
-            true
-        }
-        None => false,
+    let spoke = taken.is_some();
+    if let Some(s) = taken {
+        s.hush();
     }
+    spoke
 }
 
-/// Speaks `text`, calling `on_progress(id, progress)` from a reader thread. Replaces any
-/// answer already being spoken. Returns the utterance id.
-pub fn speak(text: &str, voice: &str, on_progress: Arc<dyn Fn(u64, Progress) + Send + Sync>) -> Result<u64, String> {
+/// Longer than this nobody listens to.
+const LONGEST: usize = 4000;
+type Tell = Arc<dyn Fn(u64, Progress) + Send + Sync>;
+
+/// Speaks `text`, calling `tell(id, progress)` from a thread of its own. Replaces any answer already
+/// being spoken. Returns the line's number, or why it can't be heard: then the words are all there is.
+pub fn speak(text: &str, how: &Manner, tell: Tell) -> Result<u64, String> {
     stop();
-    let text: String = text.chars().filter(|c| !c.is_control() || *c == '\n').take(4000).collect();
+    let text: String = text.chars().filter(|c| !c.is_control() || *c == '\n').take(LONGEST).collect();
     if text.trim().is_empty() {
         return Err("Nothing to say.".into());
     }
+    if !say::can_be_heard() {
+        return Err(say::NOTHING_TO_PLAY_ON.into());
+    }
+    let id = next_id();
+    let hush = Arc::new(AtomicBool::new(false));
+    begin(id, By::Lens(hush.clone()));
+    let (heard, ended) = (tell.clone(), tell.clone());
+    let said = say::say(
+        text.clone(),
+        how.clone(),
+        hush,
+        move |p| heard(id, p),
+        move |_| {
+            // Before anyone hears of it: the state sent with "done" must not say that Lens is
+            // still speaking.
+            over(id);
+            ended(id, Progress::Done);
+        },
+    );
+    match said {
+        Ok(()) => Ok(id),
+        Err(trouble) => {
+            let still = over(id).is_some();
+            match trouble {
+                Trouble::NoSound(why) => Err(why),
+                // Stopped while the voice was looked for.
+                Trouble::NoVoice(_) if !still => {
+                    tell(id, Progress::Done);
+                    Ok(id)
+                }
+                Trouble::NoVoice(_) => older(id, &text, how, tell).map(|()| id),
+            }
+        }
+    }
+}
+
+/// Speaks with Windows' older voices, in a program of their own.
+fn older(id: u64, text: &str, how: &Manner, tell: Tell) -> Result<(), String> {
     let mut cmd = Command::new("powershell.exe");
     cmd.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", SCRIPT])
-        .env("LENS_TTS_VOICE", voice)
+        .env("LENS_TTS_VOICE", &how.voice)
+        .env("LENS_TTS_RATE", how.older_rate().to_string())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
@@ -126,31 +216,29 @@ pub fn speak(text: &str, voice: &str, on_progress: Arc<dyn Fn(u64, Progress) + S
         let _ = pipe.write_all(text.as_bytes());
     }
     let out = child.stdout.take().ok_or("Couldn't read Windows speech.")?;
-    let id = next_id();
-    if let Ok(mut c) = current().lock() {
-        *c = Some(Speaking { id, child });
-    }
+    begin(id, By::Older(child));
     std::thread::spawn(move || {
         let mut done = false;
+        let mut ended = None;
         for line in BufReader::new(out).lines().map_while(Result::ok) {
             if let Some(p) = parse_line(&line) {
-                done |= p == Progress::Done;
-                on_progress(id, p);
+                if p == Progress::Done {
+                    // As above. Its process takes a moment longer to go.
+                    done = true;
+                    ended = over(id);
+                }
+                tell(id, p);
             }
         }
         // The process ended (finished, killed or failed): clear it if it's still ours.
-        if let Ok(mut c) = current().lock() {
-            if c.as_ref().map(|s| s.id == id).unwrap_or(false) {
-                if let Some(mut s) = c.take() {
-                    let _ = s.child.wait();
-                }
-            }
+        if let Some(Speaking { by: By::Older(mut child), .. }) = ended.or_else(|| over(id)) {
+            let _ = child.wait();
         }
         if !done {
-            on_progress(id, Progress::Done);
+            tell(id, Progress::Done);
         }
     });
-    Ok(id)
+    Ok(())
 }
 
 #[cfg(test)]

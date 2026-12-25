@@ -3,6 +3,8 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import type * as Gen from "../types/generated";
+import type { AiContext } from "../ai/contract";
+import type { Loudness } from "./loudness";
 
 export type VoiceConfig = Gen.VoiceConfig;
 export type VoiceStatus = Gen.VoiceStatus;
@@ -31,6 +33,12 @@ export interface VoiceStateEvent {
   armed?: boolean;
   /** A Dock is showing the voice UI, so the floating HUD stays hidden. */
   dock_ui?: boolean;
+  /** The words go to a window of Lens that asked for them and shows them itself. */
+  for_window?: boolean;
+  /** Listening with no key held: the key sends when it is pressed again. */
+  hands_free?: boolean;
+  /** Lens reads out something the person asked to hear, and Esc stops it. */
+  reading?: boolean;
 }
 
 /** Word progress of a spoken answer. `word` indexes whitespace-separated words. */
@@ -39,6 +47,17 @@ export interface VoiceSpeechEvent {
   word: number;
   done: boolean;
   interrupted: boolean;
+  /** How loud the voice is from now on (loudness.ts). Not with every word: with each part of the line. */
+  sound?: Loudness;
+}
+
+/** A voice this PC has: "Microsoft Zira", "en-US". */
+export type SpokenVoice = Gen.Voice;
+/** How a line is said, where that isn't as in Settings. `speed` is times the one there. */
+export interface VoiceManner {
+  voice?: string;
+  speed?: number;
+  pitch?: number;
 }
 
 export type VoiceResultStatus = "done" | "failed" | "confirm" | "suggest" | "refused" | "info" | "hint";
@@ -56,6 +75,8 @@ export interface VoiceResultEvent {
   latency_ms?: number | null;
   /** Ran from the partial transcript, before the final pass. */
   early?: boolean;
+  /** What they asked for is shown and spoken by itself (an answer, a window read out): a talk leaves this line out. */
+  unspoken?: boolean;
 }
 
 export interface VoiceHeardEvent {
@@ -64,12 +85,36 @@ export interface VoiceHeardEvent {
   ms?: number;
 }
 
-/** UI-layer actions voice asks other surfaces to do. */
-export type VoiceApplyAction = "help" | "shelf_open" | "shelf_add_selection" | "shelf_clear" | "summarize" | "ask" | "read_back" | "conversation";
+/** What `voice_dictate` heard, for the window that asked. */
+export interface VoiceDictationEvent {
+  turn: number;
+  /** A live guess, the words the person sent, words nobody sent, or a microphone that failed. */
+  kind: "partial" | "final" | "kept" | "trouble";
+  text: string;
+  /** Why, for "trouble". */
+  line: string;
+}
+
+export type VoiceKeyAct = "start" | "send" | "cancel" | "latched";
+
+/** What voice asks its own pages to do (`apply_ui` in src-tauri/src/voice/mod.rs). */
+export type VoiceApplyAction = "help" | "ask" | "read_back" | "conversation";
 
 export interface VoiceApplyEvent {
   action: VoiceApplyAction;
-  args: { target?: "page" | "selection" | "auto"; text?: string; conversation?: boolean; open?: boolean };
+  args: {
+    /** `conversation`: the talk begins or is over. `help`: the list of what to say opens or goes. */
+    open?: boolean;
+    /** `ask`: the question. `read_back`: the words being read out, by the line's number (`id`). */
+    text?: string;
+    id?: number;
+    conversation?: boolean;
+    /** Words the question is about, as the person asked for them, and what they are ("the selection"). */
+    about?: AiContext;
+    source?: string | null;
+    /** Nothing of the talk is on screen (a game is), so it ends with the answer. */
+    unseen?: boolean;
+  };
 }
 
 export interface VoiceCommandInfo {
@@ -87,6 +132,10 @@ export const VOICE_EVENTS = {
   result: "lens://voice/result",
   apply: "lens://voice/apply",
   speech: "lens://voice/speech",
+  /** One sentence for the window that asked (`voice_dictate`). */
+  dictation: "lens://voice/dictation",
+  /** The voice key, while a window that talks for itself is in front. */
+  key: "lens://voice/key",
 } as const;
 
 export const VOICE_GROUPS = ["Windows", "Apps", "Desktop", "Look", "System", "Shelf & clipboard", "Ask & Command", "Voice"] as const;
@@ -112,6 +161,7 @@ export const DEFAULT_VOICE_CONFIG: VoiceConfig = {
   allow_typing: true,
   tts_enabled: false,
   tts_voice: "",
+  tts_speed: 1,
   sounds: true,
   hud_position: "dock",
   conversation: "panel",
@@ -125,6 +175,8 @@ export const voiceStatus = () => invoke<VoiceStatus>("voice_status");
 export const voiceSetConfig = (config: VoiceConfig) => invoke<VoiceStatus>("voice_set_config", { config });
 /** Mic button: true on press, false on release. */
 export const voicePtt = (down: boolean) => invoke<void>("voice_ptt", { down });
+/** One sentence as plain words, for Lens Buddy's window. Rejects with one plain line when it can't listen. */
+export const voiceDictate = (turn: number, step: "start" | "follow" | "send" | "drop") => invoke<void>("voice_dictate", { turn, step });
 export const voiceMute = (muted: boolean) => invoke<void>("voice_mute", { muted });
 export const voiceCancel = () => invoke<void>("voice_cancel");
 export const voiceAnswer = (yes: boolean) => invoke<void>("voice_answer", { yes });
@@ -134,12 +186,16 @@ export const voiceRunText = (text: string) => invoke<void>("voice_run_text", { t
 export const voiceCommands = () => invoke<VoiceCommandInfo[]>("voice_commands");
 export const voiceTestMic = (on: boolean) => invoke<void>("voice_test_mic", { on });
 export const voiceListMics = () => invoke<VoiceMic[]>("voice_list_mics");
-export const voiceListTtsVoices = () => invoke<string[]>("voice_list_tts_voices");
-export const voiceSpeak = (text: string) => invoke<void>("voice_speak", { text });
+/** The voices this PC has. With `older`, also those only Windows' older speech has: that takes a second or two. */
+export const voiceListTtsVoices = (older = false) => invoke<SpokenVoice[]>("voice_list_tts_voices", { older });
 /** Conversation mode on/off. */
 export const voiceConverse = (on: boolean) => invoke<void>("voice_converse", { on });
-/** Speaks an answer with word progress (lens://voice/speech); resolves with the utterance id. */
-export const voiceSay = (text: string) => invoke<number>("voice_say", { text });
+/** Speaks an answer with word progress (lens://voice/speech); resolves with the line's number. Rejects when it can't be heard. */
+export const voiceSay = (text: string, manner?: VoiceManner) => invoke<number>("voice_say", manner ? { text, manner } : { text });
+/** A line as sound, for a clip. Nothing is played. */
+export const voiceSound = (text: string, manner?: VoiceManner) => invoke<Gen.SpokenSound>("voice_sound", { text, manner });
+/** Reads out what the person asked to hear. Esc stops it, whichever app they are in. */
+export const voiceReadOut = (text: string) => invoke<number>("voice_say", { text, stopOnEsc: true });
 export const voiceStopSpeaking = () => invoke<void>("voice_stop_speaking");
 /** Tell Lens the Dock is (or isn't) showing the voice UI. */
 export const voiceSetDockUi = (active: boolean) => invoke<void>("voice_set_dock_ui", { active });

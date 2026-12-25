@@ -93,4 +93,9 @@ fn dnd_combination_and_reasons() {
     // Timers still alert during any kind of Do Not Disturb.
     assert!(popup_allowed(false, "system"));
     assert!(popup_allowed(true, "timer"));
+    // An alarm rings, and so does what they asked to be told ("tell me when the download is done").
+    assert!(popup_allowed(true, "alarm"));
+    assert!(popup_allowed(true, "told"));
+    let timers = include_str!("../commands/coreapps.rs");
+    assert!(timers.contains(r#"Some("Lens Timer".into()), Some("alarm".into())"#), "Lens Timer's rings come through Do Not Disturb");
 }

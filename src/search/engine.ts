@@ -38,6 +38,8 @@ export interface SearchItem {
   badge?: string;
   /** Unix seconds (files). */
   modified?: number;
+  /** How well it matches, in fuzzy.ts's bands, from a list that has looked for itself (lensPlaces.ts). */
+  match?: number;
   /** When set, the first Enter/click only arms the item and shows this text; a second one runs it. */
   confirm?: string;
   /** Pinned specials (calculator, shell, web, NL plan) are placed by rule, not by score. */
@@ -75,8 +77,9 @@ const LAUNCHABLE: ReadonlySet<SearchKind> = new Set<SearchKind>(["window", "app"
 /** How well a launchable result must match to go above files: a substring of its name or better (fuzzy.ts bands). */
 export const STRONG_MATCH = 600;
 
-/** The fuzzy match alone (no kind, usage or recency boosts), 0 when it doesn't match. */
+/** The match alone (no kind, usage or recency boosts), 0 when it doesn't match. */
 function matchScore(query: string, item: SearchItem): number {
+  if (item.match !== undefined) return item.match;
   return scoreFields(query, [
     [item.title, 1],
     [item.alias, 1],

@@ -110,8 +110,9 @@ describe("Lens Magic: wiring", () => {
     expect(hook).toContain("magicRunRoutine");
     expect(hook).not.toContain("aiAsk");
     const rust = read("src-tauri/src/commands/ai.rs");
-    const fn = rust.slice(rust.indexOf("pub(crate) fn magic_run_routine"));
-    expect(fn.slice(0, 2000)).toContain("provider: &ScriptProvider");
+    const body = (name: string) => rust.slice(rust.indexOf(`fn ${name}(`)).split("\n}\n")[0];
+    expect(body("magic_run_routine")).toContain("without_model(");
+    expect(body("without_model")).toContain("provider: &ScriptProvider");
   });
   test("the flyout and Command offer routines", () => {
     expect(read("src/lensmagic/LensMagicSurface.tsx")).toContain("useRoutineRun");

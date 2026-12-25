@@ -1,7 +1,8 @@
 // Voice control: HUD state machine and view, helpers for settings, earcons.
 import { describe, expect, test } from "bun:test";
 import { DEFAULT_VOICE_CONFIG, VOICE_EVENTS, prettyKeys, validHotkey, type VoiceResultEvent, type VoiceStateEvent } from "../voice/contract";
-import { INITIAL_HUD, LEVEL_BARS, filterCommands, hudView, reduceHud, waveHeights, type HudAction, type HudState } from "../voice/hudState";
+import { INITIAL_HUD, LEVEL_BARS, besides, filterCommands, hudView, phaseShown, readAloud, reduceHud, staysFor, waveHeights, type HudAction, type HudState } from "../voice/hudState";
+import { howToTalk } from "../voice/VoiceHud";
 import { earconFor } from "../voice/sounds";
 
 const st = (phase: VoiceStateEvent["phase"], extra: Partial<VoiceStateEvent> = {}): HudAction => ({
@@ -41,7 +42,9 @@ describe("voice HUD", () => {
     expect(v.tone).toBe("ok");
     expect(v.chip).toBe("Minimise the window");
     expect(v.buttons).toEqual(["undo"]);
-    expect(v.hint).toContain("undo");
+    expect(v.detail).toBe(""); // the message says what the title says
+    expect(v.hint).toBeNull(); // with a key to hold, the button is shorter
+    expect(hudView({ ...s, wake: true }).hint).toBe("Say “Lens, undo” to take it back");
     // After the HUD goes idle the undo stays reachable until dismissed.
     expect(hudView(reduceHud(s, st("idle"))).visible).toBe(true);
     expect(hudView(reduceHud(reduceHud(s, st("idle")), { kind: "dismiss" })).visible).toBe(false);
@@ -68,11 +71,106 @@ describe("voice HUD", () => {
     expect(r.detail).toContain("password");
   });
 
-  test("muted hint offers unmute; help opens the sheet", () => {
-    const m = hudView(run([st("muted", { muted: true }), res("hint", { label: "Voice is muted", message: "Press Ctrl+Alt+Shift+V." })]));
+  test("muted hint offers unmute", () => {
+    const m = hudView(run([st("muted", { muted: true }), res("hint", { label: "Voice is muted", message: "Voice is muted. Press Ctrl+Alt+Shift+V to unmute." })]));
     expect(m.buttons).toEqual(["unmute"]);
-    const h = run([st("idle"), res("done", { command: "help", label: "Voice commands" })]);
-    expect(h.help).toBe(true);
+    expect(m.detail).toBe("Press Ctrl+Alt+Shift+V to unmute.");
+  });
+
+  test("the list of what to say stays until it is closed, with no card about itself", () => {
+    const open = run([st("idle"), { kind: "help", open: true }, res("done", { command: "help", label: "Voice commands", message: "Here's what you can say." }), st("done")]);
+    expect(open.help).toBe(true);
+    expect(hudView(open).visible).toBe(false);
+    // The result that opened it fades after two seconds. The list went with it.
+    expect(reduceHud(open, { kind: "dismiss" }).help).toBe(true);
+    expect(reduceHud(open, st("listening")).help).toBe(true);
+    expect(reduceHud(open, { kind: "help", open: false }).help).toBe(false);
+    // "Not over a game" is an answer, not a list.
+    expect(run([st("idle"), res("failed", { command: "help", label: "Voice commands", message: "The list doesn't open over a game." })]).help).toBe(false);
+  });
+
+  test("a Dock that shows voice leaves the panel what it has no room for", () => {
+    const dock = (a: HudAction[]) => hudView(run([st("idle", { dock_ui: true }), ...a]));
+    expect(dock([st("listening", { dock_ui: true })]).visible).toBe(false);
+    expect(dock([res("done", { label: "Minimise Notepad", undo: "Restore the window" })]).visible).toBe(false);
+    expect(dock([res("confirm", { label: "Close Notepad?" }), st("confirming", { dock_ui: true })]).visible).toBe(false);
+    expect(dock([res("failed", { label: "Didn't catch that" })]).visible).toBe(false);
+    const short = dock([res("hint", { label: "That was too short", message: "Hold the key while you speak, then let go." })]);
+    expect([short.visible, short.title, short.detail]).toEqual([true, "That was too short", "Hold the key while you speak, then let go."]);
+    // "No" to a question: the Dock's card goes, and that says it.
+    const no: HudAction[] = [res("confirm", { label: "Close Notepad?" }), res("info", { label: "Cancelled", message: "Cancelled." })];
+    expect(dock(no).visible).toBe(false);
+    const alone = hudView(run([st("confirming"), ...no]));
+    expect([alone.visible, alone.title, alone.detail]).toEqual([true, "Cancelled", ""]);
+  });
+
+  test("speech that isn't for Lens shows nothing and takes nothing away", () => {
+    const wake = { activation: "wake", by_ptt: false };
+    expect(phaseShown({ ...(st("listening", { ...wake, armed: false }) as { payload: VoiceStateEvent }).payload })).toBe("idle");
+    const undo = run([st("done", wake), res("done", { label: "Minimise Notepad", undo: "Restore the window" })]);
+    const talkNearby = run([st("listening", { ...wake, armed: false }), st("thinking", { ...wake, armed: false })], undo);
+    expect(hudView(talkNearby).buttons).toEqual(["undo"]);
+    const forLens = hudView(reduceHud(talkNearby, st("listening", { ...wake, armed: true })));
+    expect([forLens.tone, forLens.hint]).toEqual(["listening", "Pause when you're done"]);
+  });
+
+  test("a talk and a window that asked for the words show them themselves", () => {
+    for (const own of [{ conversation: true }, { for_window: true }]) {
+      expect(hudView(run([st("listening", own)])).visible).toBe(false);
+      expect(hudView(run([st("idle", own), res("done", { label: "Volume", message: "Volume 40 percent." })])).visible).toBe(false);
+    }
+  });
+
+  test("how to end what you say goes by how it began", () => {
+    const hint = (extra: Partial<VoiceStateEvent>) => hudView(run([st("listening", extra)])).hint;
+    expect(hint({})).toBe("Let go of the key when you're done");
+    expect(hint({ hands_free: true })).toBe("Press the key again when you're done");
+    expect(hint({ by_ptt: false, activation: "wake" })).toBe("Pause when you're done");
+  });
+
+  test("something read out has a key that stops it, whatever else shows voice", () => {
+    const read = run([st("idle", { dock_ui: true, reading: true, enabled: false }), res("done", { label: "Read Notepad", message: "Reading it to you. Press Esc to stop." })]);
+    expect(hudView(read)).toMatchObject({ visible: true, tone: "reading", title: "Reading to you", detail: "Press Esc to stop.", buttons: ["stop"] });
+    expect(hudView({ ...read, result: null, wake: true }).detail).toBe("Say “Lens, stop” or press Esc to stop.");
+    expect(hudView(reduceHud({ ...read, result: null }, st("idle", { dock_ui: true }))).visible).toBe(false);
+  });
+
+  test("a question nobody waits for any more goes", () => {
+    const asked = run([st("thinking"), res("confirm", { label: "Lock the PC?" }), st("confirming")]);
+    expect(hudView(asked).tone).toBe("ask");
+    expect(hudView(reduceHud(asked, st("idle"))).visible).toBe(false);
+  });
+
+  test("a card stays as long as it takes to read, and a question until it is answered", () => {
+    const after = (status: VoiceResultEvent["status"], extra: Partial<VoiceResultEvent>) => staysFor(run([st("idle"), res(status, extra)]));
+    expect(after("done", { label: "Dark mode" })).toBe(2200);
+    expect(after("done", { label: "Minimise Notepad", undo: "Restore the window" })).toBe(6000);
+    expect(after("failed", { label: "Didn't catch that", message: "I didn't understand that. Say \"Lens, help\" to see what you can say." })).toBe(6000);
+    expect(after("confirm", { label: "Close Notepad?" })).toBeNull();
+    expect(staysFor(INITIAL_HUD)).toBeNull();
+  });
+
+  test("a title and its message don't say the same thing twice", () => {
+    expect(besides("Cancelled", "Cancelled.")).toBe("");
+    expect(besides("Volume", "Volume 40 percent.")).toBe("Volume 40 percent.");
+    expect(besides("Voice is muted", "Voice is muted. Press F9 to unmute.")).toBe("Press F9 to unmute.");
+  });
+
+  test("a screen reader hears each card once, not every word as it comes in", () => {
+    const heard: HudAction = { kind: "heard", payload: { text: "minimise th", partial: true } };
+    expect(readAloud(hudView(run([st("listening"), heard])))).toBe("Listening… Let go of the key when you're done.");
+    expect(readAloud(hudView(run([st("thinking"), res("confirm", { label: "Close Notepad?", heard: "close notepad" }), st("confirming")])))).toBe("Close Notepad? Heard “close notepad” Say yes or no.");
+    expect(readAloud(hudView(INITIAL_HUD))).toBe("");
+  });
+
+  test("the list begins with how you talk to Lens on this PC", () => {
+    const how = (extra: Partial<typeof DEFAULT_VOICE_CONFIG>) => howToTalk({ ...DEFAULT_VOICE_CONFIG, ...extra });
+    expect(how({})).toBe("Hold Right Ctrl and say…");
+    expect(how({ ptt_style: "toggle", ptt_hotkey: "Ctrl+Alt+V" })).toBe("Press Ctrl + Alt + V and say…");
+    expect(how({ require_prefix: true })).toBe("Hold Right Ctrl and say “Lens”, then…");
+    expect(how({ activation: "wake" })).toBe("Say “Hey Lens”, then…");
+    expect(how({ activation: "both", wake_phrase: "Okay Lens" })).toBe("Say “Okay Lens” or hold Right Ctrl, then…");
+    expect(howToTalk(undefined)).toBe("You can say…");
   });
 
   test("a late partial never replaces the final words", () => {
@@ -130,7 +228,7 @@ describe("voice settings helpers", () => {
   });
 });
 
-import { INITIAL_CONV, auroraBars, captionFrom, estimateWordMs, formatElapsed, isSpoken, reduceConv, statusLabel, words, type ConvAction } from "../voice/convoState";
+import { INITIAL_CONV, QUIET_MS, auroraBars, captionFrom, endsAfter, estimateWordMs, formatElapsed, isLive, isSpoken, onScreen, reduceConv, resultLine, statusLabel, words, type ConvAction } from "../voice/convoState";
 
 const conv = (a: ConvAction[]) => a.reduce(reduceConv, INITIAL_CONV);
 
@@ -172,6 +270,72 @@ describe("conversation mode", () => {
     expect(isSpoken(40, -1, true)).toBe(true);
   });
 
+  const LISTENING: ConvAction = { kind: "voice", phase: "listening", mic: true };
+  const THINKING: ConvAction = { kind: "voice", phase: "thinking", mic: true };
+  const QUIET: ConvAction = { kind: "voice", phase: "idle", mic: true };
+  const ANSWERED: ConvAction[] = [
+    { kind: "open", at: 0 },
+    { kind: "question", text: "How tall is it?" },
+    { kind: "request", id: "r1" },
+    { kind: "delta", id: "r1", text: "It is 330 metres tall." },
+    { kind: "answered", id: "r1" },
+    { kind: "spoken", interrupted: false },
+    QUIET,
+  ];
+
+  test("words that lead to nothing leave the answer where it was", () => {
+    const answered = conv(ANSWERED);
+    // "Stop" is heard: it shows while Lens works out what it means…
+    let s = [LISTENING, THINKING, { kind: "heard", text: "stop" } as ConvAction].reduce(reduceConv, answered);
+    expect(onScreen(s)).toMatchObject({ question: "stop", answer: "", status: "thinking" });
+    // …and when nothing comes of it, the talk is as it was.
+    s = reduceConv(s, QUIET);
+    expect(onScreen(s)).toMatchObject({ question: "How tall is it?", answer: "It is 330 metres tall." });
+    // A command's result goes under the words that asked for it.
+    s = [{ kind: "heard", text: "volume to forty" } as ConvAction, { kind: "say", text: "Volume 40 percent." } as ConvAction, QUIET].reduce(reduceConv, s);
+    expect(onScreen(s)).toMatchObject({ question: "volume to forty", answer: "Volume 40 percent.", status: "speaking", caption: "" });
+  });
+
+  test("a quiet talk ends by itself, one that was asked for stays", () => {
+    const answered = conv(ANSWERED);
+    const after = endsAfter(answered)!;
+    expect(after).toBeGreaterThan(QUIET_MS);
+    // An answer with more in it stays longer, up to half a minute more.
+    const long = endsAfter({ ...answered, answer: "word ".repeat(900) })!;
+    expect(long).toBeGreaterThan(after);
+    expect(long).toBeLessThanOrEqual(QUIET_MS + 30_000);
+    // Not while anybody is talking, or being heard, or Lens is at work.
+    for (const a of [LISTENING, THINKING, { kind: "voice", phase: "confirming", mic: true }, { kind: "say", text: "Done." }, { kind: "question", text: "And how old?" }] as ConvAction[])
+      expect(endsAfter(reduceConv(answered, a))).toBeNull();
+    // "Let's talk" keeps it, muting it closes the microphone, and there is nothing to end in a closed one.
+    expect(endsAfter(reduceConv(answered, { kind: "open", at: 9, kept: true }))).toBeNull();
+    expect(endsAfter(reduceConv(answered, { kind: "muted", muted: true }))).toBeNull();
+    expect(endsAfter(INITIAL_CONV)).toBeNull();
+    // Over a game nobody sees it, so it is over with the answer.
+    expect(endsAfter(reduceConv(answered, { kind: "unseen", unseen: true }))).toBe(0);
+  });
+
+  test("it says that it listens whenever the microphone is open", () => {
+    const answered = conv(ANSWERED);
+    expect(answered.status).toBe("idle");
+    expect([statusLabel(answered), isLive(answered)]).toEqual(["Listening", true]);
+    const closed = reduceConv(answered, { kind: "voice", phase: "idle", mic: false });
+    expect([statusLabel(closed), isLive(closed)]).toEqual(["Ready", false]);
+    const muted = reduceConv(conv([{ kind: "open", at: 0 }]), { kind: "muted", muted: true });
+    expect([statusLabel(muted), isLive(muted)]).toEqual(["Mic muted", false]);
+    // Events that change nothing are no reason to draw again.
+    expect(reduceConv(answered, QUIET)).toBe(answered);
+  });
+
+  test("what is said about a command", () => {
+    const r = (status: VoiceResultEvent["status"], label: string, message = "") => resultLine({ status, label, message });
+    expect(r("done", "Volume", "Volume 40 percent.")).toBe("Volume 40 percent.");
+    expect(r("confirm", "Close Notepad?", "Close Notepad? Say yes or no.")).toBe("Close Notepad? Say yes or no.");
+    expect(r("suggest", 'Did you mean "show desktop"?', 'Did you mean "show desktop"?')).toBe('Did you mean "show desktop"? Say yes or no.');
+    expect(r("info", "Remind me", "This one needs your OK. Look at the card.")).toBe("This one needs your OK. Look at the card.");
+    expect(r("hint", "Hands-free", "Listening hands-free. Tap again to send.")).toBe("");
+  });
+
   test("close resets but keeps mute", () => {
     const s = conv([{ kind: "open", at: 0 }, { kind: "muted", muted: true }, { kind: "question", text: "x" }, { kind: "close" }]);
     expect(s.open).toBe(false);
@@ -206,6 +370,63 @@ describe("conversation mode", () => {
     // Louder in the middle.
     const mid = auroraBars(9, "idle", [], 0, false);
     expect(mid[4]).toBeGreaterThan(mid[0]);
+  });
+
+  test("the light follows Lens's voice where Lens knows how loud it is", () => {
+    const at = (voice: number | null, status: "speaking" | "thinking" = "speaking", still = false) => Math.max(...auroraBars(56, status, [], 1.3, still, voice));
+    expect(at(1)).toBeGreaterThan(at(0.4));
+    expect(at(0.4)).toBeGreaterThan(at(0));
+    // Quiet between two words: as low as the microphone's light when nobody speaks.
+    expect(at(0)).toBeLessThan(0.25);
+    // Only while it speaks, and never for someone who asked for less motion.
+    expect(at(1, "thinking")).toBe(at(0, "thinking"));
+    expect(at(1, "speaking", true)).toBe(at(0, "speaking", true));
+  });
+});
+
+import { loudAt } from "../voice/loudness";
+import { languageLabel, sortedVoices, voiceLabel, voiceNamed } from "../voice/voices";
+
+describe("how loud Lens's voice is", () => {
+  const sound = { step: 40, levels: [0, 50, 100] };
+
+  test("read by the clock, smoothly, and over when that part is", () => {
+    expect([0, 20, 40, 60, 80].map((ms) => loudAt(sound, ms))).toEqual([0, 0.25, 0.5, 0.75, 1]);
+    expect(loudAt(sound, 100)).toBeCloseTo(0.5, 5); // it ends in silence
+    for (const ms of [120, 5000, -1, Number.NaN]) expect([ms, loudAt(sound, ms)]).toEqual([ms, null]);
+    expect(loudAt({ step: 40, levels: [] }, 0)).toBeNull();
+    // Whatever comes in, what moves with it stays in range.
+    expect(loudAt({ step: 40, levels: [400, -90] }, 0)).toBe(1);
+    expect(loudAt({ step: 40, levels: [400, -90] }, 39)).toBe(0);
+  });
+});
+
+describe("the voices of a PC", () => {
+  test("a voice is called what people call it", () => {
+    expect(voiceLabel("Microsoft Zira Desktop")).toBe("Zira");
+    expect(voiceLabel("Microsoft Aria (Natural) - English (United States)")).toBe("Aria (Natural)");
+    expect(voiceLabel("Acapela Heather")).toBe("Acapela Heather");
+    expect(voiceLabel("Microsoft")).toBe("Microsoft");
+  });
+
+  test("its language in the person's own words", () => {
+    expect(languageLabel("en-US", "en")).toBe("English (US)");
+    expect(languageLabel("de-DE", "en")).toBe("German (Germany)");
+    expect(languageLabel("de-DE", "de")).toBe("Deutsch (Deutschland)");
+    expect(languageLabel("not a tag", "en")).toBe("not a tag");
+  });
+
+  test("the person's own languages come first, in their order, and nothing is lost", () => {
+    const all = [["Hedda", "de-DE"], ["David", "en-US"], ["Helena", "es-ES"], ["Hazel", "en-GB"], ["Zira", "en-US"], ["Hortense", "fr-FR"]].map(([name, language]) => ({ name, language }));
+    expect(sortedVoices(all, ["en-GB", "fr"]).map((v) => v.name)).toEqual(["David", "Hazel", "Zira", "Hortense", "Hedda", "Helena"]);
+    expect(sortedVoices(all, []).map((v) => v.language)).toEqual(["de-DE", "en-GB", "en-US", "en-US", "es-ES", "fr-FR"]);
+  });
+
+  test("a voice chosen before is found under the name Windows' newer voices give it", () => {
+    const voices = [{ name: "Microsoft Zira", language: "en-US" }];
+    expect(voiceNamed(voices, "Microsoft Zira Desktop")?.name).toBe("Microsoft Zira");
+    expect(voiceNamed(voices, "microsoft zira")?.name).toBe("Microsoft Zira");
+    expect(voiceNamed(voices, "")).toBeUndefined();
   });
 });
 
@@ -250,6 +471,26 @@ describe("dock morph", () => {
     const e = morph([vstate("listening"), vres("failed", { message: "Didn't catch that" }, 100)]);
     expect(e.stage).toBe("error");
     expect(reduceMorph(e, { kind: "tick", now: 100 + 2200 }).stage).toBe("idle");
+  });
+
+  test("a question stays up while it waits, and goes with its answer or when it waited too long", () => {
+    const asks = [vstate("listening"), vstate("thinking"), vres("confirm", { label: "Close Notepad?", heard: "close notepad" }), vstate("confirming")];
+    expect(morph(asks).stage).toBe("confirm");
+    // Someone else talks, or the answer wasn't a yes or a no: it still waits.
+    expect(morph([...asks, vstate("listening", false), vstate("thinking", false), vstate("confirming")]).confirm?.label).toBe("Close Notepad?");
+    expect(morph([...asks, vstate("listening"), vstate("thinking"), vstate("confirming")]).confirm?.label).toBe("Close Notepad?");
+    // "No", and a question nobody answers, only come back as Voice at rest.
+    for (const rest of ["idle", "muted", "paused", "off"] as const) expect(morph([...asks, vstate(rest)])).toEqual(IDLE);
+    const yes = morph([...asks, vstate("listening"), vstate("thinking"), vres("done", { label: "Close Notepad" }), vstate("done"), vstate("idle")]);
+    expect([yes.stage, yes.chip, yes.confirm]).toEqual(["recognised", "Close Notepad", null]);
+  });
+
+  test("hands-free is told apart from a held key, also when it starts half-way", () => {
+    const free = (a: MorphAction): MorphAction => (a.kind === "state" ? { ...a, payload: { ...a.payload, hands_free: true } } : a);
+    expect(morph([vstate("listening")]).handsFree).toBe(false);
+    const latched = morph([vstate("listening"), { kind: "heard", payload: { text: "open", partial: true } }, free(vstate("listening"))]);
+    expect([latched.handsFree, latched.stage, latched.partial]).toEqual([true, "partial", "open"]);
+    expect(morph([free(vstate("listening")), vstate("idle"), vstate("listening")]).handsFree).toBe(false);
   });
 
   test("cancel paths: release-to-cancel, mute, and unarmed wake speech", () => {

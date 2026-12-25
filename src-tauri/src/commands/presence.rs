@@ -116,6 +116,62 @@ pub fn presence_last() -> Option<presence::PresenceEvent> {
     }
 }
 
+/// Shows the person something in an app, or says what a thing there is, when that is what they said (`pc::show`). It never
+/// presses anything. `None`: the sentence is about something else. How it goes on from there comes as `lens://pc/show`.
+#[tauri::command]
+pub async fn pc_show(app: AppHandle, window: WebviewWindow, say: String, typed: bool, need: crate::pc::show::ShowNeed) -> Result<Option<crate::pc::showing::ShowAnswer>, String> {
+    // The Buddy on the desktop says the words itself. Asked anywhere else, they stand at the ring.
+    let said = window.label() == crate::buddy::desk::LABEL;
+    tauri::async_runtime::spawn_blocking(move || crate::control::lens::show(&app, &say, typed, need, said)).await.map_err(|e| e.to_string())?
+}
+
+/// "Next", "Do it for me" or "Stop", to the ring that is up. `false`: that one isn't up any more.
+#[tauri::command]
+pub fn pc_show_say(id: Option<u64>, word: crate::pc::showing::ShowWord) -> bool {
+    crate::pc::showing::say(id, word)
+}
+
+/// "Watch me", and what they say while Lens watches and about what it learned (`pc::watch`). Only the person's own sentence
+/// gets here: it is no tool, and no other app can ask for it. `None`: the sentence is about something else. How it goes comes
+/// as `lens://pc/watch`.
+#[tauri::command]
+pub async fn pc_watch(app: AppHandle, say: String) -> Result<Option<crate::control::lens::WatchAnswer>, String> {
+    // The first time, the bar's window has to load before Lens watches.
+    tauri::async_runtime::spawn_blocking(move || crate::control::lens::watch(&app, &say)).await.map_err(|e| e.to_string())?
+}
+
+/// What Lens watches now, or learned last and hasn't been told what to do with, for a page that just loaded.
+#[tauri::command]
+pub fn pc_watch_now(window: tauri::WebviewWindow) -> Option<crate::pc::watch::session::WatchNews> {
+    presence::watching::page(window.label())
+}
+
+/// A key on the bar. `false`: Lens isn't watching any more.
+#[tauri::command]
+pub fn pc_watch_say(word: crate::pc::watch::WatchWord) -> bool {
+    crate::pc::watch::session::say(word)
+}
+
+/// The person drags the bar somewhere else.
+#[tauri::command(async)]
+pub fn pc_watch_drag(app: AppHandle) {
+    presence::watching::drag(&app);
+}
+
+/// The ring round what Lens is showing somebody now, for a page that just loaded (presence/ring.rs).
+#[tauri::command]
+pub fn presence_ring(window: tauri::WebviewWindow) -> Option<presence::ring::Round> {
+    #[cfg(windows)]
+    {
+        presence::win::ring_for(window.label())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = window;
+        None
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PresenceStatus {

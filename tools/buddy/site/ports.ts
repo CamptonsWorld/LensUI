@@ -5,6 +5,7 @@
 //   the voice       the browser's own voice, or a Voicebox voice when Voicebox runs on the visitor's
 //                   own computer (127.0.0.1 only), the same way the Lens Buddy app speaks.
 //   the microphone  none: a browser's speech-to-text may send the sound away to be written down.
+import { copyText } from "../../../src/buddy/save";
 import { wordsOf } from "../../../src/buddy/talk/machine";
 import type { AskRequest, TalkPorts } from "../../../src/buddy/talk/ports";
 import { stockReply } from "../../../src/buddy/talk/samples";
@@ -44,6 +45,7 @@ export function siteTalkPorts(): TalkPorts {
     voices: [],
     voiceLine: "Here it speaks in your browser's own voice, or in a Voicebox voice if Voicebox runs on this computer.",
     findVoices: () => voiceboxVoices(),
+    copy: copyText,
     listen: null,
   };
 }

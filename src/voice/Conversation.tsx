@@ -1,10 +1,10 @@
 // Conversation mode view: "Lens is speaking · 1:01", the question, the answer revealed word by
 // word in sync with speech, a monospace source line, and an audio-reactive aurora with
-// mute / stop / close. Presentational; state comes from conversation.ts.
+// mute / stop / close. Presentational; state comes from useConversation.ts.
 
 import React, { useEffect, useRef, useState } from "react";
 import { Mic, MicOff, Square, X } from "lucide-react";
-import { auroraBars, formatElapsed, isSpoken, statusLabel, words, type ConvState } from "./convoState";
+import { auroraBars, formatElapsed, isLive, isSpoken, statusLabel, words, type ConvState } from "./convoState";
 import "./Conversation.css";
 import { fillStyle } from "../ui/motion";
 
@@ -13,6 +13,8 @@ export interface ConversationProps {
   view: "panel" | "fullscreen";
   /** Mic levels, oldest first (0..1). */
   levels: number[];
+  /** How loud Lens's own voice is this moment (0..1), or null when that isn't known. */
+  voiceNow?: () => number | null;
   /** ms since the conversation opened (passed in so tests and screenshots are stable). */
   elapsedMs: number;
   reducedMotion: boolean;
@@ -21,11 +23,17 @@ export interface ConversationProps {
   onClose: () => void;
   /** Freeze the aurora at this time (seconds) for screenshots. */
   frozenT?: number;
+  /** Someone who stands in the light of the aurora and talks with the person. */
+  figure?: React.ReactNode;
+  /** One more key, in the top corner. */
+  corner?: React.ReactNode;
+  /** Where its window is in coming and going (`useSurfaceGlide`). */
+  glide?: string;
 }
 
 const BARS = 56;
 
-export function Aurora({ status, levels, reducedMotion, frozenT }: { status: ConvState["status"]; levels: number[]; reducedMotion: boolean; frozenT?: number }) {
+export function Aurora({ status, levels, voiceNow, reducedMotion, frozenT }: { status: ConvState["status"]; levels: number[]; voiceNow?: () => number | null; reducedMotion: boolean; frozenT?: number }) {
   const [t, setT] = useState(frozenT ?? 0);
   const raf = useRef(0);
   useEffect(() => {
@@ -42,7 +50,7 @@ export function Aurora({ status, levels, reducedMotion, frozenT }: { status: Con
     raf.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf.current);
   }, [reducedMotion, frozenT]);
-  const bars = auroraBars(BARS, status, levels, frozenT ?? t, reducedMotion);
+  const bars = auroraBars(BARS, status, levels, frozenT ?? t, reducedMotion, voiceNow?.() ?? null);
   return (
     <div className={`lc-aurora ${reducedMotion ? "still" : ""}`} aria-hidden="true">
       <div className="lc-aurora-glow" />
@@ -55,17 +63,33 @@ export function Aurora({ status, levels, reducedMotion, frozenT }: { status: Con
   );
 }
 
-export function Conversation({ state, view, levels, elapsedMs, reducedMotion, onMute, onStop, onClose, frozenT }: ConversationProps) {
+/** An answer longer than the panel moves along with the voice: the word being said stays in view. */
+function useWordInView(word: number, reducedMotion: boolean) {
+  const box = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const el = box.current, said = el?.querySelectorAll<HTMLElement>(".lc-w")[word];
+    if (!el || !said || el.scrollHeight <= el.clientHeight) return;
+    const middle = said.offsetTop - (el.clientHeight - said.offsetHeight) / 2;
+    el.scrollTo({ top: middle, behavior: reducedMotion ? "auto" : "smooth" });
+  }, [word, reducedMotion]);
+  return box;
+}
+
+export function Conversation({ state, view, levels, voiceNow, elapsedMs, reducedMotion, onMute, onStop, onClose, frozenT, figure, corner, glide }: ConversationProps) {
   const ws = words(state.answer);
+  const answerRef = useWordInView(state.spokenWord, reducedMotion);
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     closeRef.current?.focus({ preventScroll: true });
   }, []);
   return (
-    <div className={`lc lc-${view}`} data-status={state.status} role="dialog" aria-label="Conversation with Lens" aria-modal={view === "fullscreen"}>
+    <div className={`lc lc-${view} ${figure ? "has-figure" : ""} ${glide ? `lens-glide-dock ${glide}` : ""}`} data-status={state.status} role="dialog" aria-label="Conversation with Lens" aria-modal={view === "fullscreen"}>
+      {/* The panel is moved by its top edge. A whole display isn't. */}
+      {view === "panel" && <div className="lc-grip" data-tauri-drag-region aria-hidden="true" />}
+      {corner}
       <div className="lc-inner">
         <div className="lc-status" role="status">
-          <span className="lc-dot" aria-hidden="true" />
+          <span className={`lc-dot ${isLive(state) ? "is-live" : ""}`} aria-hidden="true" />
           <span>{statusLabel(state)}</span>
           <span className="lc-time">{formatElapsed(elapsedMs)}</span>
         </div>
@@ -73,7 +97,7 @@ export function Conversation({ state, view, levels, elapsedMs, reducedMotion, on
         <div className="lc-main">
           {state.question && <p className="lc-question">{state.question}</p>}
           {state.answer ? (
-            <p className={`lc-answer ${reducedMotion ? "still" : ""}`} aria-live="polite">
+            <p ref={answerRef} className={`lc-answer ${reducedMotion ? "still" : ""}`} aria-live="polite">
               {ws.map((w, i) => (
                 <React.Fragment key={i}>
                   <span className={isSpoken(i, state.spokenWord, reducedMotion) ? "lc-w said" : "lc-w"}>{w.text}</span>
@@ -90,7 +114,8 @@ export function Conversation({ state, view, levels, elapsedMs, reducedMotion, on
         </div>
       </div>
 
-      <Aurora status={state.status} levels={levels} reducedMotion={reducedMotion} frozenT={frozenT} />
+      {figure}
+      <Aurora status={state.status} levels={levels} voiceNow={voiceNow} reducedMotion={reducedMotion} frozenT={frozenT} />
 
       <div className="lc-controls">
         <button type="button" className={`lc-btn ${state.muted ? "on" : ""}`} aria-pressed={state.muted} aria-label={state.muted ? "Unmute mic" : "Mute mic"} onClick={onMute}>

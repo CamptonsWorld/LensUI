@@ -45,7 +45,8 @@ const literal = (s) => {
 const textOf = (s) => {
   const t = clean(s.replace(/\{[^{}]*\}/g, " ").replace(/^[\s+·:–-]+|[\s+·:–-]+$/g, ""));
   if (!t || /[{}<>]/.test(t) || !/[A-Za-z]{3}/.test(t)) return null;
-  return t.replace(/^[+·:–-]\s*/, "");
+  // A full stop left in front by a value that went: "{names}. Remove them from…".
+  return t.replace(/^(?:[+·:–-]\s*|[.,;]\s+)/, "");
 };
 
 const slug = (s) =>
@@ -162,6 +163,7 @@ export function extractMounts(root, file = CC, inherited = null) {
   let tabs = inherited ? inherited.tabs : [];
   let section = inherited ? inherited.section : null;
   let sectionId = inherited ? inherited.sectionId ?? null : null;
+  let anchor = null;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (!inherited) {
@@ -172,10 +174,12 @@ export function extractMounts(root, file = CC, inherited = null) {
         sectionId = null;
       }
     }
+    anchor = anchorOn(line) ?? anchor;
     const sec = line.match(/className="(?:cc-section-title|tux-section-title)">([^<{]+)</);
     if (sec) {
       section = clean(sec[1]);
-      sectionId = null;
+      sectionId = anchor;
+      anchor = null;
     }
     const secComp = line.match(/<Section\b[^>]*\bid="([a-z0-9-]+)"[^>]*?\btitle="([^"]+)"/) ?? null;
     if (secComp) {
@@ -189,12 +193,40 @@ export function extractMounts(root, file = CC, inherited = null) {
       if (t) section = clean(t[1]);
       if (id) sectionId = id[1];
     }
-    for (const c of line.matchAll(/<([A-Z][A-Za-z0-9]*(?:Card|Pane|Tab|Inbox))\b/g)) {
+    for (const c of line.matchAll(/<([A-Z][A-Za-z0-9]*(?:Card|Pane|Tab|Inbox)|TopBar[A-Za-z]*Rows?)\b/g)) {
       if (c[1] === "PackCard") continue; // gallery tiles, not settings cards
       mounts.push({ component: c[1], tabs: [...tabs], section, sectionId, line: i + 1, file });
     }
   }
   return mounts;
+}
+
+/** The section a line names a place for (`id="sec-topbar"`): its heading is on the next line. */
+const anchorOn = (line) => line.match(/\bid="sec-([a-z0-9-]+)" className="sh-anchor">\s*$/)?.[1] ?? null;
+
+/** The `<Section id title>` that is open at `pos` in a file, or null outside one. */
+export function sectionAt(src, pos) {
+  const from = src.lastIndexOf("<Section", pos);
+  if (from < 0 || src.slice(from, pos).includes("</Section>")) return null;
+  const head = src.slice(from, Math.min(pos, from + 300));
+  const id = head.match(/\bid="([a-z0-9-]+)"/);
+  const title = head.match(/\btitle="([^"]+)"/);
+  return id && title ? { id: id[1], title: clean(title[1]) } : null;
+}
+
+/** The Appearance › Customise row a label or a card belongs to: ThemeTab draws each row's body in a `case "<row id>":`. */
+function customiseAt(root, file, src, pos) {
+  const from = file.endsWith("/ThemeTab.tsx") ? src.indexOf("const rowBody") : -1;
+  if (from < 0 || pos < from || pos > src.indexOf("\n  };", from)) return null;
+  const before = [...src.slice(0, pos).matchAll(/case "([a-zA-Z]+)":/g)].pop();
+  const row = before && extractCustomise(root).find((r) => r.id === `setting.theme.customise.${before[1]}`);
+  return row ? { id: before[1], title: row.title, path: ["Customise", row.title] } : null;
+}
+
+/** The tab of its own card a label is on: `{tab === "effects" && <EffectsTab />}` draws what `EffectsTab` holds. */
+function innerTabAt(src, pos) {
+  const part = [...src.slice(0, pos).matchAll(/^(?:export )?(?:const|function) ([A-Z][A-Za-z0-9]*Tab)\b/gm)].pop()?.[1];
+  return part && src.match(new RegExp(`tab === "([a-z-]+)" && <${part}\\b`))?.[1];
 }
 
 /** Labels (with descriptions) inside one component file. */
@@ -206,23 +238,36 @@ export function extractLabels(root, file, component = null) {
   const re = new RegExp(`className="(?:${cls})"[^>]*>([^<]{1,200})<`, "g");
   let m;
   while ((m = re.exec(src))) {
-    const label = textOf(m[1]);
+    let label = textOf(m[1]);
     if (!label || label.length < 3 || label.length > 70) continue;
     if (m[1].includes("{") && !label.includes(" ")) continue; // "{name} corner" → too vague to cite
+    if (/^\s*\{/.test(m[1]) && /^[a-z]/.test(label)) {
+      // "{key} + drag windows" is a name. "{plugin} wants to" is half a sentence.
+      if (!/\} \+ /.test(m[1])) continue;
+      label = label[0].toUpperCase() + label.slice(1);
+    }
     const after = src.slice(m.index, m.index + 900);
     // Inline emphasis (<b>Lens</b>) is part of the sentence, not its end.
     const d = after.match(/className="(?:cc-desc|tux-field-desc|cs-desc|ai-card-desc|cc-hint)"[^>]*>((?:[^<]|<\/?(?:b|i|em|strong|code)>){1,400})</);
     const desc = d ? d[1].replace(/<\/?(?:b|i|em|strong|code)>/g, "") : "";
-    out.push({ label, desc: desc ? textOf(desc) ?? "" : "", at: m.index });
+    out.push({ label, desc: desc ? textOf(desc) ?? "" : "", at: m.index, pos: m.index });
   }
   // Local row helpers: <Toggle label="…" desc="…" /> and friends.
-  const props = /<(?:Toggle|ToggleRow|Row|SettingRow|Field)\b([^>]*?)\/?>/gs;
+  const props = /<(?:Toggle|ToggleRow|Row|SettingRow|Field|Chips|Seg|ValueSlider|RangeRow|Slider|PillFillBar|RotaryDial)\b([^>]*?)\/?>/gs;
   while ((m = props.exec(src))) {
-    const l = m[1].match(/\blabel="([^"]+)"/);
+    // `label={old ? "Border (needs Windows 11)" : "Border"}`: the name it goes by otherwise.
+    const l = m[1].match(/\blabel="([^"]+)"/) ?? m[1].match(/\blabel=\{[^{}?]+\?\s*"[^"]+"\s*:\s*"([^"]+)"\}/);
     if (!l) continue;
     const d = m[1].match(/\bdesc="([^"]+)"/);
     const label = clean(l[1]);
-    if (label.length >= 3 && label.length <= 70) out.push({ label, desc: d ? clean(d[1]) : "" });
+    if (label.length >= 3 && label.length <= 70) out.push({ label, desc: d ? clean(d[1]) : "", pos: m.index });
+  }
+  // Rows a card draws through a helper of its own: fxRow("ripples", "Click ripples", "Rings where you click."), chipRow("Motion", "…").
+  const row = /\{(?:fxRow\(\s*"[a-zA-Z]+"|chipRow\((?=\s*"))[\s,]*"([^"]+)",\s*(?:"((?:[^"\\]|\\.)*)"|`([^`]*)`)/g;
+  while ((m = row.exec(src))) {
+    // Of words with a value in them, the sentences that have none.
+    const desc = m[2]?.replace(/\\"/g, '"') ?? m[3].split(/(?<=\.) /).filter((x) => !x.includes("${")).join(" ");
+    out.push({ label: clean(m[1]), desc: clean(desc), pos: m.index });
   }
   for (const h of src.matchAll(/className="tux-h2"[^>]*>([^<{]+)</g)) out.push({ label: clean(h[1]), desc: "", heading: true });
   const sec = /<Section\b[\s\S]{0,200}?\btitle="([^"]+)"/g;
@@ -234,6 +279,75 @@ export function extractLabels(root, file, component = null) {
   }
   const seen = new Set();
   return out.filter((x) => (seen.has(x.label.toLowerCase()) ? false : seen.add(x.label.toLowerCase())));
+}
+
+/** Where the brace opened at `at` closes. */
+function closing(src, at) {
+  let deep = 0;
+  for (let i = at; i < src.length; i++) {
+    if (src[i] === "{") deep++;
+    else if (src[i] === "}" && !--deep) return i;
+  }
+  return src.length;
+}
+
+/** A tag's props as plain text (what is in braces is worked out while Lens runs), all of them as written, and what is in the tag. */
+function readTag(src, tag, from) {
+  let props = "";
+  let i = from;
+  for (; i < src.length && src[i] !== ">"; i++) {
+    const end = src[i] === "{" ? closing(src, i) : src[i] === '"' ? src.indexOf('"', i + 1) : i;
+    if (src[i] !== "{") props += src.slice(i, end + 1);
+    i = end;
+  }
+  return { props, whole: src.slice(from, i), body: props.trimEnd().endsWith("/") ? "" : src.slice(i + 1, src.indexOf(`</${tag}>`, i)) };
+}
+
+const WINDOWS_PAGE = "Opens the page for it in Windows Settings.";
+/** What Quick settings repeats from another page under a name of its own. */
+const QUICK_REPEATS = ["Theme", "Dock auto-hide", "Start with Windows"];
+
+/**
+ * What a Settings page writes itself, outside the cards on it: its tiles, sliders, rows, sections and
+ * links ("Night light", "Time zone", "Refresh rate"). What only shows in a build with a hidden
+ * feature on (`{ARCADE_ON && …}`) is left out.
+ */
+export function extractPage(root, file) {
+  let src = read(root, file);
+  for (const m of [...src.matchAll(/\{[A-Z_]+_ON && /g)]) {
+    const end = closing(src, m.index);
+    src = src.slice(0, m.index) + " ".repeat(end - m.index) + src.slice(end);
+  }
+  const all = new Map();
+  const add = (label, said, section, link = false) => {
+    if (label.length < 3) return;
+    const desc = /\w$/.test(said) ? `${said}.` : said;
+    const had = all.get(slug(label));
+    if (had) {
+      had.desc ||= desc;
+      had.link &&= link;
+    } else all.set(slug(label), { label, desc, section, link });
+  };
+  const re = /<(Section|HeroTile|Row|Toggle|FillSlider|Slider|Segmented|Select|WinLink|CoreAppLink)\b|className="sh-mix-head[^"]*">\s*<span>([^<{]+)</g;
+  for (const m of src.matchAll(re)) {
+    const [, tag, head] = m;
+    const inside = sectionAt(src, m.index);
+    if (head) {
+      add(clean(head), "", inside);
+      continue;
+    }
+    const { props, body, whole } = readTag(src, tag, m.index + m[0].length);
+    // A link that only says "Open" belongs to the tile or the row it is in, and a tile that goes to another page to that page.
+    if (/\bcompact\b/.test(props) || whole.includes("lens://settings-tab")) continue;
+    const prop = (name) => clean(props.match(new RegExp(`\\b${name}="([^"]+)"`))?.[1] ?? "");
+    const said = prop("desc") || prop("sub") || prop("summary");
+    const toWindows = tag === "WinLink" || said === "In Windows Settings";
+    const link = toWindows || tag === "CoreAppLink" || (tag !== "Section" && /<WinLink\b/.test(body) && !/<(?:Toggle|Select|Segmented|FillSlider|Slider)\b/.test(body));
+    const does = toWindows ? WINDOWS_PAGE : tag === "CoreAppLink" ? "Opens in a window of its own." : said;
+    if (tag === "Section") add(prop("title"), does, { id: prop("id"), title: prop("title") }, link);
+    else add(prop("label"), does || (link ? WINDOWS_PAGE : ""), inside, link);
+  }
+  return [...all.values()];
 }
 
 /** Settings entries: one per card plus one per labelled control inside it. */
@@ -250,12 +364,18 @@ export function extractSettings(root) {
     const file = componentFile(root, mount.component, mount.file);
     if (!file) return;
     const labels = extractLabels(root, file, mount.component);
-    const isTab = /Tab$/.test(mount.component);
+    // Rows sit in the card that mounts them. A file of them is read once, for all of them.
+    const isRows = /Rows?$/.test(mount.component);
+    if (isRows && seenCards.has(file)) return;
+    if (isRows) seenCards.add(file);
+    const isTab = isRows || /Tab$/.test(mount.component);
+    const part = isRows ? basename(file, ".tsx") : mount.component;
+    const src = read(root, file);
     const cardTitle = isTab ? null : labels.find((l) => !l.section && !l.heading)?.label ?? humanize(mount.component);
     const cardKey = `${tab}:${mount.component}`;
     if (!isTab && !seenCards.has(cardKey)) {
       seenCards.add(cardKey);
-      const pathParts = ["Settings", tabLabel[tab], mount.section, parentCard, cardTitle].filter(Boolean);
+      const pathParts = ["Settings", tabLabel[tab], ...(mount.path ?? [mount.section]), parentCard, cardTitle].filter(Boolean);
       entries.push({
         id: `card.${tab}.${slug(mount.component)}`,
         kind: "card",
@@ -274,21 +394,25 @@ export function extractSettings(root) {
     for (const l of labels) {
       if (l.section) continue;
       if (!isTab && l.label === cardTitle) continue;
+      // A tab's own rows sit in its folding sections: the path names the section, and Show me opens it.
+      const inside = isTab && l.pos !== undefined ? sectionAt(src, l.pos) ?? customiseAt(root, file, src, l.pos) : null;
       entries.push({
-        id: `setting.${tab}.${slug(mount.component)}.${slug(l.label)}`,
+        id: `setting.${tab}.${slug(part)}.${slug(l.label)}`,
         kind: "setting",
         title: l.label,
         text: l.desc,
-        path: dedupe(["Settings", tabLabel[tab], mount.section, cardTitle, l.label].filter(Boolean)),
-        target: { surface: "settings", tab, card: mount.component, label: l.label, section: mount.sectionId ?? undefined },
+        path: dedupe(["Settings", tabLabel[tab], ...(mount.path ?? [mount.section]), cardTitle, ...(inside?.path ?? [inside?.title]), l.label].filter(Boolean)),
+        target: { surface: "settings", tab, card: mount.component, label: l.label, section: inside?.id ?? mount.sectionId ?? undefined, inner: isTab ? undefined : innerTabAt(src, l.pos ?? l.at) },
         source: file,
       });
     }
     // Tabs (ThemeTab, DockTab) mount cards of their own.
     if (isTab) {
+      const lines = src.split("\n");
       for (const inner of extractMounts(root, file, { tabs: mount.tabs, section: null })) {
         if (inner.component === mount.component) continue;
-        addComponent({ ...inner, tabs: mount.tabs });
+        const row = customiseAt(root, file, src, lines.slice(0, inner.line - 1).join("\n").length + 1);
+        addComponent({ ...inner, tabs: mount.tabs, ...(row ? { sectionId: row.id, path: row.path } : {}) });
       }
     }
   };
@@ -300,14 +424,22 @@ export function extractSettings(root) {
   const lines = read(root, CC).split("\n");
   let tabsNow = [];
   let section = null;
+  let sectionId = null;
+  let anchor = null;
   lines.forEach((line, i) => {
     const blk = line.match(/\{\s*\(?\s*tab === "([a-z-]+)"(.*)&&/);
     if (blk) {
       tabsNow = [blk[1], ...[...blk[2].matchAll(/tab === "([a-z-]+)"/g)].map((x) => x[1])].map(legacy);
       section = null;
+      sectionId = null;
     }
+    anchor = anchorOn(line) ?? anchor;
     const sec = line.match(/className="cc-section-title">([^<{]+)</);
-    if (sec) section = clean(sec[1]);
+    if (sec) {
+      section = clean(sec[1]);
+      sectionId = anchor;
+      anchor = null;
+    }
     const lab = line.match(/className="cc-label"[^>]*>([^<]+)</);
     if (!lab) return;
     const label = literal(lab[1]);
@@ -321,10 +453,29 @@ export function extractSettings(root) {
       title: label,
       text: d ? literal(d[1]) ?? "" : "",
       path: dedupe(["Settings", tabLabel[tab], section, label].filter(Boolean)),
-      target: { surface: "settings", tab, label },
+      target: { surface: "settings", tab, label, section: sectionId ?? undefined },
       source: CC,
     });
   });
+
+  // What the pages themselves say. Quick settings comes last, and only adds what no other page has.
+  const pages = pageFiles(root).filter((p) => tabLabel[p.tab]);
+  for (const { tab, file } of [...pages.filter((p) => p.tab !== "quick"), ...pages.filter((p) => p.tab === "quick")]) {
+    const known = new Set([tabLabel[tab], ...(tab === "quick" ? [...entries.map((e) => e.title), ...QUICK_REPEATS] : entries.filter((e) => e.target.tab === tab).map((e) => e.title))].map(slug));
+    for (const { label, desc, section, link } of extractPage(root, file)) {
+      if (known.has(slug(label))) continue;
+      entries.push({
+        id: `setting.${tab}.${slug(basename(file, ".tsx"))}.${slug(label)}`,
+        kind: "setting",
+        title: label,
+        text: desc,
+        path: dedupe(["Settings", tabLabel[tab], section?.title, label].filter(Boolean)),
+        target: { surface: "settings", tab, label, section: section?.id },
+        link: link || undefined,
+        source: file,
+      });
+    }
+  }
 
   // Tabs themselves.
   for (const t of tabs) {
@@ -376,6 +527,9 @@ function uniqueIds(entries) {
 // Catalogues: theme packs, dock styles, Playground scenes, script commands, hotkeys.
 // ---------------------------------------------------------------------------------------------
 
+/** A page's name as Settings shows it. */
+const pageName = (root, id) => extractTabs(root).find((t) => t.id === id)?.label ?? id;
+
 export function extractPacks(root) {
   const src = read(root, "src/themes/packs.ts");
   const out = [];
@@ -385,7 +539,7 @@ export function extractPacks(root) {
       kind: "pack",
       title: m[2],
       text: `${m[4]} Theme pack (${m[3]}).`,
-      path: ["Settings", "Theme & Look", "Choose a theme", m[2]],
+      path: ["Settings", pageName(root, "theme"), "Choose a theme", m[2]],
       target: { surface: "settings", tab: "theme", label: "Choose a theme" },
       source: "src/themes/packs.ts",
     });
@@ -402,7 +556,7 @@ export function extractDockStyles(root) {
       kind: "dock-style",
       title: `${m[2]} dock style`,
       text: `${m[3]} A dock style.`,
-      path: ["Settings", "Dock & Top Bar", "Dock style", m[2]],
+      path: ["Settings", pageName(root, "dock"), "Dock style", m[2]],
       target: { surface: "settings", tab: "dock", label: "Dock style" },
       source: "src/dock/styles.ts",
     });
@@ -448,7 +602,7 @@ export function extractCustomise(root) {
       title,
       text: was ? `${description} Called ${was} before Lens 0.6.` : description,
       path: ["Settings", "Appearance", "Customise", title],
-      target: { surface: "settings", tab: "theme", card: "ThemeTab", label: title },
+      target: { surface: "settings", tab: "theme", card: "ThemeTab", label: title, section: id },
       source: file,
     });
   }

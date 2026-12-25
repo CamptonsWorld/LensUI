@@ -1,6 +1,7 @@
 // Lens's own apps and Settings pages in search, so "music" finds Lens Music and Settings › Music,
 // and "snip" finds Lens Snip ahead of Windows' Snipping Tool (0.7.3 clean-PC check). Hand-kept and
-// small on purpose: the full Settings index (src/guide) is too big to load in every search page.
+// small on purpose: it is there from the first letter. Each single setting is in lensPlaces.ts, which
+// is loaded when somebody types.
 import { invoke } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
 import { lensAppIconUrl } from "../icons/lensApps";

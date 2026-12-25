@@ -2,7 +2,7 @@
 
 Generated from `src-tauri/tauri.conf.json` and `src/main.tsx`.
 
-## Declared windows (46)
+## Declared windows (47)
 
 | Label | Visible at start | Size |
 |---|---|---|
@@ -33,7 +33,7 @@ Generated from `src-tauri/tauri.conf.json` and `src/main.tsx`.
 | `petchat` | no (on demand) | 360×500 |
 | `petlab` | no (on demand) | 400×640 |
 | `voicehud` | no (on demand) | 480×560 |
-| `conversation` | no (on demand) | 960×640 |
+| `conversation` | no (on demand) | 480×800 |
 | `approval` | no (on demand) | 462×800 |
 | `nowplaying` | no (on demand) | 1280×800 |
 | `apps` | no (on demand) | 1040×760 |
@@ -51,6 +51,7 @@ Generated from `src-tauri/tauri.conf.json` and `src/main.tsx`.
 | `gesturehud` | no (on demand) | 460×132 |
 | `deskwidgets` | no (on demand) | 1280×720 |
 | `tour` | no (on demand) | 1280×720 |
+| `deskbuddy` | no (on demand) | 300×440 |
 | `pet-main` | no (on demand) | 1280×720 |
 
 ## Frontend routes (51) — `index.html?surface=<id>`

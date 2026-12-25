@@ -9,10 +9,13 @@
 //! changed under a plan stops the batch. The order of patterns, and never asking a password field
 //! for its value, follow freefall (MIT); batching follows opensky (MIT).
 
+pub mod point;
+pub mod watch;
+
 use super::keys::{self, Chord};
 use super::model::{self, Can, Elem, View, Win};
 use super::risk::{self, Risk};
-use super::{Guard, On, PcCall, Press, Reply, Step, Target, BATCH_MAX, PICTURE_MAX_W, VIEW_GONE};
+use super::{Guard, On, PcCall, Press, Reply, Step, Target, BATCH_MAX, NOT_OPEN, PICTURE_MAX_W, VIEW_GONE};
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
@@ -103,13 +106,19 @@ fn listed(w: &crate::snip::service::WindowInfo) -> Win {
     win_of(hwnd(w.hwnd), w.title.clone(), [w.rect.x, w.rect.y, w.rect.w, w.rect.h])
 }
 
+pub fn front() -> Option<Win> {
+    let f = crate::clip::uia::front_app_window()?;
+    Some(win_of(hwnd(f.hwnd as i64), f.title, [0; 4]))
+}
+
 /// Finds the window a call is about and refuses the ones Lens stays out of. Quick: no UI
 /// Automation, so it can run before the card.
 pub fn target(call: &PcCall) -> Result<Win, String> {
     let (want, titles) = match call {
         PcCall::Look { window, .. } => (window.clone(), true),
         PcCall::Do { target: Target::Window(w), .. } => (w.clone(), false),
-        PcCall::Do { target: Target::View(id), .. } => (Some(super::view(id).ok_or(VIEW_GONE)?.win.hwnd.to_string()), false),
+        PcCall::Show { target: Target::Window(w), .. } => (w.clone(), true),
+        PcCall::Do { target: Target::View(id), .. } | PcCall::Show { target: Target::View(id), .. } => (Some(super::view(id).ok_or(VIEW_GONE)?.win.hwnd.to_string()), false),
     };
     let list = crate::snip::win::windows_list();
     let win = match want {
@@ -126,12 +135,11 @@ pub fn target(call: &PcCall) -> Result<Win, String> {
             Err(_) => {
                 let q = w.to_lowercase();
                 let all: Vec<Win> = list.iter().filter(|w| !w.title.is_empty()).map(listed).collect();
-                let stem = q.trim_end_matches(".exe");
                 all.iter()
-                    .find(|w| w.exe.trim_end_matches(".exe") == stem || super::app_name(&w.exe).to_lowercase() == q)
+                    .find(|w| super::is_named(w, &q))
                     .or_else(|| all.iter().filter(|_| titles).find(|w| w.title.to_lowercase().contains(&q)))
                     .cloned()
-                    .ok_or_else(|| format!("No open window for \"{}\". Open it with lens_app, or pick one from lens_windows.", crate::win_mcp::clean_text(&w, 40)))?
+                    .ok_or_else(|| format!("{NOT_OPEN} \"{}\". Open it with lens_app, or pick one from lens_windows.", crate::win_mcp::clean_text(&w, 40)))?
             }
         },
     };
@@ -389,6 +397,23 @@ pub fn run(call: PcCall, guard: Guard) -> Result<Reply, String> {
     Ok(r)
 }
 
+/// Whether some words show in a window ([`super::shows`]).
+pub fn shows(window: i64, words: &str) -> Result<bool, String> {
+    wait_turn()?;
+    let win = match target(&PcCall::Look { window: Some(window.to_string()), find: None, picture: false, since: None }) {
+        Ok(w) => w,
+        Err(e) => {
+            BUSY.store(false, Ordering::SeqCst);
+            return Err(e);
+        }
+    };
+    let words = words.to_string();
+    ask(move |engine, _| match engine {
+        Ok(e) => e.read(&win, None).map(|(v, _)| model::shows(&v, &words)),
+        Err(e) => Err(e.clone()),
+    })
+}
+
 struct Engine {
     auto: IUIAutomation,
     cache: IUIAutomationCacheRequest,
@@ -516,6 +541,8 @@ struct Batch<'a> {
     before: Option<Arc<View>>,
     /// This step is the last one and the answer describes the window.
     last: bool,
+    /// Others come after this step.
+    more: bool,
     /// Something was pressed since `view` was read.
     dirty: bool,
     /// Only text was set since then: the controls themselves are still the ones in `view`.
@@ -578,6 +605,13 @@ fn chord(c: &Chord) -> Result<(), String> {
     sent
 }
 
+/// Whether a tick box, a switch or a line in a menu is on. An older menu only says so of a line that has its tick.
+fn ticked(e: &Elem, ui: &IUIAutomationElement) -> bool {
+    const CHECKED: i32 = 0x10;
+    let old = || unsafe { ui.GetCurrentPropertyValue(UIA_LegacyIAccessibleStatePropertyId) }.ok().and_then(|v| i32::try_from(&v).ok()).unwrap_or(0) & CHECKED != 0;
+    e.on.unwrap_or_else(|| e.kind == "menu item" && old())
+}
+
 /// Esc goes to the focused window as a message: Lens watches the real key as the person's Stop.
 fn escape(h: HWND) -> Result<(), String> {
     unsafe {
@@ -589,6 +623,22 @@ fn escape(h: HWND) -> Result<(), String> {
         };
         PostMessageW(to, WM_KEYDOWN, WPARAM(keys::ESC as usize), LPARAM(0x0001_0001)).map_err(|e| text_of(&e))?;
         PostMessageW(to, WM_KEYUP, WPARAM(keys::ESC as usize), LPARAM(0xC001_0001u32 as i32 as isize)).map_err(|e| text_of(&e))
+    }
+}
+
+/// Whether an older menu is open in the window's app.
+fn in_menu(h: HWND) -> bool {
+    let mut gi = GUITHREADINFO { cbSize: std::mem::size_of::<GUITHREADINFO>() as u32, ..Default::default() };
+    unsafe { GetGUIThreadInfo(GetWindowThreadProcessId(h, None), &mut gi) }.is_ok() && gi.flags.0 & (GUI_INMENUMODE.0 | GUI_POPUPMENUMODE.0) != 0
+}
+
+/// Closes the older menus that are open there, from the innermost out.
+fn close_menus(h: HWND) {
+    for _ in 0..4 {
+        if !in_menu(h) || escape(h).is_err() {
+            return;
+        }
+        soon(Duration::from_millis(80), || in_menu(h), |open| !open);
     }
 }
 
@@ -629,7 +679,7 @@ impl Batch<'_> {
         if self.fronted {
             return Err("The person switched to another window, so Lens stopped.".into());
         }
-        crate::win_windows::focus_window(self.win.hwnd as isize);
+        crate::win_windows::bring_forward(self.win.hwnd as isize);
         let started = Instant::now();
         while !self.in_front() {
             if started.elapsed() > Duration::from_millis(600) {
@@ -734,6 +784,8 @@ impl Engine {
         match call {
             PcCall::Look { find, picture, since, .. } => self.look(live, win, find.as_deref(), picture, since.as_deref(), guard),
             PcCall::Do { target, steps, look } => self.act(live, win, target, &steps, look, guard),
+            // It has a thread of its own ([`point`]): the person may take minutes over it.
+            PcCall::Show { .. } => Err("That is shown, not looked at.".into()),
         }
     }
 
@@ -770,9 +822,8 @@ impl Engine {
         }
     }
 
-    /// Reads the window into a numbered view.
-    fn read(&self, win: &Win, prev: Option<&View>) -> Result<(View, LiveView), String> {
-        let started = Instant::now();
+    /// The controls of a window without what only repeats something, and Windows' own hold on each (`Elem::src`).
+    fn list(&self, win: &Win) -> Result<(Vec<Elem>, Vec<IUIAutomationElement>), String> {
         let (mut elems, mut all) = self.elems(win)?;
         // Chrome and Electron apps build their list only once someone asks: the first answer is
         // nearly empty.
@@ -785,7 +836,13 @@ impl Engine {
                 (elems, all) = self.elems(win)?;
             }
         }
-        let mut elems = model::tidy(elems);
+        Ok((model::tidy(elems), all))
+    }
+
+    /// Reads the window into a numbered view.
+    fn read(&self, win: &Win, prev: Option<&View>) -> Result<(View, LiveView), String> {
+        let started = Instant::now();
+        let (mut elems, all) = self.list(win)?;
         for e in elems.iter_mut().filter(|e| (model::editable(e) || e.kind == "text" && e.can.value) && !e.password).take(MAX_VALUES) {
             e.value = value(&all[e.src]).map(|v| v.chars().take(4_000).collect());
             if e.kind == "text" {
@@ -839,8 +896,8 @@ impl Engine {
             v.win.rect = frame;
             jpg = Some(bytes);
         }
-        let (v, unchanged) = self.keep(live, v, l, prev.as_ref());
-        let text = if unchanged && find.is_none() { format!("{}\nNothing changed since {}.", model::head(&v), v.id) } else { model::outline(&v, find) };
+        let (v, _) = self.keep(live, v, l, prev.as_ref());
+        let text = model::answer(prev.as_deref(), &v, find);
         Ok(Reply { text, picture: jpg, view: Some(v.id.clone()), url: v.url.clone(), ..Default::default() })
     }
 
@@ -885,12 +942,14 @@ impl Engine {
         // The same plan the card was worked out from: with a view when the call gave one.
         let planned = super::plan(steps, &win.exe, matches!(target, Target::View(_)).then_some(&*first));
         let mut b =
-            Batch { win, guard, pids: pids(hwnd(win.hwnd)), view: first.clone(), live: l, picture_view: first.clone(), before: matches!(target, Target::Window(_)).then(|| first.clone()), last: false, dirty: false, typed: false, pressed: None, acted: Vec::new(), fronted: false, mouse: cursor() };
+            Batch { win, guard, pids: pids(hwnd(win.hwnd)), view: first.clone(), live: l, picture_view: first.clone(), before: matches!(target, Target::Window(_)).then(|| first.clone()), last: false, more: false, dirty: false, typed: false, pressed: None, acted: Vec::new(), fronted: false, mouse: cursor() };
         let started = Instant::now();
         let mut done = 0;
         let mut stop = None;
+        let acting = super::Acting::start();
         for (i, st) in steps.iter().enumerate() {
-            b.last = look && i + 1 == steps.len();
+            b.more = i + 1 < steps.len();
+            b.last = look && !b.more;
             let step = b
                 .check_stop()
                 .and_then(|_| if started.elapsed() > BATCH_MAX { Err("Out of time for one request; send the rest in another.".into()) } else { Ok(()) })
@@ -904,6 +963,11 @@ impl Engine {
                     break;
                 }
             }
+        }
+        drop(acting);
+        if stop.is_some() && !look && !b.acted.is_empty() {
+            // Nobody goes on from here, and an open menu would take their next press.
+            close_menus(hwnd(win.hwnd));
         }
         let mut text = match &stop {
             None => format!("Done: {}.", super::steps_n(steps.len())),
@@ -1016,6 +1080,20 @@ impl Engine {
             }
             Step::Click { on, press } => {
                 let (e, ui) = self.find(b, on, false)?;
+                if let Press::Set(want) = press {
+                    if ticked(&e, &ui) == *want {
+                        // As it should be already. A menu that was opened for it closes again.
+                        if e.kind == "menu item" {
+                            close_menus(hwnd(b.win.hwnd));
+                            b.dirty = true;
+                        }
+                        return Ok(());
+                    }
+                }
+                if b.more && *press == Press::Left && e.kind == "menu item" && e.open == Some(true) {
+                    // It is open, and the next step is in it. Pressing it would close it.
+                    return Ok(());
+                }
                 exceeds(&risk::click(&e, &b.win.exe, *press == Press::Double), planned)?;
                 self.pressing(b, "Click");
                 self.press(b, &e, &ui, *press)
@@ -1119,7 +1197,7 @@ impl Engine {
     /// The live control a step means, checked to still be what its number stood for.
     fn find(&self, b: &mut Batch, on: &On, to_type: bool) -> Result<(Elem, IUIAutomationElement), String> {
         let started = Instant::now();
-        if b.dirty && matches!(on, On::Name(_)) {
+        if b.dirty && matches!(on, On::Name(_) | On::Nth(..)) {
             // After setting text the controls are still the same ones, so a form is filled without
             // reading the window again; `check` asks the control itself either way.
             if b.typed {
@@ -1136,6 +1214,7 @@ impl Engine {
             let found = match on {
                 On::Number(n) => b.view.elems.iter().find(|e| e.id == *n).cloned().ok_or_else(|| format!("Control {n} isn't there any more. Look again.")),
                 On::Name(n) => model::find(&b.view.elems, n, to_type).cloned(),
+                On::Nth(n, nth) => model::nth(&b.view.elems, n, *nth, to_type).cloned(),
                 On::Spot(..) => Err("Not a control.".into()),
             };
             let why = match found.and_then(|e| self.check(b, e)) {
@@ -1143,7 +1222,7 @@ impl Engine {
                 Err(e) => e,
             };
             // A step before this one may still be opening it: give it a moment.
-            if !b.dirty && started.elapsed() > Duration::from_millis(if matches!(on, On::Name(_)) { 1_500 } else { 400 }) {
+            if !b.dirty && started.elapsed() > Duration::from_millis(if matches!(on, On::Name(_) | On::Nth(..)) { 1_500 } else { 400 }) {
                 return Err(why);
             }
             std::thread::sleep(Duration::from_millis(60));
@@ -1182,6 +1261,7 @@ impl Engine {
     /// Presses a control: through its own pattern when it has one, with the pointer when it doesn't.
     fn press(&self, b: &mut Batch, e: &Elem, ui: &IUIAutomationElement, press: Press) -> Result<(), String> {
         let content = matches!(e.kind, "item" | "tree item" | "row" | "tab" | "choice");
+        let press = if matches!(press, Press::Set(_)) { Press::Left } else { press };
         let done = unsafe {
             match press {
                 Press::Left if model::editable(e) => {

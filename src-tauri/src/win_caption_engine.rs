@@ -60,6 +60,11 @@ static ENGINE_ENABLED: AtomicBool = AtomicBool::new(true);
 static CUSTOM_OPT_IN: AtomicBool = AtomicBool::new(false);
 /// Button order (caption_paint::ORDER_*): Windows' own minimise, maximise, close by default.
 static ORDER: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(ORDER_YGR);
+
+/// The same, for who tells the person which button their pointer is on (`pc::win::point`).
+pub fn order() -> u8 {
+    ORDER.load(Ordering::Relaxed)
+}
 /// Button look (caption_paint::STYLE_*), `windowControls.style`.
 static STYLE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(STYLE_CLASSIC);
 /// Which side the buttons sit on (caption_paint::SIDE_*), `windowControls.position`.
@@ -404,7 +409,7 @@ unsafe fn open_size_flyout(overlay: HWND) {
 /// Windows' own snap layouts (Win+Z) for `hwnd`, which must be in front first.
 pub fn open_windows_snap(hwnd: isize) {
     unsafe {
-        crate::win_windows::focus_window(hwnd);
+        crate::win_windows::bring_forward(hwnd);
         std::thread::sleep(std::time::Duration::from_millis(60));
         if GetForegroundWindow().0 as isize == hwnd {
             keybd_event(VK_LWIN_CODE, 0, KEYBD_EVENT_FLAGS(0), 0);

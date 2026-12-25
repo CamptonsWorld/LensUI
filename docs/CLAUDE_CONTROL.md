@@ -194,7 +194,7 @@ history, Shelf captures or AI memory.
 
 ## Default grants
 
-| Capability | Claude Desktop / Claude Code / other | Lens assistant / voice |
+| Capability | Claude Desktop / Claude Code / other | Lens / Voice |
 |---|---|---|
 | Read your Lens settings and open windows | Allowed | Allowed |
 | Volume, brightness, night light, Do Not Disturb | Allowed | Allowed |
@@ -316,9 +316,9 @@ Render a pending `lens://ai/tool-proposal` with the same card instead of the old
 
 ```tsx
 import { ApprovalCard, fallbackPreview, previewFor } from "../approval";
-const pv = (await previewFor(proposal.tool, proposal.args, "internal")) ?? fallbackPreview(proposal.summary, "Lens assistant", proposal.risk);
+const pv = (await previewFor(proposal.tool, proposal.args, "internal")) ?? fallbackPreview(proposal.summary, "Lens", proposal.risk);
 <ApprovalCard compact={layout === "mini"}
-  request={{ id: proposal.call_id, origin: "ai", source: "Lens assistant", createdMs: Date.now(), preview: pv }}
+  request={{ id: proposal.call_id, origin: "ai", source: "Lens", createdMs: Date.now(), preview: pv }}
   onApprove={() => aiConfirmTool(proposal.call_id, true).then(() => true)}
   onDeny={() => aiConfirmTool(proposal.call_id, false)} />
 ```

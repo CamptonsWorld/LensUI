@@ -3,7 +3,8 @@
  * WebView supports it) and the share card. Frames are rendered at exact loop times, so a loop
  * export of `loop` seconds plays seamlessly on repeat.
  */
-import { BackdropRenderer, exportFrameTimes, shareLink, type BackdropState } from "./engine";
+import { BackdropRenderer, exportFrameTimes, shareLink, worldReady, type BackdropState } from "./engine";
+import { likeOutside } from "./outside";
 
 export interface Size {
   id: string;
@@ -36,11 +37,12 @@ function offscreen(w: number, h: number): HTMLCanvasElement {
 }
 
 /** One still frame as a PNG data URL. */
-export function renderPng(s: BackdropState, w: number, h: number, time = 4): string {
+export async function renderPng(s: BackdropState, w: number, h: number, time = 4): Promise<string> {
+  await worldReady(s);
   const c = offscreen(w, h);
   const r = new BackdropRenderer(c, { preserve: true });
   try {
-    r.replace(s);
+    r.replace(likeOutside(s));
     r.render(time);
     return c.toDataURL("image/png");
   } finally {
@@ -77,10 +79,11 @@ export async function recordVideo(
 ): Promise<Blob> {
   const mime = videoMime(opts.format);
   if (!mime) throw new Error(opts.format === "mp4" ? "MP4 recording isn't available in this version of Windows' web view. Choose WebM." : "Video recording isn't available here.");
+  await worldReady(s);
   const c = offscreen(opts.w, opts.h);
   const r = new BackdropRenderer(c, { preserve: true });
   try {
-    r.replace(s);
+    r.replace(likeOutside(s));
     r.render(0);
   } catch (e) {
     r.dispose();
@@ -104,8 +107,8 @@ export async function recordVideo(
       r.render(times[i]);
       track.requestFrame?.();
       const due = started + ((i + 1) * 1000) / opts.fps;
-      const wait = due - performance.now();
-      if (wait > 0) await new Promise((res) => setTimeout(res, wait));
+      // Give way after every frame, late or not: the recorder only takes frames between two of them.
+      await new Promise((res) => setTimeout(res, Math.max(0, due - performance.now())));
       if (i % 5 === 0) {
         const p = (i + 1) / times.length;
         onProgress({ progress: p, etaSeconds: Math.max(0, Math.round(((performance.now() - started) / 1000 / p) * (1 - p))) });
@@ -134,7 +137,7 @@ export async function shareCard(s: BackdropState): Promise<string> {
   const W = 1200;
   const H = 630;
   const img = new Image();
-  img.src = renderPng(s, W, H);
+  img.src = await renderPng(s, W, H);
   await img.decode().catch(() => {});
   const c = offscreen(W, H);
   const g = c.getContext("2d")!;

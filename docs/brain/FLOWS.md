@@ -49,8 +49,8 @@ Twelve end-to-end flows as they work on `main` (`5a4a5b2`), read from the code. 
 
 ## 5. Voice command
 
-**Screens:** `voicehud` → (optional) `conversation` → presence.
-**Steps:** hold Right Ctrl → say "Lens, minimise this" → HUD shows the transcript → action runs → HUD shows result with Undo.
+**Screens:** the Dock (the voice panel, `voicehud`, while no Dock is up and for hints and "Lens, help") → (for a question) `conversation` → presence.
+**Steps:** hold Right Ctrl → say "Lens, minimise this" → the Dock shows the transcript → action runs → the Dock shows the result with Undo.
 
 | Friction | Rank | Fix |
 |---|---|---|

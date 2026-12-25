@@ -1,0 +1,86 @@
+// What a sentence can change ("hide the Dock", "accent purple"), as the entry the Guide has for it,
+// so that "Show me" can go to the very control afterwards. The Guide's index knows the page, the
+// section and the card's own tab; this only says which entry it is. Ids are the index's
+// (src/guide/index.json); src/__tests__/settingPlaces.test.ts checks every one of them.
+
+/** Lens's own settings, by their path in the config (src-tauri/src/ai/said.rs). */
+export const SETTING_PLACES: Record<string, string> = {
+  "dock.autoHide": "setting.dock.docktab.auto-hide",
+  "dock.position": "setting.dock.docktab.screen-edge",
+  "dock.iconSize": "setting.dock.docktab.icon-size",
+  "dock.iconSpacing": "setting.dock.docktab.icon-spacing",
+  "dock.magnification": "setting.dock.docktab.magnification",
+  "dock.launchAnimation": "setting.dock.docktab.launch-animation",
+  "dock.showLabels": "setting.dock.docktab.show-app-names",
+  "dock.livePreviews": "setting.dock.docktab.live-window-previews",
+  "dock.locked": "setting.dock.docktab.lock-the-dock",
+  "dock.indicator": "setting.dock.docktab.running-app-marks",
+  "dock.systemArea": "setting.dock.docktab.system-area",
+  "dock.finish": "setting.dock.docktab.material-and-rim",
+  "topBar.enabled": "setting.dock.inline.enable-top-bar",
+  "topBar.autoHide": "setting.dock.inline.auto-hide",
+  "topBar.showSearch": "setting.dock.inline.search",
+  "topBar.showMediaControls": "setting.dock.inline.media-controls",
+  "topBar.showTrayKey": "setting.dock.inline.tray-key",
+  "topBar.pointerHalo": "setting.dock.inline.pointer-halo",
+  "topBar.clockHours": "setting.dock.topbarcustomize.hours",
+  "topBar.clockFormat": "setting.dock.topbarcustomize.clock",
+  "topBar.clockPosition": "setting.dock.topbarcustomize.clock-place",
+  "topBar.finish": "setting.dock.topbarcustomize.rim",
+  "theme.uiScale": "setting.theme.themetab.overall-size",
+  "theme.fontFamily": "setting.theme.themetab.font",
+  "theme.motion": "setting.theme.accessibilitycard.motion",
+  "theme.contrast": "setting.theme.accessibilitycard.contrast",
+  "theme.locale": "setting.theme.accessibilitycard.language",
+  "theme.glassOpacity": "setting.theme.themetab.glass-opacity",
+  "theme.blurPx": "setting.theme.themetab.glass-blur",
+  "theme.borderRadius": "setting.theme.themetab.roundness",
+  "theme.accentMode": "setting.theme.themetab.accent-colour",
+  "theme.accentStrength": "setting.theme.themetab.accent-strength",
+  "iconStyle.theme": "setting.theme.themetab.tile-behind-each-icon",
+  "iconStyle.shape": "setting.theme.themetab.tile-shape",
+  "windowControls.enabled": "setting.theme.themetab.button-order",
+  "windowControls.style": "setting.theme.themetab.button-style",
+  "windowControls.position": "setting.system.windowappscard.buttons-on-the",
+  "windowControls.frameStyle": "setting.theme.themetab.border",
+  "windowStyling.dimInactive": "setting.system.windowrulescard.dim-inactive-windows",
+  "wallpaper.dim": "setting.theme.wallpapercard.dim",
+  "wallpaper.blur": "setting.theme.wallpapercard.blur",
+  "cursorFx.spotlight": "setting.theme.cursorsuitecard.spotlight",
+  "cursorFx.ripples": "setting.theme.cursorsuitecard.click-ripples",
+  "cursorFx.glowTrail": "setting.theme.cursorsuitecard.glow-trail",
+  "cursorFx.cometTrail": "setting.theme.cursorsuitecard.comet-trail",
+  "cursorFx.shakeToFind": "setting.theme.cursorsuitecard.shake-to-find",
+  "live.nightLightWarmth": "setting.display.displaypage.warmth",
+  "tiling.enabled": "card.sessions.tilingcard",
+  "altDrag.enabled": "card.system.altdragcard",
+  "hotCorners.enabled": "card.system.hotcornerscard",
+  "func.altTabOverview": "setting.system.shellkeyscard.alt-tab-opens-lens-overview",
+  "func.targetMonitor": "card.system.monitorpickercard",
+};
+
+/** Commands that change something under a name of their own (src-tauri/src/ai/intent.rs ACTIONS). */
+export const COMMAND_PLACES: Record<string, string> = {
+  set_dock_style: "setting.dock.docktab.dock-style",
+  hide_taskbar: "setting.dock.docktab.hide-the-windows-taskbar",
+  show_taskbar: "setting.dock.docktab.hide-the-windows-taskbar",
+  set_theme_pack: "setting.theme.themetab.choose-a-theme",
+  set_accent: "setting.theme.themetab.accent-colour",
+  next_wallpaper: "setting.theme.wallpapercard.wallpapers",
+  set_wallpaper_scene: "setting.theme.wallpapercard.wallpapers",
+  set_night_light: "setting.display.displaypage.night-light",
+  set_brightness: "setting.display.displaypage.brightness",
+  change_brightness: "setting.display.displaypage.brightness",
+  set_dnd: "setting.focus.focuspage.do-not-disturb",
+  set_volume: "setting.sound.soundpage.volume",
+  change_volume: "setting.sound.soundpage.volume",
+  set_mute: "setting.sound.soundpage.volume",
+  app_volume: "setting.sound.soundpage.playing-now",
+  switch_sound: "setting.sound.soundpage.output",
+  switch_workspace: "card.sessions.workspacescard",
+};
+
+/** The Guide's entry for what a command changed. None: it changed nothing, or that has no one place. */
+export function placeOf(action: string, args?: Readonly<Record<string, unknown>>): string | undefined {
+  return action === "change_setting" ? SETTING_PLACES[String(args?.setting)] : COMMAND_PLACES[action];
+}

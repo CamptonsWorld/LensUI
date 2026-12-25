@@ -6,7 +6,8 @@ import { listen } from "@tauri-apps/api/event";
 import { ArrowLeft, BookOpen, Check, ChevronRight, Compass, Lightbulb, Play, Search, Sparkles, X } from "lucide-react";
 import { useAiRequest } from "../ai/client";
 import { answerOffline, buildGroundedPrompt, parseCitations, whereOf, type OfflineAnswer } from "./answer";
-import { GUIDE_EVENTS, guideEvent, showMe } from "./coach";
+import { GUIDE_EVENTS, guideEvent, showEntry, showMe, type GuideAsk } from "./coach";
+import { followLesson } from "./lessonEvents";
 import { safeEvaluate } from "./conditions";
 import { oops } from "../ui/oops";
 import { currentStep, lessonPercent, loadProgress, markStep, resetLesson, skipStep, updateProgress } from "./progress";
@@ -83,6 +84,7 @@ export const GuidePanel: React.FC<GuidePanelProps> = (props) => {
     (id: string) => {
       const l = index?.lessons.find((x) => x.id === id);
       if (l?.tour) {
+        setView({ kind: "home" });
         onClose?.();
         void startTour(l);
       } else setView({ kind: "lesson", id });
@@ -90,11 +92,16 @@ export const GuidePanel: React.FC<GuidePanelProps> = (props) => {
     [index, onClose]
   );
 
+  // Opened on a tour from outside: it plays the same way as one picked here.
+  useEffect(() => {
+    if (view.kind === "lesson" && index?.lessons.some((l) => l.id === view.id && l.tour)) openLesson(view.id);
+  }, [index, view, openLesson]);
+
   // Lesson checks: guide events, the Settings tab, and "open guide" requests.
   useEffect(() => {
     const add = (name: string) => setEvents((s) => (s.has(name) ? s : new Set(s).add(name)));
     const onLocal = (e: Event) => add(String((e as CustomEvent).detail));
-    const open = (p: { query?: string; lesson?: string } | undefined) => {
+    const open = (p: GuideAsk | undefined) => {
       if (p?.lesson) setView({ kind: "lesson", id: p.lesson });
       else if (p?.query) {
         setQuery(p.query);
@@ -104,14 +111,16 @@ export const GuidePanel: React.FC<GuidePanelProps> = (props) => {
     const onOpen = (e: Event) => open((e as CustomEvent).detail);
     window.addEventListener(GUIDE_EVENTS.event, onLocal);
     window.addEventListener(GUIDE_EVENTS.open, onOpen);
+    const stop = followLesson(add);
     const uns: Promise<() => void>[] = [
-      listen<string>(GUIDE_EVENTS.event, (e) => add(String(e.payload))),
-      listen<string>("lens://settings-tab", (e) => setUiTab(String(e.payload))),
-      listen<{ query?: string; lesson?: string }>(GUIDE_EVENTS.open, (e) => open(e.payload)),
+      // `page#section` is still that page.
+      listen<string>("lens://settings-tab", (e) => setUiTab(String(e.payload).split("#")[0])),
+      listen<GuideAsk>(GUIDE_EVENTS.open, (e) => open(e.payload)),
     ];
     return () => {
       window.removeEventListener(GUIDE_EVENTS.event, onLocal);
       window.removeEventListener(GUIDE_EVENTS.open, onOpen);
+      stop();
       uns.forEach((p) => p.then((u) => u()).catch(() => {}));
     };
   }, []);
@@ -336,7 +345,7 @@ const TipCard: React.FC<{ tip: Tip; index: GuideIndex; onDismiss: () => void }> 
         <div className="guide-tip-body">{tip.text}</div>
         <div className="guide-actions">
           {entry?.target && (
-            <button type="button" className="cc-btn-ghost guide-show" onClick={() => void showMe(entry.target!, entry.text.slice(0, 140), entry.title)}>
+            <button type="button" className="cc-btn-ghost guide-show" onClick={() => void showEntry(entry)}>
               Show me
             </button>
           )}
@@ -367,7 +376,7 @@ const ResultCard: React.FC<{ entry: GuideEntry; onLesson: (id: string) => void; 
       {(canShow || isLesson) && (
         <div className="guide-actions">
           {canShow && (
-            <button type="button" className="cc-btn-ghost guide-show" onClick={() => void showMe(entry.target!, note, entry.title)}>
+            <button type="button" className="cc-btn-ghost guide-show" onClick={() => void showEntry(entry)}>
               Show me
             </button>
           )}

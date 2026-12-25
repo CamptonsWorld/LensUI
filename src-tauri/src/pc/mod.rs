@@ -4,15 +4,22 @@
 //! * `model`: one look at a window as numbered controls, what changed, finding a control by name.
 //! * `risk`: what a step may do: run, wait for a card, or never.
 //! * `keys`: the key presses an AI may ask for.
+//! * `instant`: "click Save" as steps, with no model.
 //! * `win`: UI Automation, input and pictures on Windows.
 //!
 //! This file reads the arguments, works out what a call needs before anything happens
 //! ([`needs`]), and keeps the last looks so a card can say what a number stands for.
 //! Permissions, cards and Stop are Lens Control's (`control::lens`).
 
+pub mod clicks;
+pub mod instant;
 pub mod keys;
 pub mod model;
+pub mod pointing;
 pub mod risk;
+pub mod show;
+pub mod showing;
+pub mod watch;
 #[cfg(windows)]
 pub mod win;
 
@@ -22,6 +29,7 @@ use model::{Elem, View, Win};
 use risk::Risk as StepRisk;
 use serde_json::{json, Map, Value};
 use std::collections::VecDeque;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -37,7 +45,7 @@ pub fn available() -> bool {
 /// What a caller hears when it asks for this in a build that hides it.
 pub const HIDDEN: &str = "Using other apps isn't in this version of Lens yet.";
 
-/// True for the two tools here (`lens_pc_look`, `lens_pc_do`).
+/// True for the tools here (`lens_pc_look`, `lens_pc_do`, `lens_pc_show`).
 pub fn is_tool(name: &str) -> bool {
     name.starts_with("lens_pc_")
 }
@@ -50,6 +58,10 @@ pub const BATCH_MAX: Duration = Duration::from_secs(20);
 /// Looks kept for numbers and pictures, and for how long.
 const VIEWS_KEPT: usize = 12;
 const VIEW_TTL: Duration = Duration::from_secs(600);
+/// Characters of a window read aloud at a time.
+pub const READ_MAX: usize = 2_400;
+/// The seconds that an AI may ask Lens to wait for the person to do a step it shows.
+pub const SHOW_WAIT: std::ops::RangeInclusive<u64> = 5..=180;
 /// The wide side of a picture, at most.
 pub const PICTURE_MAX_W: u32 = 1280;
 
@@ -57,6 +69,8 @@ pub const PICTURE_MAX_W: u32 = 1280;
 pub enum On {
     Number(u32),
     Name(String),
+    /// The second of that name, or the last (-1), where a window has several.
+    Nth(String, i32),
     Spot(i32, i32),
 }
 
@@ -65,6 +79,8 @@ pub enum Press {
     Left,
     Right,
     Double,
+    /// A tick box or a switch that has to be on, or off, afterwards. One that is so already is left alone.
+    Set(bool),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -88,6 +104,8 @@ pub enum Target {
 pub enum PcCall {
     Look { window: Option<String>, find: Option<String>, picture: bool, since: Option<String> },
     Do { target: Target, steps: Vec<Step>, look: bool },
+    /// Rings one control for the person, with what to do there, and waits until they have. `wait`: for how many seconds.
+    Show { target: Target, on: On, say: Option<String>, wait: Option<u64> },
 }
 
 // ------------------------------------------------------------------------------------- arguments
@@ -110,9 +128,11 @@ fn on(m: &Map<String, Value>) -> Result<Option<On>, String> {
         (Some(Value::String(t)), _, _) if !t.trim().is_empty() => {
             // "7" and "#7" are numbers: a control called 7 is reached as "=7".
             let t = t.trim();
-            Ok(Some(match t.trim_start_matches('#').parse::<u32>() {
-                Ok(n) if n > 0 => On::Number(n),
-                _ => On::Name(crate::win_mcp::clean_text(t.strip_prefix('=').unwrap_or(t), 200)),
+            let name = || crate::win_mcp::clean_text(t.strip_prefix('=').unwrap_or(t), 200);
+            Ok(Some(match (t.trim_start_matches('#').parse::<u32>(), at("nth")) {
+                (Ok(n), _) if n > 0 => On::Number(n),
+                (_, Some(nth)) if nth != 0 => On::Nth(name(), nth),
+                _ => On::Name(name()),
             }))
         }
         (None | Some(Value::Null), Some(x), Some(y)) => Ok(Some(On::Spot(x, y))),
@@ -127,10 +147,11 @@ fn step(v: &Value) -> Result<Step, String> {
     match m.get("do").and_then(Value::as_str) {
         Some("click") => Ok(Step::Click {
             on: where_.ok_or("click needs on (a number or a name), or x and y")?,
-            press: match s(m, "button", 10).as_deref() {
-                None | Some("left") => Press::Left,
-                Some("right") => Press::Right,
-                Some("double") => Press::Double,
+            press: match (s(m, "button", 10).as_deref(), m.get("set").and_then(Value::as_bool)) {
+                (None | Some("left"), Some(set)) => Press::Set(set),
+                (None | Some("left"), None) => Press::Left,
+                (Some("right"), _) => Press::Right,
+                (Some("double"), _) => Press::Double,
                 _ => return Err("button must be left, right or double".into()),
             },
         }),
@@ -174,6 +195,13 @@ pub fn parse(tool: &str, m: &Map<String, Value>) -> Result<PcCall, String> {
             let steps = list.iter().enumerate().map(|(i, v)| step(v).map_err(|e| format!("Step {}: {e}", i + 1))).collect::<Result<Vec<_>, _>>()?;
             Ok(PcCall::Do { target, steps, look: m.get("look").and_then(Value::as_bool).unwrap_or(true) })
         }
+        "lens_pc_show" => Ok(PcCall::Show {
+            // Nothing is pressed, so the app in front will do when they don't say which.
+            target: s(m, "view", 20).map_or_else(|| Target::Window(window(m)), Target::View),
+            on: on(m)?.filter(|o| !matches!(o, On::Spot(..))).ok_or("Say what to show: on, a control's number from lens_pc_look or its name")?,
+            say: s(m, "say", show::SAY_MAX),
+            wait: m.get("wait").and_then(Value::as_u64).map(|s| s.clamp(*SHOW_WAIT.start(), *SHOW_WAIT.end())),
+        }),
         _ => Err("Unknown tool.".into()),
     }
 }
@@ -186,9 +214,21 @@ pub fn schema(tool: &str) -> (Value, &'static [&'static str]) {
                 "window": window,
                 "find": { "type": "string", "maxLength": 120, "description": "Only show lines that hold one of these words." },
                 "picture": { "type": "boolean", "description": "Add a picture of the window. Only when names aren't enough: it's slower to read." },
-                "since": { "type": "string", "maxLength": 20, "description": "A view you have. If nothing changed, the answer says so in one line." }
+                "since": { "type": "string", "maxLength": 20, "description": "A view you have. The answer then says only what changed." }
             }),
             &[],
+        );
+    }
+    if tool == "lens_pc_show" {
+        return (
+            json!({
+                "view": { "type": "string", "maxLength": 20, "description": "The view your number comes from." },
+                "window": window,
+                "on": { "type": ["integer", "string"], "description": "The control's number, or its name." },
+                "say": { "type": "string", "maxLength": show::SAY_MAX, "description": "What the user should do there, in one short sentence: \"Press Insert, at the top.\"" },
+                "wait": { "type": "integer", "minimum": SHOW_WAIT.start(), "maximum": SHOW_WAIT.end(), "description": "Seconds to wait for them (default 45)." }
+            }),
+            &["on"],
         );
     }
     (
@@ -203,6 +243,7 @@ pub fn schema(tool: &str) -> (Value, &'static [&'static str]) {
                     "x": { "type": "integer", "description": "A spot in the picture, across." },
                     "y": { "type": "integer", "description": "A spot in the picture, down." },
                     "button": { "type": "string", "enum": ["left", "right", "double"] },
+                    "set": { "type": "boolean", "description": "For a tick box or switch: click it only if it isn't on (true) or off (false) yet." },
                     "text": { "type": "string", "maxLength": 5000 },
                     "replace": { "type": "boolean", "description": "Clear the field first." },
                     "keys": { "type": "string", "maxLength": 40, "description": "Such as enter, tab, esc or ctrl+s." },
@@ -258,6 +299,31 @@ pub fn app_name(exe: &str) -> String {
         "explorer" => "File Explorer",
         "systemsettings" => "Windows Settings",
         "windowsterminal" => "Terminal",
+        "powershell" | "pwsh" => "PowerShell",
+        "cmd" => "Command Prompt",
+        "taskmgr" => "Task Manager",
+        "mspaint" => "Paint",
+        "olk" => "Outlook",
+        "ms-teams" => "Teams",
+        "devenv" => "Visual Studio",
+        "obs64" => "OBS",
+        "vlc" => "VLC",
+        "afterfx" => "After Effects",
+        "resolve" => "DaVinci Resolve",
+        "3dsmax" => "3ds Max",
+        "unrealeditor" => "Unreal Editor",
+        // Apps from the Store have a file with another name than the one people see.
+        "calculatorapp" | "calc" => "Calculator",
+        "snippingtool" => "Snipping Tool",
+        "photos" | "microsoft.photos" => "Photos",
+        "windowscamera" => "Camera",
+        "time" => "Clock",
+        "microsoft.media.player" => "Media Player",
+        "microsoft.notes" => "Sticky Notes",
+        "winstore.app" => "Microsoft Store",
+        "hxoutlook" => "Mail",
+        "hxcalendarappimm" => "Calendar",
+        "whatsapp.root" => "WhatsApp",
         _ => "",
     };
     if !known.is_empty() {
@@ -273,17 +339,36 @@ fn known<'a>(v: Option<&'a View>, on: &On, to_type: bool) -> Option<&'a Elem> {
     match on {
         On::Number(n) => v.elems.iter().find(|e| e.id == *n),
         On::Name(n) => model::find(&v.elems, n, to_type).ok(),
+        On::Nth(n, nth) => model::nth(&v.elems, n, *nth, to_type).ok(),
         On::Spot(x, y) => model::spot(v, *x, *y).ok().and_then(|(x, y)| model::at(&v.elems, x, y)),
     }
 }
 
 fn on_words(v: Option<&View>, on: &On) -> String {
     match (known(v, on, false), on) {
+        (_, On::Nth(n, nth)) => format!("the {} \"{}\"", nth_word(*nth), crate::win_mcp::clean_text(n, 60)),
         (Some(e), _) if !e.name.trim().is_empty() => format!("\"{}\"", crate::win_mcp::clean_text(&e.name, 60)),
         (Some(e), _) => format!("a {} with no name", e.kind),
         (None, On::Name(n)) => format!("\"{}\"", crate::win_mcp::clean_text(n, 60)),
         (None, On::Number(n)) => format!("control {n}"),
         (None, On::Spot(..)) => "a spot in the window".into(),
+    }
+}
+
+/// What is typed, with the spaces at its ends: they are typed too.
+fn typed_words(text: &str) -> String {
+    text.chars().filter(|c| !c.is_control()).take(120).collect()
+}
+
+/// Which one of several, in a sentence. `instant` reads it back.
+pub(crate) const NTH: [&str; 10] = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
+
+/// "second", "12th", and "last" for -1.
+pub(crate) fn nth_word(nth: i32) -> String {
+    match nth {
+        i32::MIN..=-1 => "last".into(),
+        1..=10 => NTH[nth as usize - 1].into(),
+        n => format!("{n}{}", match (n % 10, n % 100) { (1, h) if h != 11 => "st", (2, h) if h != 12 => "nd", (3, h) if h != 13 => "rd", _ => "th" }),
     }
 }
 
@@ -296,15 +381,19 @@ pub fn step_words(st: &Step, v: Option<&View>) -> String {
                 Press::Left => "Click",
                 Press::Right => "Right-click",
                 Press::Double => "Double-click",
+                Press::Set(true) => "Turn on",
+                Press::Set(false) => "Turn off",
             },
             on_words(v, on)
         ),
+        Step::Type { on: Some(on), text, replace: true } if text.is_empty() => format!("Clear {}", on_words(v, on)),
+        Step::Type { on: Some(on), text, replace: true } => format!("Fill in {} with \"{}\"", on_words(v, on), typed_words(text)),
         Step::Type { on, text, .. } => {
             let into = on.as_ref().map(|o| format!(" into {}", on_words(v, o))).unwrap_or_default();
             if text.is_empty() {
                 format!("Clear the text{into}")
             } else {
-                format!("Type \"{}\"{into}", crate::win_mcp::clean_text(text, 120))
+                format!("Type \"{}\"{into}", typed_words(text))
             }
         }
         Step::Key(c) => format!("Press {}", c.words()),
@@ -326,7 +415,7 @@ pub fn plan(steps: &[Step], exe: &str, v: Option<&View>) -> Vec<StepRisk> {
                 field = e.filter(|e| model::editable(e)).map(|e| e.name.clone());
                 match (e, on) {
                     (Some(e), _) => risk::click(e, exe, *press == Press::Double),
-                    (None, On::Name(n)) => risk::named(n),
+                    (None, On::Name(n) | On::Nth(n, _)) => risk::named(n),
                     _ => StepRisk::Free,
                 }
             }
@@ -335,7 +424,7 @@ pub fn plan(steps: &[Step], exe: &str, v: Option<&View>) -> Vec<StepRisk> {
                     field = match (known(v, o, true), o) {
                         (Some(e), _) if e.password => return StepRisk::Never("Lens never uses password fields.".into()),
                         (Some(e), _) => Some(e.name.clone()),
-                        (None, On::Name(n)) => Some(n.clone()),
+                        (None, On::Name(n) | On::Nth(n, _)) => Some(n.clone()),
                         _ => None,
                     };
                 }
@@ -383,6 +472,15 @@ pub fn needs(call: &PcCall, win: &Win, v: Option<&View>) -> Needs {
         PcCall::Look { picture, .. } => {
             let summary = format!("{} {app}", if *picture { "Read and take a picture of" } else { "Read" });
             Needs { risk: Risk::Low, question: format!("{summary}?"), summary, details, similar }
+        }
+        PcCall::Show { on, say, .. } => {
+            details.push(json!({ "label": "Show", "value": on_words(v, on) }));
+            if let Some(say) = say {
+                details.push(json!({ "label": "It says", "value": say }));
+            }
+            // For the log too, so it doesn't name the control.
+            let summary = format!("Show you something in {app}");
+            Needs { risk: Risk::Low, question: format!("Show you {} in {app}?", on_words(v, on)), summary, details, similar }
         }
         PcCall::Do { steps, .. } => {
             let risks = plan(steps, &win.exe, v);
@@ -448,33 +546,98 @@ pub fn needs(call: &PcCall, win: &Win, v: Option<&View>) -> Needs {
 /// "The app in front" and "notepad" as the window they mean now, so the window a person sees on a
 /// card is the one that is used, whatever is in front by the time they answer.
 pub fn settle(tool: &str, mut args: Value) -> Value {
-    if !matches!(tool, "lens_pc_look" | "lens_pc_do") {
+    if !is_tool(tool) {
         return args;
     }
     if args.is_null() {
         args = json!({});
     }
     let Some(Ok(call)) = args.as_object().map(|m| parse(tool, m)) else { return args };
-    let open = matches!(call, PcCall::Look { .. } | PcCall::Do { target: Target::Window(_), .. });
+    let open = matches!(call, PcCall::Look { .. } | PcCall::Do { target: Target::Window(_), .. } | PcCall::Show { target: Target::Window(_), .. });
     if let (true, Ok(w)) = (open, target(&call)) {
         args["window"] = json!(w.hwnd);
     }
     args
 }
 
+/// Whether an app of this name has a window open, by its name only (never a title, which a page can
+/// set). An app Lens stays out of counts as open, so the person hears why.
+pub fn is_open(app: &str) -> bool {
+    !matches!(target(&PcCall::Do { target: Target::Window(Some(app.into())), steps: Vec::new(), look: false }), Err(e) if e.starts_with(NOT_OPEN) || cfg!(not(windows)))
+}
+
+/// How long a step waits for what the one before it opens. A big app takes its time over a dialog.
+const PATIENCE: std::time::Duration = std::time::Duration::from_secs(8);
+
+/// Between two windows there is none in front for a moment, no longer than this.
+const NONE_FOR: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// Waits until the window has what `there` looks for, but no longer than an app usually takes. A window that comes
+/// meanwhile is looked at too.
+pub fn wait_for(look: &PcCall, there: impl Fn(&View) -> bool) {
+    let started = std::time::Instant::now();
+    let mut seen = started;
+    while started.elapsed() < PATIENCE && seen.elapsed() < NONE_FOR {
+        if let Ok(r) = run(look.clone(), Guard { pages: None, go: Box::new(|| Ok(())) }) {
+            seen = std::time::Instant::now();
+            if r.view.and_then(|id| view(&id)).is_some_and(|v| there(&v)) {
+                return;
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(120));
+    }
+}
+
+/// Whether a window is of the app a person means by a name ("notepad", "File Explorer").
+pub fn is_named(win: &Win, name: &str) -> bool {
+    let q = name.trim().to_lowercase();
+    win.exe.trim_end_matches(".exe") == q.trim_end_matches(".exe") || app_name(&win.exe).to_lowercase() == q
+}
+
+/// What there is to see of an app that was just opened or switched to.
+#[derive(Debug, Clone, Copy)]
+pub struct Seen {
+    /// It was opened, so a window that wasn't there before should come.
+    pub opened: bool,
+    /// Another window is in front than before.
+    pub changed: bool,
+    /// The window in front is the app's, by its name.
+    pub named: bool,
+    /// The app has a window somewhere, by its name. A few are called something else by Windows.
+    pub open: bool,
+    pub ms: u64,
+}
+
+/// Whether the app is in front, so that what comes next can be done in it. Typing waits for this:
+/// nothing may land in the app that was there before.
+pub fn arrived(s: Seen) -> bool {
+    if s.named {
+        // Opened again while in front, some apps show no new window.
+        return !s.opened || s.changed || s.ms >= 1200;
+    }
+    !s.open && (s.changed || (!s.opened && s.ms >= 400))
+}
+
+/// How the engine says that no window fits an app's name.
+pub const NOT_OPEN: &str = "No open window for";
+
 /// The call in words without looking at the desktop (logs, before anything is known).
 pub fn describe(call: &PcCall) -> String {
     match call {
         PcCall::Look { window: Some(w), .. } => format!("Read the window {}", crate::win_mcp::clean_text(w, 40)),
         PcCall::Look { .. } => "Read the app in front".into(),
-        PcCall::Do { target, steps, .. } => {
-            let exe = match target {
-                Target::View(id) => view(id).map(|v| app_name(&v.win.exe)),
-                Target::Window(w) => w.clone(),
-            };
-            format!("Do {} in {}", steps_n(steps.len()), exe.map(|e| crate::win_mcp::clean_text(&e, 40)).unwrap_or_else(|| "an app".into()))
-        }
+        PcCall::Do { target, steps, .. } => format!("Do {} in {}", steps_n(steps.len()), target_words(target, "an app")),
+        PcCall::Show { target, .. } => format!("Show you something in {}", target_words(target, "the app in front")),
     }
+}
+
+/// The app a call names, or `none`.
+fn target_words(target: &Target, none: &str) -> String {
+    let named = match target {
+        Target::View(id) => view(id).map(|v| app_name(&v.win.exe)),
+        Target::Window(w) => w.clone(),
+    };
+    named.map_or_else(|| none.to_string(), |n| crate::win_mcp::clean_text(&n, 40))
 }
 
 /// Where the call acts first, for the ring on screen: (window, place).
@@ -608,6 +771,52 @@ pub fn target(call: &PcCall) -> Result<Win, String> {
 #[cfg(windows)]
 pub fn run(call: PcCall, guard: Guard) -> Result<Reply, String> {
     win::run(call, guard)
+}
+
+/// The app window in front, whichever it is: only to tell that another one came.
+#[cfg(windows)]
+pub fn front() -> Option<Win> {
+    win::front()
+}
+
+static ACTING: AtomicUsize = AtomicUsize::new(0);
+
+/// Whether steps are being done in an app right now, pauses between them included.
+pub fn acting() -> bool {
+    ACTING.load(Ordering::Relaxed) > 0
+}
+
+/// Counts as acting for as long as it is held, however the steps end.
+pub struct Acting(());
+
+impl Acting {
+    pub fn start() -> Acting {
+        ACTING.fetch_add(1, Ordering::Relaxed);
+        Acting(())
+    }
+}
+
+impl Drop for Acting {
+    fn drop(&mut self) {
+        ACTING.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+/// Whether some words show in a window now. For waiting until they do ("tell me when it says ready"):
+/// it keeps no look, so the control numbers an AI is working with stay good.
+#[cfg(windows)]
+pub fn shows(window: i64, words: &str) -> Result<bool, String> {
+    win::shows(window, words)
+}
+
+#[cfg(not(windows))]
+pub fn shows(_window: i64, _words: &str) -> Result<bool, String> {
+    Err("Using other apps needs Lens on Windows.".into())
+}
+
+#[cfg(not(windows))]
+pub fn front() -> Option<Win> {
+    None
 }
 
 #[cfg(not(windows))]

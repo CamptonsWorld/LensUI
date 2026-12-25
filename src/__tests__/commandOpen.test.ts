@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isNewOpen, pendingOpen } from "../command/openSeq";
+import { aboutChips, buildRequest } from "../command/request";
 
 describe("Command open replay (cold-start race)", () => {
   test("a replay of an applied open is ignored, a new open is applied", () => {
@@ -26,6 +27,21 @@ describe("Command open replay (cold-start race)", () => {
     expect(fn.indexOf("link.opened(payload)")).toBeLessThan(fn.indexOf("let retry_payload = opened.payload.clone()"));
     // An open the page already applied is not sent again.
     expect(fn).toMatch(/if opened\.send \{/);
+  });
+});
+
+describe("a spoken question that Lens Voice passes on", () => {
+  const send = (about: Parameters<typeof aboutChips>[0]) =>
+    buildRequest({ text: "Summarise this in a few short sentences.", slash: null, chips: aboutChips(about), overrides: {}, providers: [], active: "local" }).req;
+
+  test("goes out with the words it is about, and nothing else", () => {
+    expect(send({ selection: "Trains run late today." }).context).toEqual({ selection: "Trains run late today." });
+    expect(send({ page_text: "Trains run late today." }).context).toEqual({ page_text: "Trains run late today." });
+    expect(aboutChips(undefined)).toEqual([]);
+    expect(aboutChips(null)).toEqual([]);
+    // What is copied or selected at that moment isn't added to a question that brings its own words.
+    const src = readFileSync(join(import.meta.dir, "..", "command", "CommandSurface.tsx"), "utf8");
+    expect(src).toContain("const offered = about.length ? Promise.resolve() : offerContext();");
   });
 });
 

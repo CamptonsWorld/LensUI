@@ -5,6 +5,8 @@
 //   await ai.ask({ prompt: "tidy my windows", context: {}, allow_tools: true });
 //   ai.text / ai.steps / ai.status;  ai.confirm(callId, true);  ai.cancel();
 
+import { quiet } from "../failsafe/calls";
+import { PC_CONTROL_ON } from "../features";
 import { confirmArgs, rememberStepToken } from "./stepTokens";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
@@ -22,6 +24,7 @@ import {
   type AiRequest,
   type AiRunState,
   type AiStatus,
+  type AiTalkPart,
   type AiToolProposalEvent,
   type AiToolResultEvent,
   type Intent,
@@ -40,6 +43,10 @@ export const aiClearSecret = (provider: KeyedProvider) => invoke<void>("ai_clear
 /** Starts a request and resolves with its id; output arrives as lens://ai/* events. */
 export const aiAsk = (req: AiRequest) => invoke<string>("ai_ask", { req });
 export const aiCancel = (id: string) => invoke<boolean>("ai_cancel", { id });
+/** Starts the person's Claude Code for a talk that is about to begin. Nothing is sent to Claude yet. */
+export const aiTalkReady = (talk: AiTalkPart, allowTools: boolean) => invoke<void>("ai_talk_ready", { talk, allowTools });
+/** Ends the Claude Code that a talk kept open, and with it what it knew. */
+export const aiTalkOver = (id: string) => invoke<void>("ai_talk_over", { id });
 /**
  * Answers a step that waits for you. An approval carries the step's one-time token (from the
  * proposal event); pass it, or let the one remembered for `callId` be used. Without the right
@@ -54,6 +61,14 @@ export const aiIntent = (text: string) => invoke<Intent | null>("ai_intent", { t
  * aiAsk; resolves with a request id and reports through the usual lens://ai/* events.
  */
 export const aiRunIntent = (intent: Intent) => invoke<string>("ai_run_intent", { intent });
+/**
+ * "click Save", "type hello in Notepad": a command for another app, read with no model. Run it with
+ * aiRunIntent. null when it isn't one, or while using other apps is hidden (PC_CONTROL_ON).
+ */
+export const aiPcIntent = (text: string) => invoke<Intent | null>("ai_pc_intent", { text });
+/** What was typed as a command, with no model: for another app first where this Lens has that, then for Lens and Windows. */
+export const aiCommand = async (text: string): Promise<Intent | null> =>
+  (PC_CONTROL_ON ? await aiPcIntent(text).catch(quiet) : null) ?? aiIntent(text);
 /** Metadata-only usage log (provider, model, tokens, which context fields were sent). */
 export const aiCloudPresets = () => invoke<CloudPreset[]>("ai_cloud_presets");
 export const aiUsageLog = (limit = 50) => invoke<Record<string, unknown>[]>("ai_usage_log", { limit });

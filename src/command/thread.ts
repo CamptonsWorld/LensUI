@@ -1,6 +1,7 @@
 // The unified message thread: everything that happens in Lens Command is one card in one timeline.
 import type { AiDone, ToolProposal, ToolResult } from "./ai";
 import type { Destination } from "./parse";
+import type { SettingHome } from "./teach";
 
 export interface ContextChip {
   key: string;
@@ -38,6 +39,8 @@ export type ThreadItem =
       model?: string;
       error?: string;
       tokens?: { in: number; out: number };
+      /** What it does can be seen, so it goes again when there is nothing to say. */
+      passing?: boolean;
       ts: number;
     }
   | {
@@ -56,7 +59,7 @@ export type ThreadItem =
       ok: boolean;
       ts: number;
       /** "Teach me": where the setting this action changed lives (src/command/teach.ts). */
-      where?: { target: string; path: string };
+      where?: SettingHome;
     }
   | { kind: "consent"; key: string; reqKey: string; dest: Destination; fields: string[]; state: "pending" | "allowed" | "declined"; ts: number }
   | { kind: "bridge"; key: string; request: BridgeRequest; state: "new" | "handled" | "dismissed"; ts: number };
@@ -118,6 +121,7 @@ export function threadReducer(state: ThreadItem[], a: ThreadAction): ThreadItem[
         i.kind === "answer" && i.reqId === a.reqId && i.status === "streaming" ? { ...i, text: i.text + a.text } : i
       );
     case "done":
+      if (!a.done.error) state = state.filter((i) => !(i.kind === "answer" && i.passing && !i.text && i.reqId === a.done.id));
       return state.map((i) =>
         i.kind === "answer" && i.reqId === a.done.id && i.status === "streaming"
           ? {

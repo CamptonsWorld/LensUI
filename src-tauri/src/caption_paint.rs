@@ -719,6 +719,15 @@ pub fn slot_at_padded(total: i32, pad: i32, x: i32, side: u8) -> usize {
     }
 }
 
+/// Which button is `x` px in from the outer edge of an overlay (0 maximise, 1 minimise, 2 close), and from where to where
+/// it goes. For who sees an overlay from outside and doesn't know how much plain title bar it covers: that is always on the
+/// side away from the corner.
+pub fn button_from_edge(x: i32, s: f32, left: bool, order: u8) -> (u8, i32, i32) {
+    let px = |v: f32| (v * s) as i32;
+    let (slot, near, far) = if x < px(28.0) { (0, px(4.0), px(28.0)) } else if x < px(48.0) { (1, px(28.0), px(48.0)) } else { (2, px(48.0), px(70.0)) };
+    (slot_buttons(order)[if left { slot } else { 2 - slot }], near, far)
+}
+
 /// Splits the probed width of a window's native caption buttons into the overlay's standard
 /// width (`base_w`, from the window's scale) and the plain padding needed to cover the rest.
 /// A probe narrower than the standard width (or none) needs no padding; padding is capped so a
@@ -804,6 +813,24 @@ mod tests {
         assert_eq!(fit_width(138, Some(120), true), Some((120, 0)), "shrinks to the app's own buttons");
         assert_eq!(fit_width(138, Some(80), true), None, "too narrow for Lens's buttons");
         assert_eq!(fit_width(173, Some(173), true), Some((173, 0)));
+    }
+
+    #[test]
+    fn who_looks_from_outside_finds_the_button_that_a_press_there_finds() {
+        for dpi in DPIS {
+            let s = dpi as f32 / 96.0;
+            let base = (138.0 * s) as i32;
+            for (pad, order, side) in [0, (30.0 * s) as i32].into_iter().flat_map(|p| ORDERS.map(|o| (p, o))).flat_map(|(p, o)| [SIDE_LEFT, SIDE_RIGHT].map(|side| (p, o, side))) {
+                let total = base + pad;
+                let pressed = |x: i32| slot_buttons(order)[slot_at_padded(total, pad, if side == SIDE_LEFT { x } else { total - 1 - x }, side)];
+                // The one pixel where two of them meet is rounded another way.
+                for x in (1..base - 1).filter(|x| pressed(x - 1) == pressed(x + 1)) {
+                    let (which, near, far) = button_from_edge(x, s, side == SIDE_LEFT, order);
+                    assert_eq!(which, pressed(x), "{x} px in at {dpi} dpi, order {order}, side {side}");
+                    assert!(near < far && far <= base);
+                }
+            }
+        }
     }
 
     #[test]

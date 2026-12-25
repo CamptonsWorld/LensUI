@@ -1773,7 +1773,7 @@ pub(crate) fn spawn_watcher(
                                     let _ = df_win.show();
                                 }
                             } else {
-                                let _ = df_win.hide();
+                                crate::app::place::hide_window(&df_win);
                             }
                         }
                     }

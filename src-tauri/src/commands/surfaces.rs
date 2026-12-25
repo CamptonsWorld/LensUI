@@ -256,33 +256,14 @@ fn finish_hide(app: &AppHandle, label: &str, generation: u64) {
     use crate::app::surface_state::{self, Step};
     if surface_state::acknowledge_hidden(label, generation) == Step::HideNow {
         if let Some(w) = app.get_webview_window(label) {
-            hide_window_really(&w);
-        }
-    }
-}
-
-/// Hides a window for certain. A window shown without activation goes through a raw
-/// `ShowWindow(SW_SHOWNOACTIVATE)` (see `glide_show_surface`), which Tauri doesn't see: Tauri
-/// still believes it is hidden, so its `hide()` changes nothing and the window stayed on screen
-/// (Search opened from the Top Bar never closed, and held the bar up). Hide it natively as well.
-pub(crate) fn hide_window_really(w: &tauri::WebviewWindow) {
-    let _ = w.hide();
-    #[cfg(windows)]
-    if let Ok(raw) = w.fast_hwnd() {
-        use windows::Win32::Foundation::HWND;
-        use windows::Win32::UI::WindowsAndMessaging::{IsWindowVisible, ShowWindow, SW_HIDE};
-        unsafe {
-            let h = HWND(raw.0 as *mut _);
-            if IsWindowVisible(h).as_bool() {
-                let _ = ShowWindow(h, SW_HIDE);
-            }
+            crate::app::place::hide_window(&w);
         }
     }
 }
 
 /// Surfaces whose page plays the shared glide and reports when its exit is done.
 pub(crate) fn has_glide_page(label: &str) -> bool {
-    matches!(label, "settings" | "quicksettings" | "palette" | "widgets" | "launcher" | "overview" | "approval")
+    matches!(label, "settings" | "quicksettings" | "palette" | "widgets" | "launcher" | "overview" | "approval" | "conversation")
 }
 
 /// How long to wait for a closing surface before hiding it anyway. A glide page normally answers
@@ -523,7 +504,7 @@ pub(crate) fn toggle_palette_anchored(app: AppHandle, state: State<AppState>, an
     let visible = win.fast_is_visible().unwrap_or(false);
     let minimized = win.fast_is_minimized().unwrap_or(false);
     if visible && !minimized {
-        let _ = win.hide();
+        crate::app::place::hide_window(&win);
         let _ = app.emit("lens://dock-search-open", false);
         return;
     }
@@ -905,68 +886,56 @@ pub(crate) fn surface_ready_set() -> &'static Mutex<std::collections::HashSet<St
 
 /// Called by each surface page once it has mounted and registered its event listeners.
 #[tauri::command]
-pub(crate) fn surface_ready_cmd(app: AppHandle, label: String) {
+pub(crate) fn surface_ready_cmd(label: String) {
     crate::app::loadguard::beat(&label);
     // A window that stepped aside when its renderer failed comes back now (app/renderer.rs).
     crate::app::renderer::page_back(&label);
-    surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).insert(label.clone());
-    if label == "settings" {
-        redeliver_settings_ask(&app);
-    }
+    surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).insert(label);
 }
 
-/// The Settings page last asked for (`lens://settings-tab`, sent by any page or by Lens itself),
-/// when, and whether a listening Settings page was there to hear it.
+/// The Settings page last asked for (`lens://settings-tab`, sent by any page or by Lens itself), and when.
 struct SettingsAsk {
     target: String,
     at: std::time::Instant,
-    heard: bool,
 }
 
 static SETTINGS_ASK: Mutex<Option<SettingsAsk>> = Mutex::new(None);
 
-/// An ask older than this is not replayed: the person has moved on.
+/// An ask older than this is over: the person has moved on.
 const SETTINGS_ASK_FRESH: Duration = Duration::from_secs(30);
 
 /// Notes every `lens://settings-tab`. Most ways into a page of Settings open the window and then
 /// send this event at once; while the window was still being built (on first use, at start-up, or
 /// again after Light closed it) no page was listening yet, and Settings opened on Quick settings
-/// instead of the page asked for (ORION, 2026-12-14: "shows the wrong window"). Such an ask is
-/// sent again the moment the Settings page says it is listening ([`surface_ready_cmd`]).
+/// instead of the page asked for (ORION, 2026-12-14: "shows the wrong window"). So a Settings page
+/// asks what it missed as soon as its own listener is in place ([`settings_asked_cmd`]). Sending the
+/// event again when the page said it was ready was too early on a busy PC: that word overtakes a
+/// listener on its way here, because one waits for the main thread and the other for a free worker
+/// (seen on GitHub's Windows PC, 2026-12-24).
 pub(crate) fn watch_settings_asks(app: &AppHandle) {
     use tauri::Listener as _;
     app.listen_any("lens://settings-tab", |e| {
         let Ok(target) = serde_json::from_str::<String>(e.payload()) else { return };
-        if target.is_empty() {
-            return;
+        if !target.is_empty() {
+            *SETTINGS_ASK.lock().unwrap_or_else(|e| e.into_inner()) = Some(SettingsAsk { target, at: std::time::Instant::now() });
         }
-        let heard = surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).contains("settings");
-        *SETTINGS_ASK.lock().unwrap_or_else(|e| e.into_inner()) =
-            Some(SettingsAsk { target, at: std::time::Instant::now(), heard });
     });
 }
 
-/// Pure (tested): an ask is sent again when no listening page heard it and it is still fresh.
-pub(crate) fn settings_ask_replays(heard: bool, age: Duration) -> bool {
-    !heard && age < SETTINGS_ASK_FRESH
+/// Pure (tested): an ask is given once, and only while it is fresh.
+fn take_settings_ask(ask: &mut Option<SettingsAsk>, now: std::time::Instant) -> Option<String> {
+    ask.take().filter(|a| now.saturating_duration_since(a.at) < SETTINGS_ASK_FRESH).map(|a| a.target)
 }
 
-/// Sends the last unheard Settings ask again, now that a Settings page listens.
-fn redeliver_settings_ask(app: &AppHandle) {
-    let target = {
-        let mut ask = SETTINGS_ASK.lock().unwrap_or_else(|e| e.into_inner());
-        match ask.as_mut() {
-            Some(a) if settings_ask_replays(a.heard, a.at.elapsed()) => {
-                a.heard = true;
-                Some(a.target.clone())
-            }
-            _ => None,
-        }
-    };
-    if let Some(target) = target {
-        eprintln!("[Lens UI] Settings is listening now: showing {target}, asked for while it was being built");
-        let _ = app.emit("lens://settings-tab", target);
+/// The page Settings was asked for before this Settings page began to listen, or just before it was
+/// loaded again. Told once, so a page that fails to draw is not opened over and over.
+#[tauri::command]
+pub(crate) fn settings_asked_cmd() -> Option<String> {
+    let asked = take_settings_ask(&mut SETTINGS_ASK.lock().unwrap_or_else(|e| e.into_inner()), std::time::Instant::now());
+    if let Some(target) = &asked {
+        crate::tester::log("info", "surface", &format!("Settings is listening now, and was last asked for {target}"));
     }
+    asked
 }
 
 /// Heartbeat from the always-on pages (Dock, Top Bar, desktop tab), every few seconds. A visible
@@ -1251,14 +1220,16 @@ mod settings_first_open_tests {
 
     #[test]
     fn a_page_asked_for_while_settings_builds_is_shown_once_it_listens() {
-        assert!(settings_ask_replays(false, Duration::from_millis(0)));
-        assert!(settings_ask_replays(false, Duration::from_secs(8)), "a slow first build still gets its page");
-        assert!(!settings_ask_replays(true, Duration::from_millis(0)), "heard: never twice");
-        assert!(!settings_ask_replays(false, SETTINGS_ASK_FRESH), "stale: the person has moved on");
-        // Replayed from the ready signal, and the asks are watched from the start.
-        let me = include_str!("surfaces.rs").replace("\r\n", "\n");
-        let ready = &me[me.find("pub(crate) fn surface_ready_cmd(").unwrap()..];
-        assert!(ready[..ready.find("\n}\n").unwrap()].contains("redeliver_settings_ask(&app)"));
+        let at = std::time::Instant::now();
+        let asked = || Some(SettingsAsk { target: "buddy".into(), at });
+        let mut ask = asked();
+        assert_eq!(take_settings_ask(&mut ask, at + Duration::from_secs(8)).as_deref(), Some("buddy"), "a slow first build still gets its page");
+        assert_eq!(take_settings_ask(&mut ask, at + Duration::from_secs(9)), None, "never twice");
+        assert_eq!(take_settings_ask(&mut asked(), at + SETTINGS_ASK_FRESH), None, "stale: the person has moved on");
+        // The page asks once its own listener is in place, and the asks are watched from the start.
+        let page = include_str!("../../../src/surfaces/ControlCenterSurface.tsx").replace("\r\n", "\n");
+        let listens = page.find("listen<string>(\"lens://settings-tab\"").unwrap();
+        assert!(page[listens..].contains("unlistenTab\n      .then(() => invoke<string | null>(\"settings_asked_cmd\"))"));
         let setup = include_str!("../app/setup.rs").replace("\r\n", "\n");
         let live = &setup[setup.find("pub(crate) fn start_live(").unwrap()..];
         assert!(live.contains("watch_settings_asks(&handle)"));
@@ -1283,7 +1254,7 @@ mod glide_tests {
 
     #[test]
     fn glide_pages_get_time_to_finish_their_exit() {
-        for label in ["settings", "quicksettings", "palette", "widgets", "launcher", "overview", "approval"] {
+        for label in ["settings", "quicksettings", "palette", "widgets", "launcher", "overview", "approval", "conversation"] {
             assert!(has_glide_page(label));
             assert!(exit_fallback_ms(label) >= 300, "{label} must outlast a slow exit");
         }

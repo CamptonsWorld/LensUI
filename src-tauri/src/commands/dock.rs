@@ -267,12 +267,14 @@ pub(crate) fn tray_icon_click_cmd(id: String, button: String, x: i32, y: i32) ->
 
 // ===== Dock depth: pill geometry + live window previews =====
 /// The Dock reports its pill rect (CSS px inside the dock window) so Docks on any edge can be hit-tested.
+/// `head` is how much at the top of one at the foot of the screen is only room for magnified icons.
 #[tauri::command]
-pub(crate) fn set_dock_pill_rect_cmd(webview_window: tauri::WebviewWindow, x: f64, y: f64, w: f64, h: f64) {
+pub(crate) fn set_dock_pill_rect_cmd(webview_window: tauri::WebviewWindow, x: f64, y: f64, w: f64, h: f64, head: Option<f64>) {
     if crate::app::extra_docks::is_extra(webview_window.label()) {
         return crate::app::extra_docks::report_pill(webview_window.label(), x, y, w, h);
     }
     win_previews::set_pill_rect(x, y, w, h);
+    win_previews::set_pill_head(head.unwrap_or(0.0));
 }
 
 /// The Top Bar reports its controls' rects (CSS px inside the bar's window, `[x, y, w, h]`):

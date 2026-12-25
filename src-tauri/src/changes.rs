@@ -254,6 +254,7 @@ pub const CHANGES: &[Change] = &[
             "magic/win.rs",
             "voice/keyhold.rs",
             "clip/uia.rs",
+            "pc/win/watch.rs",
         ],
         undo: undo_input_hooks,
     },
@@ -620,6 +621,7 @@ fn undo_input_hooks(config: &mut LensConfig) -> Result<String, String> {
     crate::win_keyhook::stop_keyhook();
     crate::win_altdrag::stop_alt_drag();
     crate::win_desktop_input::stop();
+    crate::pc::watch::session::say(crate::pc::watch::WatchWord::Stop);
     crate::input::release_all();
     config.func.win_key_launcher = false;
     config.func.alt_tab_overview = false;

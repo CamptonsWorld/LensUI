@@ -10,9 +10,15 @@ it can also answer in plain sentences, but only from Lens's own help text.
 - **Search.** Type "how do I…" and get the top three matching settings, lessons or commands. Each
   result shows where it lives (`Settings › Theme & Look › Mouse pointer`) and has a **Show me**
   button.
-- **Show me.** Opens the right surface and tab, opens a collapsed Customise section if needed,
-  scrolls to the control and draws a calm ring plus a short tooltip. Esc, "Got it" or 7 seconds
-  dismisses it. With reduced motion on, the ring doesn't pulse and the scroll jumps.
+- **Show me.** Opens the right surface and tab, waits until that page is drawn, opens the section,
+  the card's own tab or More options where the control is, scrolls to it and draws a calm ring round
+  the control plus a short tooltip. Only a control that isn't on the page now (music rows with music
+  off) gets a ring round its section, or round the page's name. Esc, "Got it" or 7 seconds dismisses
+  it. With reduced motion on, the ring doesn't pulse and the scroll jumps. Each window has one ring
+  layer (`src/main.tsx`). The window with the ring says where on the screen it is
+  (`lens://guide/shown`), for anything that points at it.
+- **Show me after a change.** When Lens changed a setting because you asked in words, Lens Command has
+  Show me beside Undo. It rings the same control, so you know where to find it next time.
 - **Lessons.** 11 short interactive lessons (`guide/*.md`):
   1. First 5 minutes with Lens
   2. Make it yours (themes, accents, dock, pointers)
@@ -54,10 +60,14 @@ Plan: `docs/plans/guide-and-tutorial.md`.
 | Index builder (settings cards, labels, packs, dock styles, scenes, script commands, shortcuts, user docs, lessons) | `tools/guide/extract.mjs`, `tools/guide/build-index.mjs` |
 | Lesson parser | `tools/guide/lessons.mjs` |
 | Generated index | `src/guide/index.json`, `src/guide/indexData.ts` (lazy-loaded) |
+| The settings in it, for Lens search ([SEARCH.md](SEARCH.md)) | `tools/guide/places.mjs`, `src/search/lensPlacesData.ts` (lazy-loaded) |
 | BM25 search with synonyms and title-precision ranking | `src/guide/search.ts` |
 | Offline answers, grounded prompts, citation checking | `src/guide/answer.ts` |
 | Lesson conditions (no `eval`) | `src/guide/conditions.ts` |
 | Show me and highlight finding | `src/guide/coach.ts`, `src/guide/CoachMarkLayer.tsx` |
+| What a lesson's `event:` checks wait for | `src/guide/lessonEvents.ts` |
+| Skip, Back and Next, in a tour's card and beside the ring of a lesson led from another window (`showMe`'s `walk`) | `src/guide/TourKeys.tsx` |
+| Which place in the Guide each setting a command can change is, for Show me after it | `src/guide/settingPlaces.ts`, `src/guide/showSetting.ts` |
 | Panel, drawer, settings card | `src/guide/GuidePanel.tsx`, `src/guide/GuideDrawer.tsx`, `src/components/GuideCard.tsx` |
 | Progress (local only) | `src/guide/progress.ts`, `src-tauri/src/guide/mod.rs`, `src-tauri/src/commands/guide.rs` |
 | Tips and suggested questions | `src/guide/tips.ts` |
@@ -75,6 +85,10 @@ The index is extracted from the source, so it only knows what really exists:
 - **Settings.** It reads the Control Center tab list, follows every `<…Card>` / `<…Pane>` /
   `<…Tab>` mount to its file via the import, and collects `cc-label` / `cc-desc` text, row helpers
   (`<Toggle label="…" desc="…">`), Customise section titles and the component's doc comment.
+- **The pages about your PC.** Display, Sound, Network and the rest are read from their own files
+  (`src/settings/pages/`): every `<Section>`, `<HeroTile>`, `<Row>`, `<Toggle>`, `<FillSlider>`,
+  `<Segmented>` and `<Select>` with a name. What is behind a build flag stays out. A `<WinLink>` only
+  opens Windows Settings, so its entry has `link: true` and ranks below one that changes something.
 - **Docs.** User docs only. Plans, research and integration notes are excluded, and so are
   developer sections (wiring, tests, contracts).
 - **Commands.** Script commands come from the intent parser's own test table, so examples are
@@ -103,8 +117,10 @@ Step text.
 ```
 
 Conditions take paths under `config.`, `ui.` (`surface`, `tab`, `focusedApp`) or `wallpaper.`.
-They support `== != > < >= <=`, `exists`, `event:<name>`, `&&` and `||`. Events come from
-`guideEvent(name)` (see the snippets below).
+They support `== != > < >= <=`, `exists`, `event:<name>`, `&&` and `||`. The names a lesson can wait
+for are in `LESSON_EVENTS` (`src/guide/lessonEvents.ts`), and a test fails on any other. The search box
+and Lens Voice tell every window what they do already, so a lesson listens to that. Anything else says
+so itself with `guideEvent(name)`.
 
 ## Snippets for shared files
 
@@ -171,15 +187,15 @@ if (/^(how (do|can) i|where (is|are|do i find))\b/i.test(text)) void openGuide({
 ```
 
 **5. Voice** (`feature/voice`). Route the "Lens, how do I …" intent to
-`openGuide({ query: transcript })`, and call `guideEvent("voice-intent")` /
-`guideEvent("voice-ask")` after a recognised command or question (lesson 7 waits for them).
+`openGuide({ query: transcript })`. `voice-intent` and `voice-ask`, which lesson 7 waits for, come from
+what Lens Voice tells every window anyway (`src/guide/lessonEvents.ts`).
 
-**6. Lesson events.** Call these one-liners where the action happens:
+**6. Lesson events.** Done in `src/guide/lessonEvents.ts`. A few things say so themselves, among them:
 
 | Event | Where |
 |---|---|
 | `guideEvent("palette-opened")` | `CommandPaletteSurface` on show |
-| `guideEvent("command-intent")` | Command, after `ai_run_intent` succeeds |
+| `guideEvent("command-intent")` | Lens Command, after a command it ran |
 
 `ui.surface == settings` needs no snippet; the drawer passes it.
 

@@ -11,13 +11,13 @@ import {
 import { useLensState } from "../hooks/useLensState";
 import type { RunningWindow } from "../types/lens";
 import {
-  aiAsk, aiCancel, aiConfirmTool, aiIntent, aiRunIntent, aiStatus, useAiEvents, type AiDelta, type AiDone, type AiStatus, type Intent,
+  aiAsk, aiCancel, aiConfirmTool, aiCommand, aiRunIntent, aiStatus, useAiEvents, type AiContext, type AiDelta, type AiDone, type AiStatus, type Intent,
 } from "./ai";
 import {
   MODE_LABEL, MODES, cycleMode, destinationOf, mentionAtCaret, mentionSuggestions, parseMentions, parseSlash,
   slashSuggestions, type CommandTemplate, type Mode, type MentionSource,
 } from "./parse";
-import { buildRequest, resolveProvider } from "./request";
+import { aboutChips, buildRequest, resolveProvider, textChip } from "./request";
 import { useCommandSettings } from "./settings";
 import { EarlyEvents, newKey, threadReducer, type BridgeRequest, type ContextChip, type ThreadItem } from "./thread";
 import { ThreadCard, type CardHandlers } from "./cards/Cards";
@@ -30,15 +30,17 @@ import {
   clipCopy, clipDelete, clipGetText, clipPaste, clipPasteText, clipPin, clipSetSettings, clipToShelf,
   DEFAULT_CLIP_SETTINGS, sourceAppName, type ClipKind, type ClipView,
 } from "../clip/contract";
-import { DEFAULT_SHELF, approxTokens, formatTokens, shelfAdd, shelfAsContext, type ShelfItem } from "../shelf/contract";
-import { answersInText, runDo } from "./doMode";
+import { DEFAULT_SHELF, formatTokens, shelfAdd, shelfAsContext, type ShelfItem } from "../shelf/contract";
+import { useReading } from "../ai/paletteAi";
+import { answersInText, isGuess, mayBeSilent, runDo } from "./doMode";
 import { magicGet, magicRunRoutine, matchRoutine, runnable } from "../lensmagic/magicApi";
 import { quiet } from "../failsafe/calls";
 import { isNewOpen, pendingOpen } from "./openSeq";
 import { whereItLives } from "./teach";
 import { DO_EXAMPLES } from "./examples";
 import { Hint } from "../ui/Hint";
-import { openSettingsAt } from "../update/useLensUpdate";
+import { guideEvent } from "../guide/coach";
+import { showSetting } from "../guide/showSetting";
 import "./Command.css";
 import { coreAppTemplates, isCoreAppStub, runCoreAppSlash } from "../coreapps/registry";
 import { backdropTemplate, isBackdropStub, runBackdropSlash } from "../studio/backdrop/command";
@@ -78,28 +80,13 @@ const SOURCE_ICON: Record<ContextChip["source"], React.ComponentType<{ size?: nu
 
 const STARTERS = ["summarise", "explain", "translate", "rewrite", "fix", "todo"];
 
-function textChip(source: ContextChip["source"], label: string, value: string, extra: Partial<ContextChip> = {}): ContextChip {
-  const tokens = approxTokens(value);
-  return {
-    key: `${source}-${extra.ids?.join(",") ?? label}`,
-    source,
-    label,
-    detail: extra.detail ?? `${value.length.toLocaleString()} chars · ${formatTokens(tokens)}`,
-    chars: value.length,
-    tokens,
-    localOnly: false,
-    value,
-    ...extra,
-  };
-}
-
-/** Starting state, for tests and the parity harness. */
 /** Counts an event on <html data-*> so tests and the Tester Hub can see what the surface did. */
 const bump = (key: string) => {
   const d = document.documentElement.dataset;
   d[key] = String((Number(d[key]) || 0) + 1);
 };
 
+/** Starting state, for tests and the parity harness. */
 export interface CommandInitial {
   mode?: Mode;
   text?: string;
@@ -133,7 +120,6 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
   const [picked, setPicked] = useState<Set<string>>(new Set(initial?.picked ?? []));
   const [active, setActive] = useState(0);
   const [clipKind, setClipKind] = useState<ClipKind | "all">("all");
-  const [intent, setIntent] = useState<Intent | null>(null);
   const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
   const [pages, setPages] = useState<Record<string, BridgeRequest>>({});
   const [layout, setLayout] = useState<"mini" | "full">(initial?.layout ?? "full");
@@ -265,7 +251,8 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
   // through a ref, and each open carries a `seq` from the backend so a replay is applied only once.
   // `run` (Lens Magic's commands and Ask box): run `text` as if Enter were pressed, once the
   // context chips are offered, through the same path (AI client, safety check, approvals).
-  type OpenPayload = { mode?: Mode; text?: string; layout?: "mini" | "full"; anchor?: string; seq?: number; run?: boolean } | null;
+  // `about` (a spoken question, with the conversation view off): the words the person asked about.
+  type OpenPayload = { mode?: Mode; text?: string; layout?: "mini" | "full"; anchor?: string; seq?: number; run?: boolean; about?: AiContext } | null;
   const [runRequest, setRunRequest] = useState(0);
   const onOpenRef = useRef<(p: OpenPayload) => void>(() => {});
   const lastOpenSeq = useRef<number | null>(null);
@@ -301,7 +288,9 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
     // Lens Magic may have been turned on or off since the last open.
     aiStatus().then(setAi).catch(() => setAi(null));
     if (!settings.keepThread) dispatch({ type: "clear" });
-    const offered = offerContext();
+    const about = aboutChips(payload?.about);
+    if (about.length) setChips(about);
+    const offered = about.length ? Promise.resolve() : offerContext();
     if (payload?.run && typeof payload.text === "string" && payload.text.trim()) {
       void offered.finally(() => setRunRequest((n) => n + 1));
     }
@@ -413,15 +402,9 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
   );
   const dest = destinationOf(provider.kind);
 
-  // Do mode: show what the offline parser understood, instantly.
-  useEffect(() => {
-    if (mode !== "do" || !text.trim()) {
-      setIntent(null);
-      return;
-    }
-    const t = window.setTimeout(() => aiIntent(text).then(setIntent).catch(() => setIntent(null)), 120);
-    return () => window.clearTimeout(t);
-  }, [mode, text]);
+  // Do mode: show what the offline parser understood, instantly. A guess is the AI's to work out, where there is one.
+  const read = useReading(mode === "do" && text.trim() ? text : null);
+  const intent = read && (aiOff || !isGuess(read)) ? read : null;
 
   const shelfFiltered = useMemo(() => {
     const q = text.trim().toLowerCase();
@@ -705,9 +688,9 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
   };
 
   const handlers: CardHandlers = {
-    onShowSetting: (target) => {
+    onShowSetting: (where) => {
       void hide();
-      void openSettingsAt(target);
+      void showSetting(where);
     },
     onCopy: (t) => navigator.clipboard.writeText(t).then(() => flash("Copied")).catch(() => flash("Couldn't copy", false)),
     onPaste: (t) => clipPasteText(t).catch((e) => flash(String(e), false)),
@@ -809,7 +792,7 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
     const out = await runDo(
       typed,
       {
-        intent: aiIntent,
+        intent: aiCommand,
         runIntent: aiRunIntent,
         ask: async (t) => {
           const built = buildRequest({ text: t, slash: null, chips: [], overrides: settings.providers, providers: ai?.providers ?? [], active: ai?.active ?? "local", allowTools: true });
@@ -818,20 +801,23 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
       },
       intent && intent.summary && typed ? intent : null
     );
+    let passing = false;
     if (out.kind === "none") return;
     if (out.kind === "error") {
       dispatch({ type: "push", item: { kind: "action", key: newKey("act"), title: out.intent?.summary ?? "Couldn't do that", detail: out.message, ok: false, ts: Date.now() } });
       return;
     }
     if (out.kind === "intent") {
+      guideEvent("command-intent");
       // "Teach me": the card also says where this setting lives, with a link.
-      dispatch({ type: "push", item: { kind: "action", key: newKey("act"), title: out.intent.summary, detail: "Offline · no AI needed", ok: true, ts: Date.now(), where: whereItLives(out.intent.action) ?? undefined } });
+      dispatch({ type: "push", item: { kind: "action", key: newKey("act"), title: out.intent.summary, detail: "Offline · no AI needed", ok: true, ts: Date.now(), where: whereItLives(out.intent.action, out.intent.args) ?? undefined } });
       if (!answersInText(out.intent)) return;
+      passing = mayBeSilent(out.intent);
     } else {
       dispatch({ type: "push", item: { kind: "action", key: newKey("act"), title: typed.slice(0, 60), detail: "Asked the AI", ok: true, ts: Date.now() } });
     }
     const ansKey = newKey("a");
-    dispatch({ type: "push", item: { kind: "answer", key: ansKey, reqId: null, text: "", status: "streaming", ts: Date.now() } });
+    dispatch({ type: "push", item: { kind: "answer", key: ansKey, reqId: null, text: "", status: "streaming", passing, ts: Date.now() } });
     attach(ansKey, out.reqId);
   };
 

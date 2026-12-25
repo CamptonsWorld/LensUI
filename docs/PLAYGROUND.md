@@ -17,7 +17,7 @@ user picks a scene and presses **Use as Wallpaper** in the Playground card.
 
 Extras: **click ripples** where you click empty desktop (wallpaper only), **scene per Lens
 workspace**, **idle mode** (a scene full screen after N minutes without input), **Calm** (one
-click: still frame, no animation, no input hook).
+click: still frame, no animation, no reaction to the pointer).
 
 Audio-reactive scenes were left out: there is no way to react to sound without capturing system
 audio, which Lens should not do for a wallpaper.
@@ -39,7 +39,7 @@ src/components/PlaygroundCard.tsx   Control Center card
 src/surfaces/WallpaperSurface.tsx   hosts the scene (and idle mode with ?idle=1)
 src-tauri/src/win_wallpaper.rs      settings (scene, sceneOptions, fps, calm, interactive, ripples,
                                     workspaceScenes, idleEnabled, idleMinutes, idleScene) + save/load
-src-tauri/src/win_desktop_input.rs  WH_MOUSE_LL desktop input + idle monitor
+src-tauri/src/win_desktop_input.rs  follows the pointer over the desktop + idle monitor
 ```
 
 Run the tests: `node src/playground/tests/run.mjs` (needs `esbuild` on PATH or `ESBUILD=...`),
@@ -47,28 +47,29 @@ and `cargo test` for the Rust side (`win_desktop_input::logic`, `win_wallpaper::
 
 ## Desktop input (`win_desktop_input.rs`)
 
-The wallpaper never receives mouse input, so a low-level mouse hook forwards what happens over
-the bare desktop as `lens://desktop-input` events (`{kind, x, y, button, buttons, delta, alt,
-ctrl, shift}`, x/y normalised 0..1 to the primary monitor).
+The wallpaper never receives mouse input, so while a scene that reacts is showing, one thread
+(`lens-desktop-input`) looks where the pointer is and which buttons are down, and tells that
+screen's wallpaper window what happens over the bare desktop, as `lens://desktop-input` events
+(`{kind, x, y, button, buttons, alt, ctrl, shift}`, x/y 0..1 across that screen).
 
-* **Never swallows input.** The hook proc copies the event into a bounded channel with
-  `try_send` (dropped when full) and always returns `CallNextHookEx`. No window queries, no
-  allocation, no locks in the hook proc.
-* **Desktop only.** A worker thread checks `WindowFromPoint`: forwarded only when the window
-  under the cursor is `Progman` / `WorkerW` / `SHELLDLL_DefView` / `SysListView32` (top-level
-  `Progman`/`WorkerW`) or the Lens wallpaper itself. Presses (and wheel) are forwarded only when
-  no desktop icon is under the cursor (cross-process `LVM_HITTEST`, 50 ms timeout; any failure
-  counts as "icon"). A release is always delivered for a forwarded press. Ctrl+wheel (icon size)
-  is left alone. One `leave` is sent when the cursor leaves the desktop.
-* **Cheap.** Moves are coalesced to the frame cap (30/60 per second, newest wins). The hook is
-  installed only while an interactive scene (or ripples) is showing and not in Calm.
-* **Games and fullscreen.** A guard thread removes the hook within a second whenever a
-  fullscreen or maximised app, a D3D fullscreen game or presentation mode is in front
-  (`foreground_covers_primary`, `SHQueryUserNotificationState`), and re-installs it when the
-  desktop is visible again. A low-level hook injects nothing into other processes.
-* **Known limitation.** Because input is never swallowed, painting with the left button on the
-  empty desktop also draws Windows' rubber-band selection. The sand scene offers *Alt + left* or
-  *Middle button* as the paint button.
+* **No hook.** Lens only looks (`GetCursorPos`, `GetAsyncKeyState`), so it can't slow the pointer
+  down or keep a click from an app, whatever state the thread is in.
+* **Desktop only.** An event is sent only while the window under the pointer is `Progman` /
+  `WorkerW` / `SHELLDLL_DefView` / `SysListView32` (top-level `Progman`/`WorkerW`) or a Lens
+  wallpaper. A press counts only when it began there with no desktop icon under the pointer
+  (cross-process `LVM_HITTEST`, 50 ms timeout; any failure counts as "icon"). Every press that was
+  sent gets its release, and a drag stays with the screen it began on. One `leave` is sent when
+  the pointer leaves the desktop.
+* **Every screen.** Each screen has a wallpaper window of its own, and gets only what happens on
+  it. A screen that is covered or paused gets nothing; the others still react
+  (`commands::wallpaper::screens_that_react`).
+* **Cheap.** Lens looks as often as the scene draws (30 or 60 times a second) while the pointer
+  moves over the desktop, 16 times a second once it rests there, and 8 times a second elsewhere.
+* **Games and full screen.** It doesn't look at all while a game, a full-screen video or a
+  presentation is in front (`shell_busy`, asked once a second), or once nothing on show reacts.
+* **Known limits.** Clicks aren't kept from Windows, so painting with the left button on the empty
+  desktop also draws Windows' rubber-band selection. The sand scene offers *Alt + left* or
+  *Middle button* as the paint button. Scrolling isn't followed on the desktop.
 
 ## Idle mode
 
@@ -103,7 +104,7 @@ meter (fps, ms of work per frame, share of the frame budget) from the wallpaper 
 
 Pauses: the existing wallpaper pause monitor (window covers the screen, on battery) stops the
 frame loop entirely; hidden previews stop; `prefers-reduced-motion` or Lens' own *Reduce motion*
-draws one still frame; **Calm** draws one still frame and stops the input hook. Only one scene
+draws one still frame; **Calm** draws one still frame and stops following the pointer. Only one scene
 runs at a time per window; switching scenes disposes the old one (WebGL contexts are released).
 
 ## Wiring (lib.rs, capabilities, Control Center)
@@ -142,18 +143,19 @@ fn dismiss_playground_idle_cmd(app: AppHandle) {
     }
 }
 
-/// Desktop input follows the wallpaper state (interactive scene shown, not Calm, not paused).
-fn sync_desktop_input(app: &AppHandle, state: &win_wallpaper::WallpaperState, paused: bool) {
-    if win_wallpaper::wants_desktop_input(state) && !paused {
-        let h = app.clone();
-        let r = win_desktop_input::start(state.settings.fps, move |ev| {
-            let _ = h.emit_to("wallpaper", "lens://desktop-input", ev);
-        });
-        if let Err(e) = r {
-            eprintln!("[Lens Playground] desktop input: {}", e);
-        }
-    } else {
+/// Desktop input follows the wallpaper state: only screens whose scene reacts and isn't paused.
+fn sync_desktop_input(app: &AppHandle, state: &win_wallpaper::WallpaperState) {
+    let screens = crate::commands::wallpaper::screens_that_react(app, state);
+    if screens.is_empty() {
         win_desktop_input::stop();
+        return;
+    }
+    let h = app.clone();
+    let r = win_desktop_input::start(state.settings.fps, screens, move |label, ev| {
+        let _ = h.emit_to(label, "lens://desktop-input", ev);
+    });
+    if let Err(e) = r {
+        eprintln!("[Lens Playground] desktop input: {}", e);
     }
 }
 
@@ -201,7 +203,7 @@ fn show_playground_idle(app: &AppHandle, show: bool) {
 In `sync_wallpaper`, as the last line (after the `lens://wallpaper-changed` emit):
 
 ```rust
-    sync_desktop_input(app, &state, false);
+    sync_desktop_input(app, &state);
 ```
 
 In `setup`, replace the pause monitor block and add the idle monitor:
@@ -212,8 +214,8 @@ In `setup`, replace the pause monitor block and add the idle monitor:
             let wp = handle.clone();
             win_wallpaper::start_pause_monitor(move |reason| {
                 let _ = wp.emit("lens://wallpaper-pause", reason);
-                // No desktop hook while the wallpaper is paused (covered / on battery).
-                sync_desktop_input(&wp, &win_wallpaper::current_state(), reason.is_some());
+                // Nothing to follow the pointer for while the wallpaper is paused (covered / on battery).
+                sync_desktop_input(&wp, &win_wallpaper::current_state());
             });
 
             // Playground idle mode (default off)

@@ -26,7 +26,6 @@ export function buddyPage() {
       <div class="bd-skel-side" aria-hidden="true"><i class="bd-skel-steps"></i><i class="bd-skel-panel"></i><i class="bd-skel-nav"></i></div>
     </div>
   </div>
-  <p class="meta bd-none" id="bd-none" hidden>This browser can't draw the Buddy (it needs WebGL 2). It will still run in Lens.</p>
 </div>
 <p class="meta cm-cap">The Lens Buddy studio, the same one as in Lens, running in your browser. Answers here are sample lines, and nothing you make or type is sent anywhere: it's kept in this browser only.</p>
 </div></section>
@@ -35,10 +34,12 @@ export function buddyPage() {
 ${cards([
     ["Shows what Lens is doing", "It thinks while Lens thinks, works while Lens works, and waits with you when something needs your OK."],
     ["Talks with you", "Type or speak. It answers with the AI you already use in Lens, aloud if you like, in Lens Voice or a voice you made in Voicebox."],
+    ["Does things on your PC", "\"Snap this left\", \"make it dark\", \"timer ten minutes\": plain commands work at once, with no AI. What can't be undone waits for your OK."],
+    ["Knows its way round Lens", "Ask how to do something and it answers from the Lens guide, points to the place, or does it for you."],
     ["Copies your moves", "In the camera gestures setup it stands in the corner, copies your arms and head like a mirror, and cheers when you get a move right."],
-    ["Yours to make", "Sixteen looks, hair, a shape you set part by part, and things to wear, each with its own picture and colour."],
-    ["On your phone", "Lens Mobile shows your Buddy's head and shoulders at the top of your chat with Lens."],
-    ["Easy to share", "A Buddy is a small file or a line of text. It holds a name and a look, and nothing about you."],
+    ["Yours to make", "Ready looks from glass to pencil, a shape you set part by part, hair that swings, and over ninety things to wear. Share it as a small file: a name and a look, and nothing about you."],
+    ["Plays along", "It dances, throws a coin or dice and watches them land, plays rock, paper, scissors, and stands with every Buddy you kept for a picture."],
+    ["On your phone", "Lens Mobile shows your Buddy in your chat with Lens, and it moves with the answer."],
   ])}
 <p>Lens Buddy is being built and is not in a release yet. <a href="${REPO}/blob/main/docs/plans/lens-buddy.md">Read the plan</a>.</p>
 <p><a class="btn primary" href="download.html">Download Lens</a></p>

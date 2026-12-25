@@ -7,6 +7,11 @@ fn el(kind: &'static str, name: &str) -> Elem {
     Elem { kind, name: name.into(), enabled: true, rect: [0, 0, 10, 10], can, ..Default::default() }
 }
 
+/// One under the other.
+fn list(elems: Vec<Elem>) -> Vec<Elem> {
+    elems.into_iter().enumerate().map(|(i, e)| Elem { rect: [0, 20 * i as i32, 10, 10], ..e }).collect()
+}
+
 fn view_of(exe: &str, mut elems: Vec<Elem>, prev: Option<&View>) -> View {
     let next = model::number(&mut elems, prev);
     View { id: "v1".into(), win: Win { hwnd: 5, exe: exe.into(), title: "T".into(), rect: [100, 200, 800, 600] }, elems, next, ..Default::default() }
@@ -25,6 +30,40 @@ fn steps(v: Value) -> Vec<Step> {
 
 fn risk_of(exe: &str, v: &View, s: Value) -> Risk {
     needs(&PcCall::Do { target: Target::View("v1".into()), steps: steps(s), look: true }, &Win { exe: exe.into(), ..v.win.clone() }, Some(v)).risk
+}
+
+/// An element at a place in the window of [`view_of`] (100, 200, 800 by 600).
+fn at(mut e: Elem, rect: [i32; 4], value: Option<&str>) -> Elem {
+    e.rect = rect;
+    e.value = value.map(Into::into);
+    e
+}
+
+#[test]
+fn reading_a_window_aloud_starts_with_what_the_window_is_for() {
+    let read = |elems: Vec<Elem>| model::readable(&view_of("notepad.exe", elems, None), 2_400);
+    let bar = || vec![at(el("text", "Ln 1, Col 17"), [110, 770, 90, 20], None), at(el("text", "100%"), [300, 770, 40, 20], None), at(el("text", "UTF-8"), [500, 770, 60, 20], None)];
+    let page = |kind: &'static str, words: &str| {
+        let mut v = vec![at(el(kind, "Text editor"), [100, 260, 800, 500], Some(words))];
+        v.extend(bar());
+        v
+    };
+    // A short note is what is read, not the bar under it; both kinds of box Notepad has had.
+    assert_eq!(read(page("text area", "hello from Buddy")), "hello from Buddy");
+    assert_eq!(read(page("field", " Buy milk.\r\nCall Ada. ")), "Buy milk. Call Ada.");
+    assert_eq!(read(page("text area", "  ")), "", "an empty page has nothing to read");
+    // A small box is not what the window is for: a chat is its messages.
+    let chat = vec![at(el("text", "See you at six."), [120, 300, 400, 20], None), at(el("field", "Message"), [120, 760, 700, 30], Some("on my w"))];
+    assert_eq!(read(chat), "See you at six.");
+    // A long text in a smaller box still beats the words around it.
+    let long = "One two three four five six seven eight nine ten eleven.";
+    let mail = vec![at(el("text", "Inbox"), [110, 210, 60, 20], None), at(el("text area", "Message"), [400, 300, 400, 250], Some(long))];
+    assert_eq!(read(mail), long);
+    let mut secret = at(el("field", "Password"), [100, 260, 800, 500], Some("hunter2"));
+    secret.password = true;
+    assert_eq!(read(vec![secret, at(el("text", "Sign in"), [110, 210, 60, 20], None)]), "Sign in");
+    let cut = model::readable(&view_of("notepad.exe", page("text area", &"A line of words. ".repeat(40)), None), 200);
+    assert!(cut.ends_with("words.") && cut.chars().count() <= 200, "{cut}");
 }
 
 #[test]
@@ -237,6 +276,20 @@ fn a_row_that_only_repeats_its_link_is_left_out() {
     assert_eq!(left, [("link", "Story"), ("item", "Budget"), ("link", "Budget"), ("item", "Report")], "a row that can be picked stays");
 }
 
+/// Windows can tell of an open menu twice: as a window of its own, and in the window that it opened from.
+#[test]
+fn a_line_of_an_open_menu_counts_once() {
+    let line = |name: &str, y| at(el("menu item", name), [189, y, 233, 22], None);
+    let menu = || vec![line("Go To...\tCtrl+G", 384), line("Select All\tCtrl+A", 406), line("Time/Date\tF5", 428)];
+    let bar = at(el("menu item", "Edit"), [150, 115, 39, 19], None);
+    let v = view_of("notepad.exe", model::tidy(menu().into_iter().chain([bar]).chain(menu()).collect()), None);
+    assert_eq!(v.elems.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(), ["Go To...\tCtrl+G", "Select All\tCtrl+A", "Time/Date\tF5", "Edit"]);
+    assert_eq!(model::find(&v.elems, "Time/Date", false).map(|e| e.id), Ok(3));
+    // Two that look the same in two places are two.
+    let two = model::tidy(vec![line("Delete", 0), line("Delete", 22)]);
+    assert!(model::find(&view_of("app.exe", two, None).elems, "Delete", false).unwrap_err().starts_with("2 things"));
+}
+
 #[test]
 fn moving_the_focus_is_not_a_change() {
     let a = view_of("app.exe", vec![el("button", "Slow"), el("text", "Ready")], None);
@@ -256,12 +309,44 @@ fn a_long_outline_is_cut_and_says_so() {
 
 #[test]
 fn a_name_finds_one_control_or_says_which() {
-    let v = view_of("app.exe", vec![el("button", "Save"), el("button", "Save as…"), el("field", "Search"), el("button", "Search"), el("item", "One"), el("item", "One")], None);
+    let v = view_of("app.exe", list(vec![el("button", "Save"), el("button", "Save as…"), el("field", "Search"), el("button", "Search"), el("item", "One"), el("item", "One")]), None);
     assert_eq!(model::find(&v.elems, "save", false).unwrap().id, 1);
     assert_eq!(model::find(&v.elems, "Save as", false).unwrap().id, 2);
     assert_eq!(model::find(&v.elems, "search", true).unwrap().kind, "field");
     assert!(model::find(&v.elems, "one", false).unwrap_err().contains("5 item"));
     assert!(model::find(&v.elems, "nope", false).is_err());
+}
+
+#[test]
+fn a_line_in_a_menu_is_found_beside_one_that_starts_like_it() {
+    let v = view_of("app.exe", vec![el("menu item", "Save\tCtrl+S"), el("menu item", "Save As...\tCtrl+Shift+S"), el("menu item", "Page &Setup..."), el("button", "Say \"hello\" twice")], None);
+    assert_eq!(model::find(&v.elems, "Save", false).unwrap().id, 1);
+    assert_eq!(model::find(&v.elems, "Save As", false).unwrap().id, 2);
+    assert_eq!(model::find(&v.elems, "Page Setup", false).unwrap().id, 3);
+    assert_eq!(model::find(&v.elems, "Say hello twice", false).unwrap().id, 4, "a sentence has no quotes inside a name");
+    // A tab and the button that fills it are one thing, and it is the button that can be pressed. A row and a link in it aren't.
+    let there = |kind, name, rect| at(el(kind, name), rect, None);
+    let v = view_of("app.exe", vec![there("tab", "Home", [0, 0, 100, 30]), there("button", "Home", [4, 2, 90, 26]), there("row", "Budget", [0, 40, 800, 20]), there("link", "Budget", [0, 40, 60, 20])], None);
+    assert_eq!(model::find(&v.elems, "Home", false).unwrap().kind, "button");
+    assert!(model::find(&v.elems, "Budget", false).unwrap_err().starts_with("2 things"));
+}
+
+#[test]
+fn one_of_several_by_its_place() {
+    let v = view_of("app.exe", list(vec![el("button", "Open"), el("button", "Open"), el("button", "Open file"), el("button", "Open")]), None);
+    let nth = |n| model::nth(&v.elems, "open", n, false).map(|e| e.id);
+    assert_eq!([nth(1), nth(2), nth(3), nth(-1), nth(-3)], [Ok(1), Ok(2), Ok(4), Ok(4), Ok(1)]);
+    assert_eq!(nth(4), Err("Only 3 things called \"open\" are showing.".into()));
+    assert_eq!(model::nth(&v.elems, "Open file", 2, false).unwrap_err(), "Only one thing called \"Open file\" is showing.");
+    assert!(model::nth(&v.elems, "Close", 1, false).unwrap_err().starts_with("Nothing called"));
+    let s = steps(json!([{ "do": "click", "on": "=Open", "nth": 2 }, { "do": "click", "on": "Word Wrap", "set": false }, { "do": "type", "on": "Name", "text": "Ada", "replace": true }]));
+    assert_eq!(s[0], Step::Click { on: On::Nth("Open".into(), 2), press: Press::Left });
+    let words: Vec<String> = s.iter().map(|s| step_words(s, Some(&v))).collect();
+    assert_eq!(words, ["Click the second \"Open\"", "Turn off \"Word Wrap\"", "Fill in \"Name\" with \"Ada\""]);
+    // "Delete" asks, whichever of them it is.
+    let gone = steps(json!([{ "do": "click", "on": "Delete", "nth": 3 }]));
+    assert_eq!(plan(&gone, "app.exe", None)[0].rank(), 1);
+    assert_eq!([nth_word(3), nth_word(11), nth_word(21), nth_word(42), nth_word(-1)], ["third", "11th", "21st", "42nd", "last"]);
 }
 
 #[test]
@@ -527,5 +612,67 @@ $out.Left = 10; $out.Top = $y; $out.Width = 300; $f.Controls.Add($out)
         let now = look("Lens page test", false).unwrap().text;
         assert!(!now.contains("= \"Ada\"") && !now.contains("= \"Phoenix\"") && now.contains("\"Window seat\" (off)"), "{now}");
         times("edge", "Lens page test");
+    }
+}
+
+#[test]
+fn a_step_is_shown_and_presses_nothing() {
+    let show = |v: Value| call("lens_pc_show", v);
+    let full = PcCall::Show { target: Target::View("v1".into()), on: On::Number(2), say: Some("Now press Send.".into()), wait: Some(180) };
+    assert_eq!(show(json!({ "view": "v1", "on": 2, "say": " Now press Send. ", "wait": 9_999 })).unwrap(), full);
+    assert_eq!(show(json!({ "on": "Save", "wait": 1 })).unwrap(), PcCall::Show { target: Target::Window(None), on: On::Name("Save".into()), say: None, wait: Some(5) }, "in the app in front");
+    for bad in [json!({}), json!({ "view": "v1" }), json!({ "view": "v1", "x": 4, "y": 5 }), json!({ "view": "v1", "on": 0 })] {
+        assert!(show(bad.clone()).is_err(), "{bad}");
+    }
+
+    let v = view_of("winword.exe", vec![el("tab", "Insert"), el("button", "Send")], None);
+    let n = needs(&full, &v.win, Some(&v));
+    assert_eq!((n.risk, n.question.as_str(), n.summary.as_str()), (Risk::Low, "Show you \"Send\" in Word?", "Show you something in Word"), "the log leaves the control's name out");
+    assert!(n.details.iter().any(|d| d["label"] == "It says" && d["value"] == "Now press Send."), "the card has what will stand there: {:?}", n.details);
+    assert_eq!(n.similar.unwrap()["site"], "winword.exe");
+    assert_eq!(place(&full), None, "the ring is its own");
+    assert_eq!(describe(&show(json!({ "window": "notepad", "on": 1 })).unwrap()), "Show you something in notepad");
+    assert_eq!(describe(&show(json!({ "on": 1 })).unwrap()), "Show you something in the app in front");
+    let (props, required) = schema("lens_pc_show");
+    let mut names: Vec<_> = props.as_object().unwrap().keys().map(String::as_str).collect();
+    names.sort_unstable();
+    assert_eq!((names, required), (vec!["on", "say", "view", "wait", "window"], &["on"][..]));
+}
+
+#[test]
+fn whoever_has_seen_a_window_hears_only_what_changed() {
+    let base = || (0..20).map(|i| el("button", &format!("B{i}"))).collect::<Vec<_>>();
+    let a = view_of("app.exe", base(), None);
+    assert!(model::answer(Some(&a), &a, None).ends_with("Nothing changed since v1."));
+    let mut now = base();
+    now[3].on = Some(true);
+    let b = View { id: "v2".into(), ..view_of("app.exe", now, Some(&a)) };
+    let t = model::answer(Some(&a), &b, None);
+    assert!(t.contains("now: 4 button \"B3\" (on)") && !t.contains("B7"), "{t}");
+    // Asked for something by its name, or never seen before: what there is.
+    assert!(model::answer(Some(&a), &b, Some("b7")).contains("B7"));
+    assert_eq!(model::answer(None, &b, None), model::outline(&b, None));
+    // Too much changed to say it in a few lines.
+    let c = View { id: "v3".into(), ..view_of("app.exe", (0..20).map(|i| el("button", &format!("C{i}"))).collect(), Some(&a)) };
+    assert_eq!(model::answer(Some(&a), &c, None), model::outline(&c, None));
+}
+
+/// A step of a routine waits for its app, and only for the first thing it is about: the rest may show once that was pressed.
+#[test]
+fn a_step_can_begin_once_its_first_thing_is_there() {
+    let here = |elems: Vec<Elem>| view_of("notepad.exe", elems, None);
+    let can = |say: &str, v: &View| instant::read(say, &|_| false).unwrap_or_else(|| panic!("{say}")).can_begin(v);
+    let (empty, bar) = (here(vec![]), here(vec![el("menu item", "Format"), el("field", "Subject")]));
+    for (say, before, after) in [
+        ("click \"Format\"", false, true),
+        ("click \"Format\", then click \"Word Wrap\"", false, true),
+        ("click \"Save\"", false, false),
+        ("type \"Hello\" into \"Subject\"", false, true),
+        // Goes to whatever has the keyboard, whether that has a name or not.
+        ("type \"Hello\"", true, true),
+        ("press Ctrl+S", true, true),
+        ("scroll down", true, true),
+    ] {
+        assert_eq!((can(say, &empty), can(say, &bar)), (before, after), "{say}");
     }
 }

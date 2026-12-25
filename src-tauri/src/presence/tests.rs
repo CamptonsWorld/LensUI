@@ -181,6 +181,9 @@ fn control_steps_map_calls() {
     assert_eq!(s.kind(), StepKind::Window);
     assert_eq!(s.dest, Some(PRect { x: 3840, y: 300, w: 960, h: 1040 }));
     assert!(step_for_control(&Call::Windows, "List", rect, &m).is_none());
+    // A step for the person has a ring of its own: nothing is pressed, so there is no agent at work.
+    let show = crate::pc::PcCall::Show { target: crate::pc::Target::Window(None), on: crate::pc::On::Number(1), say: None, wait: None };
+    assert!(step_for_control(&Call::Pc(show), "Show you something in Word", rect, &m).is_none());
     let mut changes = serde_json::Map::new();
     changes.insert("theme.mode".into(), serde_json::json!("dark"));
     let s = step_for_control(&Call::Set { changes }, "Dark mode", rect, &m).unwrap();
@@ -295,6 +298,25 @@ fn stop_reaches_a_batch_that_has_been_quiet() {
     // It keeps a run going, and never starts one.
     q.touch("claude-code", later + 300);
     assert!(q.active_kinds(later + 300).is_empty());
+}
+
+/// A step that waits for the person keeps its run, and is no press: a click on the Buddy that shows it has to reach it.
+#[test]
+fn a_run_that_waits_for_the_person_announces_nothing() {
+    let mut q = Queue::default();
+    assert!(!q.announced(10, 1_000));
+    q.begin_step("internal", 1_000, None);
+    assert!(q.announced(2_000, 1_000));
+    assert!(!q.announced(2_001, 1_000));
+    // Minutes later it shows them something, and asks all the while whether it may go on.
+    for now in (100_000..104_000).step_by(200) {
+        q.touch("internal", now);
+        assert!(!q.announced(now, 1_000) && !q.announced(now, RUN_IDLE_MS));
+    }
+    // Stop still reaches it.
+    assert_eq!(q.active_kinds(104_000), vec!["internal".to_string()]);
+    q.begin_step("internal", 104_100, None);
+    assert!(q.announced(104_100, 1_000));
 }
 
 // --------------------------------------------------------------- Stop reaches apps that are thinking

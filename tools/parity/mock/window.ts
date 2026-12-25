@@ -12,8 +12,12 @@ function harnessLabel(): string {
 }
 export function getCurrentWindow() {
   // `listen` on the window (events for this window) behaves like the global one in the harness.
-  return new Proxy({}, { get: (_t, k) => (k === "label" ? harnessLabel() : k === "onFocusChanged" ? async () => () => {} : k === "listen" ? listen : noop) });
+  // It stands in the corner of its screen, so a place in the page is that place on the screen.
+  const at = async () => ({ x: 0, y: 0 });
+  return new Proxy({}, { get: (_t, k) => (k === "label" ? harnessLabel() : k === "onFocusChanged" ? async () => () => {} : k === "listen" ? listen : k === "outerPosition" ? at : noop) });
 }
+/** No display to measure in the harness. */
+export const primaryMonitor = async () => null;
 /** Sizes are plain records in the harness (src/snip/Record.tsx builds one). */
 export class LogicalSize {
   constructor(public width: number, public height: number) {}

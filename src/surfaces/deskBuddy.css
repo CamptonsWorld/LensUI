@@ -1,0 +1,239 @@
+/* Desk Buddy: a small see-through window. Only the figure and its panel are drawn. */
+html.desk-buddy-page,
+html.desk-buddy-page body,
+html.desk-buddy-page #root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+}
+/* As high as its window at its size (src-tauri/src/buddy/edge.rs, `window`). That is longer when the panel is under its
+   feet: it grows at its foot, and nothing here moves for that. */
+.dbd {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  height: calc(236px + 204px * var(--dbd-size, 1));
+  padding: 8px;
+  color: var(--lens-fg);
+}
+/* It comes down with the head while the Buddy sits (--dbd-lower), in front of the empty top of the figure's box. */
+.dbd-panel {
+  position: relative;
+  z-index: 1;
+  translate: 0 var(--dbd-lower, 0px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: 0;
+  max-width: 100%;
+}
+.dbd-panel:empty {
+  display: none;
+}
+/* Under its soles (--dbd-soles, src/buddy/deskSize.ts): at the top of the screen there is no room over its head, and
+   sometimes there is the thing it shows. */
+.dbd[data-under] .dbd-panel {
+  position: absolute;
+  top: calc(100% - var(--dbd-soles, 26px) * var(--dbd-size, 1));
+  /* The window is 220 px longer then, and 8 of them are for its shadow. */
+  max-height: calc(212px + var(--dbd-soles, 26px) * var(--dbd-size, 1));
+  left: 50%;
+  translate: -50% 0;
+  animation: dbd-under var(--lens-dur-base) var(--lens-ease-out);
+}
+/* From over its head to under its feet and back, in the middle of a leap: it comes in anew there. */
+.dbd:not([data-under]) .dbd-panel {
+  animation: dbd-over var(--lens-dur-base) var(--lens-ease-out);
+}
+@keyframes dbd-under {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes dbd-over {
+  from {
+    opacity: 0;
+  }
+}
+/* The window is 300 px wide: 272 leaves room for the whole shadow on both sides. */
+.dbd .bst-bubble {
+  position: static;
+  max-width: 272px;
+  border-radius: 16px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / calc(0.32 * var(--lens-shade-k, 1) + 0.06));
+}
+.dbd .bst-bubble p {
+  max-height: 128px;
+}
+/* What it learned: at most four of them, and half of the next where there are more. With no room for that, it is the list that
+   gives way, and never the question or its keys. */
+.dbd .bst-bubble:has(.bst-bubble-steps) {
+  min-height: 0;
+}
+.dbd .bst-bubble:has(.bst-bubble-steps) p {
+  max-height: none;
+  overflow: visible;
+}
+.dbd .bst-bubble-steps {
+  max-height: 84px;
+}
+.dbd-talk {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 272px;
+  padding: 6px;
+  border: 1px solid var(--lens-border);
+  border-radius: 26px;
+  background: var(--lens-bg-elevated, var(--lens-surface-solid));
+  box-shadow: 0 4px 14px rgb(0 0 0 / calc(0.32 * var(--lens-shade-k, 1) + 0.06));
+}
+.dbd-talk .bst-talk {
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+}
+.dbd-talk :is(.bst-talk-mic, .bst-talk-send) {
+  width: 34px;
+  height: 34px;
+}
+.dbd-talk .bst-talk-box {
+  height: 34px;
+  font-size: 13px;
+}
+.dbd-menu {
+  box-sizing: border-box;
+  width: 212px;
+  padding: 5px;
+  border: 1px solid var(--lens-border);
+  border-radius: 16px;
+  background: var(--lens-bg-elevated, var(--lens-surface-solid));
+  box-shadow: 0 4px 14px rgb(0 0 0 / calc(0.32 * var(--lens-shade-k, 1) + 0.06));
+}
+.dbd-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: var(--lens-fg);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+.dbd-menu-row:is(:hover, :focus-visible) {
+  outline: none;
+  background: rgb(var(--lens-ink) / 0.1);
+}
+.dbd-menu-row svg {
+  flex: none;
+  color: var(--lens-fg-secondary);
+}
+.dbd-menu-row small {
+  display: block;
+  margin-top: 1px;
+  font-size: 11px;
+  color: var(--lens-fg-secondary);
+}
+.dbd-menu-size {
+  box-sizing: border-box;
+  padding-right: 4px;
+}
+.dbd-menu-size span {
+  flex: 1;
+}
+.dbd-menu-step {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: -5px 0;
+  border: 0;
+  border-radius: 10px;
+  background: rgb(var(--lens-ink) / 0.08);
+  color: var(--lens-fg);
+}
+.dbd-menu-step + .dbd-menu-step {
+  margin-left: -4px;
+}
+.dbd-menu-step:is(:hover, :focus-visible) {
+  outline: none;
+  background: rgb(var(--lens-ink) / 0.18);
+}
+.dbd-menu-step[aria-disabled] {
+  opacity: 0.4;
+}
+.dbd-menu-step svg {
+  color: inherit;
+}
+/* --dbd-size is how big it is here (src/buddy/deskSize.ts). */
+.dbd-figure {
+  position: relative;
+  flex: none;
+  width: calc(150px * var(--dbd-size, 1));
+  height: calc(204px * var(--dbd-size, 1));
+  cursor: pointer;
+  touch-action: none;
+}
+/* Behind an edge of the screen or the Dock: its window stands flush with that edge, which cuts the
+   figure. The way in and out keeps time with Lens Core moving the window (buddy/desk.rs, GLIDE). */
+.dbd-figure {
+  --edge: calc(max(300px, 150px * var(--dbd-size, 1) + 16px) / 2);
+  transition: transform 220ms cubic-bezier(0.33, 1, 0.68, 1), opacity 100ms linear;
+  transform-origin: 50% 100%;
+}
+.dbd[data-side="left"] .dbd-figure {
+  transform: translateX(calc(-1 * var(--edge) - 31px * var(--dbd-size, 1))) rotate(14deg);
+}
+.dbd[data-side="right"] .dbd-figure {
+  transform: translateX(calc(var(--edge) + 31px * var(--dbd-size, 1))) rotate(-14deg);
+}
+.dbd[data-side="bottom"] .dbd-figure {
+  transform: translateY(calc(8px + 145px * var(--dbd-size, 1)));
+}
+.dbd[data-side="left"][data-out] .dbd-figure {
+  transform: translateX(calc(-1 * var(--edge) + 75px * var(--dbd-size, 1)));
+}
+.dbd[data-side="right"][data-out] .dbd-figure {
+  transform: translateX(calc(var(--edge) - 75px * var(--dbd-size, 1)));
+}
+.dbd[data-side="bottom"][data-out] .dbd-figure {
+  transform: translateY(8px);
+}
+/* Out of sight while its window becomes another size, so the window never does that round a moving figure. */
+.dbd[data-sizing] .dbd-figure {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dbd-figure {
+    transition: none;
+  }
+}
+.dbd-figure .buddy-view {
+  width: 100%;
+  height: 100%;
+}
+/* For the keyboard and screen readers: the figure itself takes the pointer. */
+.dbd-open {
+  position: absolute;
+  inset: var(--dbd-lower, 0px) 0 0;
+  border: 0;
+  border-radius: 20px;
+  background: none;
+  pointer-events: none;
+}
+.dbd-open:focus-visible {
+  outline: 2px solid var(--lens-accent-ui);
+  outline-offset: -4px;
+}

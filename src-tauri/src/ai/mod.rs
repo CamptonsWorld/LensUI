@@ -3,6 +3,8 @@
 //!
 //! Layout:
 //! * `intent` + `calc` — the offline "script" assistant's grammar (instant, no model).
+//! * `several` — several of its commands in one sentence.
+//! * `tell` + `once` — "tell me when the download is done", and what to do then.
 //! * `providers` — script / local (OpenAI-compatible on loopback) / Claude, all streaming.
 //! * `privacy` — local_only (default) / ask_each_time / allow_cloud, and endpoint rules.
 //! * `tools` — the allowlisted Lens actions an AI may call, each with a risk level.
@@ -14,18 +16,24 @@
 //! network at startup.
 
 pub mod calc;
+pub mod day;
+pub mod everyday;
 pub mod intent;
 pub mod living;
 pub mod magic;
+pub mod once;
+pub mod said;
 pub mod saved_run;
 pub mod privacy;
 pub mod providers;
 pub mod secrets;
+pub mod several;
 pub mod sse;
+pub mod tell;
 pub mod tools;
 
 use crate::presence::pause::Origin;
-use crate::presence::tool::with_origin;
+use crate::presence::tool::{with_origin, with_request};
 use privacy::{Gate, PrivacyMode};
 use providers::{Block, ChatMessage, ChatRequest, Provider, Role};
 use serde::{Deserialize, Serialize};
@@ -261,6 +269,11 @@ impl AiContext {
         s.push_str("</context>");
         s
     }
+
+    /// What `render` wrote behind the words of this message, or "".
+    pub fn behind(message: &str) -> &str {
+        message.find("\n\n<context>\n").map_or("", |at| &message[at..])
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -293,6 +306,35 @@ pub struct AiRequest {
     /// fewer than the saved setting. Lens Browser's chat asks for 8,192 so code isn't cut off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_tokens: Option<u32>,
+    /// The talk this ask belongs to (Lens Buddy). Claude on a Claude plan then stays open between
+    /// asks and may use Lens's tools (`providers::claude_talk`). Every other AI ignores it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub talk: Option<TalkPart>,
+}
+
+/// One ask's place in a talk, for an answerer that remembers what was said before.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct TalkPart {
+    /// The talk's own id. A new one whenever what the answerer knows should be forgotten: the talk
+    /// was cleared, or who is answering has changed.
+    pub id: String,
+    /// What is new since its last answer. `prompt` has everything, for one that doesn't know yet.
+    pub more: String,
+    /// Which Claude answers on a Claude plan: "quick" | "balanced" | "careful" | "own".
+    /// Anything else is "balanced".
+    #[serde(default)]
+    pub which: String,
+}
+
+impl TalkPart {
+    /// As a window sent it, cut to size.
+    pub fn sanitized(self) -> Self {
+        TalkPart {
+            id: self.id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(64).collect(),
+            more: privacy::cap(self.more.trim(), 8000),
+            which: self.which,
+        }
+    }
 }
 
 impl AiRequest {
@@ -421,12 +463,21 @@ pub struct StepSafety {
     pub granted: bool,
     /// What the scan of the attached content found.
     pub injection: Option<crate::agentsafe::gate::Injection>,
+    /// Lens looked at the window first and nothing in this exact step needs a card
+    /// (`tools::Direct`). Only ever set with `granted`: a step a model planned still asks.
+    pub cleared: bool,
 }
 
 impl StepSafety {
     /// A step the person asked for directly.
     pub fn person() -> Self {
-        StepSafety { untrusted: false, granted: true, injection: None }
+        StepSafety { untrusted: false, granted: true, injection: None, cleared: false }
+    }
+
+    /// From here on a step may have been planned from text someone else wrote.
+    fn now_untrusted(&mut self) {
+        self.untrusted = true;
+        self.granted = false;
     }
 
     /// Who decided on the step, for Pause: only a step the person asked for directly goes on.
@@ -479,7 +530,7 @@ pub fn scan_context(ctx: &AiContext) -> (AiContext, StepSafety, Vec<SafetyFlagEv
         scan(&mut joined, "file", "attached files", false);
         out.files = joined.map(|j| j.lines().map(str::to_string).collect());
     }
-    let safety = StepSafety { untrusted: content || !flags.is_empty(), granted: false, injection: (!total.is_clean()).then_some(total) };
+    let safety = StepSafety { untrusted: content || !flags.is_empty(), granted: false, injection: (!total.is_clean()).then_some(total), cleared: false };
     (out, safety, flags)
 }
 
@@ -492,7 +543,7 @@ pub fn step_gate(name: &str, args: &Value, s: &StepSafety) -> crate::agentsafe::
             Err(_) => return gate::GateDecision::allow(), // validation reports the bad arguments
         }
     } else {
-        crate::control::safety::CallFacts { action: gate::action_for_tool(name), url: None, reads_untrusted: None }
+        crate::control::safety::CallFacts { action: gate::action_for_tool(name), url: everyday::url(name, args), reads_untrusted: None }
     };
     gate::decide(&gate::GateInput {
         client: "internal",
@@ -532,8 +583,7 @@ pub fn absorb_result(name: &str, args: &Value, text: String, safety: &mut StepSa
     if !always && !flagged {
         return (text, None);
     }
-    safety.untrusted = true;
-    safety.granted = false;
+    safety.now_untrusted();
     if !flagged {
         return (text, None);
     }
@@ -566,9 +616,56 @@ pub struct ToolResultEvent {
 // Intents
 // ---------------------------------------------------------------------------------------------
 
-/// `ai_intent`: the script engine's reading of a command, or `None`.
+/// `ai_intent`: the script engine's reading of a command, or of several in one sentence ([`SEVERAL`]).
+/// "Timer for five minutes" works with the number in words, as it does by voice.
 pub fn intent_for(text: &str) -> Option<Intent> {
-    let raw = intent::parse(text)?;
+    // "Stop", while "Shutting down in a minute" is up.
+    if let Some(stop) = crate::tellme::watch::stop_typed(&intent::normalize(text)) {
+        return Some(as_intent(stop));
+    }
+    if let Some(called) = for_buddy(text, false) {
+        return Some(as_intent(called));
+    }
+    let read = |said: &str| several_now(said).or_else(|| lens_intent(said));
+    read(text).or_else(|| Some(crate::voice::numbers::convert(text)).filter(|digits| digits != text).and_then(|digits| read(&digits)))
+}
+
+/// What is said to Lens Buddy by name, for the Buddy to answer (`buddy::called`). `aloud`: to Lens Voice.
+/// Putting it out, away or in another size is Lens's own: "hey Buddy, come out" finds it put away.
+pub fn for_buddy(text: &str, aloud: bool) -> Option<intent::RawIntent> {
+    let read = crate::buddy::called::heard(text, aloud)?;
+    let said = &read.called;
+    let own = intent::parse(&format!("{}buddy {}", if said.make { "make " } else { "" }, said.say)).filter(|i| i.action == "desk_buddy");
+    if own.is_some() {
+        return own;
+    }
+    if !read.sure && intent::parse(text).is_some() {
+        return None;
+    }
+    let args = [("say", intent::ArgV::S(said.say.clone())), ("make", intent::ArgV::B(said.make)), ("aloud", intent::ArgV::B(aloud))];
+    Some(everyday::intent("ask_buddy", &args, 0.95))
+}
+
+/// One command for Lens or Windows.
+fn lens_intent(text: &str) -> Option<Intent> {
+    if let Some(called) = for_buddy(text, false) {
+        return Some(as_intent(called));
+    }
+    let mut raw = intent::parse(text)?;
+    let here = names_something(&raw, &tools::lens::is_here);
+    // "Open Notepad and write a poem": the half Lens knows isn't what was asked.
+    if several::half_read(text, &raw, &tools::lens::known_name) || !here {
+        raw.confidence = raw.confidence.min(GUESS);
+    }
+    let mut i = as_intent(raw);
+    if !here {
+        i.args[NOT_HERE] = json!(true);
+    }
+    Some(i)
+}
+
+/// A command as the page gets it.
+fn as_intent(raw: intent::RawIntent) -> Intent {
     let mut args = Map::new();
     for (k, v) in &raw.args {
         let value = match v {
@@ -576,13 +673,193 @@ pub fn intent_for(text: &str) -> Option<Intent> {
             intent::ArgV::B(b) => Value::Bool(*b),
             intent::ArgV::N(n) if n.fract() == 0.0 && n.abs() < 1e15 => json!(*n as i64),
             intent::ArgV::N(n) => json!(n),
+            intent::ArgV::J(j) => j.clone(),
         };
         args.insert((*k).to_string(), value);
     }
     if let Some((tool, _)) = tools::tool_for_intent(&raw) {
         args.insert("_tool".into(), Value::String(tool.into()));
     }
-    Some(Intent { action: raw.action.to_string(), args: Value::Object(args), confidence: raw.confidence, summary: raw.summary })
+    Intent { action: raw.action.to_string(), args: Value::Object(args), confidence: raw.confidence, summary: raw.summary }
+}
+
+/// How sure Lens is of a command it can't be sure of. Buddy asks a model instead, and Lens search
+/// wants Enter twice.
+const GUESS: f32 = 0.6;
+
+/// Set on a command that names something this PC hasn't got. Lens search leaves it out. A Buddy with
+/// no AI connected still tries it, because Lens then says what is missing.
+const NOT_HERE: &str = "_not_here";
+
+/// Whether a command about something by name names something there is. "Start over" isn't about an
+/// app called Over.
+fn names_something(i: &intent::RawIntent, here: &dyn Fn(&str, &str) -> bool) -> bool {
+    if matches!(i.action, "when_do" | "when_ask") {
+        // So does something put off, if all of it can be.
+        let named = tools::tool_for_intent(i).and_then(|(_, args)| crate::tellme::then::names(&args));
+        return named.is_some_and(|all| all.iter().all(|(action, name)| here(action, name)));
+    }
+    let by_name = matches!(i.action, "open_app" | "switch_app" | "close_app" | "window_action" | "app_volume" | "pin_app" | "tell_when");
+    i.arg_str("name").filter(|n| by_name && *n != "focused").is_none_or(|n| here(i.action, n))
+}
+
+/// The intent of something said about another app ("click Save"): `args.say` holds the sentence.
+pub const USE_APP: &str = "use_app";
+/// The intent of "read this window to me": `args.say` holds the sentence.
+pub const READ_APP: &str = "read_app";
+/// The intent of "what's this button" and "where is Bold in Word": `args.say` holds the sentence.
+pub const SHOW_APP: &str = "show_app";
+/// The intent of "watch me", and of what they say to that: `args.say` holds the sentence, `args.shows` whether what comes of it
+/// stands on the screen by itself.
+pub const WATCH: &str = "watch_me";
+/// The intent of a routine asked for by its name: `args.say` holds "run" and the name.
+pub const ROUTINE: &str = "run_routine";
+/// The intent of several things asked in one sentence: `args.say` holds the sentence, `args.steps`
+/// the action of each part.
+pub const SEVERAL: &str = "several";
+
+/// One of several things asked in a sentence.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Part {
+    /// How it reads as a sentence of its own.
+    pub say: String,
+    pub action: String,
+    pub summary: String,
+    pub sure: f32,
+}
+
+/// The things one sentence asks for, in order (`several`), or `None` when it is one thing or not
+/// all of it is a command. `open`: an app of that name has a window. `known`: Lens knows the name.
+pub fn parts_of(text: &str, open: &dyn Fn(&str) -> bool, known: &dyn Fn(&str) -> bool) -> Option<Vec<Part>> {
+    use several::Kind;
+    let in_app = |say: &str| {
+        let asked = crate::pc::available().then(|| crate::pc::instant::read(say, open)).flatten()?;
+        let kind = if asked.ends_typing() { Kind::Words } else { Kind::Row };
+        Some((Part { say: say.into(), action: USE_APP.into(), summary: app_words(&asked), sure: 0.95 }, kind))
+    };
+    let parts = several::split(text, &|say| {
+        in_app(say).or_else(|| {
+            let i = intent::parse(say)?;
+            let kind = several::kind(say, &i, known)?;
+            let sure = if names_something(&i, &tools::lens::is_here) { i.confidence } else { GUESS };
+            Some((Part { say: say.into(), action: i.action.into(), summary: i.summary, sure }, kind))
+        })
+    })?;
+    // Steps in the same app go in one turn, with one card when it needs one.
+    let mut out: Vec<Part> = Vec::new();
+    for p in parts {
+        let row = out.last().filter(|b| b.action == USE_APP && p.action == USE_APP).and_then(|b| in_app(&format!("{}, then {}", b.say, p.say)));
+        match row {
+            Some((both, _)) => *out.last_mut()? = both,
+            None => out.push(p),
+        }
+    }
+    Some(out)
+}
+
+/// [`parts_of`] with the apps on this PC.
+fn parts_now(text: &str) -> Option<Vec<Part>> {
+    parts_of(text, &crate::pc::is_open, &tools::lens::known_name)
+}
+
+/// Several things asked in one sentence, as an intent. Nothing runs here.
+pub fn several_now(text: &str) -> Option<Intent> {
+    several_with(text, &crate::pc::is_open)
+}
+
+fn several_with(text: &str, open: &dyn Fn(&str) -> bool) -> Option<Intent> {
+    let parts = parts_of(text, open, &tools::lens::known_name)?;
+    if let [one] = parts.as_slice() {
+        return pc_intent_for(&one.say, open);
+    }
+    let steps: Vec<&str> = parts.iter().map(|p| p.action.as_str()).collect();
+    Some(Intent {
+        action: SEVERAL.into(),
+        args: json!({ "say": text, "steps": steps }),
+        confidence: parts.iter().map(|p| p.sure).fold(1.0, f32::min),
+        summary: several::words(parts.iter().map(|p| p.summary.as_str())),
+    })
+}
+
+/// `ai_pc_intent`: a command for another app (`pc::instant`), or a question about something in one that can't be about
+/// anything else (`pc::show`), read with no model. `None` for all the rest.
+pub fn pc_intent_for(text: &str, open: &dyn Fn(&str) -> bool) -> Option<Intent> {
+    if let Some(window) = crate::pc::instant::reads(text, open) {
+        let summary = format!("Read {}", window.unwrap_or_else(|| "this window".into()));
+        return Some(Intent { action: READ_APP.into(), args: json!({ "say": text }), confidence: 0.95, summary });
+    }
+    let Some(asked) = crate::pc::instant::read(text, open) else {
+        let ask = crate::pc::show::read(text, open).filter(|a| a.is_plain())?;
+        return Some(Intent { action: SHOW_APP.into(), args: json!({ "say": text }), confidence: 0.95, summary: ask.words() });
+    };
+    let summary = app_words(&asked);
+    Some(Intent { action: USE_APP.into(), args: json!({ "say": text, "app": asked.window }), confidence: 0.95, summary })
+}
+
+/// "Watch me", and what they say while Lens watches and about what it learned (`pc::watch`). Asked before anything else, and
+/// apart from it: what "done" and "forget it" are about depends on what goes on. `None` for everything else.
+pub fn watch_intent(text: &str) -> Option<Intent> {
+    use crate::pc::watch::{session, wish, WatchWord, Wish};
+    if !crate::pc::available() {
+        return None;
+    }
+    let wish = wish(text, session::watching().is_some(), session::waiting().is_some())?;
+    let summary = match &wish {
+        Wish::Start(None) => "Watch what you do, and learn it".into(),
+        Wish::Start(Some(name)) => format!("Watch what you do, and learn \"{name}\""),
+        Wish::Word(WatchWord::Done) => "Finish watching".into(),
+        Wish::Word(WatchWord::Stop) => "Stop watching".into(),
+        Wish::Word(WatchWord::Back) => "Leave out the last step".into(),
+        Wish::Word(WatchWord::Drop) | Wish::Forget => "Forget the steps".into(),
+        Wish::Keep(None) => "Keep the steps as a routine".into(),
+        Wish::Keep(Some(name)) => format!("Keep the steps as \"{name}\""),
+        Wish::Replace => "Replace the routine of that name".into(),
+        Wish::Both => "Keep both routines".into(),
+        Wish::Try => "Do the steps".into(),
+        Wish::List => "List the steps".into(),
+        Wish::Without(None) => "Leave out the last step".into(),
+        Wish::Without(Some(n)) => format!("Leave out step {n}"),
+    };
+    // Whether what comes of it stands on the screen by itself: on the bar, or in the bubble of a Buddy who asks.
+    let shows = match wish {
+        Wish::Start(_) | Wish::Word(_) => true,
+        Wish::List | Wish::Try => false,
+        _ => crate::presence::watching::says(),
+    };
+    Some(Intent { action: WATCH.into(), args: json!({ "say": text, "shows": shows }), confidence: 0.95, summary })
+}
+
+/// "Run the weekly report", where they have a routine of that name. Asked before Lens's own commands: the name is theirs, and
+/// "run" can open an app too. `nearly`: it was heard, and is no other command (`magic::asked_for`).
+pub fn routine_intent(text: &str, nearly: bool) -> Option<Intent> {
+    let name = magic::asked_for(text, nearly, magic::load)?.name().to_string();
+    Some(Intent { action: ROUTINE.into(), args: json!({ "say": format!("run {name}") }), confidence: 0.95, summary: format!("Run {name}") })
+}
+
+/// What somebody told Lens to do, as steps of a routine, while Lens watches what they do. None: Lens isn't watching, or it
+/// is no step, such as a sum or a question.
+pub fn steps_told(said: &str) -> Vec<String> {
+    if crate::pc::watch::session::watching().is_none() {
+        return Vec::new();
+    }
+    // A routine can't run another one, so it has what that one does.
+    match magic::asked_for(said, false, magic::load) {
+        Some(magic::Named::Typed(r)) => return r.steps,
+        Some(magic::Named::Saved(_)) => return Vec::new(),
+        None => {}
+    }
+    let said = intent::bare(said).trim();
+    let step = step_intent(said).filter(|i| !matches!(i.action.as_str(), "calculate" | "convert" | "waiting"));
+    let does = step.is_some_and(|i| i.action == USE_APP || i.action == SEVERAL || intent_tool(&i).is_some());
+    does.then(|| said.to_string()).into_iter().collect()
+}
+
+/// `Click "Save" in Notepad`.
+fn app_words(asked: &crate::pc::instant::Asked) -> String {
+    match &asked.window {
+        Some(app) => format!("{} in {}", asked.words(), app),
+        None => asked.words(),
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -744,6 +1021,11 @@ impl Approvals {
         }
     }
 
+    /// Drops one waiting call: its step won't run, whatever the card says.
+    fn drop_call(&self, call_id: &str) {
+        self.pending.lock().unwrap_or_else(|e| e.into_inner()).remove(call_id);
+    }
+
     /// Drops every pending approval of a request (counts as declined).
     pub fn cancel_request(&self, request_id: &str) {
         self.pending.lock().unwrap_or_else(|e| e.into_inner()).retain(|_, (r, _, _)| r != request_id);
@@ -795,6 +1077,9 @@ impl RunDeps<'_> {
 const HOLD_TICK: Duration = Duration::from_millis(100);
 
 pub const MAX_ROUNDS: usize = 6;
+/// While Lens shows the person how something is done in an app, each thing they do is a round too. It is their own work, so
+/// it doesn't count until it is this many.
+pub const MAX_SHOWN: usize = 40;
 
 /// What Lens can do and where people find it, generated from guide/features.json by
 /// tools/guide/features.mjs (the bun tests fail when it is stale or a feature is missing), so
@@ -841,6 +1126,7 @@ otherwise just answer. Some tools wait for the user's approval; if one is declin
         );
         s.push_str(if crate::pc::available() {
             "To use another app, read its window with lens_pc_look and act with lens_pc_do, several steps at a time. \
+Asked how to do something in an app, or where something is, don't do it for them: show them with lens_pc_show, one control at a time. \
 You cannot delete files, spend money, sign in, or read or type passwords, and anything that sends always waits for the user."
         } else {
             "You cannot delete files, send messages, spend money, read passwords, or control the mouse and keyboard."
@@ -878,8 +1164,9 @@ fn wait_for(rx: &mpsc::Receiver<Answer>, call_id: &str, origin: Origin, deps: &R
     }
 }
 
-/// Why a step that was waiting did not run.
+/// Why a step that was waiting did not run: to a model, and to the person whose own command it was.
 const DECLINED: &str = "The user declined this action.";
+const LEFT: &str = "Nothing changed.";
 const NOT_MATCHED: &str = "Lens couldn't match that approval to this exact step, so it didn't run. Ask again if you still want it.";
 
 /// A step that is on a card, waiting for the person.
@@ -908,7 +1195,7 @@ fn settle_step(w: &Waiting, deps: &RunDeps, call_id: &str) -> Result<(), &'stati
             if let Some(t) = &w.token {
                 deps.approvals.tokens.revoke(t);
             }
-            Err(DECLINED)
+            Err(if w.origin == Origin::Person { LEFT } else { DECLINED })
         }
         Some(offered) => deps.approvals.tokens.redeem(Some(&offered), &w.binding, step_token::now_ms()).map_err(|_| NOT_MATCHED),
     }
@@ -937,6 +1224,24 @@ enum Prepared {
     Ready { name: String, args: Value, wait: Option<Waiting> },
 }
 
+impl Prepared {
+    /// The provider's own rules stopped it: it won't run, and its card can't be answered any more.
+    fn called_off(self, deps: &RunDeps, call_id: &str, why: String) -> Self {
+        match self {
+            Prepared::Ready { wait, .. } => {
+                if let Some(w) = wait {
+                    deps.approvals.drop_call(call_id);
+                    if let Some(t) = &w.token {
+                        deps.approvals.tokens.revoke(t);
+                    }
+                }
+                Prepared::Settled(false, why)
+            }
+            settled => settled,
+        }
+    }
+}
+
 /// Validates, gates and proposes one tool call. A step that needs the person's OK is registered
 /// and its card (with its one-time token) is shown; nothing runs here.
 ///
@@ -945,8 +1250,12 @@ enum Prepared {
 /// a low-risk one wait for the person; it never lets anything through that the tool's own risk
 /// would have stopped.
 fn prepare_step(id: &str, call_id: &str, name: &str, input: &Value, deps: &RunDeps, safety: &StepSafety, origin: Origin, plan: Option<PlanPos>) -> Prepared {
-    let risk = tools::risk_of(name);
-    let args = match tools::validate(name, input) {
+    let risk = match tools::risk_of(name) {
+        Risk::Confirm if safety.cleared && safety.granted => Risk::Low,
+        r => r,
+    };
+    let checked = if origin == Origin::Agent && tools::said_only(name) { Err(everyday::NOT_FOR_AI.to_string()) } else { tools::validate(name, input) };
+    let args = match checked {
         Err(e) => {
             deps.sink.tool_proposal(&ToolProposalEvent {
                 id: id.into(),
@@ -1034,7 +1343,7 @@ fn finish_step(id: &str, call_id: &str, step: Prepared, deps: &RunDeps, origin: 
                 Ok(()) if !deps.hold(origin) => (false, "Cancelled.".to_string()),
                 Ok(()) => {
                     ran.push(name.clone());
-                    match with_origin(origin, || deps.host.run_undoable(&name, &args)) {
+                    match with_origin(origin, || with_request(id, || deps.host.run_undoable(&name, &args))) {
                         Ok((m, undo)) => {
                             undo_id = undo;
                             (true, m)
@@ -1056,6 +1365,24 @@ fn run_tool_call(id: &str, call_id: &str, name: &str, input: &Value, deps: &RunD
     finish_step(id, call_id, step, deps, safety.origin(), ran)
 }
 
+/// Does what the person said in another app ([`USE_APP`]). `next`: right after something else in an app, which may still be
+/// opening what this is about. Returns (ok, one line for the person).
+fn run_said(id: &str, call_id: &str, say: &str, next: bool, deps: &RunDeps, ran: &mut Vec<String>) -> (bool, String) {
+    let direct = match with_origin(Origin::Person, || deps.host.direct(say, next)) {
+        Ok(d) => d,
+        Err(why) => return (false, why),
+    };
+    let safety = StepSafety { cleared: !direct.ask, ..StepSafety::person() };
+    let (ok, message) = run_tool_call(id, call_id, "lens_pc_do", &direct.args, deps, &safety, ran);
+    if !ok {
+        return (false, message);
+    }
+    match crate::pc::instant::outcome(&message, &direct.did) {
+        Ok(line) => (true, line),
+        Err(why) => (false, why),
+    }
+}
+
 /// `ai_run_intent`: runs a parsed intent (from `ai_intent`, possibly edited by the UI) through
 /// the same registry and gating, with no model. The intent is re-validated here; the client is
 /// not trusted. Maths/conversions just echo their summary. Emits the usual events, ending in
@@ -1067,33 +1394,82 @@ pub fn run_intent(id: &str, intent: &Intent, deps: &RunDeps) -> (DoneEvent, Vec<
         deps.sink.done(&ev);
         (ev, ran)
     };
-    // `_tool` (from ai_intent) wins if it names a registry tool; otherwise map the action.
-    let name: Option<&'static str> = intent
-        .args
-        .get("_tool")
-        .and_then(Value::as_str)
-        .and_then(tools::spec)
-        .map(|s| s.name)
-        .or_else(|| tools::tool_for_action(&intent.action).map(|(t, _)| t));
-    let Some(name) = name else {
+    if intent.action == USE_APP {
+        // Only the person's sentence is taken from the client; the steps are read from it again here.
+        let say = intent.args.get("say").and_then(Value::as_str).unwrap_or("");
+        let (ok, text) = run_said(id, &format!("{}-i0", id), say, false, deps, &mut ran);
+        deps.sink.delta(&DeltaEvent { id: id.into(), text: text.clone() });
+        return finish((!ok).then_some(text), ran);
+    }
+    if intent.action == READ_APP {
+        let say = intent.args.get("say").and_then(Value::as_str).unwrap_or("");
+        let (text, error) = match with_origin(Origin::Person, || deps.host.read_window(say)) {
+            Ok(t) => {
+                ran.push("lens_pc_look".into());
+                (t, None)
+            }
+            Err(why) => (why.clone(), Some(why)),
+        };
+        deps.sink.delta(&DeltaEvent { id: id.into(), text });
+        return finish(error, ran);
+    }
+    if intent.action == SHOW_APP {
+        let say = intent.args.get("say").and_then(Value::as_str).unwrap_or("");
+        let shown = with_origin(Origin::Person, || deps.host.show(say, true, crate::pc::show::ShowNeed::Any));
+        let (text, error) = match shown.and_then(|n| n.ok_or_else(|| "Lens didn't understand that.".to_string())) {
+            Ok(news) => {
+                ran.push("lens_pc_show".into());
+                // While a ring is up, the words stand at that.
+                (if news.id == 0 { news.words } else { String::new() }, None)
+            }
+            Err(why) => (why.clone(), Some(why)),
+        };
+        if !text.is_empty() {
+            deps.sink.delta(&DeltaEvent { id: id.into(), text });
+        }
+        return finish(error, ran);
+    }
+    if intent.action == WATCH {
+        // The sentence is read again here, with what goes on by now.
+        let say = intent.args.get("say").and_then(Value::as_str).unwrap_or("");
+        return match with_origin(Origin::Person, || deps.host.watch(say)) {
+            Ok(tools::Watched { run: Some((name, steps)), .. }) => run_routine(id, &name, &steps, deps),
+            Ok(came) => {
+                deps.sink.delta(&DeltaEvent { id: id.into(), text: came.text });
+                finish(None, ran)
+            }
+            Err(why) => {
+                deps.sink.delta(&DeltaEvent { id: id.into(), text: why.clone() });
+                finish(Some(why), ran)
+            }
+        };
+    }
+    if intent.action == ROUTINE {
+        let say = intent.args.get("say").and_then(Value::as_str).unwrap_or("");
+        return match deps.host.routine(say) {
+            Some(magic::Named::Typed(r)) if r.steps.is_empty() => finish(Some(format!("{} has no steps yet.", r.name)), ran),
+            Some(magic::Named::Typed(r)) => run_routine(id, &r.name, &r.steps, deps),
+            Some(magic::Named::Saved(r)) => run_saved(id, &r.name, &r.steps, deps),
+            None => finish(Some("That routine doesn't exist any more.".into()), ran),
+        };
+    }
+    if intent.action == SEVERAL {
+        // Only the sentence is the client's here too.
+        let say = intent.args.get("say").and_then(Value::as_str).unwrap_or("");
+        return match parts_now(say) {
+            Some(parts) => run_sentences(id, None, &parts.into_iter().map(|p| p.say).collect::<Vec<_>>(), deps),
+            None => finish(Some(format!("Lens didn't understand \"{}\".", privacy::cap(say, 80))), ran),
+        };
+    }
+    let Some((name, args)) = intent_tool(intent) else {
         if matches!(intent.action.as_str(), "calculate" | "convert") && !intent.summary.is_empty() {
             deps.sink.delta(&DeltaEvent { id: id.into(), text: privacy::cap(&intent.summary, 300) });
             return finish(None, ran);
         }
         return finish(Some(format!("Lens can't run \"{}\".", privacy::cap(&intent.action, 40))), ran);
     };
-    // Keep only the arguments the tool's schema declares (drops `_tool` and anything else).
-    let schema = tools::schema(name);
-    let mut args = Map::new();
-    if let Value::Object(m) = &intent.args {
-        for (k, v) in m {
-            if schema["properties"].get(k).is_some() {
-                args.insert(k.clone(), v.clone());
-            }
-        }
-    }
     // Typed or spoken by the person and parsed by the script engine: no model, nothing untrusted.
-    let (ok, message) = run_tool_call(id, &format!("{}-i0", id), name, &Value::Object(args), deps, &StepSafety::person(), &mut ran);
+    let (ok, message) = run_tool_call(id, &format!("{}-i0", id), name, &args, deps, &StepSafety::person(), &mut ran);
     deps.sink.delta(&DeltaEvent { id: id.into(), text: message.clone() });
     if ok {
         finish(None, ran)
@@ -1116,9 +1492,14 @@ pub struct StepPreview {
 /// Parses each routine step with the offline intent engine. A step is `ok` when it maps to a
 /// registry tool (or is a calculation); nothing runs.
 pub fn preview_steps(steps: &[String]) -> Vec<StepPreview> {
+    // Once "go to Notepad" has run, "in Notepad" in a later step is that app. It needn't be open while Settings shows them.
+    let opened: Vec<String> = steps.iter().filter_map(|s| opens(&lens_intent(s)?)).collect();
+    let open = |app: &str| opened.iter().any(|o| o.eq_ignore_ascii_case(app)) || crate::pc::is_open(app);
     steps
         .iter()
-        .map(|t| match intent_for(t) {
+        .map(|t| match step_with(t, &open) {
+            Some(i) if i.action == USE_APP => StepPreview { text: t.clone(), summary: i.summary, tool: Some("lens_pc_do".into()), ok: true },
+            Some(i) if i.action == SEVERAL => StepPreview { text: t.clone(), summary: i.summary, tool: None, ok: true },
             Some(i) => {
                 let tool = intent_tool(&i).map(|(n, _)| n.to_string());
                 let ok = tool.is_some() || matches!(i.action.as_str(), "calculate" | "convert");
@@ -1129,7 +1510,41 @@ pub fn preview_steps(steps: &[String]) -> Vec<StepPreview> {
         .collect()
 }
 
-/// The registry tool an intent runs, and the arguments its schema declares.
+/// A routine step as an intent: several commands, one for another app where this Lens has that, or
+/// one for Lens or Windows.
+fn step_intent(step: &str) -> Option<Intent> {
+    step_with(step, &crate::pc::is_open)
+}
+
+fn step_with(step: &str, open: &dyn Fn(&str) -> bool) -> Option<Intent> {
+    several_with(step, open).or_else(|| one_with(step, open))
+}
+
+fn one_intent(step: &str) -> Option<Intent> {
+    one_with(step, &crate::pc::is_open)
+}
+
+fn one_with(step: &str, open: &dyn Fn(&str) -> bool) -> Option<Intent> {
+    let pc = crate::pc::available().then(|| pc_intent_for(step, open)).flatten();
+    pc.filter(|i| i.action == USE_APP).or_else(|| lens_intent(step))
+}
+
+/// The app a command opens or switches to.
+fn opens(i: &Intent) -> Option<String> {
+    let (_, args) = intent_tool(i).filter(|(tool, _)| matches!(*tool, "launch_app" | "focus_app"))?;
+    Some(args.get("name")?.as_str()?.to_string())
+}
+
+/// Whether a command acts on whichever window is in front.
+fn in_front(i: &Intent) -> bool {
+    if i.action == USE_APP {
+        return i.args.get("app").is_none_or(Value::is_null);
+    }
+    intent_tool(i).is_some_and(|(tool, args)| several::acts_in_front(tool, &args))
+}
+
+/// The registry tool an intent runs, and the arguments its schema declares (`_tool` and anything
+/// else is dropped). `_tool`, from `ai_intent`, wins if it names a registry tool.
 fn intent_tool(intent: &Intent) -> Option<(&'static str, Value)> {
     let name: &'static str = intent
         .args
@@ -1153,15 +1568,56 @@ fn intent_tool(intent: &Intent) -> Option<(&'static str, Value)> {
 /// Runs a routine: each step is parsed by the offline intent engine and runs through the same
 /// tool registry and risk gating as a typed command (`confirm` steps wait for the person). No
 /// model, no network. One request id, one `done` at the end; a step that isn't understood or
-/// fails is reported and the rest still run.
+/// fails is reported and the rest still run, but for those that count on it: what is done in the
+/// window in front, after something in an app didn't work.
 pub fn run_routine(id: &str, name: &str, steps: &[String], deps: &RunDeps) -> (DoneEvent, Vec<String>) {
+    let mut each: Vec<String> = Vec::new();
+    for s in steps {
+        // One command for an app stays whole, whatever it types there.
+        let whole = crate::pc::available() && crate::pc::instant::read(s, &crate::pc::is_open).is_some();
+        match (!whole).then(|| parts_now(s)).flatten() {
+            Some(parts) => each.extend(parts.into_iter().map(|p| p.say)),
+            None => each.push(s.clone()),
+        }
+    }
+    run_sentences(id, Some(name), &each, deps)
+}
+
+/// How many of these act on whichever window is in front. `until`: only those before another app is opened.
+fn go_on(steps: &[String], until: bool) -> usize {
+    let opens = |i: &Intent| opens(i).is_some();
+    steps.iter().map(|s| one_intent(s)).take_while(|i| !until || !i.as_ref().is_some_and(opens)).filter(|i| i.as_ref().is_some_and(in_front)).count()
+}
+
+/// Runs commands in a row: a routine's steps, or (`name` is `None`) the things asked in one sentence.
+fn run_sentences(id: &str, name: Option<&str>, steps: &[String], deps: &RunDeps) -> (DoneEvent, Vec<String>) {
+    let (mut row, mut at) = (several::Row::new(deps.host), 0);
     run_steps(id, name, steps, deps, |step, call_id, ran| {
+        at += 1;
         let shown = privacy::cap(step, 80);
-        let Some(intent) = intent_for(step) else {
+        let mut read = one_intent(step);
+        if read.as_ref().is_none_or(|i| i.action == USE_APP || in_front(i)) && row.settle() {
+            // Now that the app is open, "in Notepad" at the end says where to type.
+            read = one_intent(step);
+        }
+        let Some(intent) = read else {
             return (false, format!("Lens didn't understand \"{}\".", shown));
         };
+        if let Some(why) = in_front(&intent).then(|| row.left_out(&shown, |until| go_on(&steps[at..], until))).flatten() {
+            return (false, why);
+        }
+        if intent.action == USE_APP {
+            let did = run_said(id, call_id, step, row.acted, deps, ran);
+            row.did(did.0);
+            return did;
+        }
         match intent_tool(&intent) {
-            Some((tool, args)) => run_tool_call(id, call_id, tool, &args, deps, &StepSafety::person(), ran),
+            Some((tool, args)) => {
+                let opening = row.opening(tool, &args);
+                let did = run_tool_call(id, call_id, tool, &args, deps, &StepSafety::person(), ran);
+                row.went(opening, did.0, &did.1);
+                did
+            }
             None if matches!(intent.action.as_str(), "calculate" | "convert") => (true, privacy::cap(&intent.summary, 200)),
             None => (false, format!("Lens can't run \"{}\".", shown)),
         }
@@ -1171,17 +1627,21 @@ pub fn run_routine(id: &str, name: &str, steps: &[String], deps: &RunDeps) -> (D
 /// Runs a saved run (`saved_run.rs`): the same tools with the same details, each checked again
 /// first. The person pressed Run, so Pause doesn't hold it, and a step that asks still asks.
 pub fn run_saved(id: &str, name: &str, steps: &[magic::SavedStep], deps: &RunDeps) -> (DoneEvent, Vec<String>) {
-    run_steps(id, name, steps, deps, |step, call_id, ran| match saved_run::check(step) {
+    run_steps(id, Some(name), steps, deps, |step, call_id, ran| match saved_run::check(step) {
         Ok(step) => run_tool_call(id, call_id, &step.tool, &step.args, deps, &StepSafety::person(), ran),
         Err(why) => (false, format!("Lens left a step out. {}", why)),
     })
 }
 
-fn run_steps<S>(id: &str, name: &str, steps: &[S], deps: &RunDeps, run: impl Fn(&S, &str, &mut Vec<String>) -> (bool, String)) -> (DoneEvent, Vec<String>) {
+/// With a name it reports as a list; without one, in a sentence for each step.
+fn run_steps<S>(id: &str, name: Option<&str>, steps: &[S], deps: &RunDeps, mut run: impl FnMut(&S, &str, &mut Vec<String>) -> (bool, String)) -> (DoneEvent, Vec<String>) {
     let mut ran = Vec::new();
     let mut failed = 0usize;
+    let mut told: Vec<String> = Vec::new();
     let say = |t: String| deps.sink.delta(&DeltaEvent { id: id.into(), text: t });
-    say(format!("Running {}.\n", privacy::cap(name, 60)));
+    if let Some(name) = name {
+        say(format!("Running {}.\n", privacy::cap(name, 60)));
+    }
     for (i, step) in steps.iter().enumerate() {
         if deps.cancel.load(Ordering::Relaxed) {
             break;
@@ -1190,18 +1650,52 @@ fn run_steps<S>(id: &str, name: &str, steps: &[S], deps: &RunDeps, run: impl Fn(
         if !ok {
             failed += 1;
         }
-        say(format!("{} {}\n", if ok { "✓" } else { "✗" }, message));
+        // The line before said it for this one too.
+        if message.is_empty() {
+            continue;
+        }
+        if name.is_some() {
+            say(format!("{} {}\n", if ok { "✓" } else { "✗" }, message));
+            continue;
+        }
+        let end = if message.ends_with(['.', '!', '?', '"']) { "" } else { "." };
+        say(format!("{}{}{}", if told.is_empty() { "" } else { " " }, message, end));
+        told.push(format!("{}{}", message, end));
     }
     let error = if deps.cancel.load(Ordering::Relaxed) {
         Some("Cancelled.".to_string())
     } else if !steps.is_empty() && failed == steps.len() {
-        Some(format!("None of {}'s steps ran.", privacy::cap(name, 60)))
+        Some(match name {
+            Some(name) => format!("None of {}'s steps ran.", privacy::cap(name, 60)),
+            None => told.join(" "),
+        })
     } else {
         None
     };
     let ev = DoneEvent { id: id.into(), provider: "script".into(), model: providers::script::MODEL.into(), usage: None, error };
     deps.sink.done(&ev);
     (ev, ran)
+}
+
+/// What a routine came to, in a sentence for a voice: [`run_steps`] tells a page in a list (`routineLine`, src/ai/follow.ts).
+/// `None`: this is no such list.
+pub fn ran_line(text: &str) -> Option<String> {
+    let mut lines = text.lines();
+    let name = lines.next()?.strip_prefix("Running ")?.trim_end_matches('.');
+    let (mut did, mut missed) = (0, Vec::new());
+    for line in lines {
+        match line.strip_prefix("✗ ") {
+            Some(why) => missed.push(why.trim()),
+            None => did += usize::from(line.starts_with("✓ ")),
+        }
+    }
+    let of = did + missed.len();
+    Some(match did {
+        _ if missed.is_empty() => format!("{name} is done."),
+        0 if of == 1 => format!("{name} didn't work. {}", missed[0]),
+        0 => format!("{name} did none of its {of} steps. {}", missed.join(" ")),
+        _ => format!("{name} did {did} of {of} steps. {}", missed.join(" ")),
+    })
 }
 
 /// Runs one `ai_ask` to completion: privacy gate, streaming, tool rounds. Emits every event,
@@ -1285,7 +1779,8 @@ pub fn run_request(id: &str, req: &AiRequest, deps: &RunDeps) -> (DoneEvent, Vec
     // Without a model, the steps are the person's own typed command.
     let origin = if p.id() == "script" { Origin::Person } else { Origin::Agent };
 
-    for round in 0..MAX_ROUNDS {
+    let (mut round, mut worked, mut shown) = (0, 0, 0);
+    while worked < MAX_ROUNDS {
         // The first turn answers what the person just asked. Later ones carry on an agent's work.
         if !deps.hold(if round == 0 { Origin::Person } else { origin }) {
             return finish(done(total, Some("Cancelled.".into())), ran_tools);
@@ -1315,6 +1810,10 @@ pub fn run_request(id: &str, req: &AiRequest, deps: &RunDeps) -> (DoneEvent, Vec
             assistant.push(Block::ToolUse { id: tid.clone(), name: name.clone(), input: input.clone() });
         }
         messages.push(ChatMessage { role: Role::Assistant, content: assistant });
+        // An answerer that remembers earlier asks may have read someone else's text in one of them.
+        if p.has_read(safety.untrusted) {
+            safety.now_untrusted();
+        }
 
         // Several steps at once are a plan: all of them are checked and shown first (each
         // waiting step with its own token), then run in order. Denying one skips only that one.
@@ -1328,8 +1827,14 @@ pub fn run_request(id: &str, req: &AiRequest, deps: &RunDeps) -> (DoneEvent, Vec
             .map(|(n, (_, name, input))| prepare_step(id, &call_id(n), name, input, deps, &safety, origin, plan(n)))
             .collect();
         let mut results = Vec::new();
+        let mut theirs = shown < MAX_SHOWN;
         for (n, (step, (tid, name, input))) in prepared.into_iter().zip(out.tool_calls.iter()).enumerate() {
+            let step = match p.may_run(tid, deps.cancel) {
+                Ok(()) => step,
+                Err(why) => step.called_off(deps, &call_id(n), why),
+            };
             let (ok, mut message) = finish_step(id, &call_id(n), step, deps, origin, &mut ran_tools);
+            theirs &= ok && name == "lens_pc_show" && crate::pc::showing::went_on(&message);
             if ok {
                 // What the step fetched is someone else's text: scan it before the model reads
                 // it, and check the steps planned after it the way attached text is checked.
@@ -1340,9 +1845,17 @@ pub fn run_request(id: &str, req: &AiRequest, deps: &RunDeps) -> (DoneEvent, Vec
                     deps.sink.safety(&flag);
                 }
             }
+            p.step_ended(tid, &message, !ok);
             results.push(Block::ToolResult { id: tid.clone(), content: message, is_error: !ok });
         }
+        p.has_read(safety.untrusted);
         messages.push(ChatMessage { role: Role::User, content: results });
+        if theirs {
+            shown += 1;
+        } else {
+            worked += 1;
+        }
+        round += 1;
     }
     finish(done(total, Some("Stopped after too many tool steps.".into())), ran_tools)
 }
@@ -1370,6 +1883,11 @@ impl Runtime {
     pub fn finish(&self, id: &str) {
         self.cancels.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
         self.approvals.cancel_request(id);
+    }
+
+    /// Whether the person called this request off, while it is still running.
+    pub fn called_off(&self, id: &str) -> bool {
+        self.cancels.lock().unwrap_or_else(|e| e.into_inner()).get(id).is_some_and(|f| f.load(Ordering::Relaxed))
     }
 
     /// Requests in flight now (Lens Mobile's Agents tab lists them with a Stop button).

@@ -17,6 +17,10 @@ pub const MIN_SILENCE_MS: u64 = 280;
 /// Early-fire needs more confidence than the normal threshold.
 pub const MIN_CONFIDENCE: f32 = 0.85;
 
+/// Commands that end in words of the person's own, or a time with more to come ("seven… thirty"):
+/// half of one is a different command, so these wait for the whole sentence.
+const OPEN_ENDED: &[&str] = &["web_search", "open_site", "set_alarm", "tell_when", "when_do", "when_ask", "ask_buddy"];
+
 fn raw_key(i: &RawIntent) -> String {
     let mut s = i.action.to_string();
     for (k, v) in &i.args {
@@ -24,6 +28,7 @@ fn raw_key(i: &RawIntent) -> String {
             ArgV::S(x) => x.to_lowercase(),
             ArgV::N(n) => format!("{}", n),
             ArgV::B(b) => b.to_string(),
+            ArgV::J(j) => j.to_string(),
         };
         s.push_str(&format!("|{}={}", k, v));
     }
@@ -51,13 +56,19 @@ pub struct Candidate {
     pub covered: usize,
 }
 
+/// "Open Notepad and…": there is more to come, however long the pause.
+fn goes_on(heard: &str) -> bool {
+    let heard = heard.trim_end_matches(['.', '…', ',', ' ']).to_lowercase();
+    [" and", " then", " also"].iter().any(|w| heard.ends_with(w))
+}
+
 /// Whether to act on `latest` now. `prev_key` is the previous partial's key, `last_loud` the
 /// sample index where speech was last heard, `silence_ms` how long it has been quiet.
 pub fn can_fire(latest: &Candidate, prev_key: Option<&str>, last_loud: usize, silence_ms: u64, risk_of: &dyn Fn(&RawIntent) -> Risk3) -> bool {
     let i = &latest.interp;
     let Some(cmd) = &i.command else { return false };
     let Some(key) = &latest.key else { return false };
-    if !i.woke || silence_ms < MIN_SILENCE_MS {
+    if !i.woke || silence_ms < MIN_SILENCE_MS || goes_on(&i.heard) {
         return false;
     }
     // The partial must include everything that was said.
@@ -69,9 +80,10 @@ pub fn can_fire(latest: &Candidate, prev_key: Option<&str>, last_loud: usize, si
     if !(stable || i.confidence >= 0.95) || i.confidence < MIN_CONFIDENCE {
         return false;
     }
+    let ready = |r: &RawIntent| risk_of(r) == Risk3::Low && !OPEN_ENDED.contains(&r.action);
     match cmd {
-        VoiceCommand::Intent(r) => risk_of(r) == Risk3::Low,
-        VoiceCommand::Chain(list) => !list.is_empty() && list.iter().all(|r| risk_of(r) == Risk3::Low),
+        VoiceCommand::Intent(r) => ready(r),
+        VoiceCommand::Chain(list) => !list.is_empty() && list.iter().all(ready),
         VoiceCommand::Undo | VoiceCommand::Help | VoiceCommand::StopListening | VoiceCommand::PauseAgents => true,
         _ => false,
     }
@@ -112,7 +124,7 @@ mod tests {
 
     #[test]
     fn never_early_for_risky_or_open_ended_commands() {
-        for t in ["close notepad", "lock the screen", "type hello", "why is the sky blue", "yes", "what's 2+2", "take a note milk"] {
+        for t in ["close notepad", "lock the screen", "type hello", "why is the sky blue", "yes", "what's 2+2", "take a note milk", "search the web for tide times", "set an alarm for seven", "go to wikipedia.org"] {
             let c = cand(t, 16_000);
             let k = c.key.clone();
             assert!(!can_fire(&c, k.as_deref(), 0, 500, &risk), "{}", t);
@@ -125,6 +137,10 @@ mod tests {
         assert!(can_fire(&ok, ok.key.as_deref(), 0, 400, &risk));
         let mixed = cand("dark mode and lock the screen", 16_000);
         assert!(!can_fire(&mixed, mixed.key.as_deref(), 0, 400, &risk));
+        for t in ["dark mode and", "Dark mode, then..."] {
+            let c = cand(t, 16_000);
+            assert!(!can_fire(&c, c.key.as_deref(), 0, 900, &risk), "{t}");
+        }
     }
 
     #[test]

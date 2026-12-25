@@ -66,6 +66,7 @@ export const CursorSuiteCard: React.FC<Props> = ({ config }) => {
               key={t.id}
               type="button"
               role="tab"
+              data-cc-tab={t.id}
               aria-selected={tab === t.id}
               className={`cs-tab ${tab === t.id ? "active" : ""}`}
               onClick={() => setTab(t.id)}

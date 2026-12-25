@@ -1,5 +1,7 @@
 // "Lens at work" scenes on a mock desktop: ?scene=<name>&preset=<pack>[&t=<ms>]
-// Scenes: travel click typing snap setting flip banner waiting subtle card demo
+// Scenes: travel click typing snap setting flip banner waiting subtle card demo, watch (the bar while Lens watches, &how=…&n=…
+// &line=…&name=…&does=…&did=…&taken=1&w=<its width>), and the ring round what Lens is showing
+// somebody: ring ringcorner ringfoot ringwindow ringpointer (&app=dark|light for the app under it, &live=1 with what moves)
 // `demo` is the "Lens, tile left and turn on dark mode" timeline; `t` picks the frame (0–5600 ms).
 import React, { useEffect } from "react";
 import ReactDOM from "react-dom/client";
@@ -9,11 +11,14 @@ import "../../../src/approval/ApprovalCard.css";
 import { useLensState } from "../../../src/hooks/useLensState";
 import { PresenceView } from "../../../src/presence/PresenceView";
 import { PresenceBar } from "../../../src/presence/PresenceBar";
+import { WatchBar } from "../../../src/presence/WatchBar";
+import { barWords, NOTHING_YET, watchBar } from "../../../src/presence/watching";
 import { PresenceTwin } from "../../../src/presence/PresenceTwin";
 import { PresenceCard } from "../../../src/presence/PresenceCard";
 import { ORB_URL } from "../../../src/presence/orb";
 import { caption, ease, maskLocal, pathAt, sceneFor, travelMs, ORB_SIZE, type Pt } from "../../../src/presence/model";
-import { EVT_UI, type LRect, type PresenceEvent, type UiEvent } from "../../../src/presence/types";
+import { RingView } from "../../../src/presence/RingLayer";
+import { EVT_UI, type LRect, type PresenceEvent, type Round, type UiEvent } from "../../../src/presence/types";
 
 const p = new URLSearchParams(location.search);
 const scene = p.get("scene") || "travel";
@@ -93,6 +98,35 @@ function Trail({ from, to, n = 6 }: { from: Pt; to: Pt; n?: number }) {
 
 function Still({ e, from }: { e: PresenceEvent; from: Pt | null }) {
   return <PresenceView scene={sceneFor(e, from)} progress={1} still />;
+}
+
+/** An app with a toolbar, as light or as dark as the person has it, whatever theme Lens is in. */
+const APP_DARK = p.get("app") ? p.get("app") === "dark" : !light;
+const TOOLS = ["File", "Home", "Insert", "Layout", "Review", "View"];
+const tool = (i: number, win: LRect = WIN): LRect => ({ x: win.x + 14 + i * 64, y: win.y + 40, w: 60, h: 28 });
+const CORNER: LRect = { x: 0, y: 0, w: W, h: DOCK_Y - 12 };
+
+function AppWindow({ win = WIN }: { win?: LRect }) {
+  const line = APP_DARK ? "#2c3039" : "#d5d9e0";
+  return (
+    <Desktop dark={APP_DARK} win={win} title="Report" body={<span />}>
+      <div style={{ position: "absolute", left: win.x + 1, top: win.y + 74, width: win.w - 2, height: 1, background: line }} />
+      {TOOLS.map((name, i) => {
+        const r = tool(i, win);
+        return (
+          <div key={name} style={{ position: "absolute", left: r.x, top: r.y, width: r.w, height: r.h, borderRadius: 6, textAlign: "center", lineHeight: `${r.h}px`, color: APP_DARK ? "#ddd" : "#222" }}>
+            {name}
+          </div>
+        );
+      })}
+      <div style={{ position: "absolute", left: win.x + win.w - 30, top: win.y + 8, width: 16, height: 16, lineHeight: "16px", textAlign: "center", color: APP_DARK ? "#ddd" : "#222" }}>×</div>
+    </Desktop>
+  );
+}
+
+function Ringed({ target, words, round = false, many = false }: { target: LRect; words: string | null; round?: boolean; many?: boolean }) {
+  const now: Round = { show: 1, step: 0, target, monitor: null, words, round, many };
+  return <RingView up={{ round: now, on: true, life: 1 }} still={!p.has("live")} />;
 }
 
 function Field({ label, value, at }: { label: string; value: string; at: LRect }) {
@@ -253,6 +287,25 @@ function Scene() {
         </Desktop>
       );
     }
+    case "watch": {
+      const n = Number(p.get("n") || 0), name = p.get("name");
+      const steps = ["go to Notepad", 'click "Format"', 'click "Word Wrap"', 'type "Hello" into "Text Editor"', "press Ctrl+S"];
+      const how = (p.get("how") || "on") as "on";
+      const events = [
+        { type: "news", news: { id: 1, how, name, named: !!name, steps: Array.from({ length: n }, (_, i) => steps[i % steps.length]), line: p.get("line") ?? "", said: false } },
+        ...(p.has("taken") ? [{ type: "answer", answer: { came: "taken", text: "", learned: { id: 1, how, name, named: true, steps: [], line: "", said: false } } }] : []),
+        ...(p.has("does") ? [{ type: "does", text: p.get("does") }] : []),
+        ...(p.has("did") ? [{ type: "did", text: p.get("did") }] : []),
+      ] as Parameters<typeof watchBar>[1][];
+      const width = Number(p.get("w") || 700);
+      return (
+        <Desktop title="Untitled - Notepad" body={<p style={{ margin: "14px 0 0" }}>File Edit Format View Help</p>}>
+          <div className="pr-try" style={{ position: "absolute", left: (W - width) / 2, top: 8, width }}>
+            <WatchBar words={barWords(events.reduce(watchBar, NOTHING_YET))} onKey={() => {}} />
+          </div>
+        </Desktop>
+      );
+    }
     case "waiting": {
       const card: LRect = { x: 520, y: 120, w: 400, h: 158 };
       return (
@@ -278,6 +331,55 @@ function Scene() {
         </Desktop>
       );
     }
+    case "ring":
+      return (
+        <>
+          <AppWindow />
+          <Ringed target={tool(2)} words={'"Page Break" is usually in "Insert". Press that first.'} />
+        </>
+      );
+    case "ringcorner":
+      return (
+        <>
+          <AppWindow win={CORNER} />
+          <Ringed target={{ x: W - 46, y: 0, w: 46, h: 30 }} words={'Here\'s "Close".'} />
+        </>
+      );
+    case "ringfoot":
+      return (
+        <>
+          <AppWindow />
+          <Ringed target={dockIcon(5)} words="Claude Desktop · Open Settings here, then press System. The switch for your screen's scale is the second one from the top." />
+        </>
+      );
+    case "ringwindow":
+      return (
+        <>
+          <AppWindow win={{ ...CORNER, h: H }} />
+          <Ringed target={{ x: 0, y: 0, w: W, h: H }} words="This is Word, by Microsoft Corporation." />
+        </>
+      );
+    case "ringmany":
+      return (
+        <>
+          <AppWindow />
+          <Ringed target={{ x: 640, y: 300, w: 64, h: 64 }} words={p.get("words")} round many />
+        </>
+      );
+    case "ringnext":
+      return (
+        <>
+          <AppWindow />
+          <Ringed target={tool(2)} words={'That\'s "Insert", a menu item. Things to put in your page.'} many />
+        </>
+      );
+    case "ringpointer":
+      return (
+        <>
+          <AppWindow />
+          <Ringed target={{ x: 640, y: 300, w: 64, h: 64 }} words="Here's your pointer, on your left screen." round />
+        </>
+      );
     case "card":
       return (
         <div style={{ padding: 16, background: "var(--lens-bg-base)", minHeight: "100%", color: "var(--lens-fg)" }}>

@@ -36,6 +36,23 @@
 #                                  answer WM_NULL, and times the sampler's own gaps (a starved
 #                                  desktop). {"samples","mainMaxMs","overlayMaxMs","overlaySeen",
 #                                  "maxGapMs","hung","slowMain"}
+#   (Lens Buddy, tests/e2e/buddy.mjs)
+#   res W H                     -> the largest screen mode no larger than that {"ok","code","w","h"}
+#   type TEXT                   -> types the text with real keys
+#   style TITLE                 -> {"found","visible","transparent","noactivate","topmost","affinity"}
+#                                  (affinity 17: left out of screenshots and recordings)
+#   at X Y                      -> {"title","part","x","y","w","h"} the window a click there reaches, and
+#                                  which part of it: its class and where that is
+#   animations [on|off]         -> {"was":bool} whether Windows' animations are on, and switches them
+#   notepadtext                 -> {"text":"..","wraps":bool} what the Notepad in front holds, and whether its lines wrap
+#   menu WAY                    -> {"found","shown","x","y","w","h"} where Windows has a line of Notepad's menus:
+#                                  "Format", or "Format>Word Wrap" while that menu is open
+#   signin open|close           -> an app of its own, "Try sign-in": a name, a password, a box to tick, and a button
+#                                  that writes under it what it got, but for the password
+#   parts TITLE                 -> {"all":[{"is","says","x","y","w","h"}]} the controls in a window, as they were added
+#   cpu SECONDS                 -> {"lens":..,"pages":..} percent of one core used meanwhile by Lens
+#                                  and by its web pages
+#   jpg QUALITY PATH            -> JPEG of the whole virtual desktop
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -TypeDefinition @"
@@ -55,6 +72,26 @@ public static class Desk {
   [DllImport("user32.dll")] public static extern int GetWindowLongW(IntPtr h, int i);
   [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);
   [DllImport("user32.dll")] public static extern bool SystemParametersInfoW(uint a, uint b, out RECT r, uint c);
+  [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] static extern bool Ask(uint a, uint b, out int on, uint c);
+  [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] static extern bool Tell(uint a, uint b, IntPtr on, uint c);
+  /// Windows' own animations, on or off. Every open page hears it when they change.
+  public static bool Animations(string to) {
+    int on; Ask(0x1042, 0, out on, 0);
+    if (to != null) Tell(0x1043, 0, new IntPtr(to == "on" ? 1 : 0), 2);
+    return on != 0;
+  }
+  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
+  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint which);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "GetClassNameW")] static extern int ClassOf(IntPtr h, StringBuilder s, int n);
+  /// The window that a click at this spot reaches: what it is called, and which part of it that is.
+  public static string At(int x, int y) {
+    POINT p; p.X = x; p.Y = y;
+    IntPtr h = WindowFromPoint(p), top = GetAncestor(h, 2);
+    var title = new StringBuilder(200); GetWindowTextW(top, title, 200);
+    var c = new StringBuilder(120); ClassOf(h, c, 120);
+    RECT r; GetWindowRect(h, out r);
+    return "{\"title\":\"" + title.ToString().Replace("\\", "\\\\").Replace("\"", "\\\"") + "\",\"part\":\"" + c + "\",\"x\":" + r.L + ",\"y\":" + r.T + ",\"w\":" + (r.R - r.L) + ",\"h\":" + (r.B - r.T) + "}";
+  }
   public static string Work() { RECT r; SystemParametersInfoW(0x30, 0, out r, 0); return "{\"x\":" + r.L + ",\"y\":" + r.T + ",\"w\":" + (r.R - r.L) + ",\"h\":" + (r.B - r.T) + "}"; }
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
@@ -169,6 +206,109 @@ public static class Desk {
       + ",\"overlayFirstSeenMs\":" + ovFirst + ",\"overlayMaxAtMs\":" + ovMaxAt + ",\"overlaySlow\":" + ovSlow
       + ",\"maxGapMs\":" + gapMax + ",\"hung\":" + hung + ",\"slowMain\":" + slow + ",\"dock\":" + (dock != IntPtr.Zero ? "true" : "false") + "}";
   }
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct DEVMODE {
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Device;
+    public ushort Spec, Driver, Size, Extra; public uint Fields;
+    public int X, Y; public uint Orientation, FixedOutput;
+    public short Color, Duplex, YRes, TTOption, Collate;
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Form;
+    public ushort LogPixels; public uint Bits, Width, Height, Flags, Hz;
+    public uint IcmMethod, IcmIntent, Media, Dither, Reserved1, Reserved2, PanWidth, PanHeight;
+  }
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplaySettingsW(string dev, int n, ref DEVMODE m);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettingsW(ref DEVMODE m, uint flags);
+  public static string Res(int w, int h) {
+    DEVMODE m = new DEVMODE(); m.Size = (ushort)Marshal.SizeOf(typeof(DEVMODE)); DEVMODE best = m; long area = 0;
+    for (int i = 0; EnumDisplaySettingsW(null, i, ref m); i++) {
+      long a = (long)m.Width * m.Height;
+      if (m.Width <= w && m.Height <= h && a > area) { area = a; best = m; }
+    }
+    int r = area > 0 ? ChangeDisplaySettingsW(ref best, 0) : -9;
+    return "{\"ok\":" + (r == 0 ? "true" : "false") + ",\"code\":" + r + ",\"w\":" + best.Width + ",\"h\":" + best.Height + "}";
+  }
+  [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort Vk, Scan; public uint Flags, Time; public IntPtr Extra; }
+  [StructLayout(LayoutKind.Explicit, Size = 40)] struct INPUT { [FieldOffset(0)] public uint Type; [FieldOffset(8)] public KEYBDINPUT Key; }
+  [DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] a, int size);
+  public static void TypeText(string s) {
+    foreach (char c in s) {
+      INPUT[] a = new INPUT[2];
+      a[0].Type = 1; a[0].Key.Scan = c; a[0].Key.Flags = 4; // KEYEVENTF_UNICODE
+      a[1] = a[0]; a[1].Key.Flags = 6;                      // and up
+      SendInput(2, a, 40);
+      System.Threading.Thread.Sleep(15);
+    }
+  }
+  [DllImport("user32.dll")] static extern bool GetWindowDisplayAffinity(IntPtr h, out uint a);
+  public static string Style(string title) {
+    IntPtr h = FindWindowW(null, title);
+    if (h == IntPtr.Zero) return "{\"found\":false}";
+    int ex = GetWindowLongW(h, -20); uint aff; if (!GetWindowDisplayAffinity(h, out aff)) aff = 999;
+    return "{\"found\":true,\"visible\":" + (IsWindowVisible(h) ? "true" : "false") + ",\"transparent\":" + ((ex & 0x20) != 0 ? "true" : "false")
+      + ",\"noactivate\":" + ((ex & 0x08000000) != 0 ? "true" : "false") + ",\"topmost\":" + ((ex & 0x8) != 0 ? "true" : "false") + ",\"affinity\":" + aff + "}";
+  }
+  delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, EnumProc f, IntPtr l);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, StringBuilder l);
+  /// The text box of a Notepad window: an Edit, or RichEditD2DPT in the newer Notepad.
+  static IntPtr TextBox(IntPtr top) {
+    IntPtr box = IntPtr.Zero;
+    EnumChildWindows(top, delegate(IntPtr h, IntPtr l) {
+      var c = new StringBuilder(64); GetClassNameW(h, c, 64);
+      if (c.ToString() != "Edit" && c.ToString() != "RichEditD2DPT") return true;
+      box = h; return false;
+    }, IntPtr.Zero);
+    return box;
+  }
+  /// Lines that wrap leave nothing to scroll sideways.
+  public static bool Wraps(IntPtr top) { return (GetWindowLongW(TextBox(top), -16) & 0x100000) == 0; }
+  [DllImport("user32.dll")] static extern IntPtr GetMenu(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr GetSubMenu(IntPtr m, int i);
+  [DllImport("user32.dll")] static extern int GetMenuItemCount(IntPtr m);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetMenuStringW(IntPtr m, uint i, StringBuilder s, int n, uint f);
+  [DllImport("user32.dll")] static extern bool GetMenuItemRect(IntPtr h, IntPtr m, uint i, out RECT r);
+  /// Where Windows has a line of Notepad's menus. Nothing of Lens is asked, so what Lens says can be held against it.
+  public static string MenuLine(string way) {
+    IntPtr h = FindWindowW("Notepad", null), menu = GetMenu(h);
+    string[] names = way.Split('>');
+    for (int k = 0; k < names.Length; k++) {
+      int at = -1, n = GetMenuItemCount(menu);
+      for (int i = 0; i < n && at < 0; i++) {
+        var s = new StringBuilder(160); GetMenuStringW(menu, (uint)i, s, 160, 0x400);
+        if (s.ToString().Replace("&", "").Split('\t')[0].TrimEnd('.') == names[k]) at = i;
+      }
+      if (at < 0) break;
+      if (k + 1 < names.Length) { menu = GetSubMenu(menu, at); continue; }
+      // A menu that has opened is a window of its own, and Windows finds that one without being told which.
+      RECT r; bool shown = GetMenuItemRect(k == 0 ? h : IntPtr.Zero, menu, (uint)at, out r) && r.R > r.L;
+      return "{\"found\":true,\"shown\":" + (shown ? "true" : "false") + ",\"x\":" + r.L + ",\"y\":" + r.T + ",\"w\":" + (r.R - r.L) + ",\"h\":" + (r.B - r.T) + "}";
+    }
+    return "{\"found\":false,\"shown\":false}";
+  }
+  /// The controls in a window: which class each is, what it says and where it is. A password box doesn't say.
+  public static string Parts(string title) {
+    IntPtr top = FindWindowW(null, title);
+    var all = new StringBuilder("{\"all\":[");
+    bool first = true;
+    if (top != IntPtr.Zero) EnumChildWindows(top, delegate(IntPtr h, IntPtr l) {
+      var c = new StringBuilder(64); GetClassNameW(h, c, 64);
+      var t = new StringBuilder(256); SendMessageW(h, 0x0D, new IntPtr(256), t);
+      RECT r; GetWindowRect(h, out r);
+      if (!first) all.Append(",");
+      first = false;
+      all.Append("{\"is\":\"" + c.ToString().ToLowerInvariant() + "\",\"says\":\"" + t.ToString().Replace("\\", "/").Replace("\"", "'") + "\"");
+      all.Append(",\"x\":" + r.L + ",\"y\":" + r.T + ",\"w\":" + (r.R - r.L) + ",\"h\":" + (r.B - r.T) + "}");
+      return true;
+    }, IntPtr.Zero);
+    return all.Append("]}").ToString();
+  }
+  /// The words in a Notepad window.
+  public static string TextIn(IntPtr top) {
+    IntPtr box = TextBox(top);
+    if (box == IntPtr.Zero) return null;
+    var sb = new StringBuilder(4096); SendMessageW(box, 0x0D, new IntPtr(4096), sb);
+    return sb.ToString();
+  }
   public static string Watch(string title, int ms) {
     IntPtr h = FindWindowW(null, title);
     if (h == IntPtr.Zero) return "{\"found\":false}";
@@ -204,6 +344,27 @@ function Strip([int]$x, [int]$y, [int]$w) {
   $bmp.Dispose()
   "{`"sig`":`"$($sb.ToString())`",`"mean`":$([math]::Round($sum / [math]::Ceiling($w / 4), 1))}"
 }
+# A sign-in window as many apps have one. It is a program of its own, so Lens finds an app it doesn't know.
+$signin = @'
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+public static class TrySignIn {
+  [STAThread] public static void Main() {
+    Application.EnableVisualStyles();
+    var f = new Form { Text = "Try sign-in", StartPosition = FormStartPosition.Manual, Location = new Point(360, 240), ClientSize = new Size(420, 240) };
+    var name = new TextBox { Left = 150, Top = 30, Width = 230 };
+    var word = new TextBox { Left = 150, Top = 70, Width = 230, UseSystemPasswordChar = true };
+    var keep = new CheckBox { Left = 150, Top = 106, Width = 230, Text = "Keep me signed in" };
+    var go = new Button { Left = 150, Top = 140, Width = 120, Height = 30, Text = "Go on" };
+    var says = new Label { Left = 30, Top = 190, Width = 360, Text = "Nobody yet" };
+    int n = 0;
+    go.Click += delegate { n++; says.Text = "Hello " + name.Text + (keep.Checked ? ", kept, " : ", not kept, ") + n; };
+    f.Controls.AddRange(new Control[] { new Label { Left = 30, Top = 33, Width = 110, Text = "User name" }, name, new Label { Left = 30, Top = 73, Width = 110, Text = "Password" }, word, keep, go, says });
+    Application.Run(f);
+  }
+}
+'@
 $notepad = $null
 while ($null -ne ($line = [Console]::In.ReadLine())) {
   $a = $line.Trim().Split(" ", 3)
@@ -211,6 +372,8 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
     switch ($a[0]) {
       "screen" { $out = "{`"x`":0,`"y`":0,`"w`":$([Desk]::GetSystemMetrics(0)),`"h`":$([Desk]::GetSystemMetrics(1))}" }
       "work" { $out = [Desk]::Work() }
+      "at" { $out = [Desk]::At([int]$a[1], [int]$a[2]) }
+      "animations" { $was = [Desk]::Animations($(if ($a.Count -gt 1) { $a[1] } else { $null })); $out = '{"was":' + $(if ($was) { "true" } else { "false" }) + '}' }
       "explorer" {
         $before = @(Get-Process explorer -ErrorAction SilentlyContinue).Count
         if ($a[1] -eq "restart" -and $before -gt 0) {
@@ -262,6 +425,19 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
           } else { $out = '{"ok":false,"error":"no notepad window"}' }
         }
       }
+      "signin" {
+        Get-Process TrySignIn -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        $out = '{"ok":true}'
+        if ($a[1] -eq "open") {
+          $exe = Join-Path ([System.IO.Path]::GetTempPath()) "TrySignIn.exe"
+          if (-not (Test-Path $exe)) { Add-Type -TypeDefinition $signin -OutputAssembly $exe -OutputType WindowsApplication -ReferencedAssemblies System.Windows.Forms, System.Drawing }
+          Start-Process $exe
+          $h = [IntPtr]::Zero
+          for ($i = 0; $i -lt 100 -and $h -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 100; $h = [Desk]::FindWindowW([NullString]::Value, "Try sign-in") }
+          if ($h -ne [IntPtr]::Zero) { [void][Desk]::SetForegroundWindow($h) } else { $out = '{"ok":false,"error":"no sign-in window"}' }
+        }
+      }
+      "parts" { $out = [Desk]::Parts($line.Substring(6)) }
       "winmax" {
         # Maximises the window with this exact title and brings it to the front (Lens Browser).
         # [NullString]::Value, not $null: PowerShell turns $null into "" for a string parameter.
@@ -303,6 +479,32 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         $g.Dispose(); $bmp.Dispose(); $out = '{"ok":true}'
       }
       "freeze" { $out = [Desk]::Freeze([int]$a[1]) }
+      "res" { $out = [Desk]::Res([int]$a[1], [int]$a[2]); Start-Sleep -Milliseconds 800 }
+      "type" { [Desk]::TypeText($line.Substring(5)); $out = '{"ok":true}' }
+      "style" { $out = [Desk]::Style($line.Substring(6)) }
+      "notepadtext" {
+        $g = Get-Process notepad -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+        $out = @{ text = $(if ($g) { [Desk]::TextIn($g.MainWindowHandle) } else { $null }); wraps = $(if ($g) { [Desk]::Wraps($g.MainWindowHandle) } else { $null }) } | ConvertTo-Json -Compress
+      }
+      "menu" { $out = [Desk]::MenuLine($line.Substring(5)) }
+      "cpu" {
+        $of = { param($n) $s = 0.0; foreach ($p in @(Get-Process $n -ErrorAction SilentlyContinue)) { if ($p.CPU) { $s += $p.CPU } }; $s }
+        $l0 = & $of 'lens-ui'; $p0 = & $of 'msedgewebview2'; $sw = [System.Diagnostics.Stopwatch]::StartNew()
+        Start-Sleep -Seconds ([int]$a[1])
+        $t = $sw.Elapsed.TotalSeconds; $l1 = & $of 'lens-ui'; $p1 = & $of 'msedgewebview2'
+        $out = @{ lens = [math]::Round(100 * ($l1 - $l0) / $t, 1); pages = [math]::Round(100 * ($p1 - $p0) / $t, 1); cores = [Environment]::ProcessorCount } | ConvertTo-Json -Compress
+      }
+      "jpg" {
+        $v = [System.Windows.Forms.SystemInformation]::VirtualScreen
+        $bmp = New-Object System.Drawing.Bitmap $v.Width, $v.Height
+        $g = [System.Drawing.Graphics]::FromImage($bmp)
+        $g.CopyFromScreen($v.X, $v.Y, 0, 0, $bmp.Size)
+        $enc = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
+        $q = New-Object System.Drawing.Imaging.EncoderParameters 1
+        $q.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), ([long]$a[1])
+        $bmp.Save($a[2], $enc, $q)
+        $g.Dispose(); $bmp.Dispose(); $out = '{"ok":true}'
+      }
       default { $out = "{`"ok`":false,`"error`":`"unknown command`"}" }
     }
   } catch { $out = "{`"ok`":false,`"error`":`"$($_.Exception.Message -replace '"', "'")`"}" }

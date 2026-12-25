@@ -214,6 +214,7 @@ Twelve rules. When a case isn't covered below, the principle decides it. Each on
 | **Rotary Knob** | `RotaryDial` | `88px` brushed-metal tactile dial with non-passive mouse-wheel, vertical drag, and double-click reset. |
 | **Color Wheel** | `ColorWheel` | Outer Hue Ring + inner `68×68` SV Square with a live `18px` zoomed color circle loupe (**never** a crosshair) and 8 curated swatches. |
 | **Toggle Switch** | Pill | `38×21px` capsule; active track `--lens-accent-ui` with a `--lens-on-accent-ui` knob (`#fafafa` / `#09090b` when the accent has no colour; `#FBBF24` with a dark knob for Night Mode), smooth `cubic-bezier(0.22, 1, 0.36, 1)` slide. |
+| **Scroll bar** | `src/styles/global.css` | A thin see-through bar with no track and no arrows. Never set `scrollbar-width` (but `none`, for a strip with another way to scroll) or `scrollbar-color`: with either, the engine draws its own white bar with arrows. Pictures from tests hide every scroll bar, so look at one on a PC. |
 | **Tooltips** | custom pills | `aria-label` for meaning; a custom Obsidian pill only where a label helps. **Never** a native `title="..."` tooltip. |
 
 ### 4.1 Accent tokens
@@ -477,7 +478,8 @@ A surface or change is ready when every line holds:
 - [ ] **Feel:** every control declares a press weight; opens grow from their trigger; only transform and opacity animate; reduced motion respected (§5).
 - [ ] **Smooth:** every open runs on `--lens-ease-open` (`--lens-dur-open` / `--lens-dur-pop`) and every close on `--lens-ease-close` / `--lens-ease-exit`; nothing snaps open or shut, nothing feels sluggish, and the `motionOpenClose` test passes. Open and close it ten times fast on a real PC: no stutter, no queued animations, no flash on the last frame (§5.0).
 - [ ] **Displays:** opened from another display's Dock, a bar, a key and a Lens window, it appears on that display, joined to that display's Dock; settings apply on every display; nothing jumps to the main display afterwards (§6).
-- [ ] **Light and dark,** and at least one light theme and one dark theme from the packs.
+- [ ] **Light and dark,** and at least one light theme and one dark theme from the packs. With a contrast theme of Windows on, nothing is told by a shadow or a fill alone: what is on, picked or pressable has an edge (`src/styles/global.css`, `raised.css`).
+- [ ] **Keyboard and screen reader:** everything works without a mouse, and when the key that has the keyboard goes away, the keyboard goes to its neighbour, not nowhere. Every control has a name with the words on it in it. What happens by itself is told once, in one `role="status"` line that was there before the words were.
 - [ ] **Finishes:** a flyout on the desktop is in the flyout-finish list and reads well in a light material (Paper) and a dark one (Saddle), with a rim (§3.9).
 - [ ] **Undo:** anything it changes can be undone, and Windows changes are in the change registry (P7, AGENTS.md).
 - [ ] **Hide has a way back:** anything that can be hidden or dismissed stays hidden after a restart and can be found again from its spot, its right-click menu and its Settings page (P12).

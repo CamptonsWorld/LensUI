@@ -597,7 +597,7 @@ pub fn window_action(hwnd: isize, action: &str) -> Result<String, String> {
             .into())
         }
         "focus" => {
-            crate::win_windows::focus_window(raw);
+            crate::win_windows::bring_forward(raw);
             Ok("Brought to the front.".into())
         }
         "pin" | "unpin" => {

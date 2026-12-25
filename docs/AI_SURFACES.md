@@ -100,7 +100,8 @@ Routing (`src/ai/intent.ts`):
 | Query | Behaviour |
 |---|---|
 | `ai: …`, `ask: …`, `/ask …`, `@ai …`, `@claude …` | Exclusive "Ask AI" row |
-| Imperative ("turn on night light", 2+ words) | Lens's own NL plan wins. Otherwise `ai_intent` runs (debounced 220 ms) and a **Do it** row appears. Enter runs it if confidence ≥ 0.75 and the action isn't risky; otherwise it needs Enter twice. |
+| A command ("turn on night light", "can you mute Spotify") | `ai_intent` reads it at every key, one question at a time (`useReading`), and a **Do it** row comes at the top. Enter runs it. One that Lens asks about first says so on the row, and the approval card does the asking; one Lens isn't sure of (below 0.75) waits under the results and needs Enter twice. A row only ever stands for the exact text in the box. The Dock's search and the launcher show the same row, without "Ask AI". |
+| The same, where Lens may not act (every switch off under Settings › Lens Magic › AI may suggest) | The short local list (`src/utils/nlActionRouter.ts`): volume, brightness, theme and layout, whole phrases only |
 | Question (ends with `?`, or starts with how/why/what… and has 3+ words) | "Ask AI" at the top |
 | Other 3+ word text | "Ask AI" at the bottom, above web search |
 | `>`, `?`, `=` | Never touched (shell, web, calculator) |

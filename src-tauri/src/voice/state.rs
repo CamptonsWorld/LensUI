@@ -68,6 +68,13 @@ pub enum Input {
     /// A safe, complete command was recognised from the partial transcript and speech has
     /// ended: act on it now instead of waiting for the final recognition pass.
     EarlyFire(String),
+    /// A window asked for one sentence as words (`dictate.rs`): the microphone opens for it,
+    /// whichever way the voice key is set to work.
+    Dictate,
+    /// That sentence is over: write down what was heard.
+    DictateDone,
+    /// The words went to the window that asked. Nothing runs here.
+    Dictated,
     Tick,
 }
 
@@ -111,6 +118,10 @@ pub struct Timing {
     pub error_ms: u64,
     /// Longest Thinking before giving up (recogniser stuck).
     pub max_thinking_ms: u64,
+    /// Longest sentence for a window: the recogniser reads 30 s at a time.
+    pub max_window_ms: u64,
+    /// And the longest wait for its words. The recogniser may still be starting.
+    pub max_window_thinking_ms: u64,
 }
 
 impl Default for Timing {
@@ -125,6 +136,8 @@ impl Default for Timing {
             done_ms: 1_600,
             error_ms: 2_500,
             max_thinking_ms: 10_000,
+            max_window_ms: 29_000,
+            max_window_thinking_ms: 35_000,
         }
     }
 }
@@ -139,6 +152,8 @@ pub struct Machine {
     since: u64,
     /// Current utterance came from push-to-talk (not the wake detector).
     by_ptt: bool,
+    /// Current utterance is a sentence for a window, not a command.
+    for_window: bool,
     ptt_down_at: Option<u64>,
     last_ptt_up: Option<u64>,
     last_transcript: Option<(String, u64)>,
@@ -160,6 +175,7 @@ impl Machine {
             timing: Timing::default(),
             since: 0,
             by_ptt: false,
+            for_window: false,
             ptt_down_at: None,
             last_ptt_up: None,
             last_transcript: None,
@@ -241,6 +257,8 @@ impl Machine {
                     fx.push(Deny);
                     self.confirm_pending = false;
                 }
+                // Turned on again, Voice waits for the key or the wake phrase like any other day.
+                self.conversation = false;
                 self.ptt_down_at = None;
                 self.go(Phase::Off, now);
             }
@@ -269,6 +287,7 @@ impl Machine {
                 }
                 self.ptt_down_at = Some(now);
                 self.by_ptt = true;
+                self.for_window = false;
                 fx.push(StartCapture);
                 self.go(Phase::Listening, now);
             }
@@ -301,6 +320,7 @@ impl Machine {
                     || self.phase == Phase::Paused && self.conversation;
                 if can && ready {
                     self.by_ptt = false;
+                    self.for_window = false;
                     fx.push(StartCapture);
                     self.go(Phase::Listening, now);
                 }
@@ -336,6 +356,9 @@ impl Machine {
             }
             Input::NeedsConfirm => {
                 if matches!(self.phase, Phase::Thinking | Phase::Listening) {
+                    if self.phase == Phase::Listening {
+                        fx.push(StopAndDiscard); // the question comes first; the next words answer it
+                    }
                     self.confirm_pending = true;
                     self.go(Phase::Confirming, now);
                 }
@@ -351,14 +374,11 @@ impl Machine {
                     }
                 }
             }
-            Input::ActionDone => {
-                if matches!(self.phase, Phase::Thinking | Phase::Confirming | Phase::Listening) && !self.confirm_pending {
-                    self.go(Phase::Done, now);
-                }
-            }
-            Input::ActionFailed => {
-                if matches!(self.phase, Phase::Thinking | Phase::Confirming | Phase::Listening) && !self.confirm_pending {
-                    self.go(Phase::Error, now);
+            // While Listening it is an older command that ended. It has no say in the sentence the
+            // person is in the middle of, and none in one that a window is waiting for.
+            Input::ActionDone | Input::ActionFailed => {
+                if matches!(self.phase, Phase::Thinking | Phase::Confirming) && !self.confirm_pending && !self.for_window {
+                    self.go(if input == Input::ActionDone { Phase::Done } else { Phase::Error }, now);
                 }
             }
             Input::Mute => {
@@ -421,6 +441,33 @@ impl Machine {
                     self.go(self.rest_phase(), now);
                 }
             }
+            Input::Dictate => {
+                if self.muted || self.confirm_pending {
+                    return fx;
+                }
+                match self.phase {
+                    Phase::Thinking => fx.push(AbortWork),
+                    Phase::Listening => fx.push(StopAndDiscard),
+                    _ => {}
+                }
+                self.ptt_down_at = None;
+                self.by_ptt = true;
+                self.for_window = true;
+                fx.push(StartCapture);
+                self.go(Phase::Listening, now);
+            }
+            Input::DictateDone => {
+                if self.phase == Phase::Listening && self.by_ptt {
+                    self.ptt_down_at = None;
+                    fx.push(StopAndRecognise);
+                    self.go(Phase::Thinking, now);
+                }
+            }
+            Input::Dictated => {
+                if self.phase == Phase::Thinking {
+                    self.go(self.rest_phase(), now);
+                }
+            }
             Input::Typed => {
                 match self.phase {
                     Phase::Listening => fx.push(StopAndDiscard),
@@ -429,20 +476,25 @@ impl Machine {
                 }
                 self.ptt_down_at = None;
                 self.by_ptt = true;
+                self.for_window = false;
                 self.go(Phase::Thinking, now);
             }
             Input::Tick => {
                 let age = now.saturating_sub(self.since);
                 match self.phase {
                     Phase::Listening => {
-                        let max = if self.by_ptt { self.timing.max_ptt_ms } else { self.timing.max_wake_ms };
+                        let max = match (self.for_window, self.by_ptt) {
+                            (true, _) => self.timing.max_window_ms,
+                            (_, true) => self.timing.max_ptt_ms,
+                            _ => self.timing.max_wake_ms,
+                        };
                         if age >= max {
                             self.ptt_down_at = None;
                             fx.push(StopAndRecognise);
                             self.go(Phase::Thinking, now);
                         }
                     }
-                    Phase::Thinking if age >= self.timing.max_thinking_ms => {
+                    Phase::Thinking if age >= if self.for_window { self.timing.max_window_thinking_ms } else { self.timing.max_thinking_ms } => {
                         fx.push(AbortWork);
                         self.go(Phase::Error, now);
                     }
@@ -470,6 +522,72 @@ mod tests {
         let mut m = Machine::new(a, s);
         m.step(Input::Enable, 0);
         m
+    }
+
+    #[test]
+    fn a_sentence_for_a_window_opens_and_closes_in_either_key_style() {
+        for style in [PttStyle::Hold, PttStyle::Toggle] {
+            let mut m = on(Activation::PushToTalk, style);
+            assert_eq!(m.step(Input::Dictate, 1000), vec![StartCapture]);
+            assert_eq!(m.phase, Phase::Listening);
+            assert_eq!(m.step(Input::PttUp, 1010), vec![], "a stray key-up doesn't end it");
+            assert_eq!(m.step(Input::DictateDone, 1020), vec![StopAndRecognise]);
+            assert_eq!(m.step(Input::Dictated, 1500), vec![], "nothing is interpreted or run");
+            assert_eq!(m.phase, Phase::Idle);
+        }
+    }
+
+    #[test]
+    fn a_sentence_for_a_window_never_opens_a_muted_microphone_or_answers_a_question() {
+        let mut m = on(Activation::PushToTalk, PttStyle::Hold);
+        m.step(Input::Mute, 0);
+        assert_eq!(m.step(Input::Dictate, 1000), vec![]);
+        let mut m = on(Activation::PushToTalk, PttStyle::Hold);
+        m.step(Input::Typed, 0);
+        m.step(Input::NeedsConfirm, 1);
+        assert_eq!(m.step(Input::Dictate, 1000), vec![]);
+        assert_eq!(m.phase, Phase::Confirming);
+    }
+
+    #[test]
+    fn a_sentence_for_a_window_may_be_longer_and_its_words_may_take_longer() {
+        let mut m = on(Activation::PushToTalk, PttStyle::Hold);
+        m.step(Input::Dictate, 0);
+        assert_eq!(m.step(Input::Tick, 28_900), vec![]);
+        assert_eq!(m.step(Input::Tick, 29_000), vec![StopAndRecognise]);
+        assert_eq!(m.step(Input::Tick, 29_000 + 34_900), vec![], "the recogniser is still starting");
+        assert_eq!(m.step(Input::Tick, 29_000 + 35_000), vec![AbortWork]);
+        // A command after it has a command's limits again.
+        m.step(Input::Tick, 70_000);
+        m.step(Input::PttDown, 100_000);
+        assert_eq!(m.step(Input::Tick, 115_000), vec![StopAndRecognise]);
+        assert_eq!(m.step(Input::Tick, 125_000), vec![AbortWork]);
+    }
+
+    #[test]
+    fn a_command_that_ends_late_has_no_say_in_the_next_sentence() {
+        for (next, done) in [(Input::PttDown, Input::PttUp), (Input::Dictate, Input::DictateDone)] {
+            for ended in [Input::ActionDone, Input::ActionFailed] {
+                let mut m = on(Activation::PushToTalk, PttStyle::Hold);
+                m.step(Input::Typed, 0);
+                m.step(Input::Transcript("open notepad".into()), 10);
+                assert_eq!(m.step(next.clone(), 500), vec![AbortWork, StartCapture]);
+                m.step(ended.clone(), 900);
+                assert_eq!(m.phase, Phase::Listening, "the microphone stays with the person");
+                assert_eq!(m.step(done.clone(), 2_000), vec![StopAndRecognise]);
+            }
+        }
+        // Nor in the words a window is waiting for.
+        let mut m = on(Activation::PushToTalk, PttStyle::Hold);
+        m.step(Input::Dictate, 0);
+        m.step(Input::DictateDone, 1_000);
+        m.step(Input::ActionDone, 1_100);
+        assert_eq!(m.phase, Phase::Thinking);
+        // A question it still has comes first, and what was being said is let go.
+        let mut m = on(Activation::PushToTalk, PttStyle::Hold);
+        m.step(Input::PttDown, 0);
+        assert_eq!(m.step(Input::NeedsConfirm, 100), vec![StopAndDiscard]);
+        assert!(m.is_confirming());
     }
 
     #[test]
@@ -630,6 +748,17 @@ mod tests {
         m.step(Input::Converse(true), 1800);
         m.step(Input::Mute, 1900);
         assert_eq!(m.step(Input::SpeechStart, 2000), vec![]);
+    }
+
+    #[test]
+    fn turning_voice_off_ends_the_conversation_for_good() {
+        let mut m = on(Activation::PushToTalk, PttStyle::Hold);
+        m.step(Input::Converse(true), 0);
+        m.step(Input::Disable, 100);
+        assert!(!m.in_conversation());
+        // Turned on again, the microphone waits for the key: it used to open at the first sound.
+        m.step(Input::Enable, 200);
+        assert_eq!(m.step(Input::SpeechStart, 300), vec![]);
     }
 
     #[test]

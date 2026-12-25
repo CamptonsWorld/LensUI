@@ -11,7 +11,7 @@ import { applyThemeToDocument } from "../../../src/hooks/useLensState";
 import { VoiceHud, MicIndicator, MicButton } from "../../../src/voice/VoiceHud";
 import { VoiceCard } from "../../../src/components/VoiceCard";
 import { INITIAL_HUD, reduceHud, type HudAction, type HudState } from "../../../src/voice/hudState";
-import type { VoiceResultEvent, VoiceStateEvent } from "../../../src/voice/contract";
+import { DEFAULT_VOICE_CONFIG, type VoiceResultEvent, type VoiceStateEvent } from "../../../src/voice/contract";
 import { COMMANDS } from "./mockCore";
 import { Conversation } from "../../../src/voice/Conversation";
 import { VoiceDockView, DockMicButton } from "../../../src/dock/voice/VoiceDock";
@@ -24,7 +24,7 @@ const scene = params.get("scene") || "sheet";
 
 const st = (phase: VoiceStateEvent["phase"], extra: Partial<VoiceStateEvent> = {}): HudAction => ({
   kind: "state",
-  payload: { phase, enabled: true, muted: false, listening: phase === "listening", by_ptt: true, activation: "both", paused_reason: null, hud_position: "dock", sounds: true, ...extra },
+  payload: { phase, enabled: true, muted: false, listening: phase === "listening", by_ptt: true, activation: "ptt", paused_reason: null, hud_position: "dock", sounds: true, ...extra },
 });
 const res = (status: VoiceResultEvent["status"], extra: Partial<VoiceResultEvent>): HudAction => ({
   kind: "result",
@@ -66,7 +66,16 @@ export const STATES: Record<string, { title: string; state: HudState }> = {
     title: "Muted",
     state: make([st("muted", { muted: true, listening: false }), res("hint", { label: "Voice is muted", message: "Voice is muted. Press Ctrl+Alt+Shift+V to unmute." })]),
   },
-  help: { title: "Help sheet", state: make([st("idle"), res("done", { command: "help", label: "Voice commands", message: "Here's what you can say." }), st("done")]) },
+  short: {
+    title: "A hint (also while the Dock shows voice)",
+    state: make([st("idle", { dock_ui: true }), res("hint", { label: "That was too short", message: "Hold the key while you speak, then let go." })]),
+  },
+  long: {
+    title: "A long question",
+    state: make([st("thinking"), res("suggest", { label: "Did you mean “switch the sound to my headphones”?", heard: "which the sound two my head phones" }), st("confirming")]),
+  },
+  reading: { title: "Reading to you (also while the Dock shows voice)", state: make([st("idle", { dock_ui: true, reading: true, activation: "both" })]) },
+  help: { title: "Help sheet", state: make([st("idle"), { kind: "help", open: true }, res("done", { command: "help", label: "Voice commands", message: "Here's what you can say." }), st("done")]) },
 };
 
 function Theme({ children }: { children: React.ReactNode }) {
@@ -93,7 +102,7 @@ function Tile({ name }: { name: string }) {
             <span>Ready · hold Ctrl + Alt + V</span>
           </div>
         ) : (
-          <VoiceHud state={s.state} commands={COMMANDS as any} onButton={() => {}} onCloseHelp={() => {}} />
+          <VoiceHud state={s.state} commands={COMMANDS as any} config={DEFAULT_VOICE_CONFIG} onButton={() => {}} onCloseHelp={() => {}} onAllCommands={() => {}} />
         )}
       </div>
     </figure>

@@ -24,6 +24,12 @@ export const ARCADE_ON: boolean = typeof __LENS_ARCADE__ !== "undefined" && __LE
 // default to on.
 export const SAVE_RUN_ON: boolean = typeof __LENS_SAVE_RUN__ !== "undefined" && __LENS_SAVE_RUN__ === true;
 
+// Worlds in Backdrop Lab (docs/plans/splat-worlds.md, "Release gate"): small 3D scenes in front of a
+// look. On in Lens Live, hidden in builds until they are finished. Build with LENS_WORLDS=1 to see
+// them (Vite sets __LENS_WORLDS__). With the switch off, a look that carries a world keeps it and is
+// drawn without it, and builds leave the world files out. To ship them, make this default to on.
+export const WORLDS_ON: boolean = typeof __LENS_WORLDS__ !== "undefined" && __LENS_WORLDS__ === true;
+
 // Lens Buddy (docs/plans/lens-buddy.md, "Release gate"): the studio window and its page in
 // Settings. Hidden until the feature is complete and tested on a real PC, and stricter than Pets:
 // their code is only compiled when LENS_BUDDY=1 is set for the dev server or a build (Vite sets

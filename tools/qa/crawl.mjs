@@ -45,7 +45,7 @@ const SKIP = new Set(["iconsheet", "orbsheet", "cursorfx", "lyricsline", "gestur
 const SIZES = {
   setup: [1100, 760], magic: [420, 520], snip: [1280, 800], lensmagic: [480, 680], magicstart: [640, 560],
   testerhub: [900, 680], approval: [440, 360], nowplaying: [900, 600], apps: [1000, 700], cleaner: [1000, 700],
-  coreapp: [900, 640], presence: [420, 600], presencebar: [600, 80], voicehud: [480, 160], arcade: [1000, 700],
+  coreapp: [900, 640], presence: [420, 600], presencebar: [600, 80], watchbar: [720, 80], voicehud: [480, 160], arcade: [1000, 700],
   studio: [1200, 760], conversation: [480, 680], missioncontrol: [1280, 800], bubble: [520, 80], magicsearch: [720, 520],
   sizeflyout: [320, 260], edgeshelf: [360, 600], dashboard: [1440, 900], lensmenu: [248, 364], focusdim: [1200, 700], pet: [800, 600],
 };

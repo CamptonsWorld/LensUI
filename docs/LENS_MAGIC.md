@@ -66,7 +66,8 @@ can see all of it, and **Reset** deletes it. It's kept in one file on this PC,
 
 - **Routines.** A name and a few plain steps, like *Focus*: "do not disturb for 60 minutes",
   "volume 20". Each step is checked as you type (a tick means Lens understands it). Run a routine
-  from the orb, by typing its name in Lens Command (or "run focus"), or with **Run** in Settings.
+  from the orb, by typing its name in Lens Command, with **Run** in Settings, or by asking for it in
+  search or aloud: "run focus", "do the morning routine again". A routine holds up to 24 steps.
   Routines use the offline engine, so they work with any AI or none. Steps that need your OK
   still ask first.
 - **Skills.** Instructions Lens Magic follows while a skill is on, whatever AI you use. For

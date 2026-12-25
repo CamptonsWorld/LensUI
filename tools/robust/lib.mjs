@@ -129,3 +129,15 @@ export function pct(values, p) {
 export function settingsTabs(page) {
   return page.locator(".cc-nav-btn").filter({ hasNotText: /Setup Wizard|Quit Lens/ });
 }
+
+/**
+ * What is still wrong with what `read` gives: nothing, or what it was when `ms` had gone by. A busy
+ * machine takes a moment to draw what a page was told.
+ */
+export async function settled(read, wrong, ms = 1500) {
+  for (const end = Date.now() + ms; ; ) {
+    const left = wrong(await read());
+    if (!left.length || Date.now() > end) return left;
+    await new Promise((r) => setTimeout(r, 25));
+  }
+}

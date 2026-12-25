@@ -77,7 +77,7 @@ export interface ApprovalRequest {
   reference?: string;
   /** Bridge requests that asked for the clipboard: the click that approves reads it. */
   wantsClipboard?: boolean;
-  /** Client or app name ("Claude Desktop", "Lens assistant", a site). */
+  /** Client or app name ("Claude Desktop", "Lens", a site). */
   source: string;
   /** A website the action is on, when there is one. */
   site?: string;

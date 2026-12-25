@@ -12,6 +12,11 @@ use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 use tauri::{AppHandle, Emitter};
 
+mod shows;
+pub use shows::show;
+mod watches;
+pub use watches::{watch, WatchAnswer, WatchCame};
+
 // ---------------------------------------------------------------------------------------------
 // Shared state
 // ---------------------------------------------------------------------------------------------
@@ -30,7 +35,7 @@ pub fn default_stores() -> Vec<(&'static str, Value)> {
 
 /// Quick settings as a store (`live.volume` …). Values here are only the shape; reads are live.
 pub fn live_default() -> Value {
-    json!({ "volume": 50, "muted": false, "brightness": 80, "nightLight": false, "dnd": false })
+    json!({ "volume": 50, "muted": false, "brightness": 80, "nightLight": false, "nightLightWarmth": 40, "dnd": false })
 }
 
 pub fn engine() -> &'static Engine {
@@ -186,6 +191,23 @@ impl LensDesktop {
     fn external(&self) -> bool {
         !matches!(super::grants::client_kind(&self.client), "internal" | "voice") && self.client != "you"
     }
+
+    /// The rules that hold while `client` looks at another app or uses it. Made on the thread that was asked, because the
+    /// steps run on another one.
+    fn pc_guard(&self, client: &str) -> crate::pc::Guard {
+        use crate::presence::tool;
+        let kind = crate::presence::Actor::from_client(client).kind;
+        let (origin, request) = (tool::current_origin(), tool::current_request());
+        crate::pc::Guard {
+            pages: self.external().then(|| self.memory_policy()),
+            go: Box::new(move || {
+                if request.as_deref().is_some_and(|id| crate::ai::runtime().called_off(id)) {
+                    return Err("Cancelled.".into());
+                }
+                crate::presence::may_act(&kind, origin)
+            }),
+        }
+    }
 }
 
 fn from<T: serde::de::DeserializeOwned>(v: Value, what: &str) -> Result<T, String> {
@@ -204,7 +226,7 @@ impl Stores for LensDesktop {
                 let q = crate::win_quick_settings::get_quick_settings_state();
                 return Ok(json!({
                     "volume": q.volume, "muted": q.muted, "brightness": q.brightness,
-                    "nightLight": q.night_light_enabled, "dnd": crate::win_notifications::is_dnd()
+                    "nightLight": q.night_light_enabled, "nightLightWarmth": night_warmth(q.night_light_warmth), "dnd": crate::win_notifications::is_dnd()
                 }));
             }
             other => return Err(format!("Unknown settings store \"{}\".", other)),
@@ -251,9 +273,10 @@ impl Stores for LensDesktop {
                 if let Some(v) = get("brightness").and_then(Value::as_u64) {
                     crate::win_quick_settings::set_screen_brightness(v.clamp(10, 100) as u32)?;
                 }
-                if let Some(v) = get("nightLight").and_then(Value::as_bool) {
-                    let q = crate::win_quick_settings::get_quick_settings_state();
-                    crate::win_quick_settings::set_night_light(v, if q.night_light_warmth == 0 { 40 } else { q.night_light_warmth })?;
+                if get("nightLight").is_some() || get("nightLightWarmth").is_some() {
+                    let of = |k: &str| value.get(k).or_else(|| cur.get(k));
+                    let warmth = of("nightLightWarmth").and_then(Value::as_u64).unwrap_or(0) as u32;
+                    crate::win_quick_settings::set_night_light(of("nightLight") == Some(&json!(true)), night_warmth(warmth))?;
                 }
                 if let Some(v) = get("dnd").and_then(Value::as_bool) {
                     crate::win_notifications::set_dnd(v);
@@ -264,6 +287,11 @@ impl Stores for LensDesktop {
             other => Err(format!("Unknown settings store \"{}\".", other)),
         }
     }
+}
+
+/// How warm the night light is, in percent: 40 until it was ever set.
+fn night_warmth(set: u32) -> u32 {
+    if set == 0 { 40 } else { set.clamp(10, 100) }
 }
 
 /// The process that owns a window and when it started, so a reused handle isn't mistaken for it.
@@ -399,7 +427,7 @@ impl Desktop for LensDesktop {
         let title = self.windows().into_iter().find(|w| w.hwnd == hwnd).map(|w| crate::win_mcp::clean_text(&w.title, 60)).unwrap_or_default();
         match action {
             WinAction::Focus => {
-                crate::win_windows::focus_window(h);
+                crate::win_windows::bring_forward(h);
                 Ok(format!("Switched to \"{}\".", title))
             }
             WinAction::Minimize | WinAction::Maximize | WinAction::Restore | WinAction::Close => {
@@ -413,7 +441,7 @@ impl Desktop for LensDesktop {
                 Ok(format!("{} \"{}\".", action.verb(), title))
             }
             WinAction::Snap(slot) => {
-                crate::win_windows::focus_window(h);
+                crate::win_windows::bring_forward(h);
                 std::thread::sleep(std::time::Duration::from_millis(120));
                 crate::commands::workspaces::run_tiling(&self.app, "snap", slot)
             }
@@ -526,14 +554,10 @@ impl Desktop for LensDesktop {
     }
 
     fn pc(&self, client: &str, call: &crate::pc::PcCall) -> Result<crate::pc::Reply, String> {
-        let kind = crate::presence::Actor::from_client(client).kind;
-        // Read here: the steps run on another thread.
-        let origin = crate::presence::tool::current_origin();
-        let guard = crate::pc::Guard {
-            pages: self.external().then(|| self.memory_policy()),
-            go: Box::new(move || crate::presence::may_act(&kind, origin)),
-        };
-        crate::pc::run(call.clone(), guard)
+        if matches!(call, crate::pc::PcCall::Show { .. }) {
+            return shows::step(self, client, call);
+        }
+        crate::pc::run(call.clone(), self.pc_guard(client))
     }
 
     fn undo_foreign(&self, what: &super::undo::Foreign) -> Result<String, String> {
@@ -667,6 +691,16 @@ pub fn gate(app: &AppHandle, client: &str, tool: &str, args: &Value) -> Result<G
         Decision::Run if !safety.is_ask() => Gate::Run,
         _ => Gate::Ask(a),
     })
+}
+
+/// Whether a call waits for the person: its own steps need a card, or they set this to ask. `Err`
+/// with the reason when Lens won't do it at all.
+pub fn asks_first(app: &AppHandle, client: &str, tool: &str, args: &Value) -> Result<bool, String> {
+    match gate(app, client, tool, args)? {
+        Gate::Run => Ok(false),
+        Gate::Ask(_) => Ok(true),
+        Gate::Block(why) => Err(why),
+    }
 }
 
 /// Runs a call (already approved or allowed) and records it in the audit log.
@@ -818,13 +852,7 @@ pub fn preview(app: &AppHandle, client: &str, tool: &str, args: &Value) -> Resul
         super::safety::attach(&mut a.preview, &super::safety::check_call(client, &call, a.site.as_deref(), granted));
         (a.capabilities, a.preview)
     } else {
-        let (caps, risk) = legacy_needs(tool);
-        let text = crate::ai::tools::describe(tool, args);
-        let mut pv = json!({
-            "question": format!("{}?", text), "reason": format!("{} wants to {}.", super::grants::client_label(super::grants::client_kind(client)), text.to_lowercase()),
-            "verb": "Allow", "kind": "none", "details": [], "reversible": tool != "close_app", "risk": risk,
-            "holdToConfirm": risk == Risk::Confirm, "capabilities": caps.iter().map(|c| c.id()).collect::<Vec<_>>()
-        });
+        let (caps, risk, mut pv) = legacy_preview(client, tool, args)?;
         let granted = matches!(grants().lock().unwrap_or_else(|e| e.into_inner()).decide(client, &caps, risk), Decision::Run);
         super::safety::attach(&mut pv, &super::safety::check_legacy(client, tool, granted));
         (caps, pv)
@@ -839,10 +867,38 @@ pub fn preview(app: &AppHandle, client: &str, tool: &str, args: &Value) -> Resul
     Ok(pv)
 }
 
-/// Capabilities and risk of the pre-existing MCP / AI tools, so grants cover them too.
+/// The card for one of the pre-existing tools. An error for a step of Lens's own that no other app is
+/// ever offered, such as restarting the PC: its registry (`ai::tools`) has already said it may be
+/// asked about, and the caller has its card.
+fn legacy_preview(client: &str, tool: &str, args: &Value) -> Result<(Vec<Capability>, Risk, Value), String> {
+    let kind = super::grants::client_kind(client);
+    if kind == "internal" && legacy_capability(tool).is_none() {
+        return Err(format!("{tool} isn't offered to other apps."));
+    }
+    let (caps, risk) = legacy_needs(tool);
+    let text = crate::ai::tools::describe(tool, args);
+    let pv = json!({
+        "question": format!("{}?", text), "reason": format!("{} wants to {}.", super::grants::client_label(kind), text.to_lowercase()),
+        "verb": "Allow", "kind": "none", "details": [], "reversible": tool != "close_app", "risk": risk,
+        "holdToConfirm": risk == Risk::Confirm, "capabilities": caps.iter().map(|c| c.id()).collect::<Vec<_>>()
+    });
+    Ok((caps, risk, pv))
+}
+
+/// Capabilities and risk of the pre-existing MCP / AI tools, so grants cover them too. Any other is
+/// refused.
 pub fn legacy_needs(tool: &str) -> (Vec<Capability>, Risk) {
+    let risk = match (tool, legacy_capability(tool)) {
+        (_, None) => Risk::Blocked,
+        ("close_app" | "create_note" | "run_action", _) => Risk::Confirm,
+        _ => Risk::Low,
+    };
+    (vec![legacy_capability(tool).unwrap_or(Capability::Destructive)], risk)
+}
+
+fn legacy_capability(tool: &str) -> Option<Capability> {
     use Capability as C;
-    let cap = match tool {
+    Some(match tool {
         "list_windows" | "search" | "get_action_status" | "search_files" => C::ReadSettings,
         "focus_window" | "tile_windows" | "switch_workspace" | "focus_app" | "snap_window" | "arrange_windows" | "show_desktop" => C::ArrangeWindows,
         "apply_theme_pack" | "set_theme_pack" | "set_color_mode" | "set_accent" => C::ChangeLook,
@@ -851,14 +907,8 @@ pub fn legacy_needs(tool: &str) -> (Vec<Capability>, Risk) {
         "close_app" => C::CloseApps,
         "create_note" => C::UseShelf,
         "run_action" => C::ChangeSettings,
-        _ => C::Destructive,
-    };
-    let risk = match tool {
-        "close_app" | "create_note" | "run_action" => Risk::Confirm,
-        _ if cap == C::Destructive => Risk::Blocked,
-        _ => Risk::Low,
-    };
-    (vec![cap], risk)
+        _ => return None,
+    })
 }
 
 /// Grants decision for a pre-existing tool (MCP gating for non-`lens_*` tools).
@@ -941,4 +991,40 @@ pub fn read_resource(app: &AppHandle, client: &str, uri: &str) -> Result<Value, 
     };
     log(client, "resources/read", uri, "ran", None);
     Ok(json!({ "contents": [{ "uri": uri, "mimeType": "application/json", "text": body.to_string() }] }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ai::{everyday, tools as own};
+
+    /// Every step of Lens's own that waits for an OK: its card must have an Allow on it.
+    #[test]
+    fn a_step_that_asks_can_be_agreed_to() {
+        let args = json!({ "name": "Notepad", "do": "restart" });
+        let asks: Vec<&str> = own::REGISTRY.iter().chain(everyday::TOOLS).filter(|t| t.risk == Risk::Confirm).map(|t| t.name).collect();
+        for tool in ["close_app", "lock_screen", "hide_taskbar", "power", "when_ask"] {
+            assert!(asks.contains(&tool), "{tool}");
+        }
+        for tool in asks {
+            // Without a preview of its own the card is the one in commands/ai.rs, which can be agreed to.
+            if let Ok((_, risk, pv)) = legacy_preview("internal", tool, &args) {
+                assert_ne!(risk, Risk::Blocked, "{tool}");
+                assert_ne!(pv["risk"], "blocked", "{tool}");
+            }
+        }
+    }
+
+    #[test]
+    fn another_app_never_gets_a_step_it_isnt_offered() {
+        for client in ["Claude Desktop", "claude-code", "voice", "Some app", "Lens assistant (unverified)"] {
+            for tool in ["power", "when_ask", "lock_screen", "hide_taskbar", "delete_file", "made_up"] {
+                assert_eq!(legacy_needs(tool), (vec![Capability::Destructive], Risk::Blocked), "{tool}");
+                if super::super::grants::client_kind(client) != "internal" {
+                    assert_eq!(legacy_preview(client, tool, &json!({})).unwrap().2["risk"], "blocked", "{client} {tool}");
+                }
+                assert!(matches!(legacy_decision(client, tool), Decision::Block(_)), "{client} {tool}");
+            }
+        }
+    }
 }

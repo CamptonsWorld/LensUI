@@ -182,6 +182,12 @@
 .bg-sheet[data-cols="6"] {
   grid-template-columns: repeat(6, minmax(0, 1fr));
 }
+.bg-sheet[data-cols^="of-"] {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.bg-sheet[data-cols="of-2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .bg-cell {
   position: relative;
   margin: 0;

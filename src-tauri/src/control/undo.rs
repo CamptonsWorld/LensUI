@@ -129,7 +129,7 @@ pub fn watch(tool: &str) -> Option<Watch> {
         // Changing the volume can also unmute.
         "set_volume" | "set_mute" => settings(&["live.volume", "live.muted"], AT_ONCE_MS),
         "set_brightness" => settings(&["live.brightness"], AT_ONCE_MS),
-        "set_night_light" => settings(&["live.nightLight"], AT_ONCE_MS),
+        "set_night_light" => settings(&["live.nightLight", "live.nightLightWarmth"], AT_ONCE_MS),
         "set_dnd" => settings(&["live.dnd"], AT_ONCE_MS),
         // Focus mode is Do not disturb, switched by a Lens page.
         "set_focus_mode" => settings(&["live.dnd"], SOON_MS),

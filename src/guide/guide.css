@@ -600,7 +600,7 @@
   background: rgb(var(--lens-ink, 255 255 255) / 0.42);
 }
 .guide-tour-count > span.on {
-  background: var(--lens-accent, #a78bfa);
+  background: var(--lens-accent-fill, var(--lens-accent, #a78bfa));
 }
 .guide-tour-title {
   font-weight: 700;

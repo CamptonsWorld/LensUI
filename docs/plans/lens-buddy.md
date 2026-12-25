@@ -1,6 +1,6 @@
 # Lens Buddy: study plan
 
-Status: waves 1 and 2 built, then the body redrawn to a picture and the slender body given new hair and lashes, all handed over as one patch (the Buddy, its studio, its page in Settings and its talk, hidden behind `LENS_BUDDY=1`; not yet run on a real PC)   ·   Owner thread: [Rewrite broski for Lens with full UI](https://claude.ai/code/project/chan_01HLVpUzJ5GB8u2ryMr5GWR9?thread=cmsg_01HLVpUzJ5GB8u2ryMr5GWR9STMxREH3PrqLencbezgFMq)
+Status: on `release/0.7.7`, hidden behind `LENS_BUDDY=1`; Lens Live is built with it on. Built: the Buddy, its studio, its page in Settings, its talk, what it does on the PC, and a small one on the desktop ([the newest ask](#everything-on-the-list-and-more-the-thirteenth-ask-2026-12-23)). What it does on a PC has only been tested without one   ·   Owner thread: [Rewrite broski for Lens with full UI](https://claude.ai/code/project/chan_01HLVpUzJ5GB8u2ryMr5GWR9?thread=cmsg_01HLVpUzJ5GB8u2ryMr5GWR9STMxREH3PrqLencbezgFMq)
 
 This file is also the handoff. "Where it stands" at the end is kept current after every wave.
 
@@ -69,7 +69,7 @@ How this thread reads it:
 
 - **"A better default hairstyle."** A seventh hairstyle drawn from the picture, called Waves, and the slender body starts with it in place of the bob. The bob stays in the list, and the broad body can wear Waves too.
 - **"3 eyelashes atop each eye."** Three lashes on the top edge of each eye, fanned towards its outer corner. Wave 2 drew two, at the corner, under a line in the studio that already said three.
-- **The colour is the look's.** The Buddy's hair takes its colour from the look it wears, as all its hair does, so Waves is not brown. Hair with a colour of its own, and streaks, is suggestion 42.
+- **The colour is the look's.** The Buddy's hair takes its colour from the look it wears, as all its hair does, so Waves is not brown. Hair with a colour of its own, and streaks, was suggestion 42, and is built since ([Made yours](#made-yours)).
 - **A Buddy that is already set up.** The remembered note cannot say whether the slender body's bob was chosen or was only how it came. A note written before this change that still has it in the bob gets Waves, once. Any other hair in it is left alone, and a bob picked from now on is kept.
 - **This picture is not kept in the repository either,** for the same reason.
 
@@ -130,7 +130,7 @@ What Lens Buddy does with it: the entrance is `presence` (it rises, grows a touc
 - **The presence ladder** (CAMPTON_PHILOSOPHY §7.3) and **the sensing rules** (§7.4). Both apply as written.
 - **The controls** (DESIGN §4): `Button`, `IconButton`, `Segmented`, `Toggle`, `Chip`, `KeyChip`, the raised `.lens-key`, the recessed pill input, `PillFillBar`, `RotaryDial`, `WindowButtons`, `LensOrb`. The studio adds no new control except the look pad.
 - **One way to pick an AI** (`src/chat/model.ts`, `src/chat/agents.ts`): Lens Chat gives an agent one of five AIs (Lens, Claude, ChatGPT, Gemini, On this PC) and maps each onto Lens Magic's providers. The Buddy's brain uses the same five and the same map, so Lens has one picker and one set of keys. Its sixth, Claude on a Claude plan, is reached the way the chat in Lens Browser reaches it (`src/browser/hookups.ts`, `engineRequest`). Tests keep the maps equal.
-- **Lens Magic's way of asking** (`src/ai/client.ts`): `ai_ask` starts a request, `lens://ai/delta` streams it, `lens://ai/done` ends it, `ai_cancel` stops it. A request can turn tools off and refuse a hand-off, which is how the Buddy only talks.
+- **Lens Magic's way of asking** (`src/ai/client.ts`): `ai_ask` starts a request, `lens://ai/delta` streams it, `lens://ai/done` ends it, `ai_cancel` stops it. A request can turn tools off and refuse a hand-off, which is how the Buddy only talks when it may not do things on the PC.
 - **Lens Voice** (`src/voice/contract.ts`, `docs/VOICE.md`): `voice_say` speaks a line through Windows and `lens://voice/speech` reports each word as it is said. It hears through its own microphone and turns what it hears into commands.
 - **Settings and windows.** The Settings hub's registry (`src/settings/registry.ts`), and windows that are declared with `"create": false` and built the first time they are opened (`src-tauri/src/app/setup.rs`). Lens Pets (`docs/plans/pets.md`) is the model for the build flag and for the desktop window a later wave needs.
 
@@ -141,7 +141,7 @@ Lens reaches Claude four ways (`claude_via` in Lens Core, `src-tauri/src/ai/mod.
 | `claude_via` | What happens | Where the answer appears |
 |---|---|---|
 | `"key"` (the default) | Lens calls the Claude API with the person's own Anthropic API key. | Inside Lens, streamed. |
-| `"plan"` | Lens Core runs the person's own signed-in Claude Code in print mode, with every tool off, and shows what it writes (`src-tauri/src/ai/providers/claude_plan.rs`). The usage counts on their Claude plan. | Inside Lens, streamed. |
+| `"plan"` | Lens Core runs the person's own signed-in Claude Code in print mode, with none of its own tools, and shows what it writes (`src-tauri/src/ai/providers/claude_plan.rs`). For a talk with the Buddy it stays open and can use Lens's tools (`claude_talk.rs`). The usage counts on their Claude plan. | Inside Lens, streamed. |
 | `"app"` | Lens opens Claude Desktop with the question typed in. Nothing is sent until the person presses Enter there. | In Claude Desktop. |
 | `"code"` | Lens opens Claude Code the same way. | In Claude Code. |
 
@@ -154,7 +154,7 @@ Lens reaches Claude four ways (`claude_via` in Lens Core, `src-tauri/src/ai/mod.
 
 Each is set on the request itself, so the Buddy answers in place whatever Lens Magic is set to, and neither ever opens another app with the question typed.
 
-**What the route lets Claude do: talk.** The limits are Lens Core's and are not repeated in the Buddy (`claude_plan.rs`, `docs/plans/claude-plan-chat.md`): only `claude.exe` from PATH or Claude Code's own folder, started directly and never through a shell; fixed arguments (`-p`, `--tools ""`, `--disallowedTools "*"`, `--strict-mcp-config`, `--disable-slash-commands`, `--permission-mode dontAsk`, `--max-turns 1`, `--no-session-persistence`); the question on stdin, never on the command line; an empty folder of Lens's own, so no project's hooks or MCP servers load; Lens Magic's privacy setting applies as it does to any cloud AI (Local only refuses). Lens never sees a sign-in or a token. The Buddy adds one thing on top, as it does for every brain: its ask goes out with tools off and hand-off refused. A test holds that the Buddy's own code starts no program, reads no clipboard and holds no key.
+**What the route lets Claude do.** It began as talk only, which the paragraph below describes and which the chat in Lens Browser still is. Since 2026-12-24 a talk with the Buddy keeps one Claude Code open and offers it Lens's tools, and Lens runs every step under its own rules ([claude-plan-chat.md](claude-plan-chat.md#a-talk-that-stays-open-and-that-can-act-2026-12-24)). The limits are Lens Core's and are not repeated in the Buddy (`claude_plan.rs`, `docs/plans/claude-plan-chat.md`): only `claude.exe` from PATH or Claude Code's own folder, started directly and never through a shell; fixed arguments (`-p`, `--tools ""`, `--disallowedTools "*"`, `--strict-mcp-config`, `--disable-slash-commands`, `--permission-mode dontAsk`, `--max-turns 1`, `--no-session-persistence`); the question on stdin, never on the command line; an empty folder of Lens's own, so no project's hooks or MCP servers load; Lens Magic's privacy setting applies as it does to any cloud AI (Local only refuses). Lens never sees a sign-in or a token. The Buddy adds one thing on top, as it does for every brain: its ask goes out with tools off and hand-off refused. A test holds that the Buddy's own code starts no program, reads no clipboard and holds no key.
 
 **Anthropic's terms, as read on 2026-12-09** ([Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)). Kept here because the Buddy makes this route easier to see than a chat tab does:
 
@@ -167,7 +167,7 @@ Lens's route stands on the second passage. Whether a product that starts Claude 
 
 ### Platform notes
 
-- WebView2 is Chromium, so WebGL 2 is there on any PC Lens supports. The canvas asks for `powerPreference: "low-power"` so it never wakes a second graphics card, and is see-through around the Buddy (premultiplied alpha), so a frameless window can show the desktop behind it later.
+- WebView2 is Chromium, so WebGL 2 is there on nearly every PC Lens supports. Where it isn't (a virtual machine, a remote session, an old driver), the processor draws the same Buddy ([For every PC, and everyone](#for-every-pc-and-everyone)). The canvas asks for `powerPreference: "low-power"` so it never wakes a second graphics card, and is see-through around the Buddy (premultiplied alpha), so a frameless window can show the desktop behind it later.
 - A graphics driver can take a canvas away (a driver update, the PC waking). The renderer handles the loss and rebuilds when the canvas comes back.
 - `getUserMedia` in a Lens window raises WebView2's `PermissionRequested`. Lens answers it per window in Rust for the gestures camera (`src-tauri/src/gestures.rs`). The Buddy's window will need the same for the microphone; until then WebView2 shows its own prompt.
 - Speech to text is not something a Lens window can do by itself: WebView2 has no usable speech recognition. Listening has to come from Lens Voice (see [Where the Buddy lives in Lens](#where-the-buddy-lives-in-lens)).
@@ -184,7 +184,7 @@ What the asks didn't say that the feature needs. Each line says whether it is bu
 
 - **States.** Awake, asleep, arriving, leaving; five Lens states; four levels of liveliness; a graphics failure (a plain message in place of the Buddy, never a blank box).
 - **What Lens is doing.** Thinking: the Lens cloud shows in its eyes and it looks up and away. Working on it: its head goes down over the work, its eyes move across it, and the cloud brightens and billows faster. Needs your OK: it looks straight at you with wide eyes and stays there, and wakes if it was asleep. Done: a smile and a small nod, then back. Hit a snag: a small shake and a squint, no smile. A stuck "thinking" lets go after a minute, as the pet's does; "Needs your OK" never times out.
-- **Safety.** The Buddy shows; it does not act. It is not a door to Lens Magic (there are three, DESIGN §3.8), and an approval is still a press on the approval card.
+- **Safety.** (Wave 1; it acts since the twelfth ask.) The Buddy shows; it does not act. It is not a door to Lens Magic (there are three, DESIGN §3.8), and an approval is still a press on the approval card.
 - **Sensing.** The microphone is off until the person turns it on, is never remembered, and shows a chip while it is on. No camera.
 - **Reduced motion.** The cloud holds still, nothing loops, shots cut instead of gliding. It still blinks and still looks, because those are what it is.
 - **Power.** It draws only while it can be seen (a hidden window or a scrolled-away card stops the loop), caps sharpness at two device pixels per pixel, and has a frame cap for each level ready for the desktop (15, 30, 60, 60).
@@ -202,11 +202,11 @@ What the asks didn't say that the feature needs. Each line says whether it is bu
 - **The Lens Buddy page in Settings.** Your Buddy (which one, and Open the studio), Look (the sixteen ready-made looks as pictures), How lively (the ladder, Follow the pointer) and Talk (the brain, Say answers aloud, the name). The brains are keys under their description, each with the one line that says what it needs, as many to a row as fit: six of them beside their own description squeezed it to a word a line at the width the Settings window opens at. The page and the studio read and write the same remembered note, so a change in one shows in the other at once.
 - **A window of its own.** `buddy` is declared in `tauri.conf.json`, built the first time it is opened, closed again after ten idle minutes, and never built while the Buddy is hidden (`src-tauri/src/buddy.rs`).
 - **Talk.** Type into the box, or press the microphone key and speak. It listens, thinks and answers in a bubble on the stage, a word at a time, and aloud if "Say answers aloud" is on. Stop ends either at once; Escape does too. The talk is one small state machine with three swappable ports (a brain, a voice, a microphone), so the same code runs in Lens and in the browser preview.
-- **The brain.** Lens (built in, no setup), Claude on your Claude plan, Claude on your key, ChatGPT, Gemini, or a model on this PC, through Lens Magic with tools off and no hand-off. The persona and the last twelve turns go with each ask, because every brain forgets between asks. The persona asks for one to three short sentences, for a plain "I don't know" when that is the truth, never for passwords or keys, and, when the person wants something done, for a line that says Lens Magic can do it and where the orb is.
+- **The brain.** Lens (built in, no setup), Claude on your Claude plan, Claude on your key, ChatGPT, Gemini, or a model on this PC, through Lens Magic with no hand-off, and with tools off unless the person lets it do things. The persona and the last twelve turns go with each ask, because a brain forgets between asks; Claude on a Claude plan remembers the talk and gets only what is new. The persona asks for one to three short sentences, for a plain "I don't know" when that is the truth, never for passwords or keys, and, when the person wants something done, for a line that says Lens Magic can do it and where the orb is.
 - **Claude, headless.** The Claude plan brain: your own Claude Code answers inside the Buddy, on your Claude plan, with no window. Under the picker, two steps that tick themselves off (Get Claude Code, with the command and a Copy key; Sign in with your Claude plan, with a key that opens Claude Code's own sign-in), then one line that says answers count toward the plan. See [Claude, and what "headless" means](#claude-and-what-headless-means).
 - **What is kept.** The choices above, in one note in the window's own storage. Never the talk itself (it is gone when the window closes, and "Forget this talk" clears it sooner), never the microphone's state, never anything about the person. Wave 1's smaller note carries over.
 - **What is not there yet, said plainly on screen.** Inside Lens the microphone key is not shown, because Lens Voice cannot yet hand a sentence to a window (see below). The Talk panel says where the voice is chosen.
-- **Failures.** A brain that cannot answer gives one plain line in the bubble, and the question goes back in the box to be asked again (it also leaves the talk, so the brain never sees it twice). A voice that cannot speak still shows the words at a reading pace. A microphone that fails part-way hands back what it heard and sends nothing.
+- **Failures.** A brain that cannot answer gives one plain line in the bubble, and the question goes back in the box, marked, to be asked again, changed or typed over (it also leaves the talk, so the brain never sees it twice). A voice that cannot speak still shows the words at a reading pace. A microphone that fails part-way hands back what it heard and sends nothing.
 - **Reduced motion, again.** Checked on screen this wave: with motion reduced the picture does not change at all between blinks. That check found the head still rocking by a third of a degree, which is fixed and now tested.
 
 ### Built after wave 2 (the third and fourth asks)
@@ -225,6 +225,8 @@ What the asks didn't say that the feature needs. Each line says whether it is bu
 ### Suggested features
 
 Rewritten around what this wave tried: a whole figure that is dressed, lives in Settings and a studio, and talks. Numbered so they can be picked by number. The waves they fall into are under [Waves](#waves).
+
+**Built since.** With the fifth ask ([Built for 0.7.2](#built-for-072-the-fifth-ask)): 26, 27, 29 and 31, and saving a picture from 33. On 2026-12-23 ([Hold a key and talk](#hold-a-key-and-talk-2026-12-23) and [Everything on the list, and more](#everything-on-the-list-and-more-the-thirteenth-ask-2026-12-23)): 1, 2, 4, 8, 10, 12, 14, 17, 20, 21, 23, 34 and 36 as written; 5 for a voice each kept Buddy has; 19 for music, 22 for "hide Buddy" and "show Buddy", and 25 for timers. 9 gave way to [It does things](#it-does-things-the-twelfth-ask). In round three of the same ask ([Made yours](#made-yours)): 6, 11, 28, 30, 32 and 42 as written; the rest of 19 but for the lantern and the locked PC; and the short loop from 33, as a clip. In round four ([For every PC, and everyone](#for-every-pc-and-everyone)): 37, 38, 40 and 41, each further than it was written. In round five ([Drawn by hand, and things to play](#drawn-by-hand-and-things-to-play)): 15, 24 and 33 as written, and 39 but for the battery.
 
 Talking, which this wave started:
 
@@ -288,7 +290,7 @@ Checked against DESIGN.md §1, §2, §4 and §5 and VOICE_AND_STYLE §2 to §6.
 
 **The body, measured.** The body is the third ask's picture, measured. The head is the ruler: the picture's outline was read row by row in heads, which gave where each part sits and how wide it is (the neck, the slope of the shoulders, the chest, the waist, the hips, an arm at the shoulder, the elbow and the wrist, a leg at the hip, the knee, the calf and the ankle, a hand and a foot). Those are the numbers in `BUILDS.ray` (`src/buddy/render/body.ts`). The broad body's standing outline was then drawn at the picture's size and laid over it, and the numbers were adjusted until the two matched: see [Proof](#proof) for how closely. The slender body's numbers are the broad body's with narrower shoulders, more of a waist, finer limbs and smaller hands and feet. Her legs are as long as his, so she is as tall but for her feet.
 
-**Hair.** Seven choices: none, Crop, Bob, Waves, Ponytail, Bun and Long. Each is a soft shape round the head, cut where the hair ends and opened for the face. Waves is the one that leaves the head: below the ears it is a curtain of locks that widens as it falls, swings in and out in slow waves, and ends in tips of differing lengths that turn out and in on the shoulders. Hair is drawn in the body's own material with the look's hair colour over it, so glass hair is darker glass and clay hair is clay.
+**Hair.** Seven choices: none, Crop, Bob, Waves, Ponytail, Bun and Long, each in the look's own colour or in one of ten. Each is a soft shape round the head, cut where the hair ends and opened for the face. Waves is the one that leaves the head: below the ears it is a curtain of locks that widens as it falls, swings in and out in slow waves, and ends in tips of differing lengths that turn out and in on the shoulders. Hair is drawn in the body's own material with the look's hair colour over it, so glass hair is darker glass and clay hair is clay.
 
 **The looks.** A look changes colour and material only. It never moves or reshapes anything (IDENTITY §3.1).
 
@@ -300,10 +302,13 @@ Checked against DESIGN.md §1, §2, §4 and §5 and VOICE_AND_STYLE §2 to §6.
 | **Chrome** | Polished metal that mirrors a studio. |
 | **Hologram** | A projection in fine lines that drift. |
 | **Line** | Drawn in one glowing line, with nothing inside. |
+| **Cartoon** | Flat colour with one step of shade, in a bold line. |
+| **Pencil** | Strokes that follow the form: pencil on a light page, chalk on a dark one. |
+| **Pixel** | Large squares, a few colours, and an outline one square wide. |
 
-**Nebula** (Glass with the Lens colour set) is the default: the Lens cloud in the shape of a body, Lens's one colour moment worn by its figure, and the reason the studio around it is monochrome. Whether sixteen looks sit well with "colour is earned" is an open decision; every one of them stays inside the Buddy's outline and none colours the window.
+**Nebula** (Glass with the Lens colour set) is the default: the Lens cloud in the shape of a body, Lens's one colour moment worn by its figure, and the reason the studio around it is monochrome. Whether twenty-five looks sit well with "colour is earned" is an open decision; every one of them stays inside the Buddy's outline and none colours the window.
 
-**Things to wear** are drawn in the look's own colours and materials. A thing never changes how the Buddy moves, except that a hand holding something keeps hold of it.
+**Things to wear** are small models, drawn in the look's own colours until a colour is picked for one. A thing never changes how the Buddy moves, except that a hand holding something keeps hold of it.
 
 **Motion.** Every value is a spring that settles and never rings (DESIGN §5: settle, don't bounce). The eyes move first, the head follows, the shoulders trail. A gaze that jumps gets a blink, as eyes do. It arrives by rising into focus and leaves by sinking out. The shot changes by gliding. In the studio's chrome, only transform and opacity move, on the motion tokens.
 
@@ -332,33 +337,35 @@ The plan for making Lens Buddy a working part of Lens, place by place.
 |---|---|---|
 | **Settings › Lens Buddy** | The everyday choices, and the way in to the studio. | Built, hidden behind the flag. |
 | **The studio**, a window of its own | Where it is dressed, moved and talked to. | Built, hidden. Opens from Settings. |
-| **Lens Magic** | Not a door. The Buddy mirrors what Lens is doing, and when asked to do something it says Lens Magic can. Suggestion 9 would add a key that opens Lens Magic with the ask typed in. | The mirror is built. The key is a decision. |
-| **Lens Voice** | Its voice today. Its ears next (suggestions 1 to 4), then the face of the conversation panel (15). | Speaking is built. Listening needs Lens Core. |
+| **Lens Magic** | The Buddy mirrors what Lens is doing, and does what it is asked through the same tools, checks and approval card ([It does things](#it-does-things-the-twelfth-ask)). | Built, not yet run on a real PC. |
+| **Lens Voice** | Its voice and its ears, "hide Buddy" from anywhere, and the face of the conversation panel (15). | Built. Not yet run on a real PC. |
 | **Lens Chat** | A body for an agent (16). The Buddy's brain already uses Lens Chat's picker and keys. | Planned. |
 | **The chat in Lens Browser** | Nothing of the Buddy's shows there. The two share one way onto a Claude plan (`claude_via: "plan"`) and one setup for it, so a person who has set Claude up in either has it in both. | Built. |
-| **The desktop** | Desk Buddy (17), with one body at a time (18) and the calm-down (21). | Planned, on the pet's window code. |
-| **Setup, Timers, Focus, Lens Mobile** | A hello, a glance, a nap, a face on the phone (24 to 26). | Later. |
+| **The Guide** | It answers how to do something in Lens, with Show me and Do it for me ([more](#it-knows-lens-and-your-pc)). | Built. |
+| **The desktop** | Desk Buddy (17), with the calm-down (21) and its menu (23): [the small one on the desktop](#the-small-one-on-the-desktop). One body at a time (18) is open. | Built, off until switched on. Not yet run on a real PC. |
+| **Setup** | It looks over the last page and waves, once (24). | Built. |
+| **Focus, Lens Mobile** | A mug through a Focus session (25), and in the phone's chat with Lens (26). | Built, but for the nap in a Focus session. |
 
-**How a talk runs inside Lens today.** The person types. The studio sends one request through Lens Magic's `ai_ask`, routed to the brain they picked (`src/buddy/talk/brains.ts`), with tools off and hand-off refused. For the Claude plan brain, Lens Core starts the person's own Claude Code for that one answer and ends it on Stop. The answer streams into the bubble. If "Say answers aloud" is on, Lens Voice says it and reports each word, and the Buddy moves on each one. Stop cancels the request in Lens Core or stops the voice. Nothing about the talk is stored.
+**How a talk runs inside Lens today.** The person types. The studio sends one request through Lens Magic's `ai_ask`, routed to the brain they picked (`src/buddy/talk/brains.ts`), with hand-off refused. A plain command runs before any of that, and the brains that can use tools have them while Do things on this PC is on. For the Claude plan brain, Lens Core starts the person's own Claude Code for that one answer and ends it on Stop. The answer streams into the bubble. If "Say answers aloud" is on, Lens Voice says it and reports each word, and the Buddy moves on each one. Stop cancels the request in Lens Core or stops the voice. Nothing about the talk is stored, but for a line the person asks it to remember.
 
-**What listening needs.** Lens Voice turns what it hears into commands and has no way to give one sentence to a window as plain words. The addition is small and belongs in Lens Core, where it can be built and tested on a PC: a command (say `voice_dictate`) that opens the microphone for one utterance on behalf of a window, sends that window the words as they are heard and the final sentence, and runs no command. It goes through the same switch, the same chip and the same pauses (calls, games, the lock screen) as the rest of Lens Voice, and it shares Lens Voice's microphone instead of opening a second one. The studio's side is already written against that shape: `TalkPorts.listen` in `src/buddy/talk/ports.ts` is `null` in `lensPorts.ts` today, and the microphone key appears the moment it is not.
+**What listening needed** (built on 2026-12-23, [Hold a key and talk](#hold-a-key-and-talk-2026-12-23)). Lens Voice turned what it heard into commands and had no way to give one sentence to a window as plain words. The addition is small and belongs in Lens Core, where it can be built and tested on a PC: a command (say `voice_dictate`) that opens the microphone for one utterance on behalf of a window, sends that window the words as they are heard and the final sentence, and runs no command. It goes through the same switch, the same chip and the same pauses (calls, games, the lock screen) as the rest of Lens Voice, and it shares Lens Voice's microphone instead of opening a second one. The studio's side is already written against that shape: `TalkPorts.listen` in `src/buddy/talk/ports.ts`, filled in by `lensPorts.ts`.
 
-**Where the settings go.** Today they are one note in the window's own storage, which every Lens window shares. Before the Buddy ships they move into Lens Core beside the pet's (suggestion 14), with generated IPC types, so they survive a reinstall, take part in Undo and can be changed by the Control catalogue (22).
+**Where the settings go.** One note, kept twice. The windows' own storage has it for speed, and Lens Core keeps the same note in `%APPDATA%\LensUI\buddy.json` (`src-tauri/src/buddy/keep.rs`, `src/buddy/keepNote.ts`), so it survives when that storage is cleared. Lens Core treats it as text and never reads it. The desktop switch and the place the small one stands are beside it.
 
 **Rules the integration keeps.**
 
 - Off until the person opens it. It never speaks first and never covers work.
-- Three doors to Lens Magic, not four. The Buddy talks; Lens Magic acts; the approval card decides.
+- One way to act. The Buddy uses Lens Magic's tools and rules and adds none of its own, and the approval card decides.
 - The microphone and the camera only when the person turns them on, each with its chip, neither remembered (§7.4).
 - One reading of what Lens is doing, shared with the pet.
-- Nothing about a talk or the person is kept unless they turn that on (10, 11).
-- No change to Windows, so nothing to undo in `win_uninstall` (AGENTS §3). That changes with Desk Buddy only if it adds start-up behaviour.
+- Nothing about a talk or the person is kept, but for the lines they ask it to remember ("remember that I like tea"). Those stay on this PC, are on show with a key to forget each, go to an AI brain with the question, and never travel with a Buddy that is shared.
+- No change to Windows, so nothing to undo in `win_uninstall` (AGENTS §3). Desk Buddy is a window of Lens's own and starts with Lens only if it was left out.
 
 **Before it ships** (the flag defaults to on):
 
 1. Run it on a real PC: the window from Settings, a real Lens Magic run mirrored, a talk with each brain (the Claude plan brain from a PC with no Claude Code, through both steps, to an answer), the voice, a real graphics card.
-2. Build listening (suggestion 1) or ship typed talk first and say so.
-3. Move the settings into Lens Core (14).
+2. Hold a key and talk to it with a real microphone, with each recogniser.
+3. Leave Desk Buddy out for a working day: games, full screen, two displays, a locked screen, screen sharing.
 4. Settle the licence, the artist and the name ([Decisions](#decisions)).
 5. Docs: write `docs/BUDDY.md`, take "hidden until it ships" off Lens Buddy's two lines in `LENS_FOR_AGENTS.md` (it is listed there now the way Pets is, so no agent offers it), move the page and the window from `internal` to a feature in `guide/features.json`, and rebuild the Guide index and the feature map.
 6. Run the `lens-voice` agent on the words, and a screen reader over the studio and the page.
@@ -456,6 +463,137 @@ Asked on 2026-12-10: "I miss being able to look at the colors on the first scree
 - **It notices being made.** It glances at the panel when one opens, smiles at a new look, colour, hair or thing to wear, spins once for Surprise me, shakes its head at Start over and nods at its name. Keys lift under the pointer and give when pressed. Reduced motion keeps it all still: Surprise me just says hello.
 - **On a phone** the panel is a sheet at the bottom with the icons across its top, and the view keys stand on the right.
 
+### It does things (the twelfth ask)
+
+Asked on 2026-12-23: round the Buddy out with the fast PC control (`docs/plans/fast-pc-control.md`), so it can be used while Lens is being developed.
+
+What was in the way: every talk went out with tools off, so the Buddy could only point at Lens Magic. The brain it starts with, Lens, answered every sentence with the same help text. And a step that ran at once still showed as "Needs your OK".
+
+- **A plain command runs at once, with no AI.** "open Notepad", "click Save", "type hello in Notepad", "scroll down", "dark mode", and several joined with "then". The order is: one of its own moves ("dance"), then a command Lens can read (`ai_pc_intent` and the commands Lens Magic already knew), then the brain. It works with every brain, the Claude plan too.
+- **Longer asks go to the brain, with Lens's tools.** Claude on a key, ChatGPT, Gemini and a model on this PC can use them, and since 2026-12-24 Claude on a Claude plan can too.
+- **What waits.** Sending, deleting, installing and the rest of the risk list always show the approval card, whoever asked. A step a model thought of asks by the same rules as in Lens Magic. Only the person's own sentence, read again in Lens Core, runs without a card.
+- **The bubble says what is happening:** the step while it runs, "Needs your OK" only when it does, and an Undo key when something can go back.
+- **The switch** is Do things on this PC, in the studio under Voice and in Settings › Lens Buddy › Talk. It is on to begin with. Off, the Buddy only talks.
+- **Code.** `src/buddy/talk/act.ts` and `quick.ts`, `runner.ts`, `lensPorts.ts`; in Lens Core `pc/instant.rs`, `ToolHost::direct` in `ai/tools.rs` and `use_app` in `ai/mod.rs`.
+- **Not done.** It has not run on a real PC.
+
+### Hold a key and talk (2026-12-23)
+
+- **Two ways to talk.** Hold the key Lens Voice uses (Right Ctrl to begin with) while the Buddy's window is in front, or hold the microphone key beside the talk box. Letting go sends. Tapping the microphone key listens until the next tap. Escape forgets it.
+- **It is Lens Voice's microphone.** The same switch, mute, key, recogniser and Dock indicator. With Lens Voice off, the Buddy says where to turn it on. In front of any other window the key gives Lens a command, as before.
+- **Words, not commands.** `voice_dictate` (`src-tauri/src/voice/dictate.rs`) opens the microphone for one sentence and gives the words to the Buddy's window alone. Lens Voice never reads them as a command and shows them nowhere else. What the Buddy then does with them follows the same rules as typing.
+- **Only words the person sent are sent.** After 29 seconds, or when something else takes the microphone, what was heard goes back in the talk box. The microphone closes when the window is hidden. The studio and the Buddy on the desktop each hear only their own.
+- **What the recogniser writes for silence is left out**: "[BLANK_AUDIO]", "(clicking)", and "Thank you." when nobody was heard speaking.
+- **Not done.** It has not run on a real PC with a real microphone.
+
+### Everything on the list, and more (the thirteenth ask, 2026-12-23)
+
+Asked on 2026-12-23: "build everything you suggest and plenty more".
+
+- **The same commands everywhere.** Lens search, Lens Command, Lens Voice, routines and the Buddy read a sentence with the same code in Lens Core, with no AI and with Lens Magic off too ([fast-pc-control.md](fast-pc-control.md#waves), wave 2, has what they can do).
+- **Keep talking.** With Keep listening after it answers on, a spoken answer to something spoken opens the microphone once more. It sends when the person stops talking and closes after 7 seconds of nothing. It starts off.
+- **Words about the talk.** "undo that", "say that again", "stop" and "that's all" need no AI. "Pip, open Notepad" is the same as "open Notepad".
+- **Dressed by saying so.** "wear a red scarf", "take off the hat", "look like chrome", "call yourself Pip". "Change to Obsidian" is left to Lens, because that is a theme.
+- **More than one, each with its own voice.** "keep yourself" or "save this look as Party Kit" keeps the one that is out: its name, its look and the voice it speaks in. "be Pip" brings that one out, and "who else can you be" names them. Undo takes any of it back. What goes to someone else is still only the name and the look (`share.ts`).
+- **"Read this window to me."** Also "read Notepad to me" and "what does this say". Lens reads the words in the window, not its buttons and menus, and never a password. It is read out loud and nothing is sent anywhere: the talk keeps only "Read this window to you.", so the next question to a brain doesn't carry the text along.
+- **Routines by name.** Do a few things, then say "remember that as morning". It is an ordinary Lens Magic routine, so it shows in Settings › Lens Magic and runs from Lens Command as well. Say its name to run it. "What are my routines" lists them. A routine's steps can now use other apps, and a step after "open Notepad" waits for Notepad's window. Every step still follows the usual rules when it runs.
+
+#### It knows Lens, and your PC
+
+- **"How do I hide the Dock?"** is answered from Lens's own Guide (`talk/guide.ts`, `talk/lensGuide.ts`): where the setting is, in one line. **Show me** opens the page and puts the Guide's ring round it, and the small Buddy on the desktop points at it. **Do it for me** is there only when Lens can read the question as a command, and runs it as if the person had said it. An AI brain gets the Guide's notes with the question, so it names real settings. Where a setting has words of its own, the answer gives them: "Say "night light on" and I'll do it."
+- **Show me after it changed something.** "Hide the Dock" is done, and Show me beside the answer rings the setting it changed (`src/guide/settingPlaces.ts`), so the person learns where it lives. Everyday things (volume, brightness, mute) don't have it.
+- **Asking about right now** (`talk/tell.ts`, `talk/lensTell.ts`): the time, what's playing, the battery, timers, notifications, disk space, what's using the memory and what's slowing the PC. Each only reads.
+- **It remembers what it is told** (`talk/remember.ts`): "remember that I like tea", "call me Sam", "forget that", "what do you know about me", "forget everything". Up to 20 lines, on show under What it remembers, each with a key to take it out. It turns away passwords, card numbers and codes, and that sentence leaves the talk as well.
+
+#### The small one on the desktop
+
+- **On** from Stand on my desktop (Settings › Lens Buddy, or the studio's settings key), or by saying "come out" to the Buddy or "show Buddy" to Lens. **Off** from the same switch, Put away in its menu, "go away" or "hide Buddy". "Hide for an hour" comes back by itself.
+- **A click** opens its talk box over its head, with the same talk, voice and keys as the studio. Closing the box gives the keyboard back to the app that had it. A right click, or the key beside the box, opens its menu: the studio, peeking, its size, recordings, an hour off, and Put away. Talk is not in it, because a click does that.
+- **Drag it anywhere.** It stays there, on that display, across restarts, and comes back to it when the display does. Lens Core moves the window under the pointer itself: Windows' own way of moving a window that never takes the keyboard looks frozen until the button is let go. Between two displays with different scaling it changes size once and stays with the pointer (`held_at`). It starts at the bottom left, because notifications and "Needs your OK" have the bottom right.
+- **It peeks out from an edge.** Dragged half off the side of the screen, off its foot or behind the Dock, it stays there: its head round the side, or both hands on the Dock's rim. Peek over the Dock in its menu does the same, and so do "peek over the Dock", "hide on the left" and "peek round the corner". It ducks now and then. For a hand near it, a talk, something to say and while Lens works it comes all the way out, and goes back by itself. "Come out", or another drag, has it stand in the open. Where another display begins it walks over instead. Its window never leaves the screen: it stands flush with the edge, and the page moves the figure so that the edge cuts it (`src-tauri/src/buddy/edge.rs`, `deskBuddy.css`).
+- **Five sizes.** Small, usual, large, huge and giant: "bigger", "be huge", "go back to your usual size", the − and + in its menu, Ctrl and the wheel over it, or Stand on my desktop in the studio's settings. "Make Buddy bigger" does it from Lens search and Lens Voice. It grows from its feet, and on a small screen only as far as there is room for its talk box. "Be small" alone is still its build, as before. Its page fades it out, its window changes size, and it is back within a third of a second, because a window must not change size while its page moves (DESIGN §5.0).
+- **In recordings, when you ask.** Screenshots, recordings and screen sharing leave it out until Show it in recordings is on: in its own menu, in the studio's settings key, or by saying "show Buddy in recordings". "Keep Buddy out of recordings" takes it back.
+- **It points** at the control Lens is pressing in another app, and at what Show me opened. Lens's own clicks go through it.
+- **Its life.** It nods to music and wears its headphones, looks up at a notification, jumps when a Lens Timer ends and says which, sleeps after five minutes with nobody there and waves when they are back, and holds on when it is picked up. How lively sets how much of that shows. Do Not Disturb, a meeting and Battery saver keep it still.
+- **Out of the way.** Clicks pass through everywhere but the figure and its box. It hides over full screen apps, games, presentations and the locked screen, and never takes the keyboard except while its box is open. It is drawn at up to 30 frames a second when Passive, and 15 when it is keeping still.
+- **Code.** `src/surfaces/DeskBuddySurface.tsx`, `src/buddy/deskLife.ts`, `src/buddy/pointing.ts`, `src/buddy/useDesk.ts`; `src-tauri/src/buddy/desk.rs`, on the pets' window code.
+
+#### Made yours
+
+Round three, the evening of the same day. All of it is in the window itself, so it needs no new Lens Core.
+
+- **92 things to wear, and 26 outfits.** Hats, glasses, things for the back, the neck and the hand, each a small model (`render/hats.ts`, `faceWear.ts`, `bodyWear.ts`). An outfit fills several places at once, and the ones for the time of year come first (`outfits.ts`). The Outfit panel shows one place at a time, with what is on kept at its foot and a colour for each thing. "dress up", "wear the winter outfit", "make your hat red".
+- **Colours of its own.** Up to six, changed on the Color Wheel, taken from a picture or the wallpaper (a Backdrop Lab scene too), or mixed by chance (`own.ts`). "turn blue and pink", "match my wallpaper".
+- **Hair in eleven colours**, the look's own among them, with lighter streaks through it. "dye your hair red".
+- **A personality.** Calm, Curious, Sleepy or Playful (`temper.ts`): how far its eyes roam, how quickly it moves, which small things it does by itself, and the manner an AI answers in. The facts and the rules stay the same for all four. It is the person's, like the voice, and never goes out with a Buddy they share.
+- **Each kept Buddy has its own AI**, and says who answers when that changes. It never changes brains without saying so.
+- **Seven new moves.** Yawn, laugh, clap, salute, peek, doze off and Head pat.
+- **It follows Lens further.** A book while the Guide is open, a mug in a Focus session, headphones with music, a nightcap asleep, and a party hat for a while once something long is done. Each place on it follows Lens until the person puts something there (`around.ts`, `wear.ts` `wearNow`). One thing shrinks away before the next grows in (`changing.ts`). Notes from before this (edition 3 and older) had the head and the hand empty because nothing was picked, so those two follow Lens from now on (edition 4 in `store.ts`).
+- **Keep a talk.** Copy and Save as text under This talk, or "copy this talk" and "copy your answer". Only when asked, and only the words: nothing is kept by itself.
+- **A clip to post** (`clip.ts`, `mp4.ts`, `studio/ClipMaker.tsx`). Share › Make a clip, or "make a clip of you dancing": eight acts, on its colours, dark, light or the wallpaper out of focus, square, tall or wide, with up to 60 letters over it. It plays beside the choices, and what plays is what is saved. An H.264 MP4 with no sound, made in the window with WebCodecs; the end melts into the beginning, so it loops without a jump. Nothing leaves the PC.
+- **Stroke its head** (`petting.ts`). A pointer that goes back and forth over the head is a hand on it: it closes its eyes, smiles and leans into the hand. For a long while, a playful one laughs, a curious one opens an eye, a sleepy one falls asleep. Head pat does the same from a key.
+- **Hands in front of the body** have a clean edge and a soft shadow. The outline of an arm was taken for the figure's own, so the stage showed through it as a dotted line (`render/shaders.ts`).
+
+**Not done.** None of round three has been looked at on a real graphics card or timed on one. The clip needs an H.264 encoder in WebView2, which Windows has; where there is none, the panel says so. The page Lens Mobile shows and the small figure on the site came along in round five.
+
+#### For every PC, and everyone
+
+Round four, the night of the same day. Interface only again.
+
+- **Hair, capes, scarves, tails and balloons come after it** (`render/loose.ts`). When it turns, jumps, dances or is carried across the desktop, the loose end of a thing follows late and settles once. Hair hangs straight down when the head tips over. Nothing swings with reduced motion on.
+- **A tour, and lessons, in the talk** (`talk/walk.ts`, `talk/lensWalk.ts`). "show me around", "teach me voice control", "what can you teach me". The steps, the ring and the record of what is done are the Guide's own, so a lesson begun here goes on in the Guide. One step at a time: Skip, Back and Next are in the bubble and beside the ring, "next", "back" and "skip" work in words, and a step ticks itself off when Lens says it is done. Ask something else in between and "go on" picks the lesson up.
+- **A contrast theme of Windows** (`looks.ts` `contrastPaint`, `useLensLook.ts`). It is drawn in that theme's own colours: a wide line in the colour of words round the page's colour, eyes and hair in that colour, and what it wears in the colour of picked things. **Match your contrast theme**, in the Look panel only while one is on, turns that off. The line is now as wide on a finger as on the chest, which Blueprint and Neon gained too.
+- **Drawn by the processor where no graphics card will** (`render/paper.ts`, `drawn.ts`, `drawer.ts`). The same figure from the same joints, meshes and paint, at every turn and in everything it wears: on the stage, on the desktop, in the small pictures and in clips. It takes at most about a fifth of the processor, so how finely it draws and how often follow how long a picture takes (6 to 24 a second). For the first moments the studio says why it moves less smoothly. `render/arrange.ts` says where everything goes for both ways of drawing, so a new thing to wear is made once.
+- **With a screen reader** (`studio/TalkNews.tsx`, `model.ts` `newsOf`). One line, always there and never seen, tells it about the talk: that Buddy is thinking, each step, then the whole answer with the keys under it. It is not told half an answer, one that Buddy's own voice is saying, or anything while the microphone is open, which would hear it. The panels are tabs, and the page is written in the order it is read.
+- **Without a mouse.** `/` jumps to the talk box. Shift+Tab from the box reaches the keys of the answer, and pressing Next keeps the keyboard on Next. When a bubble goes, the keyboard goes to the talk box.
+
+**Not done.** Nobody has listened to it with NVDA or Narrator on a real PC, or seen it in a real contrast theme. The phone's figure still needs WebGL 2 (`embed.ts`).
+
+#### Drawn by hand, and things to play
+
+Round five, the night into 2026-12-24. Lens Core changed with it, so it goes out as a program push.
+
+- **Cartoon, Pencil and Pixel** (`render/byHand.ts`), with five ready looks: Comic, Candy, Sketch, Crayon and Retro. Pencil turns to chalk on a dark desktop. Both ways of drawing have them, and each of its own colours can go to the body, the hair or the clothes. "look like a pencil drawing".
+- **Dressed for the weather** (`outside.ts`, `useOutside.ts`). An umbrella in the rain, a scarf and a beanie in the cold, shades and a straw hat in the heat. It goes by the place and the source of the Weather widget on the Dashboard. The switch in the Outfit panel is off until it is turned on, there or with "dress for the weather", because it looks things up by itself then (`WidgetsLane.tsx`). Asked "do I need an umbrella", it looks once and answers with no AI.
+- **Birthdays** (`days.ts`, `useWish.ts`). "My birthday is 5 March" is remembered without the year. On the day, and at New Year, it puts a party hat on and says so once. "How long until Christmas" is counted, not guessed.
+- **Small games** (`talk/games.ts`, `render/props.ts`), with no AI: a coin and dice that go up, round and back into its hand before it says the answer, rock, paper, scissors, guess the number both ways, Simon says, a pick between things, counting and a few jokes. Anything else that is said ends the game.
+- **A picture, and everyone in it** (`group.ts`, `clip.ts`). The clip panel makes a picture too, twice as large each way, taken at the best moment of the move with every eye open. Up to thirteen kept Buddies stand in rows with every face in view, still or moving. "take a group picture", "take a selfie", "make a clip of everyone dancing".
+- **How fast it is drawn on this PC** (`render/card.ts`, `drawing.ts`). The graphics card times its own pictures. A slow one draws less finely instead of stuttering, a program standing in for a card gives way to the processor's drawing, and fewer pictures are made while Buddy only breathes or its window is behind another. The studio's settings say what draws it and how fast, and one line goes in the log on this PC.
+- **The face of a spoken talk** (`SpokenTalk.tsx`). In the panel Lens Voice opens for a question, it listens, thinks and moves with each word. A key in the corner of the panel, or the switch in Settings › Lens Buddy, puts the panel back to words alone. That panel had never been shown to anyone: what was wrong with it, and with seven spoken commands, is fixed for everybody and is in [VOICE.md](../VOICE.md#conversation-mode).
+- **A hello at the end of setup** (`SetupBuddy.tsx`). It looks over the first card of the last page and waves once.
+- **The phone and the site** have today's figure. On the phone it follows the page's own dark or light look and "Less motion". The site's page opens the studio in a browser without WebGL 2 too.
+
+**Not done.** None of it has run on a real PC or a real graphics card. What the drawing costs in battery is not measured (39).
+
+#### A voice of its own, and eyes
+
+Round six, begun on 2026-12-24. It starts with what the first runs on a Windows desktop showed (`tests/e2e/buddy.mjs`, [TESTING.md](../TESTING.md)).
+
+- **What those runs found.** The "Needs your OK" card waited out of sight until something else opened it. The Buddy on the desktop could not be clicked while a step waited. "Read Notepad to me" read the status bar too. The studio opened under the Dock. The card for shutting down, restarting or locking the PC had no Allow key, so none of them could be done. All five are fixed.
+- **Claude on your plan stays open through a talk, and can do things** (7, `docs/plans/claude-plan-chat.md`). One Claude Code for the length of a talk, ready before the first question is typed. It has Lens Magic's tools and nothing of its own, and each step stops where it would for any other AI.
+- **A voice of its own** (the rest of 5, [spoken-answers.md](spoken-answers.md)). Lens speaks by itself, so an answer is heard sooner and the mouth opens as far as the voice is loud. Each kept Buddy has its speed and its pitch, and the voices Windows has stand beside Voicebox's. "talk slower", "use a deeper voice".
+- **Its senses end by themselves** (`src-tauri/src/buddy/sense.rs`, `src/buddy/sense.ts`). The studio's microphone, which only measures how loud the room is, could stay open behind a closed studio. Lens Core now has to say yes to it first, and ends it when nobody can see the studio, a call begins, a game comes up, the PC is locked or Battery saver comes on. The row says why. The camera keeps the same rules.
+- **It looks at you, and copies you** (35, and further; [buddy-copies-you.md](buddy-copies-you.md)). Copy me, at the top of Moves, opens the camera, which stays off until then and is off again when the studio closes or the key is pressed. A chip says that it is on the whole time. Two models on this PC find the face and the arms; no picture is kept, shown or sent. The Buddy's head, eyes, brows, mouth, arms and lean copy the person's as a mirror does. "copy me", "stop copying me", "can you see me?". **Teach it a move:** four seconds of copying are kept as a move of its own, as the angles of its joints and nothing else, with a name, a key in Moves and its words ("do the floss").
+- **A sign with your words** ([buddy-sign.md](buddy-sign.md)). A card in both its hands with up to 60 letters on it, the time, or what is left on the next Lens Timer: "hold a sign that says back in five", "hold up a ten minute timer", "make the sign say thanks", "put the sign down". "Going to lunch" or "I'll be back in ten minutes" puts one up that says so, and it comes down by itself when the person is back after two minutes or more. In clips, pictures and stickers the words go on the picture or On a sign. The words never go along with a Buddy that is shared.
+- **Stickers and moving emoji** ([buddy-stickers.md](buddy-stickers.md)). The clip panel's third kind: a move with nothing behind it, cut out with a white or a black edge and words on it if you like, in the file and the size a chat, Discord's stickers or an emoji take. **Copy** puts it on the clipboard, and pasted in a chat it moves. "make a sticker that says thanks", "make an emoji of you waving", "make a gif of you dancing". Clips and pictures have Copy too, and a picture can have nothing behind it.
+- **Legs, hands and real moves** ([buddy-legs-and-hands.md](buddy-legs-and-hands.md)). Its feet leave the floor and its hands close, so it has 24 more moves: Backflip, Moonwalk, Robot, Air guitar, Floss, Squats, Thumbs up, Heart, Facepalm and others. "do a backflip then bow", "do ten jumping jacks", "dance for a minute", "stand still". The Moves panel shows them as pictures of the person's own Buddy, one part of it at a time. Clips and stickers have 42 of them, and an outfit makes an entrance: the Astronaut moonwalks.
+- **A body pass** ([buddy-body-pass.md](buddy-body-pass.md)). The light round it is a hair's breadth at every size, arms have a shoulder and an elbow that bend every way, all 39 moves with arms or legs were redone, and a turned Buddy on the desktop has the same body as in the studio.
+- **Wrists, a spine, and one move into the next** (same plan). Hands trail their arms and are held the way each move needs: a clap is palm to palm, a heart is made with two hands. Hips lead a dance, a stretch bends to both sides, and it changes feet as it stands there. In a row its arms go straight from one move to the next.
+- **Breathe with me, stretch with me** ([buddy-breathe-and-stretch.md](buddy-breathe-and-stretch.md)). It crosses its legs, floats up and breathes at a pace to follow, goes through eleven stretches, or looks away from the screen with the person: "breathe with me for five minutes", "box breathing", "stretch my neck", "rest my eyes with me". The bubble has the one thing to do now and a bar that goes along with it, its voice says each part as it begins, and "slower", "next", "pause" or a question in between are fine. A reminder to stretch has a key that starts it. Someone who says that they want to die is told who can help, before anything else.
+- **Sit down, and a high five** ([buddy-comes-here.md](buddy-comes-here.md)). "sit down" and it sits on the floor with its legs crossed, and still waves, talks, holds up its sign and falls asleep there. Its bubble comes down to its head, its cape lies on the floor, and a move that needs its legs gets it up. "high five", "fist bump" and "down low" hold up a hand that waits: a click on it, the key in its bubble or the same words again and they meet. A lesson ends with one.
+- **Come here, follow me, sit on the Dock** (same plan). "come here" and it walks or runs over to the pointer, each foot standing still on the screen while it stands, and leaps the last bit. "go to the top left", "go to my other screen", "go for a walk", "go left, then come back and bow". "follow me" and it comes along whenever the pointer comes to rest, until "stay here". "sit on the Dock" and it sits on its edge with its legs over the front, which clicks go through, and goes down and up with a Dock that hides. It never goes anywhere by itself. Four pictures under On the desktop in Moves do the same, and so do "bring Buddy here" and "put Buddy on the Dock" in Lens search and Lens Voice.
+- **It shows things in any app** ([buddy-shows-you.md](buddy-shows-you.md)). "What's this button?" names what the pointer is on, says what the app says about it and which keys do the same. "Where's Save?" puts a ring round it, or round the menu it is in and then round it, and the Buddy walks there and points without covering it. Neither needs an AI, and Lens search, Lens Command and Lens Voice read them too. "How do I add a page break in Word?" takes the person there one step at a time with an AI brain, with **Next**, **Do it for me** and **Stop** in the bubble. The keys "Press it for me", "Tell me more" and "The next one" go with an answer.
+- **It learns by watching you** ([buddy-watches-you.md](buddy-watches-you.md)). "Tell me as I point": whatever the pointer rests on, it says what that is, until you say stop. "Watch me", you do something once, "done": it has the steps in words, tries them when asked, and keeps them as a routine. "Do the weekly report" does it again, from the Buddy, Lens search or Lens Voice. It wears its glasses and holds a pencil meanwhile, and a bar says that Lens is watching. No AI and no recording of the screen, passwords are left out, and only the person's own sentence starts it. "Show me the weekly report", one ring at a time, is next.
+- **A click is one on it only where it is drawn.** Its head, its body, each arm and leg and what it holds take clicks, and they go along with every move (`deskSpots` in `src/buddy/deskSize.ts`). What is behind it beside its legs or under its arm can be pressed. Before, the whole box round it took the clicks, and at the largest size that is 375 by 510 pixels.
+- **In a backup** (`src-tauri/src/buddy/keep.rs`). Settings › Back up & restore takes it along: its name, its look, every kept Buddy, its voice, its size and whether it is out. Two things stay behind: where it stands, which belongs to those screens, and what it was told about the person, because a line it was told to forget would live on in the file. A Buddy that is open changes at once when a backup is put back.
+- **A reminder shows at once.** A line of its own, for a timer that rang or a reminder, comes over an older answer. Before, it waited behind it and was often gone by then.
+- **Called by name** (`src-tauri/src/buddy/called.rs`). "Buddy, tell me a joke" in Lens search, or "hey Buddy, what time is it" to Lens Voice, goes to the Buddy on the desktop, and its own name works as well. So do "ask Buddy to dance" and "make Buddy laugh". It answers in its own talk, with its own voice, brain and cards, and aloud what was asked aloud. While only the studio is open the studio answers, and with neither showing it comes out on the desktop for it. Lens Core only finds the name: it keeps what follows in memory, for 20 seconds at most, until the Buddy's window takes it. Only a sentence the person typed or said gets there, never one from an AI. Coming out, going away and its size stay commands of Lens's own, because those have to work while it is away. Over a full-screen app it stays out of sight and Lens says so.
+- **"Stop" is to what is coming, first.** Typed or said to Buddy while a notice counts down ("Closing Notepad in a minute"), it calls that off, even when Buddy may not do things on the PC. With nothing coming it ends what Buddy is doing, as before.
+- **What did I miss, and what is my day like.** Answered from this PC with no AI: notifications, what is on in the calendar, the weather where the person lets it look, timers.
+- **It follows Lens a little further.** The lantern in Night Mode, and a nap while a Focus session runs.
+
+**Not done, for the whole ask.** Nothing has been tried with a real microphone. Sentences are read in English only.
+
 ## Waves
 
 **Release gate.** Lens Buddy is not ready, so it is not shown (CLAUDE.md rule 5). `LENS_BUDDY=1` at build or dev-server time sets `__LENS_BUDDY__` (`src/features.ts`, `BUDDY_ON`) and is read by Rust too (`buddy::available`). Without it: `src/main.tsx` leaves the `buddy` surface out and `src/settings/pages/index.ts` leaves its page out, so neither chunk is in the bundle; the Lens Buddy page is not in Settings, its search or the Guide; the feature map Lens Magic reads does not mention it (`guide/features.json` lists the window and the page under `internal`, with the reason); and Lens Core refuses to build the window whatever asks for it (`buddy::shut`, checked in `ensure_window`). Tests hold each of those. Checked by building both ways: a plain `vite build` has no chunk of the Buddy's and none of its drawing code or styles (what is left is the page's row in the Settings registry and the broski credit in the Guide's index, both filtered out when Lens runs, as Pets' are), and a build with the flag adds three chunks: the Buddy and its drawing (129 KB of script), the studio window (36 KB) and the Settings page (8 KB), with 15 KB of styles. To try it on a PC: set `LENS_BUDDY=1` before building or before `Launch-Lens-UI.bat`, as for Pets (`docs/plans/pets.md` §7.3), rebuild, then open Settings › Lens Buddy and press Open the studio. To ship: the list under [Before it ships](#where-the-buddy-lives-in-lens), then default the flag to on in `src/features.ts` and `src-tauri/src/buddy.rs`.
@@ -474,10 +612,10 @@ Asked on 2026-12-10: "I miss being able to look at the colors on the first scree
   - Hair and lashes: `render/hair.ts` (Waves, and how it lies under a hat), `render/head.ts` (three lashes), `types.ts`, `style.ts` and `studio/model.ts` (the seventh style, what the slender body starts with), `store.ts` (an older note), `studio/LookTab.tsx` (the Lashes line).
   - `tools/parity/buddy/`: Waves on the hair sheet, one more sheet of every hat over Waves, and two new URL options: any move part way through (`scene=move:jump@0.7`) and `run`, which lets the cloud drift on before the picture.
   - Tests: `src/__tests__/buddy.test.ts` (80) and `buddyStudio.test.ts` (133); `buddyTalk.test.ts` is as it was (114).
-- [ ] **Wave 3: ears, and into Lens Core.** Suggestions 1 to 6, 8, 9 and 14, with 36 and 40. Rust: `voice_dictate`, the settings in Lens Core with generated types, the microphone's permission answer. Docs: `docs/BUDDY.md`, `LENS_FOR_AGENTS.md`, `guide/features.json`. Done when a spoken talk works end to end on a real PC with a real microphone (§7.4 rule 8). This is the wave that can ship.
-- [ ] **Wave 4: around Lens.** Suggestions 15, 16, 19, 20, 22, 24 and 25.
-- [ ] **Wave 5: Desk Buddy.** Suggestions 17, 18, 21 and 23, on the pet's window code, with 39. Done when it stands on a real desktop for a working day without getting in the way, inside the frame budget.
-- [ ] **Wave 6: make it yours.** Suggestions 10 to 13 and 27 to 35, with 37, 38, 41 and 42. 26 rides with Lens Mobile's own plan.
+- [ ] **Wave 3: ears, and into Lens Core.** Suggestions 1, 2, 4, 6, 8, 14, 36 and 40 are built, and 5 but for speed and pitch; 3 is left. Docs: `docs/BUDDY.md`, `guide/features.json`. Done when a spoken talk works end to end on a real PC with a real microphone (§7.4 rule 8). This is the wave that can ship.
+- [ ] **Wave 4: around Lens.** Suggestions 15, 20, 24 and 26 are built, with most of 19 and parts of 22 and 25; 16 is left.
+- [ ] **Wave 5: Desk Buddy.** Suggestions 17, 21 and 23 are built, with 39 but for the battery; 18 is open. Done when it stands on a real desktop for a working day without getting in the way, inside the frame budget.
+- [ ] **Wave 6: make it yours.** Suggestions 10, 11, 12, 27, 28, 29, 30, 31, 32, 33, 34, 37, 38, 41 and 42 are built; 13 and 35 are left.
 - Suggestion 7 rides with the Claude plan route's own plan (`docs/plans/claude-plan-chat.md`) and is not in any wave here.
 
 ## Decisions
@@ -487,18 +625,18 @@ Decided (2026-12-09, in the owner thread unless noted):
 - **A rewrite, not a port.** TypeScript and WebGL 2, no new dependency, no asset file.
 - **It mirrors Lens Magic through the pet's own reading.** One source of truth for what Lens is doing.
 - **Nebula is the default look.** The Lens cloud is the unique Lens look the ask wants.
-- **Not a door.** The Buddy never acts and never approves anything. It talks with tools off.
+- **It acts, and never approves.** It first only talked; since 2026-12-23 it does what the person asks, through Lens Magic's tools ([It does things](#it-does-things-the-twelfth-ask)). An approval is still a press on the card.
 - **The brain is Lens Chat's picker, and one more.** The same five AIs, the same map, the same keys, and Claude on a Claude plan, reached the way the chat in Lens Browser reaches it. Lens is the default, so a talk works with no setup.
 - **Headless Claude is the person's own Claude Code.** Decided upstream on 2026-12-09 for the chat in Lens Browser (`docs/plans/claude-plan-chat.md`: "Your Claude plan, via Claude Code") and followed here: the Claude plan brain asks with `claude_via: "plan"`, and Claude on a key (`"key"`) stays beside it. Both answer inside the Buddy, whatever Lens Magic is set to.
-- **Nothing about a talk is kept.** Not the words, not the microphone's state.
+- **Nothing about a talk is kept.** Not the words, not the microphone's state. Since 2026-12-23, with two exceptions the person makes each time: a line they ask it to remember, and a talk they copy or save as text.
 - **Two bodies, one out at a time,** each with its own look and name.
-- **Things to wear take the look's colours.** Nothing clashes with a theme and no thing brings a colour of its own.
+- **Things to wear take the look's colours** until a colour is picked for one, so nothing clashes by itself.
 - **Hidden until it is ready.** The flag covers the window, the Settings page, the Guide and Lens Core.
-- **Microphone: only when the person turns it on, never remembered, always a chip.** No camera yet.
+- **Microphone: only when the person turns it on, never remembered, always a chip.** Since 2026-12-24 the camera too, for "Copy me" in the studio and nothing else ([buddy-copies-you.md](buddy-copies-you.md)).
 - **Left and right mean the screen's.** "Wink left" shuts the eye on the left of the screen.
 - **The body is the picture's** (the third ask). Its proportions are measured from it; the picture is not in the repository.
 - **The slender body starts with Waves** (the fourth ask). An older note's bob becomes Waves once; nothing else in a note is touched.
-- **Hair takes the look's colour.** So Waves is not the brown of its picture. A hair colour of its own is suggestion 42.
+- **Hair takes the look's colour** until one of its own is picked. So Waves is not the brown of its picture unless the person makes it so.
 - **Lashes are three, on top of the eye.** One switch, on for the slender body and off for the broad body to start with; either can change it.
 - **Canonical repo.** `CamptonsWorld/LensUI`, as CLAUDE.md says. The asker confirmed it on 2026-12-09.
 
@@ -509,11 +647,9 @@ Decided (2026-12-09, in the owner thread unless noted):
 - **The original artist.** Credit the Rive persona's artist by name, and ask first?
 - **One question for Anthropic about the Claude plan route.** Lens now starts the person's own Claude Code for an answer. Anthropic's page allows a person to sign in to the unmodified Claude Code with their own plan, sets conditions for a product that runs Claude Code for its users, and sends questions to its sales team ([Claude, and what "headless" means](#claude-and-what-headless-means)). The route is the chat's and was decided there; a talking figure makes it more visible, so one message to Anthropic before the flag defaults to on would settle it for both.
 - **The studio's name.** "Lens Studio" now names the editor for Lens's whole look. The Buddy's window is called its studio because the ask called it that; say if it should be called something else (the Buddy room, the dressing room) so the two are never mixed up.
-- **A key that opens Lens Magic** with the ask typed in (suggestion 9). It is not a fourth door, but it is a new way to reach one.
-- **Typed talk first?** Ship with typing only, or hold the feature until listening is built in Lens Core.
 - **Where it sits in Settings.** Its own page (built), or a section of a page shared with Pets, since both are bodies for Lens.
 - **Pet and Buddy together?** Suggested: one body at a time.
-- **How much colour.** Sixteen looks and ten colour sets stretch "colour is earned". Keep them all, or ship Nebula, Obsidian and a few.
+- **How much colour.** Twenty-five looks, ten colour sets and colours of one's own stretch "colour is earned". Keep them all, or ship Nebula, Obsidian and a few.
 - **"A female version."** The slender body is built as a second body with its own outline, hair and lashes, and either body can wear anything. Say if that is the idea, or if the two should differ more or less.
 - **The two pictures.** The figure and the hairstyle each came as a picture with no word on where it is from. Only measurements and a description were taken from them, and neither is in the repository. Say if either is someone's work that should be credited or asked about, as with broski's artist.
 - **An older note's bob.** A Buddy set up before Waves that still has the slender body's bob gets Waves once, because the note cannot say whether the bob was chosen. Lens Buddy has not shipped, so the only such notes are in previews. Say if a bob should have been kept.
@@ -549,6 +685,8 @@ Not checked:
 - **Frame time and power** on any real hardware.
 
 ## Where it stands
+
+2026-12-24. The twelfth and thirteenth asks are on `release/0.7.7`, behind the flags, and the program that has them runs on Campton's PC as Lens Live. Rounds three ([Made yours](#made-yours)) and four ([For every PC, and everyone](#for-every-pc-and-everyone)) went on top as interface-only changes, and round five ([Drawn by hand, and things to play](#drawn-by-hand-and-things-to-play)) with the program. Checked in a Linux container: the tests with the flags on and off, Clippy for Windows, and pictures in a dark and a light theme. Next: a first day with it on a real PC, what turns up there, then [Before it ships](#where-the-buddy-lives-in-lens). The paragraphs below are the state before it.
 
 2026-12-10. The 0.7.2 work above is on one branch for release 0.7.2, on top of waves 1 and 2 carried onto 0.7.1. Not merged. The paragraphs below are the state before it.
 

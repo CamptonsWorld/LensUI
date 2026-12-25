@@ -1,4 +1,4 @@
-import type { SceneModule } from "./types";
+import { normaliseOptions, type SceneModule } from "./types";
 import { sandScene } from "./scenes/sand";
 import { fluidScene } from "./scenes/fluid";
 import { flowFieldScene } from "./scenes/flowfield";
@@ -31,6 +31,12 @@ export const SCENES: SceneModule[] = [
 
 export function sceneById(id: string | null | undefined): SceneModule | null {
   return SCENES.find((s) => s.id === id) ?? null;
+}
+
+/** True when a scene, with these settings, reacts to the pointer over the bare desktop. */
+export function sceneReacts(id: string, options: unknown): boolean {
+  const m = sceneById(id);
+  return !!m && (m.interactive || !!m.reacts?.(normaliseOptions(m, options)));
 }
 
 /** Scene used by idle mode when nothing else is chosen. */

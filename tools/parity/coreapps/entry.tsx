@@ -91,7 +91,28 @@ function Scene() {
         />
       );
     case "timer":
-      return <Timer {...props} initialView={scene} demo={{ items: timers, now: NOW }} />;
+      return (
+        <Timer
+          {...props}
+          initialView={scene}
+          demo={
+            scene === "empty"
+              ? { items: [], now: NOW }
+              : {
+                  items: timers,
+                  now: NOW,
+                  waits: [
+                    { id: 3, label: "Closing Spotify in a minute", then: "close Spotify", often: "", soon: true, askedAt: NOW - 40 * 60_000 },
+                    { id: 6, label: "Remind you to stretch", then: "", often: "every hour", soon: false, askedAt: NOW - 3 * 3600_000 },
+                    { id: 1, label: "Blender to close", then: "", often: "", soon: false, askedAt: NOW - 25 * 60_000 },
+                    { id: 4, label: "Blender-5.0.msi to download", then: "pause what's playing, then shut down the PC", often: "", soon: false, askedAt: NOW - 12 * 60_000 },
+                    { id: 5, label: "You to come back", then: "remind you to call your mum", often: "", soon: false, askedAt: NOW - 5 * 60_000 },
+                    { id: 2, label: "The battery to reach 80%", then: "", often: "", soon: false, askedAt: NOW - 26 * 3600_000 },
+                  ],
+                }
+          }
+        />
+      );
     case "calculator":
       return scene === "programmer" ? (
         <Calculator {...props} demo={{ view: "programmer" }} />

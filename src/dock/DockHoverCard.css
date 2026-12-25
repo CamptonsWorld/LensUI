@@ -9,7 +9,6 @@
   gap: 3px;
   max-height: 216px;
   overflow-y: auto;
-  scrollbar-width: thin;
 }
 /* Keyboard focus on a row reads like hover, plus the ring from global.css. */
 .dock-hover-card .dock-win-row:focus-within { background: rgb(var(--lens-ink) / 0.08); }

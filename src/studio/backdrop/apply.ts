@@ -6,11 +6,11 @@
  */
 import { invoke } from "@tauri-apps/api/core";
 import type { LensConfig } from "../../types/lens";
-import type { WallpaperSettings, WallpaperState } from "../../surfaces/wallpaperTypes";
+import type { WallpaperScreen, WallpaperSettings, WallpaperState } from "../../surfaces/wallpaperTypes";
 import { applyThemePack } from "../../themes/packs";
 import { exportLensThemeAsCustomPack } from "../../themes/lenstheme";
-import { BACKDROP_SCENE_ID } from "./scene";
-import { backdropToPack, decodeState, encodeState, type BackdropState, type Keyframes } from "./engine";
+import { BACKDROP_SCENE_ID, reactsToPointer } from "./scene";
+import { backdropToPack, decodeState, encodeState, turnNumber, type BackdropState, type Keyframes } from "./engine";
 import { renderPng } from "./exporter";
 
 async function current(): Promise<WallpaperSettings> {
@@ -22,14 +22,35 @@ async function save(next: WallpaperSettings): Promise<void> {
   await invoke("set_wallpaper_settings_cmd", { settings: next });
 }
 
+/** `options` with the values the look on the desktop plays with now, so opening the Lab resets none. */
+export async function asPlaying<T extends Record<string, string | boolean>>(options: T): Promise<T> {
+  const now = await current().catch((e) => console.warn("[lens] Backdrop Lab: couldn't read what plays now", e));
+  const playing = now?.enabled && now.scene === BACKDROP_SCENE_ID ? now.sceneOptions?.[BACKDROP_SCENE_ID] : null;
+  if (!playing) return options;
+  return Object.fromEntries(Object.entries(options).map(([k, v]) => [k, typeof playing[k] === typeof v ? playing[k] : v])) as T;
+}
+
+/** The screens as they stand on the desk; none when nobody can say, as on the website. */
+export async function desk(): Promise<WallpaperScreen[]> {
+  const screens = await invoke<WallpaperScreen[] | null>("wallpaper_screens_cmd").catch((e) => console.warn("[lens] Backdrop Lab: couldn't read the screens", e));
+  return Array.isArray(screens) ? screens : [];
+}
+
 export function liveSettings(prev: WallpaperSettings, s: BackdropState, extra: Record<string, string | number | boolean> = {}): WallpaperSettings {
   const old = (prev.sceneOptions?.[BACKDROP_SCENE_ID] ?? {}) as Record<string, string | number | boolean>;
+  const options: typeof old = { ...old, preset: "custom", code: encodeState(s), ...extra };
+  // A world that changes every day or hour starts with the one that was chosen, now.
+  if (extra.worlds === "day" || extra.worlds === "hour") options.worldsSince = String(turnNumber(new Date(), extra.worlds));
+  // Lens follows the pointer over the desktop only while something there answers to it: a world in
+  // this look, or a workspace's own scene.
+  const others = Object.values(prev.workspaceScenes ?? {}).some((id) => id !== BACKDROP_SCENE_ID);
   return {
     ...prev,
     enabled: true,
     scene: BACKDROP_SCENE_ID,
     calm: false,
-    sceneOptions: { ...(prev.sceneOptions ?? {}), [BACKDROP_SCENE_ID]: { ...old, preset: "custom", code: encodeState(s), ...extra } },
+    interactive: reactsToPointer(options) || (others && prev.interactive),
+    sceneOptions: { ...(prev.sceneOptions ?? {}), [BACKDROP_SCENE_ID]: options },
   };
 }
 
@@ -75,7 +96,7 @@ export function tryOnDesktop(s: BackdropState, ms = 10_000): { keep: () => void;
 
 /** Saves a still PNG into the Lens wallpapers folder and shows it. */
 export async function setStillWallpaper(s: BackdropState, w = screen.width * (devicePixelRatio || 1), h = screen.height * (devicePixelRatio || 1)): Promise<WallpaperSettings> {
-  const png = renderPng(s, Math.round(Math.min(3840, w)), Math.round(Math.min(2160, h)));
+  const png = await renderPng(s, Math.round(Math.min(3840, w)), Math.round(Math.min(2160, h)));
   const file = await invoke<string>("studio_save_still_wallpaper", { name: s.name || "Backdrop", data: png });
   const prev = await current();
   await save({ ...prev, enabled: true, scene: "", file });

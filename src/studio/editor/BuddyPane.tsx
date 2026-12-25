@@ -2,7 +2,7 @@
 // Shape and Wear panels as its own studio sit under it, so the Buddy is edited where everything
 // else about Lens is. The Buddy keeps its choices as you make them (src/buddy/store.ts), the way
 // its studio does: they are not part of the desk's draft, and Apply and Undo leave them alone.
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ExternalLink, Palette, PersonStanding, Shirt } from "lucide-react";
 import { BuddyView } from "../../buddy/BuddyView";
@@ -14,6 +14,7 @@ import { ShapeTab } from "../../buddy/studio/ShapeTab";
 import { WearTab } from "../../buddy/studio/WearTab";
 import { NameField } from "../../buddy/studio/NameField";
 import { useBuddySettings } from "../../buddy/useBuddySettings";
+import { lensWallpaper } from "../../buddy/wallpaper";
 import { Button, Segmented } from "../../ui";
 import { oops } from "../../ui/oops";
 import "../../buddy/studio/studio.css";
@@ -30,13 +31,16 @@ export function BuddyPane() {
   const engine = useMemo(() => new BuddyEngine(), []);
   const { settings, patch, restyle } = useBuddySettings();
   usePhoneLink();
+  useEffect(() => {
+    engine.temper = settings.temper;
+  }, [engine, settings.temper]);
   const [panel, setPanel] = useState<Panel>("look");
   const style = styleNow(settings);
   const name = nameNow(settings);
   return (
     <div className="bst is-inline lse-buddy" data-who={style.who} data-material={style.material}>
       <div className="lse-buddy-stage">
-        <BuddyView engine={engine} style={style} shot={panel === "wear" ? "bust" : "full"} follow turnable label={`${name}, your Lens Buddy`} />
+        <BuddyView engine={engine} style={style} shot="full" follow turnable label={`${name}, your Lens Buddy`} ownColours={settings.ownColours} />
       </div>
       <div className="lse-buddy-bar">
         <NameField name={name} onName={(next) => patch({ name: next })} className="lens-pill-input is-small lse-buddy-name" />
@@ -62,7 +66,7 @@ export function BuddyPane() {
       />
       {panel === "look" ? (
         <>
-          <ColourTab style={style} onStyle={restyle} />
+          <ColourTab style={style} onStyle={restyle} ownColours={settings.ownColours} onOwnColours={(ownColours) => patch({ ownColours })} wallpaper={lensWallpaper} />
           <FaceTab style={style} onStyle={restyle} />
         </>
       ) : null}

@@ -23,43 +23,57 @@ import {
 } from "lucide-react";
 import { useLensState } from "../../../hooks/useLensState";
 import { packById } from "../../../themes/packs";
+import { WORLDS_ON } from "../../../features";
 import {
   DAY_PARTS,
   DEFAULT_MOOD,
   HERO_PRESET_ID,
   LOCKS,
   ThumbnailService,
+  WORLDS,
   adjustState,
   backdropToPack,
+  behindWorld,
   decodeState,
   encodeState,
   evenStops,
   extractPalette,
   inspire,
   isAdjustment,
+  loadWorld,
   modeById,
   moodPalette,
   normaliseState,
+  openToSky,
   packPalette,
   presetById,
   promptToState,
   rng,
+  rowOf,
   shareLink,
+  withWorld,
+  withoutWorld,
+  worldPicture,
   type BackdropState,
   type DayPart,
   type Keyframes,
   type LockKey,
   type Mood,
   type ModeId,
+  type WorldAs,
 } from "../engine";
 import { History, coachSeen, loadCurrent, loadHistory, loadMine, pushHistory, removeMine, saveCurrent, saveMine, setCoachSeen, takePendingPrompt } from "../store";
-import { makeTheme, restoreWallpaper, setKeyframes, setLiveWallpaper, setStillWallpaper, tryOnDesktop } from "../apply";
+import { asPlaying, desk, makeTheme, restoreWallpaper, setKeyframes, setLiveWallpaper, setStillWallpaper, tryOnDesktop } from "../apply";
 import { onStudioClose } from "../../closing";
-import type { WallpaperSettings } from "../../../surfaces/wallpaperTypes";
+import type { WallpaperScreen, WallpaperSettings } from "../../../surfaces/wallpaperTypes";
+import { givenWorlds } from "../scene";
+import { ScreenWorlds } from "./ScreenWorlds";
 import { ControlsPanel, type SetFn } from "./ControlsPanel";
 import { LooksPanel } from "./LooksPanel";
 import { LiveCanvas, type HandlesMode, type Readability } from "./LiveCanvas";
 import { ExportSheet } from "./ExportSheet";
+import { WorldSection } from "./WorldSection";
+import { changeOf, loadWorldCards, sayAs, worldFor } from "./world-search";
 import { LabSlider, Segmented, Tip, Toggle } from "./controls";
 import "./lab.css";
 
@@ -117,7 +131,13 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
   const [image, setImage] = useState<ImageBitmap | null>(null);
   const [imageName, setImageName] = useState<string | null>(null);
   const [keys, setKeys] = useState<Keyframes>({});
-  const [liveOpts, setLiveOpts] = useState({ evolve: false, playlist: "off", timeOfDay: false, pulse: false, warmWhenBusy: false, albumColours: false, followTheme: false });
+  const [liveOpts, setLiveOpts] = useState({ evolve: false, playlist: "off", worlds: "off", worldsEach: false, screenWorlds: "", timeOfDay: false, pulse: false, warmWhenBusy: false, albumColours: false, followTheme: false });
+  const [screens, setScreens] = useState<WallpaperScreen[]>([]);
+  useEffect(() => {
+    asPlaying(liveOpts).then(setLiveOpts);
+    desk().then(setScreens);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const trial = useRef<ReturnType<typeof tryOnDesktop> | null>(null);
   const [trialLeft, setTrialLeft] = useState(0);
   // Closing Lens Studio mid-try puts the old wallpaper back, as the 10 s timer would have.
@@ -175,8 +195,26 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
   );
 
   const doInspire = useCallback(() => {
-    replaceAll(inspire(s, mood, locks, Date.now()));
+    replaceAll(behindWorld(s, inspire(s, mood, locks, Date.now())));
   }, [s, mood, locks, replaceAll]);
+
+  // ── worlds ──
+  const [ownSky, setOwnSky] = useState(true);
+  const [worldOpen, setWorldOpen] = useState(true);
+  /** Sets off one of the world's spots on the canvas (LiveCanvas fills it). */
+  const playSpot = useRef<((touch: string) => void) | null>(null);
+  /** The world picked last: a file that comes in late never replaces a newer pick. */
+  const picked = useRef<string | null>(null);
+  const latest = useRef(s);
+  latest.current = s;
+  const pickWorld = async (id: string | null, as?: WorldAs) => {
+    picked.current = id;
+    if (!id) return replaceAll(withoutWorld(s));
+    const world = await loadWorld(id);
+    if (picked.current !== id) return;
+    if (world) replaceAll(withWorld(latest.current, world, ownSky, as));
+    else say("Couldn't open that world. Try again.");
+  };
 
   const undo = () => {
     const p = hist.current.undo(s);
@@ -201,7 +239,7 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
     say(`Saved to Mine as “${name}”`);
   };
 
-  const runPrompt = (text: string) => {
+  const runPrompt = async (text: string) => {
     const t = text.trim();
     if (!t) return;
     if (isAdjustment(t) && !/\b(make me|create|new)\b/i.test(t)) {
@@ -212,19 +250,32 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
         return;
       }
     }
-    const r = promptToState(t, s, Date.now());
-    replaceAll(r.state);
+    if (WORLDS_ON) {
+      const { world: on } = latest.current;
+      const change = on && changeOf(t);
+      if (change && (!change.weather || openToSky(on.id))) {
+        setUnderstood(sayAs(change));
+        return set((now) => (now.world ? { ...now, world: { ...now.world, ...change } } : now), true);
+      }
+      const world = worldFor(t, await loadWorldCards());
+      if (world) {
+        setUnderstood([world.name, sayAs(world.as)].filter(Boolean).join(" · "));
+        return pickWorld(world.id, world.as);
+      }
+    }
+    const r = promptToState(t, latest.current, Date.now());
+    replaceAll(behindWorld(latest.current, r.state));
     setUnderstood(r.understood.join(" · ") || "a fresh look");
   };
 
   // A prompt handed over by Lens Command / voice ("Lens, make me a calm blue aurora backdrop").
   useEffect(() => {
     const p = takePendingPrompt();
-    if (p) runPrompt(p);
+    if (p) void runPrompt(p);
     const onStorage = (e: StorageEvent) => {
       if (e.key === "lens.backdrop.pendingPrompt") {
         const q = takePendingPrompt();
-        if (q) runPrompt(q);
+        if (q) void runPrompt(q);
       }
     };
     window.addEventListener("storage", onStorage);
@@ -351,6 +402,22 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
       <Toggle label="Colours from what's playing" hint="Opt-in. Uses the album art Lens Music already shows." checked={liveOpts.albumColours} onChange={(v) => setLiveOpts((o) => ({ ...o, albumColours: v }))} />
       <div className="bd-field-label">Rotate looks</div>
       <Segmented label="Rotate looks" small value={liveOpts.playlist} options={[{ id: "off", label: "Off" }, { id: "15", label: "15 min" }, { id: "60", label: "Hourly" }]} onChange={(v) => setLiveOpts((o) => ({ ...o, playlist: v }))} />
+      {WORLDS_ON && (
+        <>
+          <div className="bd-field-label">Rotate worlds</div>
+          <Segmented label="Rotate worlds" small value={liveOpts.worlds} options={[{ id: "off", label: "Off" }, { id: "hour", label: "Hourly" }, { id: "day", label: "Daily" }]} onChange={(v) => setLiveOpts((o) => ({ ...o, worlds: v }))} />
+          <p className="bd-hint">Every world gets one turn, on its own sky, before any comes back.</p>
+          {screens.length > 1 && <Toggle label="A different world on each screen" hint={`Lens picks worlds for your other screens. Off, ${rowOf(s.world?.id) ? "the line carries on across them" : "each one shows this world from its own side"}.`} checked={liveOpts.worldsEach} onChange={(v) => setLiveOpts((o) => ({ ...o, worldsEach: v }))} />}
+          {screens.length > 1 && (liveOpts.worldsEach || rowOf(s.world?.id)) && (
+            <ScreenWorlds
+              screens={screens}
+              chosen={s.world?.id}
+              given={givenWorlds(liveOpts)}
+              onGive={liveOpts.worldsEach ? (given) => setLiveOpts((o) => ({ ...o, screenWorlds: JSON.stringify(given) })) : undefined}
+            />
+          )}
+        </>
+      )}
       <div className="bd-field-label">Time-of-day looks</div>
       <div className="bd-keys">
         {DAY_PARTS.map((p) => (
@@ -423,7 +490,7 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
           className="bd-prompt"
           onSubmit={(e) => {
             e.preventDefault();
-            runPrompt(prompt);
+            void runPrompt(prompt);
           }}
         >
           <Wand2 size={13} aria-hidden />
@@ -492,9 +559,13 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
         mine={mine}
         onPickMode={(id: ModeId) => {
           const m = modeById(id)!;
-          set({ mode: id, params: Object.fromEntries(m.params.map((p) => [p.key, p.default])), handles: m.handles.map((h) => ({ ...h.default })) }, true);
+          set((x) => behindWorld(x, { ...x, mode: id, params: Object.fromEntries(m.params.map((p) => [p.key, p.default])), handles: m.handles.map((h) => ({ ...h.default })) }), true);
         }}
-        onPickState={(st, name) => replaceAll(st, name)}
+        onPickState={(st, name) => replaceAll(behindWorld(s, st), name)}
+        onPickMine={replaceAll}
+        onPickWorld={pickWorld}
+        ownSky={ownSky}
+        onOwnSky={setOwnSky}
         onRemoveMine={(id) => setMine(removeMine(id))}
       />
 
@@ -508,7 +579,9 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
             paused={paused}
             handles={handles}
             onHandles={(h, soft) => set((x) => ({ ...x, handles: h, ...(soft !== undefined ? { softness: soft } : {}) }))}
+            onWorld={(change) => set((x) => (x.world ? { ...x, world: change(x.world) } : x))}
             onHandlesEnd={() => set({}, true)}
+            play={playSpot}
             context={context}
             onReadability={context ? setRead : undefined}
             image={image}
@@ -571,16 +644,19 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
             {history.slice(0, 30).map((code, i) => {
               const st = decodeState(code);
               if (!st) return null;
+              const world = WORLDS_ON && WORLDS.find((w) => w.id === st.world?.id);
               return (
                 <button data-weight="medium"
                   key={code.slice(-24) + i}
                   type="button"
                   role="listitem"
                   className="bd-hist bd-v-bg"
-                  aria-label={`Go back to look ${i + 1}: ${modeById(st.mode)?.name}`}
+                  aria-label={`Go back to look ${i + 1}: ${world ? `${world.name}, ` : ""}${modeById(st.mode)?.name}`}
                   ref={vars({ "--bd-bg": `linear-gradient(135deg, ${st.stops.map((x) => x.color).join(",")})` })}
                   onClick={() => replaceAll(st)}
-                />
+                >
+                  {world && <img src={worldPicture(world.id)} alt="" loading="lazy" draggable={false} />}
+                </button>
               );
             })}
           </div>
@@ -609,6 +685,19 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
           setImage(null);
           setImageName(null);
         }}
+        world={
+          s.world && (
+            <WorldSection
+              place={s.world}
+              set={set}
+              advanced={advanced}
+              open={worldOpen}
+              onToggle={() => setWorldOpen((o) => !o)}
+              onPlay={(touch) => playSpot.current?.(touch)}
+              onRemove={() => pickWorld(null)}
+            />
+          )
+        }
         living={livingUI}
         share={shareUI}
       />

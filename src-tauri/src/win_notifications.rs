@@ -13,6 +13,7 @@ use crate::config::config_dir;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -30,7 +31,7 @@ pub struct NotificationItem {
     pub title: String,
     pub body: String,
     pub app_name: String,
-    /// "calendar" | "timer" | "windows" | "theme" | "system" | ...
+    /// "calendar" | "timer" | "alarm" | "told" | "windows" | "theme" | "system" | ...
     pub category: String,
     /// Unix time in milliseconds.
     #[serde(default)]
@@ -241,9 +242,14 @@ fn filetime_ticks_to_unix_ms(ticks: i64) -> u64 {
     }
 }
 
-/// While Do Not Disturb is on, only timers still pop up (same rule the overlay already used).
+/// The answer to something the person has just asked for: it isn't kept in the history.
+pub const ANSWER: &str = "answer";
+
+/// What the person set to go off by itself comes through Do Not Disturb: a timer, an alarm, and
+/// something they asked to be told. So does an answer to them. The page has the same rule
+/// (`dndBlocks`, surfaceRules.ts).
 fn popup_allowed(dnd: bool, category: &str) -> bool {
-    !dnd || category == "timer"
+    !dnd || matches!(category, "timer" | "alarm" | "told" | ANSWER)
 }
 
 fn now_unix_ms() -> u64 {
@@ -296,7 +302,8 @@ fn store() -> MutexGuard<'static, NotificationStore> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// Records a Lens notification in the history and returns it (with its new id and timestamp).
+/// Records a Lens notification in the history and returns it (with its new id and timestamp). An
+/// [`ANSWER`] is only given its id: it was asked for and is on the screen.
 pub fn record_notification(
     title: &str,
     body: &str,
@@ -329,8 +336,10 @@ pub fn record_notification(
         ts_ms,
         source: "lens".into(),
     };
-    push_capped(&mut guard.items, item.clone(), MAX_HISTORY);
-    save_store(&guard);
+    if item.category != ANSWER {
+        push_capped(&mut guard.items, item.clone(), MAX_HISTORY);
+        save_store(&guard);
+    }
     item
 }
 
@@ -418,7 +427,16 @@ pub fn dnd_status() -> DndStatus {
     combine_dnd(manual, until, fullscreen)
 }
 
+/// How often Do Not Disturb was set, to whatever, since Lens started. "For 20 minutes" ends it only
+/// when nobody has set it again since.
+static DND_SETS: AtomicU64 = AtomicU64::new(0);
+
+pub fn dnd_sets() -> u64 {
+    DND_SETS.load(Ordering::Relaxed)
+}
+
 pub fn set_dnd(enabled: bool) {
+    DND_SETS.fetch_add(1, Ordering::Relaxed);
     let mut guard = store();
     if guard.dnd != enabled {
         guard.dnd = enabled;

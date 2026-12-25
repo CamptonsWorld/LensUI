@@ -14,7 +14,7 @@ const shots = join(here, "shots");
 await mkdir(shots, { recursive: true });
 const { chromium } = await import(process.env.PARITY_PLAYWRIGHT ? pathToFileURL(process.env.PARITY_PLAYWRIGHT).href : "playwright");
 
-const SCENES = ["travel", "click", "typing", "snap", "setting", "flip", "banner", "waiting", "subtle", "card"];
+const SCENES = ["travel", "click", "typing", "snap", "setting", "flip", "banner", "waiting", "subtle", "ring", "ringcorner", "ringfoot", "ringwindow", "ringpointer", "card"];
 const PRESETS = (process.env.PARITY_PRESETS || "obsidian,alabaster-daylight").split(",");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" };
 

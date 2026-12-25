@@ -110,7 +110,7 @@ const previews: Record<string, { held?: boolean; pv: ApprovalPreview; origin?: A
   settings: {
     pv: {
       question: "Change hot corners to on?",
-      reason: "Lens assistant wants to set Hot corners to on.",
+      reason: "Lens wants to set Hot corners to on.",
       verb: "Apply",
       kind: "settings",
       details: [
@@ -123,7 +123,7 @@ const previews: Record<string, { held?: boolean; pv: ApprovalPreview; origin?: A
       taskList: tasks(["change_settings"], []),
     },
     origin: "ai",
-    source: "Lens assistant",
+    source: "Lens",
   },
   element: {
     pv: {
@@ -332,7 +332,7 @@ if (scene === "plan" || scene === "plan-mixed" || scene === "plan-held") {
   app.render(desk(<NoAccessNote what="that page" result={{ access: "none", source: null, reason: "Lens doesn't share banking or payment pages with AI apps." }} />));
 } else if (scene === "permissions") {
   const caps = tasks(["change_look"]).map((t) => (t.id === "payments" ? { ...t, principle: "Every payment waits" } : t.id === "send_messages" ? { ...t, principle: "Nothing sent in your name" } : t.id === "delete_to_bin" ? { ...t, principle: "Deletions go to the Bin" } : t.id === "type_text" ? { ...t, principle: "Shows you where it'll click" } : t));
-  const clients = [["claude-desktop", "Claude Desktop"], ["claude-code", "Claude Code"], ["internal", "Lens assistant"], ["voice", "Voice"], ["other", "Other AI apps"]].map(([client, label]) => ({ client, label, capabilities: caps.map((c) => ({ ...c, used: false })) }));
+  const clients = [["claude-desktop", "Claude Desktop"], ["claude-code", "Claude Code"], ["internal", "Lens"], ["voice", "Voice"], ["other", "Other AI apps"]].map(([client, label]) => ({ client, label, capabilities: caps.map((c) => ({ ...c, used: false })) }));
   app.render(
     desk(
       <div style={{ width: 640, padding: 20, borderRadius: 12, background: "var(--lens-pack-elevated, var(--lens-surface-solid))", border: "1px solid rgb(var(--lens-ink) / 0.1)" }}>

@@ -342,6 +342,10 @@ describe("Magic link", () => {
   test("today's AI events map to presence", () => {
     expect(presenceFromEvent("lens://ai/delta", { id: "1", text: "hi" }, 5)).toEqual({ state: "thinking", at: 5 });
     expect(presenceFromEvent("lens://ai/tool-proposal", { summary: "Close Notepad" }, 5)).toEqual({ state: "waiting", step: "Close Notepad", at: 5 });
+    // A step that runs at once is work, not a question for the person.
+    expect(presenceFromEvent("lens://ai/tool-proposal", { summary: "Open Notepad", risk: "low" }, 5)?.state).toBe("acting");
+    // Showing them what to press is their turn, not work.
+    expect(presenceFromEvent("lens://ai/tool-proposal", { tool: "lens_pc_show", summary: "Show you something in Word", risk: "low" }, 5)).toEqual({ state: "idle", at: 5 });
     expect(presenceFromEvent("lens://ai/done", { id: "1" }, 5)?.state).toBe("done");
     expect(presenceFromEvent("lens://ai/done", { error: "Network down" }, 5)?.state).toBe("error");
     expect(presenceFromEvent("lens://ai/done", { error: "Cancelled." }, 5)?.state).toBe("idle");

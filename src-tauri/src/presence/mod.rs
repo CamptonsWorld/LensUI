@@ -25,7 +25,9 @@ pub mod geom;
 pub mod mask;
 pub mod pause;
 pub mod queue;
+pub mod ring;
 pub mod tool;
+pub mod watching;
 #[cfg(windows)]
 pub mod win;
 
@@ -410,6 +412,10 @@ pub fn outside_call(client: &str) -> Result<(), String> {
 pub fn set_paused(app: &tauri::AppHandle, on: bool) -> Result<(), String> {
     use tauri::Emitter;
     let (changed, saved) = pause::set(on);
+    if on {
+        // Watching is no agent's, but whoever presses this wants nothing to go on. What was noted stays.
+        crate::pc::watch::session::say(crate::pc::watch::WatchWord::Stop);
+    }
     if changed {
         let _ = app.emit(EVT_PAUSED, serde_json::json!({ "paused": on, "since": pause::since() }));
         // The waiting cards change their button with it.
@@ -506,6 +512,25 @@ pub fn run_active() -> bool {
     stepping || (stepped && !crate::ai::runtime().live().is_empty())
 }
 
+/// Whether Lens is pressing something right now, or is about to: steps in an app, or one announced a moment ago. A
+/// request that thinks or waits for the person isn't, however long its run is kept: what they press then is for whoever
+/// shows them something.
+pub fn pressing() -> bool {
+    stepping_within(PRESSES_MS)
+}
+
+/// Whether Lens is at work on the screen: it presses, or is between two steps.
+pub fn at_work() -> bool {
+    stepping_within(queue::RUN_IDLE_MS)
+}
+
+/// From the word that a step comes until it is under way.
+const PRESSES_MS: u64 = 1_000;
+
+fn stepping_within(ms: u64) -> bool {
+    crate::pc::acting() || state().lock().unwrap_or_else(|e| e.into_inner()).announced(now_ms(), ms)
+}
+
 /// Stops whatever is running (orb click, banner Stop, Esc, a phone), also what is thinking and
 /// has no step on screen. Returns the actor kinds stopped.
 pub fn stop(app: &tauri::AppHandle) -> Vec<String> {
@@ -541,7 +566,8 @@ pub fn step_for_control(call: &crate::control::tools::Call, summary: &str, windo
     match call {
         Call::List { .. } | Call::Get { .. } | Call::Windows | Call::Browser(_) | Call::PetList | Call::PetSay(_) | Call::PetListen(_) | Call::PetDo(_) | Call::StudioOpen(_) | Call::StudioDraft => None,
         Call::Pc(c) => match crate::pc::place(c) {
-            None if matches!(c, crate::pc::PcCall::Look { .. }) => None,
+            // Reading is nothing to show, and a step for the person has a ring of its own (`ring`).
+            None if !matches!(c, crate::pc::PcCall::Do { .. }) => None,
             r => {
                 let mut s = Step::new(StepKind::Click, summary);
                 s.target = r.map(|r| PRect { x: r[0], y: r[1], w: r[2], h: r[3] });

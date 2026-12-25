@@ -19,8 +19,8 @@ export interface PlaygroundViewProps {
   ripples?: boolean;
   /** Small gallery preview: fewer particles, DOM pointer input, no persistence. */
   preview?: boolean;
-  /** Listen to lens://desktop-input (the wallpaper behind the icons). */
-  desktopInput?: boolean;
+  /** Take the pointer over the bare desktop: the label of this wallpaper window (lens://desktop-input). */
+  desktopInput?: string;
   /** Take pointer input from the page itself (previews, idle mode). */
   domInput?: boolean;
   /** Save / restore scene state in %APPDATA%\LensUI\playground (falling sand). */
@@ -114,12 +114,11 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = (props) => {
     const onMq = () => runner.setStill(!!propsRef.current.still || prefersReducedMotion());
     mq?.addEventListener?.("change", onMq);
 
-    // Desktop input (normalised 0..1 of the primary monitor -> this window's CSS pixels).
+    // Desktop input (0..1 of this window's screen -> its CSS pixels).
     let unDesktop: (() => void) | null = null;
     let cancelled = false;
     if (p.desktopInput) {
-      listen<DesktopInputEvent>("lens://desktop-input", (e) => {
-        const d = e.payload;
+      const onInput = ({ payload: d }: { payload: DesktopInputEvent }) => {
         const r = host.getBoundingClientRect();
         runner.push({
           kind: d.kind,
@@ -127,10 +126,12 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = (props) => {
           y: d.y * r.height,
           button: d.button,
           buttons: d.buttons,
-          delta: d.delta,
+          delta: 0,
           alt: d.alt,
         });
-      }).then((un) => {
+      };
+      // Every screen has its own wallpaper window, so each one listens for what is sent to it alone.
+      listen("lens://desktop-input", onInput, { target: { kind: "Window", label: p.desktopInput } }).then((un) => {
         if (cancelled) un();
         else unDesktop = un;
       });

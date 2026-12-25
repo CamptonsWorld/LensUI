@@ -1249,11 +1249,12 @@
       document.body.classList.add("hasbuddy");
       // A phone draws it at 30 frames a second and no more than 1.5 pixels a point, to keep it smooth
       // and cool. A double tap moves between head and shoulders and the whole Buddy.
-      buddyView = B.mount($("buddybust"), { style: style, shot: "bust", frame: BUST, light: false, level: "lively", follow: true, turnable: true, maxFps: 30, maxDpr: 1.5, shots: ["bust", "full"] });
+      buddyView = B.mount($("buddybust"), { style: style, shot: "bust", frame: BUST, light: onLight(), level: "lively", follow: true, turnable: true, maxFps: 30, maxDpr: 1.5, shots: ["bust", "full"] });
       if (document.body.classList.contains("tucked")) buddyView.setShot("close");
     }
     // A phone that cannot draw it keeps the chat as it was.
     if (!buddyView.ok) { buddyView = null; hideBuddy(); return; }
+    buddyLook();
     $("buddyname").textContent = buddyName;
     $("chatin").placeholder = "Message " + buddyName;
     $("buddystage").hidden = false;
@@ -1261,6 +1262,14 @@
     buddyView.setPaused(document.body.dataset.tab !== "chat");
     buddyWas = "";
     drawChat();
+  }
+  // It looks right on the page it stands on (a drawn one is chalk in the dark and pencil on paper),
+  // and "Less motion" is for it too.
+  function onLight() { return document.documentElement.classList.contains("light"); }
+  function buddyLook() {
+    if (!buddyView) return;
+    buddyView.setLook(onLight());
+    buddyView.engine.calm = !!prefs.calm || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
   function buddyState() {
     var last = chat.length ? chat[chat.length - 1] : null;
@@ -1568,6 +1577,7 @@
     document.body.classList.toggle("calm", !!prefs.calm);
     document.body.classList.toggle("notabnames", !prefs.tabnames);
     document.body.dataset.text = prefs.text;
+    buddyLook();
   }
 
   function radio(box, attr, value) {

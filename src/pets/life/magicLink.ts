@@ -22,6 +22,9 @@ export function magicPose(presence: MagicPresence | null, now: number): PetPose 
   return POSE[s];
 }
 
+/** The step in which an AI shows the person something in an app and waits for them (src-tauri/src/pc/showing.rs). */
+const SHOWS_THEM = "lens_pc_show";
+
 export const AI_EVENT = {
   delta: "lens://ai/delta",
   done: "lens://ai/done",
@@ -41,7 +44,10 @@ export function presenceFromEvent(event: string, payload: unknown, now: number):
     case AI_EVENT.delta:
       return { state: "thinking", at: now };
     case AI_EVENT.toolProposal:
-      return { state: "waiting", step: str(p.summary), at: now };
+      // Showing somebody what to press is no work of Lens's: it is their turn, and the ring says so.
+      if (p.tool === SHOWS_THEM) return { state: "idle", at: now };
+      // Lens Core says which steps wait for the person. The rest run at once, so they are work, not a question.
+      return { state: p.risk === "low" ? "acting" : "waiting", step: str(p.summary), at: now };
     case AI_EVENT.toolResult:
       return p.ok === false ? { state: "error", at: now } : { state: "acting", at: now };
     case AI_EVENT.done: {

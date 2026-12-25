@@ -11,6 +11,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, copyFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve, basename } from "node:path";
 import { fileURLToPath } from "node:url";
+import { shownOnly } from "../guide/hidden.mjs";
 import { execFileSync } from "node:child_process";
 import { render, setLinkResolver, slugify, esc } from "./lib/markdown.mjs";
 import { page, REPO, setStars, SITE_BUDDY, SITE_COMMUNITY } from "./lib/layout.mjs";
@@ -178,7 +179,7 @@ write("docs/index.html", page({
 
 // ---- Guide index for "Ask the Guide" -----------------------------------------------------
 const guideFile = existsSync(join(root, "src/guide/index.json")) ? "src/guide/index.json" : "tools/site/vendor/guide/index.json";
-const gi = JSON.parse(read(guideFile));
+const gi = shownOnly(JSON.parse(read(guideFile)));
 const tabLabel = Object.fromEntries(gi.tabs.map((t) => [t.id, t.label]));
 const CLIP_BY_TAB = { theme: "themes", dock: "dock-styles", system: "focus-borders", sessions: "playground-sand", ai: "ai-dock" };
 const refFor = (doc) => REF.find((r) => r.src === doc);

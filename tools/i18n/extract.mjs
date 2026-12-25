@@ -16,7 +16,7 @@ const walk = (d) => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirect
 
 // Folders whose building blocks translate their string props.
 const PROP_DIRS = ["src/settings"];
-const PROP_FILES = ["src/settings/pages/TypingSection.tsx"];
+const PROP_FILES = ["src/settings/pages/TypingSection.tsx", "src/dock/advanced.ts"];
 const strings = new Map();
 const add = (s, at) => {
   // Forward slashes on every OS, so a Windows run writes the same file as CI.
@@ -33,7 +33,7 @@ for (const m of reg.matchAll(/\b(label|description):\s*"((?:[^"\\]|\\.)*)"/g)) a
 
 // 2. Props on the building blocks, and option lists.
 const files = new Set([...PROP_DIRS.flatMap((d) => walk(join(root, d))), ...PROP_FILES.map((f) => join(root, f))]);
-for (const file of [...files].filter((f) => f.endsWith(".tsx"))) {
+for (const file of [...files].filter((f) => f.endsWith(".tsx") || PROP_FILES.some((p) => f === join(root, p)))) {
   const src = readFileSync(file, "utf8");
   const where = relative(root, file);
   for (const m of src.matchAll(/\b(label|desc|title|summary)="((?:[^"\\]|\\.)*)"/g)) add(m[2], where);

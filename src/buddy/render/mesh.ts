@@ -1,8 +1,9 @@
 // Lens Buddy: a small kit for making meshes out of a few simple solids (a ball, a tube, a turned
-// profile, a zigzag band). What the Buddy wears on its head and the loose parts of its hair are
-// built from these at start-up. Pure maths, no GPU: a test can check every mesh without a canvas.
+// profile, a zigzag band, a flat shape with soft edges, any surface at all). What the Buddy wears and
+// the loose parts of its hair are built from these the first time they are needed. Pure maths, no GPU:
+// a test can check every mesh without a canvas.
 //
-// Head space, as render/head.ts has it: +y up, +z towards the viewer, +x to the viewer's right.
+// +y is up, +z is towards the viewer and +x is to the viewer's right, as render/head.ts has them.
 import type { V3 } from "./head";
 
 export interface Mesh {
@@ -12,11 +13,24 @@ export interface Mesh {
   normals: Float32Array;
   /** One number per vertex: for something worn, which of its colours the part takes; for hair, 1. */
   extra: Float32Array;
+  /** How thick the tube is that a vertex is on, 0 where it is on none: a string can be thinner than a pixel (paper.ts). */
+  thin?: Float32Array;
   indices: Uint16Array;
 }
 
-/** Which colour a part of something worn takes (the wear shader's slots). */
-export const SLOT = { main: 0, metal: 1, dark: 2, glow: 3, darkGlass: 4, clearGlass: 5 } as const;
+/**
+ * What a part of something worn is made of (the wear shader's slots). The first four colours are the
+ * look's (looks.ts `wear`). `deep` is the main colour in its own shade, `tint` is glass of that colour
+ * and `shine` is that colour polished. `snow`, `wood` and `leaf` are the few colours a thing has
+ * whatever the look (looks.ts `natural`). `cloud` is the Lens cloud inside a ball of glass and
+ * `cloudGlass` the same seen through; both go on a ball or a `lens`. `mist` is steam, and `halo` the
+ * light round something lit: a ball of it, brightest in the middle. `lined` is cloth in the main colour
+ * with its deeper shade on the inside, the side its normals point away from.
+ */
+export const SLOT = {
+  main: 0, metal: 1, dark: 2, glow: 3, darkGlass: 4, clearGlass: 5, deep: 6, snow: 7, wood: 8, leaf: 9, tint: 10, shine: 11,
+  lined: 12, cloud: 13, cloudGlass: 14, mist: 15, halo: 16,
+} as const;
 
 interface Placing {
   at: V3;
@@ -86,10 +100,47 @@ export function smoothPath(points: readonly V3[], radii: readonly number[], step
   return { path, radii: out };
 }
 
+/** A flat shape's edge, point by point, anticlockwise as the viewer sees it. */
+export type Outline = readonly (readonly [number, number])[];
+
+/** A box with round corners, `w` and `h` from the middle to the edge. */
+export function boxOutline(w: number, h: number, r: number, steps = 5): Outline {
+  const out: [number, number][] = [];
+  const corners: [number, number, number][] = [[w - r, h - r, 0], [r - w, h - r, 1], [r - w, r - h, 2], [w - r, r - h, 3]];
+  for (const [x, y, quarter] of corners) {
+    for (let i = 0; i <= steps; i++) {
+      const a = (Math.PI / 2) * (quarter + i / steps);
+      out.push([x + Math.cos(a) * r, y + Math.sin(a) * r]);
+    }
+  }
+  return out;
+}
+
+/** A star, one point straight up. `waist` is how far in the dips between its points are. */
+export function starOutline(r: number, waist = 0.5, points = 5): Outline {
+  return Array.from({ length: points * 2 }, (_, i) => {
+    const a = Math.PI / 2 + (Math.PI * i) / points;
+    const far = i % 2 ? r * waist : r;
+    return [Math.cos(a) * far, Math.sin(a) * far] as const;
+  });
+}
+
+/** A heart, `r` from its middle to its sides. */
+export function heartOutline(r: number, steps = 32): Outline {
+  return Array.from({ length: steps }, (_, i) => {
+    const a = -Math.PI / 2 + (Math.PI * 2 * (i + 0.5)) / steps;
+    // The well-known curve, turned to start at its point and run the way the others do.
+    const t = a + Math.PI / 2 + Math.PI;
+    const x = -16 * Math.sin(t) ** 3, y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+    return [(x / 16) * r, ((y + 2.5) / 16) * r] as const;
+  });
+}
+
 export class MeshBuilder {
   private readonly positions: number[] = [];
   private readonly normals: number[] = [];
   private readonly extra: number[] = [];
+  private readonly thin: number[] = [];
   private readonly indices: number[] = [];
   private readonly stack: Placing[] = [];
 
@@ -125,13 +176,18 @@ export class MeshBuilder {
 
   /**
    * A tube along a path, as thick at each point as `radius` says. `closed` joins the end to the
-   * start (a ring); otherwise the ends are capped.
+   * start (a ring); otherwise the ends are capped. A list of slots colours it in bands, one after the
+   * other along the path.
    */
-  tube(path: readonly V3[], radius: number | readonly number[], slot: number, opts: { segments?: number; closed?: boolean } = {}): this {
+  tube(path: readonly V3[], radius: number | readonly number[], slot: number | readonly number[], opts: { segments?: number; closed?: boolean } = {}): this {
     const segments = opts.segments ?? 10;
     const n = path.length;
     if (n < 2) return this;
     const closed = opts.closed === true;
+    const bands = typeof slot === "number" ? [slot] : slot;
+    const steps = closed ? n : n - 1;
+    /** The band the stretch after point `i` is in. */
+    const band = (i: number): number => bands[Math.min(bands.length - 1, Math.floor((Math.min(i, steps - 1) * bands.length) / steps))];
     const rad = (i: number): number => (typeof radius === "number" ? radius : radius[Math.min(i, radius.length - 1)]);
     // Which way the path runs at a point. Where it doubles back on itself, it keeps `otherwise`.
     const tangent = (i: number, otherwise: V3): V3 => {
@@ -143,8 +199,8 @@ export class MeshBuilder {
     let t = tangent(0, [0, 1, 0]);
     let side = unit(cross(t, Math.abs(t[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]));
     const first = this.count;
-    const rings = closed ? n : n - 1;
-    for (let i = 0; i <= rings; i++) {
+    let rows = 0;
+    for (let i = 0; i <= steps; i++) {
       const at = path[i % n];
       const next = tangent(i % n, t);
       side = carry(side, t, next);
@@ -152,19 +208,24 @@ export class MeshBuilder {
       // Square it up again: over a long path the small errors would otherwise add up.
       side = towards(sub(side, scale(t, dot(side, t))), side);
       const up = cross(t, side);
-      for (let s = 0; s <= segments; s++) {
-        const a = (Math.PI * 2 * s) / segments;
-        const out = add(scale(side, Math.cos(a)), scale(up, Math.sin(a)));
-        this.vertex(add(at, scale(out, rad(i % n))), out, slot);
+      // Where one band meets the next there is a ring of points for each, so no colour runs into another.
+      const before = band(Math.max(0, i - 1)), after = band(i);
+      for (const colour of before === after ? [after] : [before, after]) {
+        for (let s = 0; s <= segments; s++) {
+          const a = (Math.PI * 2 * s) / segments;
+          const out = add(scale(side, Math.cos(a)), scale(up, Math.sin(a)));
+          this.vertex(add(at, scale(out, rad(i % n))), out, colour, rad(i % n));
+        }
+        rows++;
       }
     }
-    this.grid(first, rings, segments);
+    this.grid(first, rows - 1, segments);
     if (!closed) {
       for (const end of [0, n - 1]) {
         const dir = scale(tangent(end, t), end === 0 ? -1 : 1);
         const centre = this.count;
-        this.vertex(path[end], dir, slot);
-        const ring = first + (end === 0 ? 0 : rings) * (segments + 1);
+        this.vertex(path[end], dir, band(end));
+        const ring = first + (end === 0 ? 0 : rows - 1) * (segments + 1);
         for (let s = 0; s < segments; s++) this.indices.push(centre, ring + s, ring + s + 1);
       }
     }
@@ -206,6 +267,88 @@ export class MeshBuilder {
     return this;
   }
 
+  /**
+   * A flat shape given a thickness and soft edges: a star, a heart, a card. It faces +z with its
+   * middle at the origin, and every point of its edge has to be in sight of that middle. `round` is
+   * how far in from the edge the front begins to curve away.
+   */
+  slab(outline: Outline, thick: number, slot: number, opts: { round?: number } = {}): this {
+    const n = outline.length, half = thick / 2;
+    const round = opts.round ?? Math.min(half, 0.012);
+    const out = outline.map((_, i): V3 => {
+      const a = outline[(i + n - 1) % n], b = outline[(i + 1) % n];
+      return towards([b[1] - a[1], a[0] - b[0], 0], [0, 0, 1]);
+    });
+    const first = this.count;
+    // The front, its curved edge, the side, and the same again to the back: a ring of points each.
+    const rings: [number, number, boolean][] = [[round, half, true], [0, half - round * 0.8, false], [0, round * 0.8 - half, false], [round, -half, true]];
+    for (const [inset, z, flat] of rings) {
+      for (let i = 0; i <= n; i++) {
+        const [x, y] = outline[i % n], o = out[i % n];
+        this.vertex([x - o[0] * inset, y - o[1] * inset, z], flat ? [0, 0, Math.sign(z) || 1] : o, slot);
+      }
+    }
+    this.grid(first, rings.length - 1, n);
+    for (const [ring, z] of [[0, half], [3, -half]] as const) {
+      const middle = this.count;
+      this.vertex([0, 0, z], [0, 0, Math.sign(z) || 1], slot);
+      for (let i = 0; i < n; i++) this.indices.push(middle, first + ring * (n + 1) + i, first + ring * (n + 1) + i + 1);
+    }
+    return this;
+  }
+
+  /** A flat shape with no thickness, facing +z: a pane of glass. `lit` is which way the light takes it to face. */
+  pane(outline: Outline, slot: number, lit?: V3): this {
+    return this.fan([0, 0, 0], outline.map(([x, y]): V3 => [x, y, 0]), slot, lit);
+  }
+
+  /** A sheet stretched from a middle point to a closed edge round it: a lens that bulges, a drumhead. */
+  fan(middle: V3, edge: readonly V3[], slot: number, lit?: V3): this {
+    const n = edge.length;
+    const first = this.count;
+    // The middle faces the way the whole edge does on average, and each point of the edge halfway there.
+    let all: V3 = [0, 0, 0];
+    const own = edge.map((p, i): V3 => {
+      const face = cross(sub(p, middle), sub(edge[(i + 1) % n], middle));
+      all = add(all, face);
+      return towards(cross(sub(edge[(i + 1) % n], edge[(i + n - 1) % n]), sub(middle, p)), [0, 0, 1]);
+    });
+    const facing = towards(all, [0, 0, 1]);
+    this.vertex(middle, lit ?? facing, slot);
+    for (let i = 0; i <= n; i++) this.vertex(edge[i % n], lit ?? towards(add(own[i % n], facing), facing), slot);
+    for (let i = 0; i < n; i++) this.indices.push(first, first + 1 + i, first + 2 + i);
+    return this;
+  }
+
+  /** A round lens facing +z, `bulge` thick in its middle. It bends the light as a whole ball of that size would. */
+  lens(r: number, bulge: number, slot: number): this {
+    const rings = 7, segments = 30, first = this.count;
+    for (let i = 0; i <= rings; i++) {
+      const far = (i / rings) * 0.985, high = Math.sqrt(1 - far * far);
+      for (let s = 0; s <= segments; s++) {
+        const a = (Math.PI * 2 * s) / segments, x = Math.cos(a) * far, y = Math.sin(a) * far;
+        this.vertex([x * r, y * r, high * bulge], [x, y, high], slot);
+      }
+    }
+    this.grid(first, rings, segments);
+    return this;
+  }
+
+  /** Any surface: `at` gives the place for `u` and `v`, each 0…1. `rows` along `u`, `segments` along `v`. */
+  sheet(rows: number, segments: number, at: (u: number, v: number) => V3, slot: number): this {
+    const first = this.count;
+    const h = 1e-3;
+    for (let r = 0; r <= rows; r++) {
+      for (let s = 0; s <= segments; s++) {
+        const u = r / rows, v = s / segments;
+        const du = sub(at(Math.min(1, u + h), v), at(Math.max(0, u - h), v)), dv = sub(at(u, Math.min(1, v + h)), at(u, Math.max(0, v - h)));
+        this.vertex(at(u, v), towards(cross(du, dv), [0, 1, 0]), slot);
+      }
+    }
+    this.grid(first, rows, segments);
+    return this;
+  }
+
   /** A band whose top edge rises to `points` points: a crown. */
   zigzag(radius: number, low: number, dip: number, tip: number, points: number, slot: number): this {
     const first = this.count;
@@ -229,17 +372,19 @@ export class MeshBuilder {
     return this.positions.length / 3;
   }
 
-  build(): Mesh {
+  /** The finished mesh, `size` times as large as it was made. */
+  build(size = 1): Mesh {
     if (this.count > 65535) throw new Error("A mesh has too many vertices for 16-bit indices.");
     return {
-      positions: new Float32Array(this.positions),
+      positions: Float32Array.from(this.positions, (v) => v * size),
       normals: new Float32Array(this.normals),
       extra: new Float32Array(this.extra),
+      thin: new Float32Array(this.thin),
       indices: new Uint16Array(this.indices),
     };
   }
 
-  private vertex(p: V3, n: V3, extra: number): void {
+  private vertex(p: V3, n: V3, extra: number, thin = 0): void {
     for (let i = this.stack.length - 1; i >= 0; i--) {
       const s = this.stack[i];
       p = add(spin(p, s.rot), s.at);
@@ -248,6 +393,7 @@ export class MeshBuilder {
     this.positions.push(p[0], p[1], p[2]);
     this.normals.push(n[0], n[1], n[2]);
     this.extra.push(extra);
+    this.thin.push(thin);
   }
 
   /** Two triangles per cell of a grid of vertices laid down row by row. */

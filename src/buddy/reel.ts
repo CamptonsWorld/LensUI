@@ -1,6 +1,6 @@
 // Lens Buddy: the reel. A short, scripted run through what the Buddy can do: it arrives and waves
 // hello, comes in close for a wink, steps back to show what Lens thinking, working and finishing look
-// like, then dances and takes a bow. Pure data and one pure function, so the whole run is testable
+// like, then dances, goes over backwards and takes a bow. Pure data and one pure function, so the whole run is testable
 // without a canvas.
 //
 // The reel never asks for anything the person could not do by hand: every cue is a shot, a move or a
@@ -34,11 +34,12 @@ export const REEL: readonly ReelCue[] = [
   { at: 20.8, magic: "waiting" },
   { at: 23.4, magic: "done" },
   { at: 25.6, magic: "idle", move: "dance" },
-  { at: 30.4, move: "bow" },
+  { at: 30.2, move: "backflip" },
+  { at: 33.0, move: "bow" },
 ];
 
 /** The reel is over this many seconds after it starts. */
-export const REEL_SECONDS = 33.2;
+export const REEL_SECONDS = 35.8;
 
 /** The cues that fall in the stretch (from, to]: everything a frame that ends at `to` has to act on. */
 export function cuesBetween(from: number, to: number, cues: readonly ReelCue[] = REEL): ReelCue[] {

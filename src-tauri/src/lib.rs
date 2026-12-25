@@ -84,6 +84,7 @@ mod app;
 mod apps;
 mod thumbdesk;
 mod shell_icons;
+mod catch_up;
 mod cleaner;
 mod bridge;
 mod browser;
@@ -97,6 +98,7 @@ mod pets;
 mod buddy;
 mod identity;
 mod coreapps;
+mod tellme;
 mod commands;
 mod control;
 mod icon_room;
@@ -401,6 +403,21 @@ pub fn run() {
         let lens_handler = ipc_handler(tauri::generate_handler![
             app::perf_tier::perf_tier_cmd,
             buddy::buddy_share,
+            buddy::keep::buddy_note,
+            buddy::keep::buddy_note_set,
+            buddy::desk::buddy_desk,
+            buddy::desk::buddy_desk_set,
+            buddy::desk::buddy_desk_hit,
+            buddy::desk::buddy_desk_drag,
+            buddy::desk::buddy_desk_film,
+            buddy::desk::buddy_desk_rest,
+            buddy::desk::buddy_desk_typing,
+            buddy::desk::buddy_desk_peek,
+            buddy::desk::buddy_desk_size,
+            buddy::desk::going::buddy_desk_go,
+            buddy::called::buddy_called,
+            buddy::sense::buddy_sense,
+            buddy::sticker::buddy_copy_file,
             commands::studio::studio_report_draft,
             commands::studio::studio_take_pending,
             commands::control::control_catalogue,
@@ -450,6 +467,12 @@ pub fn run() {
             commands::coreapps::coreapp_alarm_add,
             commands::coreapps::coreapp_pomodoro_start,
             commands::coreapps::coreapp_timer_action,
+            tellme::watch::tellme_list,
+            tellme::watch::tellme_stop,
+            tellme::watch::tellme_show,
+            tellme::watch::tellme_front,
+            catch_up::catch_up_away,
+            catch_up::catch_up_said,
             commands::coreapps::coreapp_calc,
             commands::coreapps::coreapp_convert,
             commands::coreapps::coreapp_currency_rates,
@@ -467,6 +490,13 @@ pub fn run() {
             commands::presence::presence_get_config,
             commands::presence::presence_set_config,
             commands::presence::presence_last,
+            commands::presence::presence_ring,
+            commands::presence::pc_show,
+            commands::presence::pc_show_say,
+            commands::presence::pc_watch,
+            commands::presence::pc_watch_now,
+            commands::presence::pc_watch_say,
+            commands::presence::pc_watch_drag,
             commands::presence::presence_status,
             commands::presence::approval_hotkey,
             commands::clip::clip_status,
@@ -936,6 +966,7 @@ pub fn run() {
             commands::plugins::open_plugins_folder_cmd,
             commands::theme::save_lenstheme_dialog_cmd,
             commands::surfaces::surface_ready_cmd,
+            commands::surfaces::settings_asked_cmd,
             commands::surfaces::surface_alive_cmd,
             commands::surfaces::place_surface_cmd,
             app::autostart_guard::startup_block_reason_cmd,
@@ -945,6 +976,7 @@ pub fn run() {
             commands::mcp::approve_mcp_action_cmd,
             commands::mcp::decline_mcp_action_cmd,
             commands::mcp::complete_mcp_action_cmd,
+            commands::mcp::approval_show,
             commands::mcp::approval_local_open,
             commands::mcp::approval_local_close,
             commands::mcp::get_mcp_audit_cmd,
@@ -957,10 +989,13 @@ pub fn run() {
             commands::ai::ai_clear_secret,
             commands::ai::claude_app_try,
             commands::ai::ai_ask,
+            commands::ai::ai_talk_ready,
+            commands::ai::ai_talk_over,
             commands::ai::ai_cancel,
             commands::ai::ai_confirm_tool,
             commands::ai::ai_intent,
             commands::ai::ai_run_intent,
+            commands::ai::ai_pc_intent,
             commands::ai::ai_usage_log,
             commands::ai::ai_cloud_presets,
             commands::ai::magic_get,
@@ -982,6 +1017,7 @@ pub fn run() {
             commands::voice::voice_ptt,
             commands::voice::voice_mute,
             commands::voice::voice_cancel,
+            commands::voice::voice_dictate,
             commands::voice::voice_answer,
             commands::voice::voice_undo,
             commands::voice::voice_run_text,
@@ -989,7 +1025,7 @@ pub fn run() {
             commands::voice::voice_test_mic,
             commands::voice::voice_list_mics,
             commands::voice::voice_list_tts_voices,
-            commands::voice::voice_speak,
+            commands::voice::voice_sound,
             commands::voice::voice_converse,
             commands::voice::voice_say,
             commands::voice::voice_stop_speaking,

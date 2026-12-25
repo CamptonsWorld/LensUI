@@ -84,6 +84,14 @@ const TEACH: Record<string, string> = {
   open_settings_page: "Settings is the gear at the end of the Dock.",
   create_note: "Lens Notes opens from the Dock's search: type \"note\".",
   lock_screen: "Win+L locks the PC.",
+  change_setting: "Settings has every setting of Lens. Search there by name.",
+  app_volume: "Settings › Sound › Mixer has a slider for each app.",
+  switch_sound: "Settings › Sound lists your speakers and headphones.",
+  set_radio: "Quick settings on the Top Bar has Wi-Fi and Bluetooth.",
+  hide_taskbar: "Settings › Dock & Bar › Behaviour has Hide the Windows taskbar.",
+  show_taskbar: "Settings › Dock & Bar › Behaviour has Hide the Windows taskbar.",
+  virtual_desktop: "Ctrl+Win+D opens a new desktop. Ctrl+Win+F4 closes the one in front.",
+  power: "Right-click the Lens orb on the Top Bar for sleep, restart and shut down.",
 };
 
 export function teachFor(tool: string): string | undefined {

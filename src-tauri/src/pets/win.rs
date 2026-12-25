@@ -147,11 +147,16 @@ fn displays(app: &AppHandle) -> (Vec<super::Display>, usize) {
     (out, main)
 }
 
+/// The Dock pill on screen, when the Dock is showing.
+pub fn dock_pill(app: &AppHandle) -> Option<super::ScreenRect> {
+    bars(app).0
+}
+
 /// The Dock pill and the Top Bar on screen, when they are showing.
 fn bars(app: &AppHandle) -> (Option<super::ScreenRect>, Option<super::ScreenRect>) {
     let dock = app.get_webview_window("dock").filter(|w| w.fast_is_visible().unwrap_or(false)).and_then(|w| {
         let p = w.fast_outer_position().ok()?;
-        super::pill_on_screen((p.x, p.y), crate::win_previews::pill_rect_css(), w.fast_scale_factor().unwrap_or(1.0))
+        super::pill_on_screen((p.x, p.y), crate::win_previews::plain_pill_css(), w.fast_scale_factor().unwrap_or(1.0))
     });
     let top = app.get_webview_window("topbar").filter(|w| w.fast_is_visible().unwrap_or(false)).and_then(|w| {
         let p = w.fast_outer_position().ok()?;
@@ -340,13 +345,13 @@ fn dock_on_same_display(app: &AppHandle, pet: &tauri::WebviewWindow) -> Option<t
 }
 
 #[cfg(windows)]
-mod platform {
+pub(crate) mod platform {
     use std::ffi::c_void;
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{
         GetWindow, GetWindowLongPtrW, SetWindowDisplayAffinity, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, GW_HWNDPREV, HWND_TOPMOST,
-        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SW_SHOWNOACTIVATE, WINDOW_DISPLAY_AFFINITY, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
-        WS_EX_TOOLWINDOW,
+        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SW_SHOWNOACTIVATE, WINDOW_DISPLAY_AFFINITY, WS_EX_APPWINDOW,
+        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
     };
 
     const FLAGS: windows::Win32::UI::WindowsAndMessaging::SET_WINDOW_POS_FLAGS =
@@ -374,7 +379,8 @@ mod platform {
     pub fn above(pet: &tauri::WebviewWindow, dock: &tauri::WebviewWindow) {
         if let (Some(p), Some(d)) = (hwnd(pet), hwnd(dock)) {
             unsafe {
-                match GetWindow(d, GW_HWNDPREV).ok().filter(|h| !h.0.is_null() && *h != p) {
+                match GetWindow(d, GW_HWNDPREV).ok().filter(|h| !h.0.is_null()) {
+                    Some(prev) if prev == p => {} // there already
                     Some(prev) => {
                         let _ = SetWindowPos(p, prev, 0, 0, 0, 0, FLAGS);
                     }
@@ -413,6 +419,36 @@ mod platform {
         }
     }
 
+    /// Moves the window and nothing else: not its size, its layer or the keyboard.
+    pub fn move_to(w: &tauri::WebviewWindow, x: i32, y: i32) {
+        if let Some(h) = hwnd(w) {
+            unsafe {
+                let _ = SetWindowPos(h, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+            }
+        }
+    }
+
+    /// Waits for the screen's next picture, so that a window on its way moves once for each.
+    pub fn next_frame() {
+        let began = std::time::Instant::now();
+        let _ = unsafe { windows::Win32::Graphics::Dwm::DwmFlush() };
+        // It comes back at once where nothing is drawn (a screen that is off, a remote session).
+        if began.elapsed() < std::time::Duration::from_millis(1) {
+            std::thread::sleep(std::time::Duration::from_millis(8));
+        }
+    }
+
+    /// Whether a click gives the window the keyboard (Desk Buddy's talk box).
+    pub fn activates(w: &tauri::WebviewWindow, on: bool) {
+        if let Some(h) = hwnd(w) {
+            unsafe {
+                let ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
+                let bit = WS_EX_NOACTIVATE.0 as isize;
+                SetWindowLongPtrW(h, GWL_EXSTYLE, if on { ex & !bit } else { ex | bit });
+            }
+        }
+    }
+
     pub fn show_noactivate(w: &tauri::WebviewWindow) {
         match hwnd(w) {
             Some(h) => unsafe {
@@ -426,9 +462,14 @@ mod platform {
 }
 
 #[cfg(not(windows))]
-mod platform {
+pub(crate) mod platform {
     pub fn harden(_w: &tauri::WebviewWindow) {}
     pub fn capture(_w: &tauri::WebviewWindow, _allowed: bool) {}
+    pub fn activates(_w: &tauri::WebviewWindow, _on: bool) {}
+    pub fn move_to(_w: &tauri::WebviewWindow, _x: i32, _y: i32) {}
+    pub fn next_frame() {
+        std::thread::sleep(std::time::Duration::from_millis(16));
+    }
     pub fn below(_p: &tauri::WebviewWindow, _d: &tauri::WebviewWindow) {}
     pub fn above(_p: &tauri::WebviewWindow, _d: &tauri::WebviewWindow) {}
     pub fn to_top(_p: &tauri::WebviewWindow) {}

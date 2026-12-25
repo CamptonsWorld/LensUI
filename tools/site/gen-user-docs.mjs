@@ -6,13 +6,14 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { shownOnly } from "../guide/hidden.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const vendor = join(root, "tools/site/vendor/guide");
 const lessonDir = existsSync(join(root, "guide")) ? join(root, "guide") : join(vendor, "lessons");
 const indexFile = existsSync(join(root, "src/guide/index.json")) ? join(root, "src/guide/index.json") : join(vendor, "index.json");
 const out = join(root, "docs/guide-for-users");
-const index = JSON.parse(readFileSync(indexFile, "utf8"));
+const index = shownOnly(JSON.parse(readFileSync(indexFile, "utf8")));
 const tabs = Object.fromEntries(index.tabs.map((t) => [t.id, t.label]));
 
 // The Lens Arcade is hidden for now (src/features.ts, ARCADE_ON), so the user guide leaves it out

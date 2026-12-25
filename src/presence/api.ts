@@ -1,7 +1,8 @@
 // Tauri bridge for "Lens at work" (docs/PRESENCE.md). Lens windows may only announce as Lens
 // itself (internal | voice | magic | apps); outside apps are announced by the backend.
 import { invoke } from "@tauri-apps/api/core";
-import { DEFAULT_CONFIG, type LRect, type PresenceConfig, type PresenceEvent, type PresenceStatus, type StepInput } from "./types";
+import { quiet } from "../failsafe/calls";
+import { DEFAULT_CONFIG, type LRect, type PresenceConfig, type PresenceEvent, type PresenceStatus, type Round, type StepInput } from "./types";
 
 export type OwnActor = "internal" | "voice" | "magic" | "apps";
 
@@ -56,4 +57,9 @@ export function status(): Promise<PresenceStatus> {
 
 export function last(): Promise<PresenceEvent | null> {
   return invoke<PresenceEvent | null>("presence_last").catch(() => null);
+}
+
+/** The ring round what Lens is showing somebody, if one is up. */
+export async function ringNow(): Promise<Round | null> {
+  return (await invoke<Round | null>("presence_ring").catch(quiet)) ?? null;
 }

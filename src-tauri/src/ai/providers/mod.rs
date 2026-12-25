@@ -4,7 +4,8 @@
 //! * `local`  — any OpenAI-compatible server on this PC (Ollama, LM Studio, llama.cpp).
 //! * `claude` — the Anthropic Messages API, with the user's own key, or (`claude_via` app/code)
 //!   a hand-off to the person's own Claude app on their Claude plan (`claude_app`), or
-//!   (`claude_via` plan) answers in Lens through the person's own signed-in Claude Code (`claude_plan`).
+//!   (`claude_via` plan) answers in Lens through the person's own signed-in Claude Code (`claude_plan`,
+//!   and `claude_talk` for a talk that stays open).
 //!
 //! HTTP goes through [`Transport`] so tests can script responses. The real transport uses a
 //! blocking client and must only be called from a plain `std::thread` (never from inside the
@@ -13,6 +14,8 @@
 pub mod claude;
 pub mod claude_app;
 pub mod claude_plan;
+pub mod claude_talk;
+pub mod claude_tools;
 pub mod cloud;
 pub mod local;
 pub mod script;
@@ -82,6 +85,18 @@ pub trait Provider: Send + Sync {
     /// Streams one assistant turn. `on_text` gets text as it arrives; `cancel` is checked
     /// between chunks.
     fn complete(&self, req: &ChatRequest, on_text: &mut dyn FnMut(&str), cancel: &AtomicBool) -> Result<Output, String>;
+    /// Asked right before a step of the last turn runs. `Err` says why it must not: a provider that
+    /// goes on by itself (`claude_talk`) may have rules of its own that stopped or changed it.
+    fn may_run(&self, _id: &str, _cancel: &AtomicBool) -> Result<(), String> {
+        Ok(())
+    }
+    /// Told how each step went as soon as it is over. The next `complete` gets all of them too.
+    fn step_ended(&self, _id: &str, _text: &str, _is_error: bool) {}
+    /// Whether it knows text someone else wrote: read in this ask (`now`), or in an earlier one it
+    /// still remembers. Steps planned with such text in mind wait for the person.
+    fn has_read(&self, now: bool) -> bool {
+        now
+    }
 }
 
 // ---------------------------------------------------------------------------------------------

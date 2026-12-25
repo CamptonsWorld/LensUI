@@ -20,7 +20,7 @@ What Lens can do, and where people find it. Use these names exactly. Send people
 - Selection bar, Magic Search: Actions on text you select: explain, rewrite, search. Open: Off by default: Settings › Lens Magic › Selection bar.
 - Magic Start: A Start button that opens Lens Magic first. Open: Off by default: Settings › Lens Magic.
 - Voice: Local dictation and voice commands; push-to-talk on Right Ctrl. Open: Off by default: Settings › Hands-free › Voice.
-- Lens Snip: Snip any part of the screen, mark it up, copy or save it; can replace Snipping Tool. Open: Ctrl+Alt+X, or a one-key snip you pick (Home, End, Print Screen).
+- Lens Snip: Snip or record any part of the screen, mark it up, copy or save it; can replace Snipping Tool. Open: Ctrl+Alt+X, or a one-key snip you pick (Home, End, Print Screen).
 - Lens Browser: A calm browser that's part of your desktop: Lens home, mini player, site buttons, and Ask Lens about any page. Open: The first Dock pin, the Start menu or the desktop shortcut.
 - Tab tools in Lens Browser: Pick several tabs with Ctrl or Shift, rename a tab, save tabs as a folder, reload every few minutes, and set a tab's volume up to 300 %. Open: Right-click a tab in the left pane or the tab row. Ctrl+click or Shift+click to pick several.
 - Read aloud in Lens Browser: Lens reads the page or reader view out loud, lights the sentence, and lets you pause, change speed and pick a Windows voice. Open: Right-click the open tab, then Read aloud. Or Ctrl+Shift+U, or Read aloud in the reader view.
@@ -37,7 +37,7 @@ What Lens can do, and where people find it. Use these names exactly. Send people
 - Pointers: Cursor sets and a pointer spotlight (Ctrl+Shift+F8). Open: Settings › Appearance › Mouse pointer.
 - Window styling: Window buttons, focus dim, borders and per-app rules; hold the green button to size a window. Open: Settings › Windows & Keys › Window styling.
 - Tiling, workspaces, Alt+drag, hot corners, summon keys: Snap, tile and move windows, switch workspaces, and summon apps by key. Open: Settings › Windows & Keys.
-- Lens uses your apps: Ask Lens, or an AI app you connected, to work in another app: it reads the buttons and boxes, presses and types. Sending, deleting and installing wait for you. Open: Ask Lens Magic, or Settings › Lens Magic › AI apps (MCP).
+- Lens uses your apps: Ask Lens, or an AI app you connected, to press and type in another app, or to show you where something is. Sending, deleting and installing wait for you. Open: Ask Lens Magic, or Settings › Lens Magic › AI apps (MCP).
 - Lens Music: Now playing, lyrics, Spotify and an equaliser. Open: Settings › Music, or the now playing window.
 - Lens Chat: Talk to people and to your own named characters, each with a face and personality. Open: Launcher › Lens Chat.
 - Lens Forum: The Lens community inside Lens: ask, answer, show your desk and share looks, signed in with your Lens ID. Hidden until the Lens server is live. Open: Launcher › Lens Forum (builds with the community switched on).

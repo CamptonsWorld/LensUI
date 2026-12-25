@@ -1,15 +1,19 @@
 /**
  * Left column: every look and preset with live thumbnails, search and filters
- * (family, mood, colour temperature, motion). Hover a tile to play it.
+ * (family, mood, colour temperature, motion). Hover a tile to play it. Worlds have a tab of their own.
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Search, Trash2 } from "lucide-react";
-import { FAMILIES, MODES, allPresets, defaultState, modeById, srgbToOklch, hexToRgb, type BackdropState, type ModeId, type Preset, type ThumbnailService } from "../engine";
+import { Ban, Search, Shuffle, Trash2 } from "lucide-react";
+import { WORLDS_ON } from "../../../features";
+import { FAMILIES, MODES, WORLDS, WORLD_KINDS, allPresets, defaultState, modeById, srgbToOklch, hexToRgb, worldPicture, type BackdropState, type ModeId, type Preset, type ThumbnailService, type WorldAs } from "../engine";
 import { MODE_ENERGY } from "../engine/inspire";
 import { decodeState } from "../engine";
 import type { MyPreset } from "../store";
+import { useWorldCards } from "./world";
+import { findWorlds, sayAs, type FoundWorld } from "./world-search";
 
-type Tab = "looks" | "presets" | "mine";
+type Tab = "looks" | "presets" | "worlds" | "mine";
+const TABS: Tab[] = WORLDS_ON ? ["looks", "presets", "worlds", "mine"] : ["looks", "presets", "mine"];
 type Motion = "any" | "calm" | "lively";
 type Temp = "any" | "cool" | "warm";
 
@@ -51,15 +55,82 @@ function warmthOf(s: BackdropState): number {
   return n > 0 ? 0.5 + 0.5 * (w / n) : 0.5;
 }
 
+/** The worlds by kind, with "No world" and "Surprise me" first. A search gives one list, the best match first. */
+const WorldTiles: React.FC<{ needle: string; kind: string; current: string | null; onPick: (id: string | null, as?: WorldAs) => void }> = ({ needle, kind, current, onPick }) => {
+  const cards = useWorldCards();
+  const found = useMemo(() => (needle ? findWorlds(needle, cards) : WORLDS), [needle, cards]);
+  const list: readonly FoundWorld[] = found.filter((w) => kind === "all" || w.kind === kind);
+  /** The surprises so far, so that none comes twice before all have been shown. */
+  const shown = useRef(new Set<string>());
+  const surprise = () => {
+    const others = list.filter((w) => w.id !== current);
+    let fresh = others.filter((w) => !shown.current.has(w.id));
+    if (!fresh.length) {
+      shown.current.clear();
+      fresh = others;
+    }
+    const next = fresh[Math.floor(Math.random() * fresh.length)];
+    if (!next) return;
+    shown.current.add(next.id);
+    onPick(next.id);
+  };
+  const tile = (w: FoundWorld) => (
+    <button data-weight="light" key={w.id} role="option" aria-selected={current === w.id} aria-description={cards?.[w.id]?.about} className={`bd-tile ${current === w.id ? "on" : ""}`} onClick={() => onPick(w.id, w.as)}>
+      <img className="bd-thumb is-art" src={worldPicture(w.id)} alt="" loading="lazy" draggable={false} />
+      <span>{w.name}</span>
+      {(w.as || w.touch) && <small>{sayAs(w.as) || w.touch}</small>}
+    </button>
+  );
+  if (!list.length) return <p className="bd-empty">No worlds match.</p>;
+  if (needle) return <div className="bd-grid is-found">{list.map(tile)}</div>;
+  return (
+    <>
+      <div className="bd-grid">
+        <button data-weight="light" role="option" aria-selected={current === null} className={`bd-tile ${current === null ? "on" : ""}`} onClick={() => onPick(null)}>
+          <span className="bd-thumb bd-thumb-none">
+            <Ban size={18} aria-hidden />
+          </span>
+          <span>No world</span>
+        </button>
+        <button data-weight="light" role="option" aria-selected={false} className="bd-tile" onClick={surprise}>
+          <span className="bd-thumb bd-thumb-none">
+            <Shuffle size={18} aria-hidden />
+          </span>
+          <span>Surprise me</span>
+        </button>
+      </div>
+      {WORLD_KINDS.map((k) => {
+        const own = list.filter((w) => w.kind === k);
+        return (
+          own.length > 0 && (
+            <div key={k} className="bd-group">
+              <div className="bd-group-title">{k}</div>
+              <div className="bd-grid">{own.map(tile)}</div>
+            </div>
+          )
+        );
+      })}
+    </>
+  );
+};
+
 export const LooksPanel: React.FC<{
   svc: ThumbnailService | null;
   current: BackdropState;
   mine: MyPreset[];
   onPickMode: (m: ModeId) => void;
+  /** A ready-made look. */
   onPickState: (s: BackdropState, name?: string) => void;
+  /** A saved look, exactly as it was saved. */
+  onPickMine: (s: BackdropState, name: string) => void;
+  onPickWorld: (id: string | null, as?: WorldAs) => void;
+  /** A world brings the sky it was made for, rather than standing in front of the look on show. */
+  ownSky: boolean;
+  onOwnSky: (on: boolean) => void;
   onRemoveMine: (id: string) => void;
-}> = ({ svc, current, mine, onPickMode, onPickState, onRemoveMine }) => {
+}> = ({ svc, current, mine, onPickMode, onPickState, onPickMine, onPickWorld, ownSky, onOwnSky, onRemoveMine }) => {
   const [tab, setTab] = useState<Tab>("looks");
+  const [kind, setKind] = useState("all");
   const [q, setQ] = useState("");
   const [family, setFamily] = useState<string>("all");
   const [motion, setMotion] = useState<Motion>("any");
@@ -98,17 +169,35 @@ export const LooksPanel: React.FC<{
   return (
     <aside className="bd-left" aria-label="Looks and presets">
       <div className="bd-tabs" role="tablist">
-        {(["looks", "presets", "mine"] as Tab[]).map((t) => (
+        {TABS.map((t) => (
           <button data-weight="light" key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
-            {t === "looks" ? `Looks ${MODES.length}` : t === "presets" ? `Presets ${presets.length}` : `Mine ${mine.length}`}
+            {{ looks: "Looks", presets: "Presets", worlds: "Worlds", mine: "Mine" }[t]}
+            {/* Four tabs leave no room for the counts. */}
+            {!WORLDS_ON && ` ${{ looks: MODES.length, presets: presets.length, worlds: WORLDS.length, mine: mine.length }[t]}`}
           </button>
         ))}
       </div>
       <div className="bd-search">
         <Search size={13} aria-hidden />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search looks" aria-label="Search looks and presets" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tab === "worlds" ? "Search worlds" : "Search looks"} aria-label={tab === "worlds" ? "Search worlds" : "Search looks and presets"} />
       </div>
-      {tab !== "mine" && (
+      {tab === "worlds" && (
+        <div className="bd-filters">
+          <select aria-label="Kind of world" value={kind} onChange={(e) => setKind(e.target.value)}>
+            <option value="all">All worlds</option>
+            {WORLD_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {k}
+              </option>
+            ))}
+          </select>
+          <select aria-label="Sky behind a world" value={ownSky ? "own" : "mine"} onChange={(e) => onOwnSky(e.target.value === "own")}>
+            <option value="own">Its own sky</option>
+            <option value="mine">Keep my look</option>
+          </select>
+        </div>
+      )}
+      {(tab === "looks" || tab === "presets") && (
         <div className="bd-filters">
           <select aria-label="Family" value={family} onChange={(e) => setFamily(e.target.value)}>
             <option value="all">All families</option>
@@ -167,6 +256,7 @@ export const LooksPanel: React.FC<{
           ) : (
             <p className="bd-empty">No presets match.</p>
           ))}
+        {tab === "worlds" && <WorldTiles needle={needle} kind={kind} current={current.world?.id ?? null} onPick={onPickWorld} />}
         {tab === "mine" &&
           (mine.length ? (
             <div className="bd-grid">
@@ -175,7 +265,7 @@ export const LooksPanel: React.FC<{
                 if (!s) return null;
                 return (
                   <div key={p.id} className="bd-tile-wrap">
-                    <button data-weight="light" role="option" aria-selected={false} className="bd-tile" onClick={() => onPickState(s, p.name)}>
+                    <button data-weight="light" role="option" aria-selected={false} className="bd-tile" onClick={() => onPickMine(s, p.name)}>
                       <Thumb svc={svc} state={s} name={p.name} />
                       <span>{p.name}</span>
                     </button>

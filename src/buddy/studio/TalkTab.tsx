@@ -1,17 +1,22 @@
-// Lens Buddy studio: the Talk panel. Who answers when the person talks to the Buddy (the brain),
-// whether it answers aloud and in which voice, what it is called, and what has been said so far.
-import React, { useEffect, useId, useState } from "react";
-import { Trash2 } from "lucide-react";
-import { Button, Segmented, Toggle } from "../../ui";
-import { NAME_MAX, tidyName } from "../store";
-import { BRAIN_COPY, brainFor, type BuddyBrain } from "../talk/brains";
+// Lens Buddy studio: the Voice panel. Who answers when the person talks to the Buddy (the brain),
+// whether it answers aloud and how that sounds, things to say to it, what it remembers, and what has
+// been said so far.
+import React, { useId, useState } from "react";
+import { Copy, Download, Trash2 } from "lucide-react";
+import { Button } from "../../ui";
+import { copyText, saveFile } from "../save";
+import { talkAsText, talkFileName } from "../talk/asText";
+import { BRAIN_COPY, brainFor, type BuddyBrain, type ClaudeWhich } from "../talk/brains";
 import type { TalkTurn } from "../talk/machine";
 import type { TalkPorts } from "../talk/ports";
-import { voiceboxName } from "../talk/voicebox";
-import type { BuddyWho } from "../types";
+import type { BuddySound } from "../sounds";
 import { Choices } from "./Choices";
-import { TALK_COPY } from "./model";
+import { MemoryList } from "./MemoryList";
+import { TALK_COPY, TRY_LEARNING, TRY_PLAYING, TRY_SAYING } from "./model";
 import { PlanSteps } from "./PlanSteps";
+import { Sayings } from "./Sayings";
+import { SoundPick } from "./SoundPick";
+import { SwitchRow } from "./SwitchRow";
 
 const ICON = { size: 14, strokeWidth: 2.2, "aria-hidden": true } as const;
 
@@ -19,35 +24,39 @@ export const TalkTab: React.FC<{
   ports: TalkPorts;
   name: string;
   brain: BuddyBrain;
+  claude: ClaudeWhich;
   speak: boolean;
-  voice: string;
+  sound: BuddySound;
+  acts: boolean;
+  followUp: boolean;
+  memory: readonly string[];
   turns: readonly TalkTurn[];
   onBrain: (brain: BuddyBrain) => void;
+  onClaude: (claude: ClaudeWhich) => void;
   onSpeak: (speak: boolean) => void;
-  onVoice: (voice: string) => void;
+  onSound: (sound: BuddySound) => void;
+  onActs: (acts: boolean) => void;
+  onFollowUp: (followUp: boolean) => void;
+  onMemory: (memory: readonly string[]) => void;
+  /** Puts something to say in the talk box. */
+  onTry: (say: string) => void;
   onForget: () => void;
-}> = ({ ports, name, brain, speak, voice, turns, onBrain, onSpeak, onVoice, onForget }) => {
+}> = ({ ports, name, brain, claude, speak, sound, acts, followUp, memory, turns, onBrain, onClaude, onSpeak, onSound, onActs, onFollowUp, onMemory, onTry, onForget }) => {
   const id = useId();
   const using = brainFor(brain, ports.brains);
   const line = (b: BuddyBrain): string => ports.brainLine?.(b) ?? BRAIN_COPY[b].line;
-  const voiceNow = ports.voices.some((v) => v.id === voice) ? voice : ports.voices[0]?.id ?? "";
-  // Voices from Voicebox, when the person has it running on this PC. Looked for when this panel opens.
-  const [found, setFound] = useState<readonly { id: string; label: string }[]>([]);
-  useEffect(() => {
-    let alive = true;
-    void ports.findVoices?.().then((got) => {
-      if (alive) setFound(got);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [ports]);
-  // A Voicebox voice chosen earlier stays chosen while Voicebox is closed; Lens Voice speaks until it is back.
-  const away = voiceboxName(voice) !== null && !found.some((v) => v.id === voice);
-  const extra = [{ id: "", label: "Lens Voice" }, ...found, ...(away ? [{ id: voice, label: voiceboxName(voice) ?? "" }] : [])];
+  // What the last press of Copy or Save as text did. A new line in the talk makes it old news.
+  const [kept, setKept] = useState({ said: "", of: turns });
+  const text = () => talkAsText(name, turns, new Date());
+  const copy = async () => setKept({ said: (await copyText(text())) ? TALK_COPY.copied : TALK_COPY.notCopied, of: turns });
+  const save = () => {
+    // Windows ends a line with two characters, and some of its programs show one long line without both.
+    saveFile(talkFileName(name, new Date()), text().replace(/\n/g, "\r\n"), "text/plain;charset=utf-8");
+    setKept({ said: TALK_COPY.saved, of: turns });
+  };
 
   return (
-    <div className="bst-tab" role="tabpanel" aria-label="Talk">
+    <div className="bst-tab">
       <section className="bst-sec" aria-labelledby={`${id}-brain`}>
         <h2 id={`${id}-brain`}>Brain</h2>
         <p className="bst-line is-lead">{TALK_COPY.brain}</p>
@@ -64,54 +73,55 @@ export const TalkTab: React.FC<{
             </>
           )}
         />
-        {using === "claude-plan" && ports.plan ? <PlanSteps port={ports.plan} /> : null}
+        {using === "claude-plan" && ports.plan ? <PlanSteps port={ports.plan} which={claude} onWhich={onClaude} /> : null}
       </section>
 
       <section className="bst-sec" aria-labelledby={`${id}-voice`}>
         <h2 id={`${id}-voice`}>Voice</h2>
         {ports.speak ? (
           <>
-            <div className="bst-row">
-              <span className="bst-row-words">
-                <b id={`${id}-aloud`}>{TALK_COPY.aloud}</b>
-                <span>{TALK_COPY.aloudLine}</span>
-              </span>
-              <Toggle labelledBy={`${id}-aloud`} checked={speak} onChange={onSpeak} />
-            </div>
-            {ports.voices.length > 1 ? (
-              <Segmented
-                label="Voice"
-                className="bst-level"
-                disabled={!speak}
-                value={voiceNow}
-                options={ports.voices.map((v) => ({ id: v.id, label: v.label }))}
-                onChange={onVoice}
-              />
+            <SwitchRow title={TALK_COPY.aloud} line={TALK_COPY.aloudLine} checked={speak} onChange={onSpeak} />
+            {ports.listen ? (
+              <SwitchRow title={TALK_COPY.followUp} line={TALK_COPY.followUpLine} checked={followUp && speak} disabled={!speak} onChange={onFollowUp} />
             ) : null}
-            {ports.findVoices ? (
-              <>
-                <Choices
-                  className="bst-opts is-three"
-                  label="Voice"
-                  value={extra.some((v) => v.id === voice) ? voice : ""}
-                  options={extra.map((v) => ({ id: v.id, name: v.id ? `${v.label}, a Voicebox voice` : v.label, disabled: !speak }))}
-                  onChange={onVoice}
-                  render={(o) => <span className="bst-opt-name">{extra.find((v) => v.id === o.id)?.label}</span>}
-                />
-                <p className="bst-line">
-                  {away
-                    ? "Voicebox isn't running, so Lens Voice speaks until it is."
-                    : found.length
-                      ? "Voices from Voicebox, running on this PC."
-                      : "Run Voicebox on this PC and the voices you made in it show here."}
-                </p>
-              </>
-            ) : null}
+            <SoundPick ports={ports} sound={sound} disabled={!speak} onSound={onSound} />
             {ports.voiceLine ? <p className="bst-line">{ports.voiceLine}</p> : null}
           </>
         ) : (
           <p className="bst-line">{TALK_COPY.noVoice}</p>
         )}
+      </section>
+
+      {ports.act ? (
+        <section className="bst-sec" aria-labelledby={`${id}-do`}>
+          <h2 id={`${id}-do`}>Your PC</h2>
+          <SwitchRow title={TALK_COPY.acts} line={TALK_COPY.actsLine} checked={acts} onChange={onActs} />
+          {acts ? (
+            <>
+              <Sayings label="Things to say" list={TRY_SAYING} onTry={onTry} />
+              <p className="bst-line">{TALK_COPY.tryLine}</p>
+            </>
+          ) : null}
+        </section>
+      ) : null}
+
+      {ports.walk ? (
+        <section className="bst-sec" aria-labelledby={`${id}-learn`}>
+          <h2 id={`${id}-learn`}>{TALK_COPY.learn}</h2>
+          <p className="bst-line is-lead">{TALK_COPY.learnLine}</p>
+          <Sayings label="Things to say to learn Lens" list={TRY_LEARNING} onTry={onTry} />
+        </section>
+      ) : null}
+
+      <section className="bst-sec" aria-labelledby={`${id}-play`}>
+        <h2 id={`${id}-play`}>{TALK_COPY.play}</h2>
+        <p className="bst-line is-lead">{TALK_COPY.playLine}</p>
+        <Sayings label="Games to say" list={TRY_PLAYING} onTry={onTry} />
+      </section>
+
+      <section className="bst-sec" aria-labelledby={`${id}-memory`}>
+        <h2 id={`${id}-memory`}>{TALK_COPY.memory}</h2>
+        <MemoryList memory={memory} onChange={onMemory} />
       </section>
 
       <section className="bst-sec" aria-labelledby={`${id}-said`}>
@@ -128,10 +138,20 @@ export const TalkTab: React.FC<{
         ) : (
           <p className="bst-line">{TALK_COPY.empty}</p>
         )}
-        <p className="bst-line">{TALK_COPY.kept}</p>
-        <Button className="bst-reset" icon={<Trash2 {...ICON} />} disabled={!turns.length} onClick={onForget}>
-          {TALK_COPY.forget}
-        </Button>
+        <p className="bst-line bst-talk-kept" role="status">
+          {kept.of === turns && kept.said ? kept.said : TALK_COPY.kept}
+        </p>
+        <div className="bst-keys-row">
+          <Button icon={<Copy {...ICON} />} disabled={!turns.length} onClick={() => void copy()}>
+            {TALK_COPY.copy}
+          </Button>
+          <Button icon={<Download {...ICON} />} disabled={!turns.length} onClick={save}>
+            {TALK_COPY.save}
+          </Button>
+          <Button icon={<Trash2 {...ICON} />} disabled={!turns.length} onClick={onForget}>
+            {TALK_COPY.forget}
+          </Button>
+        </div>
       </section>
     </div>
   );

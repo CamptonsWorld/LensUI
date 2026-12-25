@@ -1,6 +1,7 @@
 // Backdrop Lab's courtesy rules (Fable pass, chunk D2): a renderer gives its GPU context back when
 // it is let go, and the live wallpaper asks and copies nothing while it isn't moving.
 import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
+import { readFileSync } from "node:fs";
 
 const invoked: string[] = [];
 mock.module("@tauri-apps/api/core", () => ({
@@ -14,7 +15,7 @@ mock.module("@tauri-apps/api/core", () => ({
 mock.module("@tauri-apps/api/event", () => ({ listen: async () => () => {}, emit: async () => {}, emitTo: async () => {} }));
 
 import { BackdropRenderer } from "../studio/backdrop/engine/renderer";
-import { presetById, HERO_PRESET_ID } from "../studio/backdrop/engine";
+import { presetById, defaultWorld, keepWorld, readWorld, HERO_PRESET_ID } from "../studio/backdrop/engine";
 
 /** A WebGL2 context that accepts every call and counts them. */
 function fakeGL() {
@@ -72,6 +73,23 @@ describe("Backdrop renderer: the GPU context is given back", () => {
     r.release();
     expect(f.calls.loseContext).toBe(1);
     expect(r.render(2)).toBe(false);
+  });
+
+  test("a world gives back everything it made too", () => {
+    keepWorld(readWorld(Uint8Array.from(readFileSync(new URL("../../public/worlds/lighthouse.lensworld", import.meta.url))).buffer));
+    const f = fakeGL();
+    const r = new BackdropRenderer(fakeCanvas(f.gl));
+    r.replace({ ...hero, world: defaultWorld("lighthouse") });
+    expect(r.render(1)).toBe(true);
+    // Larger, then without the world again: nothing of the old size is left behind.
+    r.replace({ ...hero, world: { ...defaultWorld("lighthouse"), pixels: "small" } });
+    r.render(2);
+    r.replace(hero);
+    r.render(3);
+    r.dispose();
+    for (const thing of ["Texture", "Framebuffer", "Renderbuffer", "Buffer", "VertexArray", "Shader", "Program"]) {
+      expect([thing, f.calls[`delete${thing}`] ?? 0]).toEqual([thing, f.calls[`create${thing}`] ?? 0]);
+    }
   });
 
   test("keepContext leaves the canvas usable until release()", () => {

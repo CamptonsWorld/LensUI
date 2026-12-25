@@ -54,6 +54,7 @@ const SNIP_KEYS: [string, string][] = [
 ];
 import {
   applyChoices,
+  BACKDROP_SCENE,
   describeChoices,
   compareVersions,
   extrasFor,
@@ -82,15 +83,21 @@ import { BarColourPicker } from "../setup/BarColourPicker";
 import { useSetupTier } from "../setup/perfTier";
 import { TabPlaceCards, type SidebarSide, type TabRowPlace } from "../setup/TabPlaceCards";
 import { useWelcomeTilt } from "../setup/useWelcomeTilt";
+import { sceneReacts } from "../playground/registry";
 import { LiveFrame } from "../setup/LiveFrame";
 import { SetupLabFlow, SetupLabPanel, useSetupLab } from "../setup/SetupLab";
 import { WhatsNewPage } from "../setup/WhatsNewPage";
+import { BUDDY_ON } from "../features";
+import type { SetupBuddyHandle } from "../buddy/SetupBuddy";
 import { DesktopStudio, STUDIO_STEPS, type StudioStep } from "../setup/DesktopStudio";
 import type { WallpaperState } from "../surfaces/wallpaperTypes";
 // The setup window loads on its own (main.tsx lazy surface), so it brings the shared .wiz / .cc-*
 // / .tux-* styles itself instead of relying on Control Center having loaded them.
 import "../surfaces/ControlCenterSurface.css";
 import "../setup/setup.css";
+
+/** The person's Lens Buddy, who waves on the last page. Only in a build that has one. */
+const SetupBuddy = BUDDY_ON ? React.lazy(() => import("../buddy/SetupBuddy")) : null;
 
 interface SetupWizardProps {
   config: LensConfig;
@@ -417,6 +424,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
   const [openApps, setOpenApps] = useState(firstEver);
   // The desktop tour is offered once here, off until the person turns it on (tours never start by themselves).
   const [desktopTour, setDesktopTour] = useState(false);
+  const buddy = useRef<SetupBuddyHandle>(null);
   const [desktopIcon, setDesktopIconChoice] = useState(false);
   const [iconAlreadyOn, setIconAlreadyOn] = useState(false);
   useEffect(() => {
@@ -452,7 +460,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
       const scene = choices.wallpaper;
       const lab = choices.wallpaperLab;
       invoke<WallpaperState>("get_wallpaper_state_cmd")
-        .then((st) => invoke("set_wallpaper_settings_cmd", { settings: lab ? withWallpaperLab(st.settings, lab) : withWallpaperScene(st.settings, scene!) }))
+        .then((st) => invoke("set_wallpaper_settings_cmd", { settings: lab ? withWallpaperLab(st.settings, lab, sceneReacts(BACKDROP_SCENE, lab)) : withWallpaperScene(st.settings, scene!) }))
         .catch((e) => toast.error(`Couldn't turn on the live wallpaper. ${String(e)}`));
     }
     if (choices.extras.snipTool) {
@@ -1119,7 +1127,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
                 <Check size={30} strokeWidth={3} />
               </span>
             </div>
-            <div>
+            <div className="wiz-done-words">
               {heading(summary.length ? "You're all set" : openApps ? "You're all set" : "Nothing to change")}
               <p className="wiz-sub">
                 {summary.length
@@ -1127,6 +1135,11 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
                   : "Lens keeps what it has. Finish just closes setup; it won't open again until the next version."}
                 {openApps ? " Then Lens Apps opens so you can get free tools." : ""}
               </p>
+              {SetupBuddy ? (
+                <React.Suspense fallback={null}>
+                  <SetupBuddy ref={buddy} className="wiz-buddy" copies={false} />
+                </React.Suspense>
+              ) : null}
             </div>
             {summary.length > 0 && (
               <div className={`cc-card wiz-summary ${summary.length > 5 ? "wiz-summary-two" : ""}`}>
@@ -1161,7 +1174,10 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
                 }
                 on={desktopTour && !laterCount}
                 disabled={!!laterCount}
-                onChange={setDesktopTour}
+                onChange={(on) => {
+                  setDesktopTour(on);
+                  if (on) buddy.current?.play("nod");
+                }}
               />
             </div>
             <div className="wiz-where-title">Where everything lives</div>

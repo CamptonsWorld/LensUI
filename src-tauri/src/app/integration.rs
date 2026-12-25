@@ -329,18 +329,20 @@ pub(crate) fn ensure_cursor_fx_window(app: &AppHandle) {
 
 // ================================================================================ Playground
 
-/// Desktop input follows the wallpaper state (interactive scene shown, not Calm, not paused).
-pub(crate) fn sync_desktop_input(app: &AppHandle, state: &win_wallpaper::WallpaperState, paused: bool) {
-    if win_wallpaper::wants_desktop_input(state) && !paused {
-        let h = app.clone();
-        let r = win_desktop_input::start(state.settings.fps, move |ev| {
-            let _ = h.emit_to("wallpaper", "lens://desktop-input", ev);
-        });
-        if let Err(e) = r {
-            eprintln!("[Lens Playground] desktop input: {}", e);
-        }
-    } else {
+/// Desktop input follows the wallpapers: each screen that shows a scene that reacts, and isn't
+/// paused, hears what the pointer does over its bare desktop.
+pub(crate) fn sync_desktop_input(app: &AppHandle, state: &win_wallpaper::WallpaperState) {
+    let screens = crate::commands::wallpaper::screens_that_react(app, state);
+    if screens.is_empty() {
         win_desktop_input::stop();
+        return;
+    }
+    let h = app.clone();
+    let r = win_desktop_input::start(state.settings.fps, screens, move |label, ev| {
+        let _ = h.emit_to(label, "lens://desktop-input", ev);
+    });
+    if let Err(e) = r {
+        eprintln!("[Lens Playground] desktop input: {}", e);
     }
 }
 

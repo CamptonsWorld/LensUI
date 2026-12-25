@@ -21,7 +21,7 @@ import { GUIDE_INDEX } from "../guide/indexData";
 import { answerOffline } from "../guide/answer";
 import { didYouKnow } from "../guide/tips";
 import { loadProgress, updateProgress } from "../guide/progress";
-import { openGuide, showMe } from "../guide/coach";
+import { openGuide, showEntry, showMe } from "../guide/coach";
 import type { GuideProgress } from "../guide/types";
 import { shortcutsFor } from "../keys/shortcuts";
 import { PAUSED_NOTE, PAUSED_TITLE, setAgentsPaused, useAgentsPaused } from "../presence/paused";
@@ -510,7 +510,7 @@ export const LensMagicSurface: React.FC = () => {
                       className="lmg-pill"
                       onClick={() => {
                         void hide("show me");
-                        void showMe(c.target!, c.entry.text, c.entry.title);
+                        void showEntry(c.entry);
                       }}
                     >
                       Show me

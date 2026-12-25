@@ -502,7 +502,7 @@ vec3 look(vec2 p, vec2 uv) {
   }
   float su = clamp(-bq.x / (0.44 * uP.y), 0.0, 1.0);
   float stemY = (-su * 0.1 + 0.035 * sin(su * 6.0)) * uP.y;
-  float stemLine = (1.0 - smoothstep(0.003, 0.003 + pen + 0.002, abs(bq.y - stemY))) * step(-0.44 * uP.y, bq.x) * step(bq.x, 0.0);
+  float stemLine = (1.0 - smoothstep(0.003, 0.003 + pen + 0.002, abs(bq.y - stemY))) * smoothstep(-0.44 * uP.y - pen, -0.44 * uP.y + pen, bq.x) * (1.0 - smoothstep(-pen, pen, bq.x));
   leaves = max(leaves, stemLine * 0.9);
   lit *= 1.0 - leaves * uP.z * 0.85;
   float wall = 0.26 + 0.12 * (0.5 - uv.y) + 0.025 * fbm3(p * 30.0);

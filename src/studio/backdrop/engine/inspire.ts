@@ -173,16 +173,27 @@ const MODE_WORDS: [RegExp, ModeId][] = [
   [/\b(mesh|gradient|blobs?|soft)\b/, "mesh"],
 ];
 
+const CALM = /\b(calm|slow|gentle|quiet|relaxing|still|subtle|soothing)\b/;
+const LIVELY = /\b(lively|fast|energetic|busy|wild|dynamic|intense)\b/;
+const WARM = /\b(warm|sunset|fire|cosy|cozy|autumn)\b/;
+const COOL = /\b(cool|cold|icy|winter|frost)\b/;
+const RICH = /\b(rich|complex|detailed|lush)\b/;
+const PLAIN = /\b(minimal|simple|clean|plain)\b/;
+const DARK = /\b(dark|night|midnight|moody|deep)\b/;
+const LIGHT = /\b(light|bright|airy|pastel|day|daylight)\b/;
+const VIVID = /\b(vivid|neon|electric|bold|saturated)\b/;
+const PASTEL = /\b(pastel|muted|soft|dusty)\b/;
+
 function huesIn(t: string): number[] {
   return COLOUR_HUES.filter(([re]) => re.test(t)).map(([, h]) => h);
 }
 
 /** Palette from named colours plus light/dark/pastel/vivid words. */
 function wordPalette(t: string, hues: number[], warmth: number): string[] {
-  const dark = /\b(dark|night|midnight|moody|deep)\b/.test(t);
-  const light = /\b(light|bright|airy|pastel|day|daylight)\b/.test(t);
-  const vivid = /\b(vivid|neon|electric|bold|saturated)\b/.test(t);
-  const pastel = /\b(pastel|muted|soft|dusty)\b/.test(t);
+  const dark = DARK.test(t);
+  const light = LIGHT.test(t);
+  const vivid = VIVID.test(t);
+  const pastel = PASTEL.test(t);
   const h = hues.length ? hues : [warmth > 0.5 ? 40 : 250];
   const C = vivid ? 0.2 : pastel ? 0.07 : 0.13;
   const lo = dark ? 0.06 : light ? 0.45 : 0.12;
@@ -197,6 +208,26 @@ function wordPalette(t: string, hues: number[], warmth: number): string[] {
   return out;
 }
 
+/**
+ * Sorts a description: the words that name a look, the ones that only set colours and mood, and the
+ * rest, which are things that no look can show.
+ */
+export function sortWords(text: string): { looks: string[]; mood: string[]; things: string[] } {
+  let t = ` ${String(text).toLowerCase()} `;
+  const take = (known: RegExp[]): string[] =>
+    known.flatMap((re) => {
+      const every = new RegExp(re, "g");
+      const found = t.match(every) ?? [];
+      t = t.replace(every, " ");
+      return found;
+    });
+  return {
+    looks: take(MODE_WORDS.map(([re]) => re)),
+    mood: take([...COLOUR_HUES.map(([re]) => re), CALM, LIVELY, WARM, COOL, RICH, PLAIN, DARK, LIGHT, VIVID, PASTEL]),
+    things: t.split(" ").filter(Boolean),
+  };
+}
+
 export interface PromptResult {
   state: BackdropState;
   /** What was understood, for the UI ("Aurora curtains · blue · calm"). */
@@ -208,14 +239,14 @@ export function promptToState(text: string, base: BackdropState, seed = 1): Prom
   const t = ` ${String(text).toLowerCase()} `;
   const understood: string[] = [];
   const mode = MODE_WORDS.find(([re]) => re.test(t))?.[1];
-  const calm = /\b(calm|slow|gentle|quiet|relaxing|still|subtle|soothing)\b/.test(t);
-  const lively = /\b(lively|fast|energetic|busy|wild|dynamic|intense)\b/.test(t);
-  const warm = /\b(warm|sunset|fire|cosy|cozy|autumn)\b/.test(t);
-  const cool = /\b(cool|cold|icy|winter|frost)\b/.test(t);
+  const calm = CALM.test(t);
+  const lively = LIVELY.test(t);
+  const warm = WARM.test(t);
+  const cool = COOL.test(t);
   const mood: Mood = {
     energy: calm ? 0.12 : lively ? 0.85 : 0.35,
     warmth: warm ? 0.85 : cool ? 0.15 : 0.5,
-    richness: /\b(rich|complex|detailed|lush)\b/.test(t) ? 0.85 : /\b(minimal|simple|clean|plain)\b/.test(t) ? 0.15 : 0.5,
+    richness: RICH.test(t) ? 0.85 : PLAIN.test(t) ? 0.15 : 0.5,
   };
   const locks = new Set<LockKey>();
   let s = base;

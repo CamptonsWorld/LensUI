@@ -106,26 +106,30 @@ const REAP_AFTER: Duration = Duration::from_secs(10 * 60);
 /// opens), Lens Magic (a routine can run while it is hidden), the voice windows (a wake word
 /// shows them without building them), and windows that a loop of their own keeps (desktop
 /// widgets, the lyrics line, the gestures camera).
-const REAPABLE: [&str; 15] = [
+const REAPABLE: [&str; 16] = [
     "cleaner", "setup", "featuresetup", "testerhub", "studio", "petmaker", "petchat", "petlab", "buddy",
     "approval", "nowplaying", "apps", "tour", "arcade",
-    // Only while the Edge Shelf is off (turning it on builds it again).
-    "edgeshelf",
+    // Only while the feature is off (turning it on builds them again): the Edge Shelf, and the voice
+    // panel, which with Voice off is built for a window that is read out.
+    "edgeshelf", "voicehud",
 ];
 
 /// How long `label` may sit hidden before it is closed, or None when it is never closed now.
 fn reap_after(app: &AppHandle, label: &str) -> Option<Duration> {
-    let shelf_on = label == "edgeshelf"
-        && app
+    let feature_on = match label {
+        "edgeshelf" => app
             .try_state::<AppState>()
             .map(|_| crate::config::snapshot().edge_shelf_enabled())
-            .unwrap_or(true);
-    reap_wait(label, shelf_on).or_else(|| kept_page_wait(label, crate::app::perf_tier::current().closes_kept_pages_after()))
+            .unwrap_or(true),
+        "voicehud" => crate::voice::is_on(),
+        _ => false,
+    };
+    reap_wait(label, feature_on).or_else(|| kept_page_wait(label, crate::app::perf_tier::current().closes_kept_pages_after()))
 }
 
 /// [`reap_after`] without the app: pure (tested).
-pub(crate) fn reap_wait(label: &str, edge_shelf_on: bool) -> Option<Duration> {
-    (REAPABLE.contains(&label) && !(label == "edgeshelf" && edge_shelf_on)).then_some(REAP_AFTER)
+pub(crate) fn reap_wait(label: &str, feature_on: bool) -> Option<Duration> {
+    (REAPABLE.contains(&label) && !feature_on).then_some(REAP_AFTER)
 }
 
 /// The pages kept built and suspended (Settings, Search, the widgets, Quick settings, the
@@ -171,6 +175,7 @@ pub(crate) fn spawn_window_reaper(app: AppHandle) {
             if crate::commands::power::quitting() {
                 return; // Quit closes every window itself
             }
+            crate::catch_up::tick();
             for &label in REAPABLE.iter().chain(crate::app::suspend::SUSPENDABLE.iter()) {
                 let Some(win) = app.get_webview_window(label) else {
                     hidden_since.remove(label);
@@ -251,6 +256,9 @@ pub(crate) fn build_window_from_config(app: &AppHandle, label: &str) -> Option<t
                 0
             };
             crate::app::watcher::set_own_app_window(own_app, true);
+            if label == crate::buddy::LABEL {
+                crate::buddy::sense::answer_for(&win);
+            }
             let l = label.to_string();
             win.on_window_event(move |e| {
                 if matches!(e, tauri::WindowEvent::Destroyed) {
@@ -394,6 +402,14 @@ fn run_queued_press(app: &AppHandle, label: &str) {
     let press = queued_presses().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
     if let Some(press) = press {
         press(app.clone());
+    }
+}
+
+/// Runs `then` once the page of `label` hears what is sent to it: now, or when it is built.
+pub(crate) fn when_page_ready(app: &AppHandle, label: &str, then: impl Fn() + Clone + Send + 'static) {
+    let later = then.clone();
+    if ensure_window(app, label, move |_| later()).is_some() {
+        then();
     }
 }
 
@@ -847,6 +863,7 @@ pub(crate) fn start_live(
     bridge::autostart(crate::commands::bridge::emitter(&handle));
     voice::init(&handle);
     crate::commands::coreapps::init_timers(&handle);
+    crate::tellme::watch::init(&handle);
     // Search lists apps before files, so have the installed apps ready before the first search.
     sys_telemetry::prewarm_installed_apps();
 
@@ -944,6 +961,8 @@ pub(crate) fn start_live(
     crate::app::loadguard::on_reveal(&handle, |h| crate::commands::desktop_widgets::start(h.clone()));
     // Lens Pets (off by default): the pet windows, built after the Dock and Top Bar are ready.
     crate::pets::start(&handle);
+    // Desk Buddy (off by default, and hidden with the rest of Lens Buddy): the same way.
+    crate::buddy::desk::start(&handle);
     // Lens Mobile and camera gestures (both off by default): serve / watch only if left on.
     {
         let h = handle.clone();
@@ -997,17 +1016,14 @@ pub(crate) fn start_live(
     let wp = handle.clone();
     win_wallpaper::start_pause_monitor(move |reason| {
         let _ = wp.emit("lens://wallpaper-pause", reason);
-        // No desktop input hook while the wallpaper is paused (covered / on battery).
-        crate::app::integration::sync_desktop_input(
-            &wp,
-            &win_wallpaper::current_state(),
-            reason.is_some(),
-        );
+        // A paused wallpaper (covered, on battery) doesn't react to the pointer either.
+        crate::app::integration::sync_desktop_input(&wp, &win_wallpaper::current_state());
     }, {
         let wp = handle.clone();
         move |label: &str, reason: Option<&'static str>| {
             // Another screen's wallpaper pauses for what covers its own screen.
             let _ = wp.emit_to(label, "lens://wallpaper-pause-screen", reason);
+            crate::app::integration::sync_desktop_input(&wp, &win_wallpaper::current_state());
         }
     }, {
         let wp = handle.clone();
@@ -1217,7 +1233,7 @@ mod tests {
         for held in [
             "global_shortcut", "build_tray", "start_window_event_tracker", "sync_wallpaper", "build_lazy_windows",
             "desktop_widgets::start", "integration::setup", "voice::init", "bridge::autostart", "icon_room::start",
-            "start_file_index", "sync_mcp_server", "start_clipboard", "start_tray_host", "pets::start", "start_if_enabled",
+            "start_file_index", "sync_mcp_server", "start_clipboard", "start_tray_host", "pets::start", "desk::start", "start_if_enabled",
             "apply_hot_corners_config", "apply_alt_drag_config", "spawn_watcher",
         ] {
             assert!(!before_ask.contains(held), "{held} must wait for Start on the \"Start Lens?\" card");
@@ -1240,13 +1256,15 @@ mod tests {
         assert_eq!(reap_wait("cleaner", false), Some(REAP_AFTER));
         assert_eq!(reap_wait("approval", false), Some(REAP_AFTER));
         assert_eq!(reap_wait("buddy", false), Some(REAP_AFTER));
-        // The Edge Shelf only while it is off.
-        assert_eq!(reap_wait("edgeshelf", false), Some(REAP_AFTER));
-        assert_eq!(reap_wait("edgeshelf", true), None);
+        // The Edge Shelf and the voice panel only while their feature is off.
+        for label in ["edgeshelf", "voicehud"] {
+            assert_eq!(reap_wait(label, false), Some(REAP_AFTER));
+            assert_eq!(reap_wait(label, true), None);
+        }
         // Kept: always-on pages, the suspended ones, and windows whose state or loop needs them.
         for label in [
             "dock", "topbar", "notifications", "desktopfolder", "wallpaper", "cursorfx", "settings", "palette",
-            "widgets", "quicksettings", "launcher", "overview", "command", "lensmagic", "voicehud", "conversation",
+            "widgets", "quicksettings", "launcher", "overview", "command", "lensmagic", "conversation",
             "deskwidgets", "gestures", "lyricsline", "snip-pin-1", "playground-idle",
             // Their open has to be instant: never rebuilt.
             "lensmenu", "magicstart", "magic", "magicsearch", "sizeflyout", "bubble", "dashboard", "snip",

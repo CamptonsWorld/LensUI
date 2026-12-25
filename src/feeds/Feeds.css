@@ -108,7 +108,7 @@
   cursor: pointer;
 }
 
-.lf-list { flex: 1; overflow-y: auto; min-height: 0; scrollbar-width: thin; }
+.lf-list { flex: 1; overflow-y: auto; min-height: 0; }
 .lf-empty { padding: 22px 16px; }
 .lf-skeleton { padding: 14px 16px; }
 

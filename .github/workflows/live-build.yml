@@ -1,0 +1,82 @@
+# The program Lens Live runs (docs/plans/lens-live.md §4). Compiling Lens needs more memory than
+# the maintainer's PC has free, so GitHub compiles it when something in the program changed, and
+# tools/live/live-exe.ps1 downloads it. The interface isn't in it: it comes from the dev server.
+#
+# Only a push to a release branch builds here. live-exe.ps1 checks that, so a pull request from a
+# fork can never put a program on the maintainer's PC.
+name: live-build
+
+on:
+  push:
+    branches: ["release/**"]
+    # Keep in step with INPUTS in tools/live/live-key.mjs (src/__tests__/lensLive.test.ts checks).
+    paths:
+      - ".github/workflows/live-build.yml"
+      - "AGENTS.md"
+      - "catalog/apps/catalog.json"
+      - "docs/brand/lens-logo.svg"
+      - "docs/pet.md"
+      - "extensions/browser/src/content/**"
+      - "plugins/examples/**"
+      - "public/boot.html"
+      - "src/context/actions.catalog.json"
+      - "src-tauri/**"
+      - "tools/learn/glossary.json"
+      - "windhawk/**"
+
+permissions:
+  contents: read
+
+# Only the newest push matters: Lens Live never runs an older one.
+concurrency:
+  group: live-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # Hidden features the maintainer develops with (the same two as tools/live/Lens-Live.bat).
+  LENS_BUDDY: "1"
+  LENS_PC_CONTROL: "1"
+
+jobs:
+  program:
+    name: Lens Live program
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            src-tauri
+            src-tauri/lens-dwm-hook
+
+      - name: Name this program
+        id: key
+        shell: bash
+        run: echo "key=$(node tools/live/live-key.mjs HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Rebuild lens_dwm_hook.dll from source
+        shell: pwsh
+        run: |
+          cargo build --release --manifest-path src-tauri/lens-dwm-hook/Cargo.toml
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item src-tauri/lens-dwm-hook/target/release/lens_dwm_hook.dll src-tauri/lens_dwm_hook.dll -Force
+
+      # Without `tauri build` this is a development build: it opens http://localhost:1420, where
+      # Lens Live's dev server is. The empty dist/ is only there because Tauri looks for it.
+      - name: Compile
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Set-Content dist/index.html '<!doctype html><title>Lens Live</title>'
+          cargo build --release --locked --manifest-path src-tauri/Cargo.toml
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lens-live-${{ steps.key.outputs.key }}
+          path: src-tauri/target/release/lens-ui.exe
+          if-no-files-found: error
+          retention-days: 90

@@ -34,7 +34,7 @@ export const ExportSheet: React.FC<{ state: BackdropState; onClose: () => void; 
       if (kind === "image") {
         setBusy({ p: 0.5, eta: 1 });
         await new Promise((r) => setTimeout(r, 30));
-        await save("png", renderPng(state, sz.w, sz.h));
+        await save("png", await renderPng(state, sz.w, sz.h));
       } else if (kind === "video") {
         abort.current = new AbortController();
         setBusy({ p: 0, eta: seconds });

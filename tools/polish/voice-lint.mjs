@@ -46,6 +46,7 @@ const SKIP = [
   /\.test\.tsx?$/,
   /src[\\/]types[\\/]generated\.ts$/,
   /src[\\/]guide[\\/]indexData\.ts$/, // generated from the docs
+  /src[\\/]search[\\/]lensPlacesData\.ts$/, // the same words again
   /src[\\/]browser[\\/]guard\.ts$/, // detects prompt injection aimed at "AI assistants"
   /src[\\/]missioncontrol[\\/]mock\.ts$/,
 ];

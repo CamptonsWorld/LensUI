@@ -74,9 +74,13 @@ const common = {
   jsx: "automatic",
   target: ["es2020"],
   loader: { ".css": "css", ".png": "dataurl", ".svg": "dataurl" },
-  // Mission Control is dev-only (vite.config.ts, tools/mission/guard.mjs): these demos ship in the
-  // app (setup-live) and on the website, so its surface and code are left out here too.
-  define: { "process.env.NODE_ENV": '"production"', __LENS_ADMIN__: "false" },
+  // These demos ship in the app (setup-live) and on the website, so what isn't out yet is left out of
+  // them as it is out of a release: Mission Control, which is dev-only (tools/mission/guard.mjs), and
+  // what src/features.ts hides. Without this every hidden window's code came along, never loaded.
+  define: {
+    "process.env.NODE_ENV": '"production"',
+    ...Object.fromEntries(["ADMIN", "PETS", "COMMUNITY", "ARCADE", "SAVE_RUN", "WORLDS", "PC_CONTROL", "BUDDY"].map((f) => [`__LENS_${f}__`, "false"])),
+  },
   logLevel: "error",
   legalComments: "none",
 };

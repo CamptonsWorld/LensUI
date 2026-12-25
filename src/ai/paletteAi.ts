@@ -1,10 +1,11 @@
 /**
- * AI results for the Command Palette (and the Dock/top-bar search, which share the search engine).
+ * Commands and AI results for Lens search.
  *
- * - Command-like queries ("turn on night light") call ai_intent (debounced). A confident, harmless intent
- *   becomes a one-key "Do it" result at the top; a risky or unsure one needs Enter twice.
- *   The local rule-based plan (parseNaturalLanguageActions) always wins when it matches, so ai_intent is
- *   only asked when Lens's own router has nothing.
+ * - A command ("turn on night light", "mute Spotify", "bigger text", "can you open Notepad?") is read
+ *   by Lens Core as it is typed, with no AI. A sure one becomes a one-key "Do it" result at the top; one
+ *   Lens isn't sure of waits at the bottom and needs Enter twice. The Top Bar's search adds the row here,
+ *   the Dock's and the Launcher's through useUnifiedSearch. Where Lens may not act for the person
+ *   (Settings › Lens Magic), the short local plan (parseNaturalLanguageActions) is all there is.
  * - Question-like queries get an "Ask AI" result near the top; other longer queries get it at the bottom,
  *   just above "Search the web".
  * - "ai: …", "/ask …", "@ai …" open the Ask panel directly and hide everything else.
@@ -13,8 +14,9 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SearchItem } from "../search/engine";
-import { aiIntent, type AiIntent } from "./surfaceApi";
-import { decideIntent, routeQuery, type QueryRoute } from "./intent";
+import { aiCommand, type AiIntent } from "./surfaceApi";
+import { quiet } from "../failsafe/calls";
+import { decideIntent, isCommand, leads, routeQuery, worthReading, type QueryRoute } from "./intent";
 import { clipboardActions, type QuickAction } from "./actions";
 
 export interface AiPaletteHandlers {
@@ -28,7 +30,7 @@ export interface AiPaletteHandlers {
 
 export interface AiPaletteInput {
   query: string;
-  /** False when AI is off; then nothing is added. */
+  /** False when AI is off. Then only a command is added, because reading one uses no AI. */
   enabled: boolean;
   /** True when Lens's local plan already matched this query. */
   hasLocalPlan: boolean;
@@ -40,9 +42,10 @@ export interface AiPaletteInput {
 
 /** Pure: which items to add for this query. Kept separate from the hook so it can be unit-tested. */
 export function aiPaletteItems(input: AiPaletteInput, h: AiPaletteHandlers): { items: SearchItem[]; exclusive: boolean } {
-  if (!input.enabled) return { items: [], exclusive: false };
   const route = routeQuery(input.query);
   const items: SearchItem[] = [];
+  const command = input.intent && isCommand(route, input.query, input.intent);
+  if (!input.enabled && !command) return { items, exclusive: false };
 
   if (route.kind === "ask-exclusive") {
     return {
@@ -63,29 +66,31 @@ export function aiPaletteItems(input: AiPaletteInput, h: AiPaletteHandlers): { i
     };
   }
 
-  if (route.kind === "command" && !input.hasLocalPlan) {
+  if (command && !input.hasLocalPlan) {
     const d = decideIntent(input.intent);
     if (d.show && input.intent) {
       const intent = input.intent;
       items.push({
         key: `ai-intent:${intent.action}`,
         kind: "nl",
-        special: "top",
+        special: leads(intent) ? "top" : "bottom",
         title: d.title,
         subtitle: d.subtitle,
         badge: "Do it",
         confirm: d.confirm ? `Press Enter again to ${d.title.charAt(0).toLowerCase()}${d.title.slice(1)}` : undefined,
-        run: () => h.runIntent(intent, route.text),
+        run: () => h.runIntent(intent, input.query.trim()),
       });
     }
   }
+
+  if (!input.enabled) return { items, exclusive: false };
 
   const prompt = route.kind === "command" ? route.text : route.kind === "question" || route.kind === "maybe" ? route.prompt : "";
   if (prompt && !(route.kind === "command" && input.hasLocalPlan)) {
     items.push({
       key: "ai-ask",
       kind: "nl",
-      special: route.kind === "question" ? "top" : "bottom",
+      special: route.kind === "question" && !command ? "top" : "bottom",
       title: `Ask AI: ${prompt}`,
       subtitle: "Answer appears here",
       badge: "Ask",
@@ -112,32 +117,50 @@ export function aiPaletteItems(input: AiPaletteInput, h: AiPaletteHandlers): { i
 }
 
 /**
- * Hook: fetches the intent for command-like queries (debounced, latest query wins) and returns the
- * items to merge into the palette's results.
+ * What a text means as a command. Lens Core reads it in about a millisecond, so it is asked at every
+ * key, one question at a time: while it answers, only the newest text waits. null: not a command, or
+ * not known yet, so Enter never runs what an earlier text meant. `text` null asks nothing.
  */
-export function useAiPaletteItems(
-  query: string,
-  opts: { enabled: boolean; hasLocalPlan: boolean; clipboardPreview?: string; debounceMs?: number },
-  handlers: AiPaletteHandlers
-) {
-  const [intent, setIntent] = useState<{ q: string; intent: AiIntent | null } | null>(null);
-  const seq = useRef(0);
-  const route: QueryRoute = useMemo(() => routeQuery(query), [query]);
+export function useReading(text: string | null): AiIntent | null {
+  const [read, setRead] = useState<{ q: string; intent: AiIntent | null } | null>(null);
+  const wanted = useRef<string | null>(null);
+  const busy = useRef(false);
 
   useEffect(() => {
-    if (!opts.enabled || route.kind !== "command" || opts.hasLocalPlan) return;
-    const my = ++seq.current;
-    const t = window.setTimeout(() => {
-      aiIntent(route.text)
-        .then((r) => {
-          if (my === seq.current) setIntent({ q: query, intent: r });
-        })
-        .catch(() => {
-          if (my === seq.current) setIntent({ q: query, intent: null });
+    wanted.current = text;
+    const next = () => {
+      const q = wanted.current;
+      if (q === null || busy.current) return;
+      wanted.current = null;
+      busy.current = true;
+      aiCommand(q.trim())
+        .catch(quiet)
+        .then((intent) => {
+          busy.current = false;
+          if (wanted.current === null) setRead({ q, intent: intent ?? null });
+          else next();
         });
-    }, opts.debounceMs ?? 220);
-    return () => window.clearTimeout(t);
-  }, [query, route, opts.enabled, opts.hasLocalPlan, opts.debounceMs]);
+    };
+    next();
+    return () => void (wanted.current = null);
+  }, [text]);
+
+  return text !== null && read && read.q === text ? read.intent : null;
+}
+
+/** What a search query means as a command, where it may be one. */
+export function useTypedIntent(query: string, skip: boolean): AiIntent | null {
+  const route: QueryRoute = useMemo(() => routeQuery(query), [query]);
+  return useReading(!skip && worthReading(route, query) ? query : null);
+}
+
+/** Hook: the rows to merge into the Top Bar search's results. `commands` is off when Lens may not act. */
+export function useAiPaletteItems(
+  query: string,
+  opts: { enabled: boolean; commands: boolean; hasLocalPlan: boolean; clipboardPreview?: string },
+  handlers: AiPaletteHandlers
+) {
+  const intent = useTypedIntent(query, !opts.commands || opts.hasLocalPlan);
 
   return useMemo(
     () =>
@@ -146,7 +169,7 @@ export function useAiPaletteItems(
           query,
           enabled: opts.enabled,
           hasLocalPlan: opts.hasLocalPlan,
-          intent: intent && intent.q === query ? intent.intent : null,
+          intent,
           clipboardPreview: opts.clipboardPreview,
         },
         handlers

@@ -4,11 +4,14 @@
 // back in is read as a look only: every field is checked against what Lens can draw, and anything
 // else in the file is dropped. A shared Buddy can change how yours looks. It cannot tell it what to do.
 import { LOOKS } from "./looks";
+import { OUTFITS, dressIn } from "./outfits";
+import { mixSix } from "./own";
 import { SHAPE_PRESETS } from "./render/shape";
+import { newSign } from "./sign";
 import { readStyle, styleFor, withLook } from "./style";
 import { tidyName } from "./store";
 import { BUDDY_EYES, BUDDY_HAIR, BUDDY_WHO, WEAR_COLOURS, WEAR_SLOTS, type BuddyStyle } from "./types";
-import { NO_WEAR, wearFor } from "./wear";
+import { wearFor } from "./wear";
 
 export const BUDDY_FILE_EXT = ".lensbuddy";
 /** What the pasted line starts with. */
@@ -23,8 +26,10 @@ export interface SharedBuddy {
 
 /** The file's text. */
 export function writeBuddyFile(name: string, style: BuddyStyle): string {
-  const { who, material, palette, eyes, lashes, mouth, hair, wear, wearColour, shape } = style;
-  return JSON.stringify({ lensBuddy: 1, name: tidyName(name), style: { who, material, palette, eyes, lashes, mouth, hair, wear, wearColour, shape } }, null, 2);
+  const { who, material, palette, own, eyes, lashes, mouth, hair, hairColour, wear, wearColour, shape } = style;
+  // Colours of its own go along only while they are on: a set put aside stays with the person.
+  const colours = palette === "own" ? { palette, own } : { palette };
+  return JSON.stringify({ lensBuddy: 1, name: tidyName(name), style: { who, material, ...colours, eyes, lashes, mouth, hair, hairColour, wear, wearColour, shape } }, null, 2);
 }
 
 /** A file's text back to a Buddy, or null when it is not one. */
@@ -40,8 +45,8 @@ export function readBuddyFile(text: string): SharedBuddy | null {
   if (!got || typeof got !== "object" || Array.isArray(got)) return null;
   const v = got as Record<string, unknown>;
   if (v.lensBuddy !== 1 || !v.style || typeof v.style !== "object") return null;
-  const style = readStyle(v.style);
-  return { name: tidyName(v.name), style };
+  // What was on its sign is not for whoever gets it, and a stranger's words never go up on their screen.
+  return { name: tidyName(v.name), style: { ...readStyle(v.style), sign: newSign() } };
 }
 
 const toB64 = (text: string): string => {
@@ -81,21 +86,24 @@ export function buddyFileName(name: string): string {
 }
 
 /**
- * A new Buddy by chance: a body, a ready look, eyes, hair, a shape and a thing or two to wear.
- * `rand` gives 0…1, so a test can replay one.
+ * A new Buddy by chance: a body, a ready look or six new colours, eyes, hair, a shape, and an outfit
+ * or a thing or two to wear. `rand` gives 0…1, so a test can replay one.
  */
 export function rollStyle(rand: () => number = Math.random): BuddyStyle {
   const pick = <T>(all: readonly T[]): T => all[Math.min(all.length - 1, Math.floor(rand() * all.length))];
   const who = pick(BUDDY_WHO);
   const style = withLook(styleFor(who), pick(LOOKS));
+  if (rand() < 0.3) Object.assign(style, { palette: "own", own: mixSix(rand) });
   style.eyes = pick(BUDDY_EYES);
   style.hair = pick(BUDDY_HAIR);
+  style.hairColour = rand() < 0.5 ? "look" : pick(WEAR_COLOURS);
   style.lashes = rand() < 0.4;
   style.shape = { ...pick(SHAPE_PRESETS).shape };
+  if (rand() < 0.5) return dressIn(style, pick(OUTFITS));
   for (const slot of WEAR_SLOTS) {
     // About half the places stay bare, so a rolled Buddy is dressed, not buried.
     if (rand() < 0.5) continue;
-    style.wear[slot] = pick(wearFor(slot))?.id ?? NO_WEAR;
+    style.wear[slot] = pick(wearFor(slot)).id;
     style.wearColour[slot] = rand() < 0.5 ? "look" : pick(WEAR_COLOURS);
   }
   return style;

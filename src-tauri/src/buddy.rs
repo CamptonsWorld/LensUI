@@ -7,6 +7,15 @@
 
 use std::sync::Mutex;
 
+pub mod called;
+pub mod desk;
+pub mod edge;
+pub mod goal;
+pub mod keep;
+pub mod sense;
+pub mod sticker;
+pub mod way;
+
 /// The studio window's label (src-tauri/tauri.conf.json).
 pub const LABEL: &str = "buddy";
 
@@ -19,9 +28,12 @@ pub fn available() -> bool {
     matches!(option_env!("LENS_BUDDY"), Some("1"))
 }
 
-/// True for the studio's window while the Buddy is hidden: it must not be built or shown.
+/// The Buddy's own windows: its studio, and the one it stands in on the desktop.
+pub const WINDOWS: [&str; 2] = [LABEL, desk::LABEL];
+
+/// True for the Buddy's windows while it is hidden: they must not be built or shown.
 pub fn shut(label: &str) -> bool {
-    label == LABEL && !available()
+    WINDOWS.contains(&label) && !available()
 }
 
 /// What a shared Buddy's line starts with (src/buddy/share.ts `BUDDY_CODE_START`).
@@ -67,6 +79,14 @@ pub fn for_phone() -> Option<String> {
     Some(SHARED.lock().ok().and_then(|s| s.clone()).unwrap_or_default())
 }
 
+/// A backup put its settings back (win_backup.rs): its pages and the one on the desktop follow them.
+pub fn restored(app: &tauri::AppHandle) {
+    if available() {
+        keep::restored(app);
+        desk::restored(app);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -74,6 +94,7 @@ mod tests {
     #[test]
     fn the_studio_stays_shut_until_the_buddy_ships() {
         assert_eq!(shut(LABEL), !available());
+        assert_eq!(shut(desk::LABEL), !available());
         assert!(!shut("settings"));
         assert!(!shut("petmaker"));
     }

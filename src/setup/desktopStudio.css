@@ -18,7 +18,7 @@
 .dsk-step-label { font-size: 13px; font-weight: 700; }
 .dsk-step-value { font-size: 11px; color: var(--lens-fg-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.dsk-options { display: flex; flex-direction: column; gap: 12px; min-height: 0; max-height: min(56vh, 600px); overflow: auto; padding: 2px; animation: dsk-in var(--lens-dur-pop) var(--lens-ease-open) both; scrollbar-width: thin; }
+.dsk-options { display: flex; flex-direction: column; gap: 12px; min-height: 0; max-height: min(56vh, 600px); overflow: auto; padding: 2px; animation: dsk-in var(--lens-dur-pop) var(--lens-ease-open) both; }
 @keyframes dsk-in {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }

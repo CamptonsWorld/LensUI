@@ -19,16 +19,22 @@ export class LoopClock {
     private readonly now: () => number = () => (typeof performance !== "undefined" ? performance.now() : Date.now())
   ) {}
 
-  /** Scene seconds since start (monotonic, never jumps by more than maxStep per tick). */
-  tick(): number {
+  /** Scene seconds since start (monotonic, never jumps by more than maxStep per tick). With `along`, it
+   *  runs up to a quarter faster or slower until the loop stands where it would at that time, so
+   *  several screens come into step without a jump. */
+  tick(along?: number): number {
     const n = this.now();
     if (this.paused) {
       this.last = n;
       return this.t;
     }
     if (this.last !== null) {
-      const dt = Math.max(0, (n - this.last) / 1000);
-      this.t += Math.min(dt, this.maxStep);
+      const dt = Math.min(Math.max(0, (n - this.last) / 1000), this.maxStep);
+      this.t += dt;
+      if (along !== undefined) {
+        const ahead = (((along - this.t) % this.loop) + this.loop * 1.5) % this.loop;
+        this.t += Math.max(-dt / 4, Math.min(dt / 4, ahead - this.loop / 2));
+      }
     }
     this.last = n;
     return this.t;

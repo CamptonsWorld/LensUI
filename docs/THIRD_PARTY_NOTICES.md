@@ -91,12 +91,14 @@ registered trademark of DENSO WAVE INCORPORATED.
 
 ## MediaPipe Tasks Vision — bundled (camera gestures)
 
-- Source: <https://github.com/google-ai-edge/mediapipe> (`@mediapipe/tasks-vision` 1.2.3 and the
-  Hand Landmarker model `hand_landmarker.task`). Copyright Google LLC.
+- Source: <https://github.com/google-ai-edge/mediapipe> (`@mediapipe/tasks-vision` 1.2.3, the
+  Hand Landmarker model `hand_landmarker.task` and the Pose Landmarker model
+  `pose_landmarker_lite.task`; builds with Lens Buddy also have the Face Landmarker model
+  `face_landmarker.task`). Copyright Google LLC.
 - Licence: Apache License 2.0 (<https://www.apache.org/licenses/LICENSE-2.0>).
-- Use: the JavaScript and WebAssembly runtime and the model are copied into the app at build time by
-  `tools/gestures/fetch-model.mjs` (model pinned by SHA-256) and run only on your PC, only while
-  camera gestures are on. Unmodified.
+- Use: the JavaScript and WebAssembly runtime and the models are copied into the app at build time by
+  `tools/gestures/fetch-model.mjs` (each model pinned by SHA-256) and run only on your PC, only while
+  camera gestures are on, or while you have asked your Buddy to copy you. Unmodified.
 
 ## EasyList and EasyPrivacy — filter lists, downloaded at runtime
 

@@ -26,6 +26,12 @@ export const SHAPE_COPY: Record<keyof BuddyShape, { label: string; less: string;
   hands: { label: "Hands and feet", less: "Smaller", more: "Bigger" },
 };
 
+/** What a bar says for a part: how it was drawn, or which way it has been nudged and how far. */
+export const shapeWords = (key: keyof BuddyShape, by: number): string => {
+  const far = Math.round(Math.abs(by) * 100);
+  return far ? `${by < 0 ? SHAPE_COPY[key].less : SHAPE_COPY[key].more} ${far}` : "As drawn";
+};
+
 /** Shapes that come ready. Each is a whole shape: choosing one replaces every nudge. */
 export const SHAPE_PRESETS: readonly { id: string; label: string; line: string; shape: BuddyShape }[] = [
   { id: "drawn", label: "As drawn", line: "The body this Buddy came with.", shape: noShape() },
@@ -113,29 +119,5 @@ export function buildFor(who: BuddyWho, s: BuddyShape): Build {
   return got;
 }
 
-/** How far a turn by hand goes: a little short of side on, and a nod's worth up or down. Radians. */
-export const TURN_SIDE = 1.05;
+/** How far up or down a turn by hand goes: a nod's worth. Radians. */
 export const TURN_UP = 0.42;
-
-/** A body seen side on is this much of its width. */
-export const TURNED_WIDTH = 0.66;
-
-/**
- * A body turned by hand: the further round it goes, the narrower it is across. `turn` is in
- * radians and `side` is how far a turn goes (`TURN_SIDE`).
- */
-export function turnedBuild(b: Build, turn: number, side: number): Build {
-  const t = Math.min(1, Math.abs(turn) / side);
-  if (t < 0.004) return b;
-  const k = 1 - (1 - TURNED_WIDTH) * t * t * (3 - 2 * t);
-  return {
-    ...b,
-    slope: [b.slope[0], b.slope[1] * k, b.slope[2]],
-    shoulder: [b.shoulder[0] * k, b.shoulder[1]],
-    chest: [b.chest[0], b.chest[1] * k, b.chest[2]],
-    waist: [b.waist[0], b.waist[1] * (k + (1 - k) * 0.35), b.waist[2]],
-    hips: [b.hips[0], b.hips[1] * k, b.hips[2]],
-    hip: [b.hip[0] * k, b.hip[1]],
-    stance: b.stance * (k + (1 - k) * 0.3),
-  };
-}

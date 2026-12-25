@@ -43,6 +43,8 @@ node tools/perf/reduced-motion.mjs      # no motion when motion is off
 node tools/visual/run.mjs               # golden images
 node tools/a11y/run.mjs                 # axe-core
 node tools/robust/theme-switch.mjs      # theme switching in Settings (--full: every pack)
+node tools/robust/voice-panel.mjs       # Lens Voice's panel: the list, the hints, all of voice without a Dock
+node tools/robust/voice-talk.mjs        # whole talks: opens, speaks, reads back, ends by itself
 SOAK_SCALE=0.2 node tools/soak/run.mjs  # quick soak + chaos (1.0 = full)
 ```
 
@@ -162,6 +164,23 @@ The test build therefore uses a config overlay instead (`tests/e2e/tauri-config.
 
 The one window built in code rather than from the config, Playground's idle window, isn't covered
 by the overlay. It isn't used by the end-to-end run.
+
+**Tried on Windows (hidden features).** The runs above build what people get, so they never reach a feature
+behind a build flag. `live-try.yml` takes the program `live-build.yml` compiled for Lens Live, starts it against
+the dev server as the maintainer's PC does, and plays `tests/e2e/buddy.mjs` on it with the real pointer and
+keyboard: the studio, its microphone and its camera, typed commands, a row of moves, a sticker copied to the
+clipboard, Notepad, the approval card, Buddy on the desktop (clicks going through beside it, dragging, peeking
+out from an edge, its sizes, a sign with words and one with a timer it starts, breathing in time, a reminder
+that starts a stretch, sitting down, a high five by a real click and by its key, walks to the pointer, along with
+it and there and back, a seat on a Dock that slides away, a full screen app, screenshots, called by name from
+search), what is under the pointer and where a command is in Notepad's menus, held against what Windows says about
+them, what it costs, and the real Claude Code with a stand-in for Claude behind it (`tools/e2e/claude-api.mjs`,
+no sign-in). Playwright leaves the pages as they are (`startLens({ asItIs: true })`), so each knows which window
+has the keyboard and whether Windows' animations are on (told otherwise, a talk box that closed at once passed every try). It runs on a push to a release branch that changes Buddy,
+the program or the try-out, compiles nothing (about 15 minutes), and Lens Live never waits for it. That program has no
+DevTools port, and GitHub's PC no camera or microphone, so the script changes wry's argument string in a copy of
+it, and Chromium plays a test picture and a beep instead. The pictures are in the log too:
+`node tools/e2e/pictures.mjs <log> <folder>` takes them out.
 
 | Scenario | Checks |
 |---|---|
@@ -366,6 +385,12 @@ New crashes and errors fail it unless `tools/qa/known.json` lists them with a re
 
 `tools/robust/autocorrect.mjs` types into real Chromium text boxes with Lens Browser's autocorrect
 script (corrections, undo, the boxes it must leave alone).
+
+`tools/robust/voice-panel.mjs` and `voice-talk.mjs` play Lens Core to Lens Voice's two windows: what it
+hears, its questions, a window read out, a talk that is spoken over or that nobody answers. They check
+what is drawn, what is said once, which part of the window takes clicks, and that a talk ends by
+itself. They exist because both windows were finished and never shown (0.7.6 and before). A Rust test
+beside them (`voice/elsewhere.rs`) fails when Lens Core sends a voice event that no page listens to.
 
 ## Hyper suite (every control, every surface, the rules)
 

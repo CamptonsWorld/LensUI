@@ -80,7 +80,7 @@ function loc() {
     const a = (areas[area] ||= { files: 0, lines: 0 });
     a.files++;
     a.lines += n;
-    if ([".rs", ".ts", ".tsx"].includes(ext) && !rel.includes("generated") && !rel.includes("indexData")) big.push([rel, n]);
+    if ([".rs", ".ts", ".tsx"].includes(ext) && !rel.includes("generated") && !rel.includes("indexData") && !rel.includes("lensPlacesData")) big.push([rel, n]);
   }
   const rows = Object.entries(areas).sort((a, b) => b[1].lines - a[1].lines);
   const tot = rows.reduce((t, [, v]) => ({ files: t.files + v.files, lines: t.lines + v.lines }), { files: 0, lines: 0 });
