@@ -50,7 +50,7 @@ Baked once, offline (`tools/media/photo-city/`):
 2. `build.py` writes two images to `public/wallpapers/photo-city/`:
    - `city.webp`: the buildings, exposure-normalised, with the sky cut out as alpha (guided-filter
      edges keep the antennas and the dome's spire thin).
-   - `aux.webp`: window glass (R), a random number per window (G), lights already shining in the
+   - `lights.webp`: window glass (R), a random number per window (G), lights already shining in the
      photo (B), and the photo's own cloud detail with the sky behind buildings filled in (A).
 
 Live, in the wallpaper (`src/playground/living/photoCity.ts`):

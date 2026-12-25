@@ -5,5 +5,5 @@ Photo: "Joburg Central Sunset"
   Source: Poly Haven, https://polyhaven.com/a/sunset_jhbcentral
   Licence: CC0 1.0 Universal (public domain dedication), https://polyhaven.com/license
 
-city.webp and aux.webp are cut and baked from the 16k HDR by tools/media/photo-city/ (crop.py,
+city.webp and lights.webp are cut and baked from the 16k HDR by tools/media/photo-city/ (crop.py,
 build.py). Lens relights them live with the real Sun and Moon. CC0 needs no credit; we give it anyway.

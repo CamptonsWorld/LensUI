@@ -19,7 +19,7 @@ export const PHOTO = {
   /** Horizon line, fraction of the photo's height from the top: 0.5 + f·tan(9°)/1600. */
   horizon: 0.6427,
   city: "/wallpapers/photo-city/city.webp",
-  aux: "/wallpapers/photo-city/aux.webp",
+  aux: "/wallpapers/photo-city/lights.webp",
 };
 
 /** Sun/Moon placement over the photo: sunrise at the left edge, sunset at the right. */

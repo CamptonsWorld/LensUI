@@ -10,7 +10,7 @@ Poly Haven, CC0 (https://polyhaven.com/a/sunset_jhbcentral). Download the 16k .h
 Writes, at the crop's size:
   city.webp  RGB = the buildings, exposure-normalised (soft twilight light, close to albedo);
              A   = buildings (1) vs sky (0), edge-refined so antennas and railings stay thin.
-  aux.webp   R   = window glass (where lights can come on), soft edged;
+  lights.webp   R   = window glass (where lights can come on), soft edged;
              G   = a random number per window (the shader lights windows below a threshold, so
                    the city fills in window by window as the evening goes on);
              B   = lights already shining in the photo (street, cars, lamps): the night layer;
@@ -173,7 +173,7 @@ aux = np.dstack([
     np.clip(emis * 255 + 0.5, 0, 255),
     np.clip(det * 255 + 0.5, 0, 255),
 ]).astype(np.uint8)
-cv2.imwrite(os.path.join(outdir, "aux.webp"), aux[:, :, [2, 1, 0, 3]], [cv2.IMWRITE_WEBP_QUALITY, 101])
+cv2.imwrite(os.path.join(outdir, "lights.webp"), aux[:, :, [2, 1, 0, 3]], [cv2.IMWRITE_WEBP_QUALITY, 101])
 
 # Debug previews (not shipped).
 dbg = os.environ.get("PHOTO_CITY_DEBUG")
