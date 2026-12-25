@@ -130,7 +130,7 @@ export function ufoFarm(): Scene {
 
   // ── the visitors: the foot of their beam goes to the place you point at ──
   const U: Vec3 = [0.35, 2.85, 1.2];
-  const visit = scene.follower({ home: lifted, from: [-2.2, lifted[1], -0.95], to: [2.3, lifted[1], 1.75], speed: 2.3 });
+  const visit = scene.follower({ home: lifted, from: [-2.2, lifted[1], -0.95], to: [2.3, lifted[1], 1.75], speed: 2.3, strolls: 40 });
   const saucer = scene.part({ pivot: U, axis: [1, 0, 0.4], swing: 0.05, move: [0.06, 0.07, 0], beats: 2, with: { who: visit } });
   const lights = scene.part({ pivot: U, turns: 3, move: [0.06, 0.07, 0], beats: 2, with: { who: visit } });
   const beam = scene.part({ pivot: lifted, turns: 1, with: { who: visit } });

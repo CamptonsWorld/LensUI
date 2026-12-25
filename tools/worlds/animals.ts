@@ -233,15 +233,9 @@ export function kittenOf(kit: Kit, o: Omit<CatOptions, "pose" | "asleep">): { re
   return { rest, run: { body, head: rest.head, neck: [0, back + 0.09, 0.2], front: leg(0.14, 0.042), hind: leg(-0.16, 0.055), hips: { front: [0, back - 0.02, 0.14], hind: [0, back - 0.02, -0.16] }, shade: [0.14, 0.26] } };
 }
 
-export interface RunsOptions {
+interface Looks {
   yaw?: number;
   size?: number;
-  /** Two corners of the ground it runs on, and how fast it is. */
-  from: Vec3;
-  to: Vec3;
-  speed: number;
-  /** Where it stops, seen from the pointer. */
-  beside?: Vec3;
   /** How far it leaps in one go, for its size. */
   leap?: number;
   start?: number;
@@ -249,13 +243,32 @@ export interface RunsOptions {
   shadow?: Colour;
 }
 
-/** Sets an animal down that comes running to the pointer. With `rest` it looks like that while it stays. Gives its number, for its touches, and the parts of its body and its head. */
-export function running(scene: Scene, kit: Kit, { body, head, neck, front, hind, hips, shade }: Runner, at: Vec3, o: RunsOptions & { rest?: Animal }): { who: number; body: number; head: number } {
-  const { yaw = 0, size = 1, from, to, speed, beside, leap = 0.95, start = 0, shadow } = o;
+export interface RunsOptions extends Looks {
+  /** Two corners of the ground it runs on, and how fast it is. */
+  from: Vec3;
+  to: Vec3;
+  speed: number;
+  /** Where it stops, seen from the pointer. */
+  beside?: Vec3;
+  /** Every so many seconds it goes somewhere by itself while nobody points. */
+  strolls?: number;
+  /** In a row of worlds it goes from one to the next. Every place of the row needs the same animal. */
+  line?: true;
+}
+
+/** For an animal that runs after somebody else, `gap` behind. */
+export interface TailsOptions extends Looks {
+  after: { who: number; gap: number };
+}
+
+/** Sets an animal down that comes running to the pointer, or runs after somebody who does. With `rest` it looks like that while it stays. Gives its number, for its touches, and the parts of its body and its head. */
+export function running(scene: Scene, kit: Kit, { body, head, neck, front, hind, hips, shade }: Runner, at: Vec3, o: (RunsOptions | TailsOptions) & { rest?: Animal }): { who: number; body: number; head: number } {
+  const { yaw = 0, size = 1, leap = 0.95, start = 0, shadow } = o;
   const there = turning([0, 1, 0], yaw);
   const place = (p: Vec3) => there(p[0] * size, p[1] * size, p[2] * size).map((v, k) => v + at[k]) as Vec3;
   const [ahead, side] = [there(0, 0, 1), there(1, 0, 0)];
-  const who = scene.follower({ home: at, front: ahead, from, to, speed, ...(beside && { beside }) });
+  const way = "after" in o ? { after: o.after } : { from: o.from, to: o.to, speed: o.speed, ...(o.beside && { beside: o.beside }), ...(o.strolls && { strolls: o.strolls }), ...(o.line && { line: o.line }) };
+  const who = scene.follower({ home: at, front: ahead, ...way });
   const pace = (Math.PI * 2) / (leap * size);
   const legs = (when?: "goes") => {
     for (const [thing, hip, k] of [[front, hips.front, 0], [hind, hips.hind, 1]] as const) scene.put(thing, at, { yaw, size, part: scene.part({ pivot: place(hip), axis: side, swing: 0.8, start: k * 2.5, with: { who, pace, ...(when && { when }) } }) });

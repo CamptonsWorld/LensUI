@@ -107,7 +107,7 @@ export function grandHotel(): Scene {
 
   // ── the lift ──
   const MID = (SHAFT_L + SHAFT_R) / 2;
-  const rides = scene.follower({ home: [MID, 0.05, 0], from: [MID, 0.05, 0], to: [MID, 0.05 + STOREY * (FLOORS - 1), 0], speed: 1.15, stops: FLOORS });
+  const rides = scene.follower({ home: [MID, 0.05, 0], from: [MID, 0.05, 0], to: [MID, 0.05 + STOREY * (FLOORS - 1), 0], speed: 1.15, stops: FLOORS, strolls: 28 });
   const lift = scene.part({ pivot: [MID, 0, 0], with: { who: rides } });
   const cage = new Thing().add(box(0, 0.02, -0.12, 0.23, 0.02, 0.2, 0.006), gold).add(box(0, 0.6, -0.12, 0.23, 0.02, 0.2, 0.006), gold).add(box(0, 0.31, -0.31, 0.22, 0.29, 0.012), { mat: berry, tone: 1.05 });
   for (const x of [-0.215, 0.215]) for (const z of [-0.3, 0.07]) cage.add(pole([x, 0.02, z], [x, 0.6, z], 0.014), gold);

@@ -23,17 +23,20 @@ What the files here hold:
 | `shapes.ts` | Shapes as distances: boxes, spheres, poles, and ways to join, cut, melt and tip them |
 | `sculpt.ts` | The scene, its moving parts, its touches, and the light that is baked into every disc |
 | `skin.ts` | Covers the shapes in discs, close enough together that nothing shows between them |
-| `kit.ts`, `extras.ts`, `animals.ts` | Ready-made pieces: ground, sea, trees, houses, lamps, people, animals, weather |
+| `kit.ts`, `extras.ts`, `animals.ts`, `critters.ts` | Ready-made pieces: ground, sea, trees, houses, lamps, people, weather, animals, and animals that go about like people |
+| `drawing.ts` | A drawing board: lines, curves and filled shapes, one dot for each pixel of the picture |
+| `paper.ts` | Folded paper: cranes, mountains, pines, fans |
 | `skies.ts` | The look a world belongs in front of |
 | `line.ts` | What all lines that run across several screens share: how long a place is, where it is seen from, and its land |
-| `railway.ts`, `sea-floor.ts`, `shelf.ts`, `street.ts` | One file for each line, with the two things that pass through every place on it |
+| `railway.ts`, `sea-floor.ts`, `shelf.ts`, `street.ts`, `river.ts` | One file for each line, with the two things that pass through every place on it |
+| `leads.ts` | Whoever comes to the pointer along a line. The river has its canoe in `river.ts` |
 
 Rules a world keeps:
 
 - **At least three things to touch**, each named with a verb and a thing, up to six words: "Ring the bell". Use "Switch" for a lamp, and name both moves of a thing that stays where the click left it: "Open or close the shop door". One of them should be big enough to see from across the room.
 - **It says what it is.** `about` is one or two sentences, at most 118 characters, that name what is in the scene. People read it under the world's name, so it doesn't repeat the name, doesn't open with "It", and makes sense without the picture. `words` are only for the search: what else is in it, the season, the weather, other names for the same thing ("subway" for a metro station).
 - **It loops, calmly.** Movement is a whole number of turns in 20 seconds, so the last frame meets the first. If more than 6% of the picture changes in one step, give its sky a loop of 40 seconds. The sky then moves at half speed, and a part can also make half a turn in 20 seconds (`turns: 0.5`).
-- **Up to 110,000 discs, 60,000 of them moving**, 32 materials, 32 moving parts, 24 who come to the pointer, 8 lamps with a halo, 8 bursts, 12 touches and 20 acts in one touch. The build says which limit a scene breaks.
+- **Up to 110,000 discs, 60,000 of them moving**, 32 materials, 32 moving parts, 24 who come to the pointer, 8 lamps with a halo, 8 bursts, 14 touches and 20 acts in one touch. The build says which limit a scene breaks.
 - **Nothing flashes** more than 3 times a second.
 - **It is original.** No characters, brands or readable words that belong to someone else.
 
@@ -65,6 +68,11 @@ Good to know:
 - A thing that stands on the ground and drives off leaves its shadow behind. Add it with `{ shadow: false }`.
 - **A head that turns to the pointer**: a part with `watch`, which says where it looks by itself and how far it can turn. For eyes that go a little ahead of the head, give the pupils a second part with the same pivot that turns further, as in `kitten-city.ts`. `watching` in `animals.ts` puts a cat from `catOf` in a scene this way.
 - A lift, or a dial with four positions: `act.flip` with `steps`. Every touch goes one further, and after the last one it goes back to the start.
+- **A flip book**: `act.show([first, second, third])` puts one of its parts in the place of the one before, and after the last the first is back. Make them all in the same place, two to twelve. In the middle of a small `act.spin` nobody sees the change. See the scroll in `ink-mountains.ts` and the crane in `folded-paper.ts`.
+- **A flat drawing**: `new Drawing()` has a `line`, a `curve`, an `area` and a `fill`, and `put` hangs it up. It stays sharp where paint on a solid gets ragged edges. See `blueprint.ts` and `star-pictures.ts`.
+- **Even colour**: `whole: true` in a material rounds its light to whole tones, with no dots between them. Good for paper, cloth and icons. Keep its `glow` below 0.85, or no tone is left to round to.
+- Loose discs that lie on a flat side can take their light from one place of it: `light: { from }`. With `light: "skin"` they take the light of what is behind them.
+- A solid with `shadow: "only"` isn't drawn and only throws its shadow, for things that are made of loose discs.
 - A score or a clock with numbers: `display` in `extras.ts` writes them, and `counter` gives a drum with ten of them that goes on by one. Cut its window out of whatever stands in front of it. See `penalty-kick.ts`.
 - **A pointer that is a torch**: `scene.torch`, how far its light reaches. It only shows where it is dark, so give the materials little `glow`, and put lamps that should start switched off in `scene.out`. See `museum.ts`.
 - A lawn or a hill takes its full light from the sky. A `gain` of 0.86 to 0.9 keeps grass from looking pale.
@@ -80,6 +88,8 @@ Good to know:
 - **What never stands still**, such as a fish or a bee, needs `circles` and a `round`. See `koi-pond.ts`.
 - **What runs away**: `shy`, from the pointer (`midnight-kitchen.ts`) or from one who leads (`sheepdog.ts`).
 - **What you steer, and what never turns**: leave out `front`. Its box can be a line, as for the claw in `claw-machine.ts`, or a shaft with `stops`, as for the lift in `grand-hotel.ts`.
+- **Along a whole line**: `line: true`. Its box grows with the row, its home is on the middle screen, and every place of the line has to list the same one. See `leads.ts`.
+- **By itself**: `strolls`, in seconds. While nobody points it goes somewhere else in its box about that often, and home now and then.
 - **What hovers**: put its home and its box on the ground below it. A box high up is much nearer to the eye than the ground behind the pointer, so it seems to fly off to one side.
 - Legs and wheels move as far as it goes, whatever the time: `with: { who, pace }` swings a part, `rolls` turns it (1 divided by a wheel's radius). `when` shows a part only while its follower goes or stays, or while somebody points.
 - A touch can move all of it (`act.hop({ who }, …)`) or send it to a place (`act.send`). A burst with `whole: true` keeps small pictures together, such as the hearts from `pictures`.
@@ -91,13 +101,14 @@ A place on a line is a world of its own that fits next to any other place on it 
 
 | `row` | Made by | A place may change | Left for a place |
 |---|---|---|---|
-| `railway` | `railway(scene, kit)` and `land(scene, …)` | `grass`, `roof`, `bloom` | 18 materials, 30 parts |
-| `sea-floor` | `seaway(scene, kit)` and `seabed(scene, kit, …)` | `grass`, `pine`, `roof`, `wood`, `bloom` | 19 materials, 28 parts |
-| `shelf` | `longShelf(scene, kit)` | `rock`, `grass`, `pine`, `water`, `bloom` | 19 materials, 26 parts |
-| `street` | `neonStreet(scene, kit, …)`, `block`, `openRoom` and `skyline` | `grass`, `roof`, `wood`, `pine` | 15 materials, 28 parts |
+| `railway` | `railway(scene, kit)` and `land(scene, …)` | `grass`, `roof`, `bloom` | 18 materials, 26 parts |
+| `sea-floor` | `seaway(scene, kit)` and `seabed(scene, kit, …)` | `grass`, `pine`, `roof`, `wood`, `bloom` | 17 materials, 25 parts |
+| `shelf` | `longShelf(scene, kit)` | `rock`, `grass`, `pine`, `water`, `bloom` | 18 materials, 22 parts |
+| `street` | `neonStreet(scene, kit, …)`, `block`, `openRoom` and `skyline` | `grass`, `roof`, `wood`, `pine` | 14 materials, 26 parts |
+| `river` | `river(scene, kit, …)` and `shoal` | `rock`, `roof`, `pine`, `metal` | 13 materials, 22 parts |
 
 - Make the scene with the line's `COLOURS`. Only the colours in the table may change, because nothing that passes wears those.
-- The line's own function sets the camera and the sky, and brings the two that pass. Call `line.calls(…)` last: it adds the touches that send them, with what else happens when each comes by. `steamAt`, `whaleAt`, `catAt` and the like say when that is.
+- The line's own function sets the camera and the sky, and brings the two that pass and the one who comes to the pointer. Call `line.calls(…)` last: it adds their touches, with what else happens when each of the two comes by. `steamAt`, `whaleAt`, `catAt` and the like say when that is.
 - Keep the way free. `TRACK`, `LANE` and `WAY` in those files say where it is, and how high.
 - The lamps every place shares are group 0, so lamps for a click are group 1. `act.dim` puts a group out for a while, as the lights in `book-town.ts` go out when the cat runs by.
 - On a line things are three times larger than in a round world. Faces work if the eyes are loose discs. Never use small spheres: they get an outline and look like sunglasses. Draw a screen, a sign or a robot's face with `picture` in `street.ts`, one disc for each pixel. Painted on a solid it gets ragged edges.

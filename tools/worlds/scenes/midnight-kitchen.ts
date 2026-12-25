@@ -240,7 +240,7 @@ export function midnightKitchen(): Scene {
     const home: Vec3 = [x, 0, z];
     const way: Vec3 = [Math.sin(yaw), 0, Math.cos(yaw)];
     const s = k === 6 ? 1.6 : 1.45 + 0.12 * fract(k * 0.618);
-    const who = scene.follower({ home, front: way, ...floor, speed: 2.5 + 0.6 * fract(k * 0.41), shy: { near: 1.05 } });
+    const who = scene.follower({ home, front: way, ...floor, speed: 2.5 + 0.6 * fract(k * 0.41), strolls: 26, shy: { near: 1.05 } });
     const nibbles = scene.part({ pivot: [x, 0.05, z], axis: [way[2], 0, -way[0]], swing: 0.07, beats: 14 + k * 3, start: k, with: { who, when: "stays" } });
     scene.put(mouseOf(furs, coat, { small: true, tail: k % 2 ? 1 : -1, ...dress }).add(box(0, 0.12, 0.115, 0.034, 0.024, 0.02, 0.006), cheese).with(shadeOn(kit, 0.1, 0.1, shade)), home, { yaw, size: s * 0.92, part: nibbles });
     const runs = scene.part({ pivot: [x, 0.02, z], axis: [way[2], 0, -way[0]], swing: 0.16, start: k, with: { who, when: "goes", pace: TAU / 0.24 } });

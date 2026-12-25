@@ -5,7 +5,7 @@
  * the skin faces. What light reaches a disc is worked out here, once: soft light from all around, the
  * Moon or the Sun with its shadow, and the lamps with theirs. So Lens only has to draw it.
  */
-import type { Daylight } from "../../src/studio/backdrop/engine/world-colours";
+import { LIGHTS, type Daylight } from "../../src/studio/backdrop/engine/world-colours";
 import { DISC, DISC_BYTES, WORLD_LIMITS, type Surface, type World, type WorldAct, type WorldAir, type WorldBurst, type WorldFollower, type WorldHeader, type WorldMoves, type WorldPart, type WorldSpot } from "../../src/studio/backdrop/engine/world-file";
 import { clamp, length, placed, random, turning, unit, type Shape, type Vec3 } from "./shapes";
 import { coverSkin, DISC_SIZE, dot, nearest, type Point, within } from "./skin";
@@ -20,6 +20,8 @@ export interface Material {
   soft?: boolean;
   /** How much the light differs from disc to disc, so a surface isn't flat. */
   grain?: number;
+  /** Whole tones only, as folded or cut paper has: in the scene's own light a flat side of it is one colour. */
+  whole?: boolean;
 }
 
 /** What a surface is at one place: a material, or a material a little lighter or darker. */
@@ -27,12 +29,13 @@ export type Paint = number | { mat: number; tone?: number };
 /** `null` leaves the skin open there: glass is a ball with only its inside painted. */
 export type Painter = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => Paint | null;
 
-/** How a shape is added: with a moving part, bending in the wind, moving another way (DISC), casting no shadow. */
+/** How a shape is added: with a moving part, bending in the wind, moving another way (DISC), casting no shadow or
+ *  only that, in the place of loose discs that look like it. */
 interface How {
   part?: number;
   sway?: (x: number, y: number, z: number) => number;
   moves?: number;
-  shadow?: boolean;
+  shadow?: boolean | "only";
 }
 
 interface LooseDiscIn {
@@ -108,7 +111,7 @@ function move(t: Thing, at: Vec3, yaw: number, size: number): Thing {
       ...(sway ? { sway: (x: number, y: number, z: number) => sway(...from(x, y, z)) } : {}),
     });
   }
-  for (const d of t.discs) out.disc({ ...d, at: to(d.at), faces: there(...d.faces), r: d.r * size });
+  for (const d of t.discs) out.disc({ ...d, at: to(d.at), faces: there(...d.faces), r: d.r * size, ...(d.light && typeof d.light === "object" && "from" in d.light && { light: { from: to(d.light.from) } }) });
   for (const [p, o] of t.lamps) out.lamp(to(p), { ...o, reach: o.reach * size });
   return out;
 }
@@ -118,7 +121,7 @@ export interface Solid extends Shape {
   part?: number;
   sway?: How["sway"];
   moves?: number;
-  shadow: boolean;
+  shadow: boolean | "only";
 }
 
 interface Lamp {
@@ -139,8 +142,12 @@ interface LooseDisc {
   moves: number;
   start: number;
   tone: number;
-  /** Soft light, Moon, lamps of group 0 and 1. Left out, it is worked out like the rest. */
-  light?: [number, number, number, number];
+  /**
+   * Soft light, Moon, lamps of group 0 and 1. Left out, it is worked out for something that hangs free in the
+   * air. "skin" is for what is painted on a surface: it gets the light the surface gets there. With `from` it is
+   * the light of that place instead, so that a whole flat side gets the same.
+   */
+  light?: [number, number, number, number] | "skin" | { from: Vec3 };
 }
 
 /** One disc, before it is packed. */
@@ -184,6 +191,8 @@ export const act = {
   lamps: (group: 0 | 1, after = 0): WorldAct => ({ do: "lamps", group, after }),
   /** Lamps of a group are out for `seconds`, and come back on by themselves. */
   dim: (group: 0 | 1, seconds: number, after = 0): WorldAct => ({ do: "dim", group, seconds, after }),
+  /** Shows the next of a row of parts that were made in the same place: a flower bud, half open, open. */
+  show: (parts: number[], after = 0): WorldAct => ({ do: "show", parts, after }),
   /** Throws a burst (`Scene.burst`). */
   burst: (burst: number, after = 0): WorldAct => ({ do: "burst", burst, after }),
   /** Sends one who comes to the pointer (`Scene.follower`) to a place instead. It stays there until `seconds` are up. */
@@ -418,6 +427,8 @@ export interface SculptOptions {
   turn: number;
 }
 
+/** From a surface's darkest tone to its lightest (world-glsl.ts). */
+const TONES = 7;
 /** Room for the slow drift on top of the furthest turn (world.ts, DRIFT). */
 const DRIFT = 0.12;
 
@@ -427,16 +438,19 @@ export function sculpt(scene: Scene, { cell, turn: most }: SculptOptions): { wor
   const turn = Math.min(most, scene.turn ?? most);
   // What only passes through or walks about throws no shadow on the world, and takes none from it: it is lit as if it stood alone.
   const visits = (part: number | undefined) => part !== undefined && !!(scene.parts[part].away || scene.parts[part].with);
-  const casts = scene.solids.filter((s) => s.shadow && !visits(s.part));
+  // Parts that take each other's place throw none either: only one of a row is there at a time.
+  const inRows = new Set(scene.spots.flatMap((s) => s.acts).flatMap((a) => (a.do === "show" ? a.parts : [])));
+  const casts = scene.solids.filter((s) => s.shadow && !visits(s.part) && !inRows.has(s.part ?? -1));
   const stays = casts.filter((s) => s.part === undefined);
   // What moves has a skin of its own, so nothing is missing where it stood once it has gone. So have waves
   // and the shore they wash: each goes on a little way behind the other, and no gap opens between them.
-  const waves = scene.solids.filter((s) => s.part === undefined && s.moves === DISC.wave);
-  const land = scene.solids.filter((s) => s.part === undefined && s.moves !== DISC.wave);
+  const seenSolids = scene.solids.filter((s) => s.shadow !== "only");
+  const waves = seenSolids.filter((s) => s.part === undefined && s.moves === DISC.wave);
+  const land = seenSolids.filter((s) => s.part === undefined && s.moves !== DISC.wave);
   const outside = (list: Solid[], behind: number) => ({ at }: Point) => nearest(within(list, ...at, behind), ...at) > -behind;
   const eye = eyeAt(scene.view, 0);
   const points = [...coverSkin(land, cell, eye, rnd).filter(outside(waves, 0.1)), ...(waves.length ? coverSkin(waves, cell, eye, rnd).filter(outside(land, 0.03)) : [])];
-  scene.parts.forEach((_, part) => points.push(...coverSkin(scene.solids.filter((s) => s.part === part), cell, eye, rnd)));
+  scene.parts.forEach((_, part) => points.push(...coverSkin(seenSolids.filter((s) => s.part === part), cell, eye, rnd)));
 
   // Leave out what faces away from every place the eye can be. What moves is seen from more sides: for
   // each way a part can stand, its eyes and its Moon or Sun are put where they are from the part.
@@ -453,7 +467,8 @@ export function sculpt(scene: Scene, { cell, turn: most }: SculptOptions): { wor
       casts: scene.solids.filter((s) => s.shadow && s.part !== undefined && (s.part === part || goTogether(p, scene.parts[s.part]))),
     };
   });
-  const seen = points.filter(({ at, faces, solid }) => (solid.part === undefined ? eyes : seenFrom[solid.part].eyes).some((e) => (e[0] - at[0]) * faces[0] + (e[1] - at[1]) * faces[1] + (e[2] - at[2]) * faces[2] > 0));
+  const isSeen = (at: Vec3, faces: Vec3, part: number | undefined) => (part === undefined ? eyes : seenFrom[part].eyes).some((e) => (e[0] - at[0]) * faces[0] + (e[1] - at[1]) * faces[1] + (e[2] - at[2]) * faces[2] > 0);
+  const seen = points.filter(({ at, faces, solid }) => isSeen(at, faces, solid.part));
 
   const lampLight = (from: Vec3, at: Vec3, faces: Vec3 | null, lamps = scene.lamps, shaded = true): [number, number] => {
     const out: [number, number] = [0, 0];
@@ -500,16 +515,16 @@ export function sculpt(scene: Scene, { cell, turn: most }: SculptOptions): { wor
   };
 
   /** What stands around a part, or around what never moves. */
-  const around = (part: number | undefined) => (visits(part) ? seenFrom[part!].casts : casts);
+  const nearRow = new Map([...inRows].map((part) => [part, [...casts, ...seenFrom[part].casts]]));
+  const around = (part: number | undefined) => (visits(part) ? seenFrom[part!].casts : (nearRow.get(part ?? -1) ?? casts));
   const lampsFor = (part: number | undefined) => (visits(part) ? scene.lamps.filter((l) => l.part !== undefined && (l.part === part || goTogether(scene.parts[part!], scene.parts[l.part]))) : scene.lamps);
   const carrierOf = (part: number | undefined) => (part === undefined ? undefined : scene.parts[part].with?.who);
   const discs: Disc[] = [];
-  for (const { at, faces, solid } of seen) {
-    const others = around(solid.part);
+  /** The light on a skin: soft light, the Moon or the Sun, and the lamps of each group. */
+  const lightOn = (at: Vec3, faces: Vec3, part: number | undefined): { soft: number; sun: number; lamps: [number, number] } => {
+    const others = around(part);
     const [nx, ny, nz] = faces;
-    const painted = typeof solid.paint === "function" ? solid.paint(...at, nx, ny, nz) : solid.paint;
-    if (painted === null) continue;
-    const away = solid.part === undefined ? null : scene.shown[solid.part];
+    const away = part === undefined ? null : scene.shown[part];
     const lit = away ? ([at[0] + away[0], at[1] + away[1], at[2] + away[2]] as Vec3) : at;
     const [x, y, z] = lit;
     // Soft light: how much stands close to the skin here, further and further out.
@@ -533,41 +548,71 @@ export function sculpt(scene: Scene, { cell, turn: most }: SculptOptions): { wor
     let soft = openness(others);
     let sun = facesKey ? lightThrough(others, cell, off, key, 7) : 0;
     // What turns away from the light at first may come round to it: it is lit as it will be there.
-    if (solid.part !== undefined && !facesKey) {
-      const { keys, casts: own } = seenFrom[solid.part];
+    if (part !== undefined && !facesKey) {
+      const { keys, casts: own } = seenFrom[part];
       const faced = (k: Vec3) => nx * k[0] + ny * k[1] + nz * k[2];
       const best = keys.reduce((a, b) => (faced(b) > faced(a) ? b : a));
       if (faced(best) > 0) sun = lightThrough(own, cell, [at[0] + nx * cell, at[1] + ny * cell, at[2] + nz * cell], best, 7);
     }
     // Something that can leave throws a lighter shadow, because the shadow stays behind.
-    if (solid.part === undefined && (soft < 0.5 || (facesKey && sun < 0.35))) {
+    if (part === undefined && (soft < 0.5 || (facesKey && sun < 0.35))) {
       soft = Math.max(soft, 0.5 * openness(stays));
       if (facesKey) sun = Math.max(sun, 0.35 * lightThrough(stays, cell, off, key, 7));
     }
+    const rounds = part !== undefined && scene.parts[part].turns !== 0;
+    const lamps = lampLight(off, lit, faces, rounds ? scene.lamps.filter((l) => l.part === part) : lampsFor(part));
+    if (rounds) passing(part!, lit, faces).forEach((v, k) => (lamps[k] += v));
+    const who = carrierOf(part);
+    if (who !== undefined) roaming(who).forEach((v, k) => (lamps[k] += v));
+    return { soft, sun, lamps };
+  };
+  /** The light on a disc. A material in whole tones gets a little more or less, so that no side of it lies between two. */
+  const { key: strong, soft: faint } = LIGHTS[scene.light];
+  const inTones = (mat: number, faces: Vec3, soft: number, sun: number): { soft: number; key: number } => {
+    const { whole, gain, glow = 0 } = scene.materials[mat];
+    const day = (faint * soft * (0.72 + 0.28 * faces[1]) + strong * sun * Math.max(0, dot(faces, key))) * gain;
+    if (whole && day > 0) {
+      for (let tone = Math.round((glow + (1 - glow) * Math.min(1, day)) * TONES); tone > glow * TONES; tone--) {
+        const share = (tone / TONES - glow) / (1 - glow) / day;
+        if (Math.max(soft, sun) * share <= 1) return { soft: soft * share, key: sun * share };
+      }
+    }
+    return { soft, key: sun };
+  };
+  for (const { at, faces, solid } of seen) {
+    const painted = typeof solid.paint === "function" ? solid.paint(...at, ...faces) : solid.paint;
+    if (painted === null) continue;
+    const { soft, sun, lamps } = lightOn(at, faces, solid.part);
     const paint = typeof painted === "number" ? { mat: painted, tone: 1 } : { tone: 1, ...painted };
     const tone = paint.tone * (1 + (rnd() - 0.5) * (scene.materials[paint.mat].grain ?? 0.12));
-    const rounds = solid.part !== undefined && scene.parts[solid.part].turns !== 0;
-    const lamps = lampLight(off, lit, faces, rounds ? scene.lamps.filter((l) => l.part === solid.part) : lampsFor(solid.part));
-    if (rounds) passing(solid.part!, lit, faces).forEach((v, k) => (lamps[k] += v));
-    const who = carrierOf(solid.part);
-    if (who !== undefined) roaming(who).forEach((v, k) => (lamps[k] += v));
     discs.push({
       at,
       faces,
       r: cell * DISC_SIZE,
       mat: paint.mat,
-      soft: soft * tone,
-      key: sun * tone,
+      ...inTones(paint.mat, faces, soft * tone, sun * tone),
       lamps: [lamps[0] * tone, lamps[1] * tone],
       moves: solid.part !== undefined ? DISC.part + solid.part : (solid.moves ?? (solid.sway ? DISC.sway : DISC.still)),
       start: solid.sway ? solid.sway(...at) : 0,
     });
   }
+  // A whole side of something flat gets the light of one place, worked out once.
+  const sides = new Map<string, ReturnType<typeof lightOn>>();
+  const onSide = (from: Vec3, faces: Vec3, part: number | undefined) => {
+    const side = [...from, ...faces, part].join();
+    const light = sides.get(side) ?? lightOn(from, faces, part);
+    sides.set(side, light);
+    return light;
+  };
   for (const d of scene.loose) {
     const [x, y, z] = d.at;
-    let [soft, moon, a, b] = d.light ?? [1, 1, 0, 0];
-    if (!d.light) {
-      const part = d.moves >= DISC.part && d.moves < DISC.burst ? d.moves - DISC.part : undefined;
+    const part = d.moves >= DISC.part && d.moves < DISC.burst ? d.moves - DISC.part : undefined;
+    if ((d.moves === DISC.still || part !== undefined) && !isSeen(d.at, d.faces, part)) continue;
+    let [soft, moon, a, b] = Array.isArray(d.light) ? d.light : [1, 1, 0, 0];
+    if (d.light === "skin" || (d.light && "from" in d.light)) {
+      const { soft: s, sun, lamps } = d.light === "skin" ? lightOn(d.at, d.faces, part) : onSide(d.light.from, d.faces, part);
+      [soft, moon, a, b] = [s, sun, ...lamps];
+    } else if (!d.light) {
       const others = around(part);
       const up: Vec3 = [x, y + cell, z];
       soft = clamp(0.35 + nearest(within(others, x, y, z, 1), x, y + 0.12, z) / 0.12, 0.25, 1);
@@ -576,7 +621,7 @@ export function sculpt(scene: Scene, { cell, turn: most }: SculptOptions): { wor
       const who = carrierOf(part);
       if (who !== undefined) [a, b] = roaming(who).map((v, k) => v + [a, b][k]);
     }
-    discs.push({ at: d.at, faces: d.faces, r: d.r, mat: d.mat, soft: soft * d.tone, key: moon * d.tone, lamps: [a * d.tone, b * d.tone], moves: d.moves, start: d.start });
+    discs.push({ at: d.at, faces: d.faces, r: d.r, mat: d.mat, ...inTones(d.mat, d.faces, soft * d.tone, moon * d.tone), lamps: [a * d.tone, b * d.tone], moves: d.moves, start: d.start });
   }
   return { world: pack(scene, discs, key, turn), facts: { points: points.length, discs: discs.length, loose: scene.loose.length, shapes: scene.solids.length } };
 }

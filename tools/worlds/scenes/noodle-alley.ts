@@ -290,7 +290,7 @@ export function noodleAlley(): Scene {
   scene.spot("Lift noodles from the giant bowl", [GREAT[0], GREAT[1] + 0.4, GREAT[2] + 0.2], 0.48, act.bow(sticks, 2.4, [0, 0.16, 0]), act.swing(sticks, 2.6, { turn: 0.05, after: 0.3 }), act.burst(splash, 0.35));
   scene.spot("Twirl the robot to the table", [0.36, 0.34, 0.12], 0.24, act.go(waiter, 5.4, { move: [0.24, 0, 0.18] }), act.spin(waiter, 1.9, 2, { after: 0.1 }), act.spin(waiter, 1.5, -1, { after: 3.6 }));
   scene.spot("Tickle the giant crab", [CRAB[0], CRAB[1], CRAB[2] + 0.16], 0.46, act.swing(claws, 2.6, { turn: 0.5 }), act.swing(legs, 2.8, { turn: -0.32, after: 0.08 }));
-  scene.spot("Pass a bowl down to the octopus", [HOLE[0], 0.24, HOLE[1]], 0.24, act.go(reach, 5.2, { move: [0.02, -0.52, 0] }), act.burst(froth, 1.1), act.burst(suds, 2.2));
+  scene.spot("Hand the octopus a bowl", [HOLE[0], 0.24, HOLE[1]], 0.24, act.go(reach, 5.2, { move: [0.02, -0.52, 0] }), act.burst(froth, 1.1), act.burst(suds, 2.2));
   scene.spot("Scrub the dishes faster", [HEAD[0] + 0.3, HEAD[1], HEAD[2] + 0.2], 0.4, act.swing(scrub, 2.4, { turn: 0.5, move: [0.05, 0, 0] }), act.swing(watcher, 2.4, { turn: 0.2 }), act.burst(suds, 0.3));
   scene.spot("Switch the neon signs", [BOARD[0], BOARD[1] + 0.05, 0], 0.36, act.lamps(0));
   street.calls([act.swing(cat, 1.4, { turn: 0.2, after: street.trainAt(-3.4) }), act.swing(claws, 2, { turn: 0.24, after: street.trainAt(1.45) })], [act.swing(watcher, 2, { turn: 0.18, after: street.paradeAt(0.4) }), act.swing(waiter, 1.8, { turn: 0.6, after: street.paradeAt(0.3) })]);

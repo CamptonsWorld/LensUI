@@ -170,7 +170,7 @@ export function pumpkinFarm(): Scene {
   scene.spot("Roll the pig in the mud", [M[0], M[1] + 0.15, M[2]], 0.3, act.spin(pig, 1.5, 1, { move: [0, 0.1, 0] }), act.burst(mud, 0.1), act.spin(pig, 1.5, -1, { move: [0, 0.1, 0], after: 1.8 }), act.burst(mud, 1.9));
   scene.spot("Jump into the leaves", [Q[0] - 0.25, Q[1] + 0.2, Q[2]], 0.36, act.go(child, 3.4, { move: [0.5, 0.06, 0.1] }), act.bow(child, 1.3, [0, 0.5, 0]), act.bow(child, 1.3, [0, 0.4, 0], 2.1), act.burst(heap, 1.1));
   scene.spot("Startle the fox in the corn", [X[0], X[1] + 0.55, X[2] + 0.3], 0.42, act.hop(fox, 1.1, 1.05, { turn: 0.5 }), act.burst(husks, 0.1), act.hop(fox, 0.9, 0.8, { turn: -0.5, after: 1.3 }));
-  scene.spot("Switch the lamp in the hay loft", [N[0], N[1] + 0.98, N[2] + BD], 0.27, act.lamps(1));
+  scene.spot("Switch the hay loft lamp", [N[0], N[1] + 0.98, N[2] + BD], 0.27, act.lamps(1));
   scene.spot("Open or close the barn", [N[0] - 0.12, N[1] + 0.3, N[2] + BD], 0.4, act.flip(door, 1.4, { move: [0.62, 0, 0] }), act.bow(cow, 3.4, [0, 0, 0.34], 1.2));
   return scene;
 }

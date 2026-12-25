@@ -1,10 +1,12 @@
 /**
  * The bottom of the sea across several screens (line.ts). A whale and her calf swim to the left in the
- * open water behind every place, a submarine goes to the right in front, along a row of lights.
+ * open water behind every place, a submarine goes to the right in front, along a row of lights, and a
+ * dolphin with a ball swims to the pointer (leads.ts).
  */
 import type { WorldAct } from "../../src/studio/backdrop/engine/world-file";
 import { leaning, upright } from "./extras";
 import type { Kit } from "./kit";
+import { ballDolphin } from "./leads";
 import { LINE, land, stage, type LandOptions } from "./line";
 import { act, type Scene, Thing } from "./sculpt";
 import { box, capsule, clamp, cylinder, ellipsoid, flat, fract, melted, mix, noise, pole, shape, sphere, tipped, together, without, type Vec3 } from "./shapes";
@@ -156,6 +158,8 @@ export function seaway(scene: Scene, kit: Kit): Swimmers {
   scene.put(her.tail, [0, LANE.whale.y, LANE.whale.z], { part: tail });
   scene.put(new Thing().with(her.body).with(her.tail), [0.7, LANE.whale.y + 0.57, LANE.whale.z], { size: 0.4, part: calf });
   scene.put(submarine(kit), [0, LANE.sub.y, LANE.sub.z], { part: sub });
+  const red = kit.mat("hull", HULL);
+  const dolphin = ballDolphin(scene, kit, { pale, red });
   const pace = { whale: (2 * OUT) / WHALE_S, sub: (2 * OUT) / SUB_S };
   return {
     whaleAt: (x) => (OUT - HALF.whale - x) / pace.whale,
@@ -163,9 +167,10 @@ export function seaway(scene: Scene, kit: Kit): Swimmers {
     subAt: (x) => (x + OUT - HALF.sub) / pace.sub,
     subGone: (x) => (x + OUT + HALF.sub) / pace.sub,
     pale,
-    red: kit.mat("hull", HULL),
+    red,
     calls(whales, subs) {
       const way = (y: number, z: number): [Vec3, Vec3] => [[-LINE.half, y, z], [LINE.half, y, z]];
+      dolphin();
       scene.spot("Send the submarine through", way(LANE.sub.y - 0.1, LANE.sub.z), 0.34, act.pass(sub, SUB_S, [OUT, 0, 0]), ...subs.map(act.late));
       scene.spot("Call the whale and her calf", way(LANE.whale.y + 0.1, LANE.whale.z), 0.5, ...[body, tail, calf].map((part) => act.pass(part, WHALE_S, [-OUT, 0, 0])), ...whales.map(act.late));
     },

@@ -37,7 +37,7 @@ export function marsRover(): Scene {
   // ── the rover: six wheels, a gold box, a mast with a camera and an arm ──
   const V: Vec3 = [R[0], ground(R[0], R[1]) + 0.01, R[1]];
   const ahead: Vec3 = [Math.sin(yaw), 0, Math.cos(yaw)];
-  const drives = scene.follower({ home: V, front: ahead, from: [PLAIN.x - PLAIN.wide, V[1], PLAIN.z - PLAIN.deep], to: [PLAIN.x + PLAIN.wide, V[1], PLAIN.z + PLAIN.deep], speed: 1.25 });
+  const drives = scene.follower({ home: V, front: ahead, from: [PLAIN.x - PLAIN.wide, V[1], PLAIN.z - PLAIN.deep], to: [PLAIN.x + PLAIN.wide, V[1], PLAIN.z + PLAIN.deep], speed: 1.25, strolls: 45 });
   const rover = scene.part({ pivot: V, with: { who: drives } });
   const local = (x: number, y: number, z: number, k = 1.22): Vec3 => [V[0] + k * (x * Math.cos(yaw) + z * Math.sin(yaw)), V[1] + k * y, V[2] + k * (-x * Math.sin(yaw) + z * Math.cos(yaw))];
   const body = new Thing()

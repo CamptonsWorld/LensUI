@@ -41,7 +41,7 @@ export function dogPark(): Scene {
   kit.tufts(210, [W - 0.12, D - 0.12], () => 0, clear, { flowers: ["white", yellow, rose], often: 0.4, tall: 0.12 });
 
   // ── who runs about ──
-  const lawn: Pick<RunsOptions, "from" | "to"> = { from: [-2.5, 0, -0.45], to: [2.5, 0, 1.75] };
+  const lawn: Pick<RunsOptions, "from" | "to" | "strolls"> = { from: [-2.5, 0, -0.45], to: [2.5, 0, 1.75], strolls: 32 };
   const corgi = running(scene, kit, dogOf(kit, { coat: orange, marks: milk, pattern: "bib", ears: "up", tail: "stub", legs: 0.115, long: 1.2, collar: blue }), [-1.75, 0, 1.12], { yaw: 0.55, size: 1.45, ...lawn, speed: 2.4, beside: [-0.85, 0, 0.12], leap: 0.7 });
   const spotty = running(scene, kit, dogOf(kit, { coat: milk, marks: black, pattern: "spots", ears: "down", tail: "flag", legs: 0.27, collar: red }), [-0.8, 0, 0.05], { yaw: 0.25, size: 1.36, ...lawn, speed: 3.6, beside: [-0.5, 0, -0.72], start: 1 });
   const sausage = running(scene, kit, dogOf(kit, { coat: brown, marks: brown, pattern: "plain", ears: "down", tail: "flag", legs: 0.08, long: 1.7, collar: yellow }), [0.12, 0, 1.3], { yaw: 0.75, size: 1.42, ...lawn, speed: 2, beside: [0.03, 0, -0.3], leap: 0.6, start: 2 });

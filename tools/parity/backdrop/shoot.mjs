@@ -148,7 +148,9 @@ if (worldsOn) {
     if (w.error) errors.push(`world ${id}: the graphics card reports error ${w.error}`);
     if (w.seam > 0.5) errors.push(`world ${id}: loop seam ${w.seam.toFixed(2)} (> 0.5 of 255)`);
     if (w.flicker > 0.06) errors.push(`world ${id}: ${(w.flicker * 100).toFixed(1)}% of the picture changes in one step (> 6%)`);
-    if (w.covers < 0.08 || w.covers > 0.7) errors.push(`world ${id}: covers ${(w.covers * 100).toFixed(0)}% of the picture (8% to 70%)`);
+    // The sky stays in the picture. A place on a line runs from edge to edge, so it may cover more.
+    const limit = w.line ? 0.82 : 0.6;
+    if (w.covers < 0.08 || w.covers > limit) errors.push(`world ${id}: covers ${(w.covers * 100).toFixed(0)}% of the picture (8% to ${limit * 100}%)`);
   }
   const most = (key) => Object.entries(worlds).sort((a, b) => b[1][key] - a[1][key])[0];
   log(`${Object.keys(worlds).length} worlds checked; most flicker ${most("flicker")[0]} ${(most("flicker")[1].flicker * 100).toFixed(1)}%, worst seam ${most("seam")[0]} ${most("seam")[1].seam.toFixed(3)}`);

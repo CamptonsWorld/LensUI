@@ -135,7 +135,7 @@ export function starDefender(): Scene {
   // ── the ship, which follows ──
   const S: Vec3 = [0, -0.36, 1.05];
   const SHIP = ["      w      ", "      w      ", "     wbw     ", "     wbw     ", "    wwbww    ", " r  wwwww  r ", " w  wwwww  w ", " w wwwwwww w ", "wwwwwwwwwwwww", "wwrwwwwwwwrww", "wr  wdddw  rw", "    d   d    "];
-  const ship = scene.follower({ home: S, from: [-2.95, S[1], S[2]], to: [2.95, S[1], S[2]], speed: 13 });
+  const ship = scene.follower({ home: S, from: [-2.95, S[1], S[2]], to: [2.95, S[1], S[2]], speed: 13, strolls: 24 });
   const hull = scene.part({ pivot: S, with: { who: ship } });
   const craft = new Thing().add(blocks(SHIP, 0.075), (_x, _y, _z, _nx, _ny, nz) => (nz > 0.5 ? null : { mat: white, tone: 0.66 }));
   SHIP.forEach((row, j) => [...row].forEach((c, i) => {

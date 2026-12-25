@@ -43,7 +43,7 @@ import {
   type WorldPart,
 } from "../studio/backdrop/engine";
 import { byItself } from "../studio/backdrop/engine/world-life";
-import { repeats } from "../studio/backdrop/engine/world-file";
+import { crosses, repeats } from "../studio/backdrop/engine/world-file";
 import { WORLD_VS } from "../studio/backdrop/engine/world-glsl";
 import { carried } from "../studio/backdrop/engine/world-touch";
 import { screenWidth } from "../studio/backdrop/engine/world-view";
@@ -107,6 +107,7 @@ describe("the worlds that come with Lens", () => {
       const names = header.spots.map((s) => s.name);
       expect(new Set(names).size).toBe(names.length);
       for (const n of names) expect(n).toMatch(/^[A-Z][^.!]*$/);
+      for (const n of names) expect([n, n.split(" ").length <= 6, n.length <= 40]).toEqual([n, true, true]);
     }
   });
 
@@ -148,6 +149,7 @@ describe("the worlds that come with Lens", () => {
     expect(changed((h) => ((h.view as { distance: number }).distance = Number.NaN))).toThrow("view");
     expect(changed((h) => ((h.spots as { acts: unknown[] }[])[0].acts = [{ do: "run", after: 0 }]))).toThrow("touch");
     expect(changed((h) => ((h.spots as { acts: unknown[] }[])[0].acts = [{ do: "dim", group: 2, seconds: 1, after: 0 }]))).toThrow("touch");
+    for (const parts of [[0], [0, 0], [0, 99], undefined]) expect(changed((h) => ((h.spots as { acts: unknown[] }[])[0].acts = [{ do: "show", parts, after: 0 }]))).toThrow("touch");
     expect(changed((h) => ((h.spots as { acts: unknown[] }[])[0].acts = [{ do: "swing", part: 0, turn: 1, move: [0, 0, 0], seconds: 1, after: 0, steps: 3 }]))).toThrow("touch");
     expect(changed((h) => ((h.parts as Partial<WorldPart>[])[0].watch = { front: [0, 0, 5], most: 1 }))).toThrow("moving part");
     expect(changed((h) => ((h.parts as Partial<WorldPart>[])[0].watch = { front: [0, 0, 1], most: 4 }))).toThrow("moving part");
@@ -433,6 +435,29 @@ describe("touching a world", () => {
     expect(angle(7.5)).toBeCloseTo(0, 4);
   });
 
+  test("a flip book shows one of its pages at a time, and the first again after the last", () => {
+    const page = { pivot: [0, 1, 0], axis: [0, 1, 0], turns: 0, swing: 0, move: [0, 0, 0], beats: 0, start: 0, hand: null } as WorldPart;
+    const first = lighthouse.header.parts.length;
+    const book = [0, 1, 2].map((i) => first + i);
+    const acts = (...after: number[]): WorldAct[] => after.map((t) => ({ do: "show", parts: book, after: t }));
+    const spots = [acts(0), acts(0.1, 0.4)].map((a, i) => ({ name: `Turn ${i + 1}`, at: [0, 1, 0] as [number, number, number], reach: 1, acts: a }));
+    const { touch, pose } = start({ ...lighthouse, header: { ...lighthouse.header, parts: [...lighthouse.header.parts, page, page, page], spots } });
+    /** The pages that are where they belong and not put away. */
+    const shown = (now: number) => {
+      const { parts } = pose(now);
+      return book.filter((i) => Math.abs(carried(parts, i, [0, 1, 0])[1] - 1) < 1e-6).map((i) => i - first);
+    };
+    expect(shown(0)).toEqual([0]);
+    const turns = [2, 4, 6, 8].map((now) => {
+      touch.play(spots[0], now);
+      return shown(now + 0.1);
+    });
+    expect(turns).toEqual([[1], [2], [0], [1]]);
+    // One touch can turn several pages, and both touches turn the same book.
+    touch.play(spots[1], 10);
+    expect([10.05, 10.2, 10.5].map(shown)).toEqual([[1], [2], [0]]);
+  });
+
   test("a click beside the world does nothing", () => {
     const { touch, pose } = start();
     touch.point([0.01, 0.02]);
@@ -443,7 +468,7 @@ describe("touching a world", () => {
 
 describe("a line that runs across several screens", () => {
   const now = new Date(2026, 11, 24, 15, 30);
-  const passes = (w: World) => w.header.spots.filter((s) => s.acts.some((a) => a.do === "pass"));
+  const passes = (w: World) => w.header.spots.filter((s) => s.acts.some((a) => crosses(a, w.header)));
 
   test("a world that is no place on a line stands on every screen, each looking at it from its own side", () => {
     expect(rowOf("lighthouse")).toBeNull();
@@ -451,7 +476,7 @@ describe("a line that runs across several screens", () => {
   });
 
   test("each line has three places or more, all of them in the kind that says so", () => {
-    expect(lines.map((l) => l.row)).toEqual(["railway", "sea-floor", "shelf", "street"]);
+    expect(lines.map((l) => l.row)).toEqual(["railway", "sea-floor", "shelf", "street", "river"]);
     for (const { ids } of lines) expect(ids.length).toBeGreaterThanOrEqual(3);
     for (const w of WORLDS) expect([w.id, w.kind === "Across screens"]).toEqual([w.id, !!w.row]);
   });
@@ -479,6 +504,16 @@ describe("a line that runs across several screens", () => {
           expect(pass(here.acts)).toEqual(pass(acts));
         }
       }
+    });
+
+    test(`${row}: somebody comes to the pointer from place to place, the same one everywhere`, () => {
+      const [first, ...others] = places.map(({ header }) => {
+        const who = header.followers!.findIndex((f) => "line" in f && f.line);
+        const touches = header.spots.filter((s) => s.with === who);
+        return { who: header.followers![who], name: touches.map((s) => s.name), at: touches.map((s) => s.at) };
+      });
+      expect(first.name).toHaveLength(1);
+      for (const other of others) expect(other).toEqual(first);
     });
 
     test(`${row}: a click on its way sends it, on the left, in the middle and on the right`, () => {
@@ -556,7 +591,7 @@ describe("things that happen by themselves", () => {
       expect(list.length).toBeLessThanOrEqual(long / 150 + 1);
       for (const { name } of list) {
         const { acts } = w.header.spots.find((s) => s.name === name)!;
-        expect([w.header.id, name, acts.some((a) => a.do === "flip" || a.do === "lamps")]).toEqual([w.header.id, name, false]);
+        expect([w.header.id, name, acts.some((a) => a.do === "flip" || a.do === "lamps" || a.do === "show")]).toEqual([w.header.id, name, false]);
       }
     }
   });

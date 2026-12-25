@@ -318,6 +318,26 @@ export const above = (s: Shape, y0: number): Shape => shape((x, y, z) => Math.ma
 export const uneven = (s: Shape, depth: number, fine: number, seed = 0): Shape =>
   shape((x, y, z) => (s.dist(x, y, z) + depth * rough3(x * fine + seed, y * fine, z * fine)) * 0.8, s.centre, s.reach + depth);
 
+/** The same shape, asked only once at every point of a net this fine and in between from there on: for one that takes
+ *  long to work out and doesn't need to be exact, as a shadow. */
+export function remembered(s: Shape, step: number): Shape {
+  const side = Math.ceil(((s.reach + step) * 2) / step) + 2;
+  const low = s.centre.map((v) => v - ((side - 1) / 2) * step);
+  const known = new Float32Array(side ** 3).fill(Number.NaN);
+  const at = (i: number, j: number, k: number) => {
+    const o = (k * side + j) * side + i;
+    if (Number.isNaN(known[o])) known[o] = s.dist(low[0] + i * step, low[1] + j * step, low[2] + k * step);
+    return known[o];
+  };
+  return shape((x, y, z) => {
+    const [a, b, c] = [(x - low[0]) / step, (y - low[1]) / step, (z - low[2]) / step];
+    const [i, j, k] = [Math.floor(a), Math.floor(b), Math.floor(c)];
+    if (i < 0 || j < 0 || k < 0 || i > side - 2 || j > side - 2 || k > side - 2) return length(x - s.centre[0], y - s.centre[1], z - s.centre[2]) - s.reach;
+    const row = (m: number, n: number) => mix(at(i, m, n), at(i + 1, m, n), a - i);
+    return mix(mix(row(j, k), row(j + 1, k), b - j), mix(row(j, k + 1), row(j + 1, k + 1), b - j), c - k);
+  }, s.centre, s.reach);
+}
+
 /** A block with flat faces, like ice or a cut stone: `planes` of them around a ball of about radius `r`, squeezed by `tall`. */
 export function facets(x: number, y: number, z: number, r: number, planes: number, seed: number, tall = 1): Shape {
   const rnd = random(seed);

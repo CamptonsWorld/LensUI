@@ -136,7 +136,7 @@ export function sheepdog(): Scene {
 
   // ── the dog ──
   const field = { from: [-1.0, 0, -0.62] as Vec3, to: [3.1, 0, 1.95] as Vec3 };
-  const collie = running(scene, kit, dogOf(kit, { coat: coal, marks: wool, pattern: "bib", ears: "down", tail: "flag", legs: 0.19, collar: red }), [-0.72, 0, 1.12], { yaw: 0.55, size: 1.3, ...field, speed: 2.3, leap: 0.9 });
+  const collie = running(scene, kit, dogOf(kit, { coat: coal, marks: wool, pattern: "bib", ears: "down", tail: "flag", legs: 0.19, collar: red }), [-0.72, 0, 1.12], { yaw: 0.55, size: 1.3, ...field, speed: 2.3, strolls: 45, leap: 0.9 });
 
   // ── the flock ──
   type Dress = "plain" | "black" | "jumper" | "ram" | "lamb";

@@ -76,7 +76,7 @@ export function penaltyKick(): Scene {
   scene.put(player(red, white, kit.mat("dark"), white), K, { yaw: 2.75, size: 1.75, part: shooter });
   const G: Vec3 = [0, 0, LINE + 0.1];
   // The keeper goes along the line to where somebody points, on light feet.
-  const guards = scene.follower({ home: G, from: [-0.85, 0, G[2]], to: [0.85, 0, G[2]], speed: 2.6 });
+  const guards = scene.follower({ home: G, from: [-0.85, 0, G[2]], to: [0.85, 0, G[2]], speed: 2.6, strolls: 14 });
   const keeper = scene.part({ pivot: [G[0], 0.3, G[2]], axis: [0, 0, 1], swing: 0.06, move: [0, 0.025, 0], beats: 16, with: { who: guards } });
   const jersey = kit.mat("jersey", { surface: "light", gain: 0.74, glow: 0.4 });
   scene.put(player(jersey, black, kit.mat("wood"), jersey, true).add(together(sphere(-0.2, 0.435, 0.045, 0.036), sphere(0.2, 0.435, 0.045, 0.036)), blue), G, { yaw: 0, size: 1.75, part: keeper });

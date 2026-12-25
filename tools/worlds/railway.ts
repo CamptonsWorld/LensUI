@@ -1,9 +1,11 @@
 /**
  * A railway across several screens (line.ts). Every place on it has the same two tracks: a steam train
- * goes to the right on the near one, an express to the left on the far one.
+ * goes to the right on the near one, an express to the left on the far one. A fox in a red plane flies to
+ * the pointer (leads.ts).
  */
 import type { WorldAct } from "../../src/studio/backdrop/engine/world-file";
 import type { Kit } from "./kit";
+import { redPlane } from "./leads";
 import { LINE, stage } from "./line";
 import { act, type Scene, Thing } from "./sculpt";
 import { box, cylinder, ellipsoid, flat, fract, melted, mix, pole, shape, sphere, tipped, together, uneven, type Shape, type Vec3 } from "./shapes";
@@ -196,20 +198,23 @@ export function railway(scene: Scene, kit: Kit, o: { bed?: (x: number) => boolea
   const [puffing, fast] = [scene.part({ away: true }), scene.part({ away: true })];
   scene.put(steamTrain(kit), [0, 0, TRACK.steam], { part: puffing });
   scene.put(express(kit), [0, 0, TRACK.express], { part: fast });
+  const [red, cream, steam, blue] = [kit.mat("carriage", CARRIAGE), kit.mat("cream", CREAM), kit.mat("steam", STEAM), kit.mat("livery", LIVERY)];
+  const plane = redPlane(scene, kit, { red, cream, blue, steam });
   const pace = { steam: (2 * OUT) / STEAM_S, express: (2 * OUT) / EXPRESS_S };
   return {
     steamAt: (x) => (x + OUT - HALF.steam) / pace.steam,
     steamGone: (x) => (x + OUT + HALF.steam) / pace.steam,
     expressAt: (x) => (OUT - HALF.express - x) / pace.express,
     expressGone: (x) => (OUT + HALF.express - x) / pace.express,
-    red: kit.mat("carriage", CARRIAGE),
-    cream: kit.mat("cream", CREAM),
-    steam: kit.mat("steam", STEAM),
-    blue: kit.mat("livery", LIVERY),
+    red,
+    cream,
+    steam,
+    blue,
     light: kit.mat("lamplight", LAMPLIGHT),
-    calls(steam, back) {
+    calls(withSteam, back) {
       const spot = (name: string, z: number, pass: WorldAct, acts: WorldAct[]) => scene.spot(name, [[-LINE.half, 0.16, z], [LINE.half, 0.16, z]], 0.32, pass, ...acts.map(act.late));
-      spot("Send the steam train through", TRACK.steam, act.pass(puffing, STEAM_S, [OUT, 0, 0]), steam);
+      plane();
+      spot("Send the steam train through", TRACK.steam, act.pass(puffing, STEAM_S, [OUT, 0, 0]), withSteam);
       spot("Send the express back", TRACK.express, act.pass(fast, EXPRESS_S, [-OUT, 0, 0]), back);
     },
   };

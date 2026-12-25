@@ -10,7 +10,7 @@ import { rowOf, stride } from "./world-look";
 const EVERY_S = { passing: 45, else: 150 };
 
 /** Things that stay the way a touch leaves them are a person's to change. */
-const stays = ({ acts }: WorldSpot) => acts.some((a) => a.do === "flip" || a.do === "lamps");
+const stays = ({ acts }: WorldSpot) => acts.some((a) => a.do === "flip" || a.do === "show" || a.do === "lamps");
 
 /** The thing that begins between `before` and `now`, and when it begins (all in seconds since 1970). */
 export function byItself(header: WorldHeader, now: number, before: number): { name: string; at: number } | null {

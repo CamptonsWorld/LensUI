@@ -8,10 +8,13 @@ import { balloonRise } from "./balloon-rise";
 import { bambooGrove } from "./bamboo-grove";
 import { bathtub } from "./bathtub";
 import { beanstalk } from "./beanstalk";
+import { beaverDam } from "./beaver-dam";
 import { beeGarden } from "./bee-garden";
 import { bigWave } from "./big-wave";
 import { blackHole } from "./black-hole";
 import { blossomShrine } from "./blossom-shrine";
+import { blueChina } from "./blue-china";
+import { blueprint } from "./blueprint";
 import { bonsai } from "./bonsai";
 import { bookTown } from "./book-town";
 import { bookshopRain } from "./bookshop-rain";
@@ -48,8 +51,10 @@ import { farmyard } from "./farmyard";
 import { fireStation } from "./fire-station";
 import { fishTank } from "./fish-tank";
 import { fishingHarbour } from "./fishing-harbour";
+import { foldedPaper } from "./folded-paper";
 import { foodStall } from "./food-stall";
 import { fourSeasons } from "./four-seasons";
+import { frogOpera } from "./frog-opera";
 import { gardenPond } from "./garden-pond";
 import { gemMine } from "./gem-mine";
 import { grandHotel } from "./grand-hotel";
@@ -65,12 +70,14 @@ import { hotSpring } from "./hot-spring";
 import { iceCastle } from "./ice-castle";
 import { iceRink } from "./ice-rink";
 import { icebreaker } from "./icebreaker";
+import { inkMountains } from "./ink-mountains";
 import { jazzClub } from "./jazz-club";
 import { jungleTemple } from "./jungle-temple";
 import { kelpForest } from "./kelp-forest";
 import { kittenCity } from "./kitten-city";
 import { kittensAtPlay } from "./kittens-at-play";
 import { knightsTournament } from "./knights-tournament";
+import { knittedVillage } from "./knitted-village";
 import { koiPond } from "./koi-pond";
 import { lakeCamp } from "./lake-camp";
 import { lighthouse } from "./lighthouse";
@@ -99,8 +106,11 @@ import { oasis } from "./oasis";
 import { observatory } from "./observatory";
 import { oldArcade } from "./old-arcade";
 import { oldComputer } from "./old-computer";
+import { oldMap } from "./old-map";
 import { onStage } from "./on-stage";
 import { orchestra } from "./orchestra";
+import { owlPost } from "./owl-post";
+import { paintedCave } from "./painted-cave";
 import { peacockPalace } from "./peacock-palace";
 import { penaltyKick } from "./penalty-kick";
 import { penguinBay } from "./penguin-bay";
@@ -140,6 +150,7 @@ import { snowPass } from "./snow-pass";
 import { spaceStation } from "./space-station";
 import { starDefender } from "./star-defender";
 import { starFactory } from "./star-factory";
+import { starPictures } from "./star-pictures";
 import { stormShip } from "./storm-ship";
 import { submarine } from "./submarine";
 import { sunflowerField } from "./sunflower-field";
@@ -310,7 +321,7 @@ export const SCENES: Record<string, { scene: () => Scene; cell: number }> = {
   "potted-jungle": { scene: pottedJungle, cell: 0.034 },
   "toy-shelf": { scene: toyShelf, cell: 0.034 },
   "noodle-alley": { scene: noodleAlley, cell: 0.0368 },
-  "arcade-corner": { scene: arcadeCorner, cell: 0.0368 },
+  "arcade-corner": { scene: arcadeCorner, cell: 0.0376 },
   "capsule-hotel": { scene: capsuleHotel, cell: 0.036 },
   "robot-garage": { scene: robotGarage, cell: 0.0368 },
   "cat-cafe": { scene: catCafe, cell: 0.026 },
@@ -326,4 +337,15 @@ export const SCENES: Record<string, { scene: () => Scene; cell: number }> = {
   "midnight-kitchen": { scene: midnightKitchen, cell: 0.0264 },
   "sunflower-field": { scene: sunflowerField, cell: 0.0262 },
   "star-defender": { scene: starDefender, cell: 0.026 },
+  "beaver-dam": { scene: beaverDam, cell: 0.0368 },
+  "frog-opera": { scene: frogOpera, cell: 0.0368 },
+  "owl-post": { scene: owlPost, cell: 0.0368 },
+  "old-map": { scene: oldMap, cell: 0.0255 },
+  "blue-china": { scene: blueChina, cell: 0.0255 },
+  "painted-cave": { scene: paintedCave, cell: 0.0275 },
+  "star-pictures": { scene: starPictures, cell: 0.0275 },
+  blueprint: { scene: blueprint, cell: 0.0255 },
+  "knitted-village": { scene: knittedVillage, cell: 0.0255 },
+  "folded-paper": { scene: foldedPaper, cell: 0.031 },
+  "ink-mountains": { scene: inkMountains, cell: 0.0275 },
 };

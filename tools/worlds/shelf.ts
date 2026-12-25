@@ -1,10 +1,12 @@
 /**
  * A long shelf on a wall, across several screens (line.ts). A cat runs along its edge to the right, after a
- * wind-up mouse. A toy plane flies back to the left above everything, with a banner behind it.
+ * wind-up mouse. A toy plane flies back to the left above everything, with a banner behind it. A mouse in
+ * a sardine tin drives to the pointer (leads.ts).
  */
 import { DISC, type WorldAct } from "../../src/studio/backdrop/engine/world-file";
 import { spelt } from "./extras";
 import type { Kit } from "./kit";
+import { sardineCar } from "./leads";
 import { LINE, stage } from "./line";
 import { act, type Scene, Thing } from "./sculpt";
 import { box, clamp, cylinder, ellipsoid, flat, fract, melted, noise, pole, shape, sphere, tipped, together, type Vec3 } from "./shapes";
@@ -186,6 +188,7 @@ export function longShelf(scene: Scene, kit: Kit): Passers {
   for (const [thing, part] of [[cat.body, body], [cat.front, front], [cat.back, back], [cat.tail, tail]] as const) scene.put(thing, [0, 0, WAY.cat], { part });
   scene.put(windUpMouse(made), [1.42, 0, WAY.cat], { part: mouse });
   scene.put(toyPlane(made), [0, WAY.plane.y, WAY.plane.z], { part: plane, size: 1.2 });
+  const car = sardineCar(scene, kit, made);
   const pace = { cat: (2 * OUT) / CAT_S, plane: (2 * OUT) / PLANE_S };
   return {
     mouseAt: (x) => (x + OUT - 1.62) / pace.cat,
@@ -196,6 +199,7 @@ export function longShelf(scene: Scene, kit: Kit): Passers {
     ...made,
     calls(cats, planes) {
       const way = (y: number, z: number): [Vec3, Vec3] => [[-half, y, z], [half, y, z]];
+      car();
       scene.spot("Send the cat after the mouse", way(0.1, WAY.cat), 0.24, ...[body, front, back, tail, mouse].map((part) => act.pass(part, CAT_S, [OUT, 0, 0])), ...cats.map(act.late));
       scene.spot("Send the toy plane over", way(WAY.plane.y, WAY.plane.z), 0.3, act.pass(plane, PLANE_S, [-OUT, 0, 0]), ...planes.map(act.late));
     },

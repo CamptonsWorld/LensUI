@@ -135,7 +135,7 @@ export function kittensAtPlay(): Scene {
   scene.add(ellipsoid(0, 0.02, 0.6, 0.1, 0.02, 0.1), (x, _y, z) => ({ mat: flat(x, z - 0.6) < 0.045 ? star : beam, tone: 1.2 }), { part: spark, shadow: false });
   const kitten = (o: Omit<CatOptions, "eyes" | "pose" | "asleep">, at: Vec3, yaw: number, speed: number, beside: Vec3, start: number) => {
     const { rest, run } = kittenOf(kit, { eyes, ...o });
-    return running(scene, kit, run, at, { rest, yaw, size: 1.12, from: [-1.8, 0, -0.4], to: [1.8, 0, 1.18], speed, beside, leap: 0.62, start, shadow });
+    return running(scene, kit, run, at, { rest, yaw, size: 1.12, from: [-1.8, 0, -0.4], to: [1.8, 0, 1.18], speed, beside, strolls: 36, leap: 0.62, start, shadow });
   };
   const tabby = kitten({ coat: grey, marks: smoke, pattern: "tabby" }, [-1.36, 0, 0.42], FACE + 0.7, 2.9, [-0.54, 0, 0.1], 0);
   const fox = kitten({ coat: ginger, marks: white, pattern: "socks" }, [-0.56, 0, 0.96], FACE + 0.35, 3.5, [0.52, 0, 0.16], 1.4);

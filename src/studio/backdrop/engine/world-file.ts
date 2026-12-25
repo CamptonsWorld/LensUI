@@ -54,7 +54,7 @@ export const DISC = {
 const LAST_PLAIN_MOVE = DISC.wave;
 export const DISC_BYTES = 16;
 
-export const WORLD_LIMITS = { bytes: 2.5 * 1024 * 1024, header: 64 * 1024, discs: 150_000, materials: 32, parts: 32, followers: 24, lamps: 8, bursts: 8, spots: 12, acts: 20 } as const;
+export const WORLD_LIMITS = { bytes: 2.5 * 1024 * 1024, header: 64 * 1024, discs: 150_000, materials: 32, parts: 32, followers: 24, lamps: 8, bursts: 8, spots: 14, acts: 20 } as const;
 
 export interface WorldMaterial {
   surface: Surface;
@@ -127,6 +127,10 @@ export type WorldFollower = {
       stops?: number;
       /** It runs away once the pointer, or another one who leads, is this near. */
       shy?: { near: number; of?: number };
+      /** While nobody points it goes for a stroll by itself, this many seconds from one to the next. */
+      strolls?: number;
+      /** In a row of worlds it goes along the whole line, from screen to screen. Every place of the row then lists the same one. */
+      line?: true;
     }
   /** It goes after another one of the list, this far behind on the same way. */
   | { after: { who: number; gap: number } }
@@ -158,6 +162,9 @@ export type WorldAct = { after: number; late?: true } & (
   /** The lamps of a group are out for a while, and come back on by themselves. */
   | { do: "dim"; group: 0 | 1; seconds: number }
   | { do: "burst"; burst: number }
+  /** Parts that take each other's place, as the pages of a flip book: the first is there at the start, and
+   *  every touch shows the next. A part is in one row only. */
+  | { do: "show"; parts: number[] }
   /** One who comes to the pointer goes to this place instead, and stays there until the time is up. */
   | { do: "send"; who: number; to: Vec3; seconds: number }
 );
@@ -258,6 +265,7 @@ function isAct(a: WorldAct, h: WorldHeader): boolean {
   if (a.do === "lamps") return a.group === 0 || a.group === 1;
   if (a.do === "dim") return (a.group === 0 || a.group === 1) && isNum(a.seconds, 0.05, 30);
   if (a.do === "burst") return isCount(a.burst, h.bursts.length - 1);
+  if (a.do === "show") return isList(a.parts, 12) && a.parts.length > 1 && a.parts.every((p, i) => isCount(p, h.parts.length - 1) && a.parts.indexOf(p) === i);
   const followers = h.followers ?? [];
   if (a.do === "send") return isCount(a.who, followers.length - 1) && !("after" in followers[a.who]) && isPlace(a.to) && isNum(a.seconds, 0.05, 30);
   if (a.steps !== undefined && !(a.do === "flip" && isCount(a.steps, 12) && a.steps > 1)) return false;
@@ -273,6 +281,9 @@ function isFollower(f: WorldFollower, at: number, all: WorldFollower[]): boolean
   if (f.round !== undefined && !(isList(f.round?.through, 24) && f.round.through.length > 2 && f.round.through.every(isPlace) && isCount(f.round.laps, 20) && f.round.laps > 0)) return false;
   if (f.stops !== undefined && !(isCount(f.stops, 24) && f.stops > 1)) return false;
   if (f.shy !== undefined && !(isNum(f.shy?.near, 0.05, 10) && !f.circles && (f.shy.of === undefined || (isCount(f.shy.of, at - 1) && !("after" in all[f.shy.of]))))) return false;
+  // What has a round is never at home, so it can't leave from there.
+  if (f.strolls !== undefined && !(isNum(f.strolls, 5, 600) && !f.round)) return false;
+  if (f.line !== undefined && !(f.line === true && !f.round && !f.stops && f.from[0] <= f.to[0])) return false;
   return f.circles === undefined || (isNum(f.circles, 0.05, 10) && !!f.round);
 }
 
@@ -412,6 +423,9 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind; open?
   { id: "arcade-corner", name: "Arcade corner", kind: "Across screens", open: true, row: "street" },
   { id: "capsule-hotel", name: "Capsule hotel", kind: "Across screens", open: true, row: "street" },
   { id: "robot-garage", name: "Robot garage", kind: "Across screens", open: true, row: "street" },
+  { id: "beaver-dam", name: "Beaver dam", kind: "Across screens", row: "river", open: true },
+  { id: "frog-opera", name: "Frog opera", kind: "Across screens", row: "river", open: true },
+  { id: "owl-post", name: "Owl post office", kind: "Across screens", row: "river", open: true },
   { id: "lighthouse", name: "Lighthouse", kind: "Sea", open: true },
   { id: "coral-reef", name: "Coral reef", kind: "Sea" },
   { id: "storm-ship", name: "Ship in a storm", kind: "Sea", open: true },
@@ -427,6 +441,7 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind; open?
   { id: "sunken-city", name: "Sunken city", kind: "Sea" },
   { id: "castaway", name: "Castaway", kind: "Sea", open: true },
   { id: "icebreaker", name: "Icebreaker", kind: "Sea", open: true },
+  { id: "old-map", name: "Old sea map", kind: "Sea" },
   { id: "windmill", name: "Windmill", kind: "Country", open: true },
   { id: "snow-cabin", name: "Snowed-in cabin", kind: "Country", open: true },
   { id: "blossom-shrine", name: "Blossom shrine", kind: "Country", open: true },
@@ -459,6 +474,8 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind; open?
   { id: "farmyard", name: "Farmyard", kind: "Country", open: true },
   { id: "sheepdog", name: "Sheepdog", kind: "Country", open: true },
   { id: "sunflower-field", name: "Sunflower field", kind: "Country", open: true },
+  { id: "painted-cave", name: "Painted cave", kind: "Country" },
+  { id: "ink-mountains", name: "Ink mountains", kind: "Country" },
   { id: "food-stall", name: "Food stall", kind: "Town", open: true },
   { id: "clock-tower", name: "Clock tower", kind: "Town", open: true },
   { id: "corner-cafe", name: "Corner café", kind: "Town", open: true },
@@ -496,6 +513,7 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind; open?
   { id: "grand-hotel", name: "Grand hotel", kind: "Town", open: true },
   { id: "marigold-night", name: "Night of the marigolds", kind: "Town", open: true },
   { id: "kitten-city", name: "Kitten in the city", kind: "Town", open: true },
+  { id: "blueprint", name: "Blueprint", kind: "Town" },
   { id: "night-bedroom", name: "Night bedroom", kind: "Home" },
   { id: "greenhouse", name: "Greenhouse", kind: "Home" },
   { id: "snow-globe", name: "Snow globe", kind: "Home" },
@@ -520,6 +538,9 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind; open?
   { id: "cat-cafe", name: "Cat café", kind: "Home" },
   { id: "kittens-at-play", name: "Kittens at play", kind: "Home" },
   { id: "midnight-kitchen", name: "Midnight kitchen", kind: "Home" },
+  { id: "blue-china", name: "Blue china", kind: "Home" },
+  { id: "knitted-village", name: "Knitted village", kind: "Home" },
+  { id: "folded-paper", name: "Folded paper", kind: "Home" },
   { id: "dragon-keep", name: "Dragon keep", kind: "Fantasy", open: true },
   { id: "mushroom-hollow", name: "Mushroom hollow", kind: "Fantasy", open: true },
   { id: "crystal-cave", name: "Crystal cave", kind: "Fantasy" },
@@ -561,6 +582,7 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind; open?
   { id: "cheese-moon", name: "Cheese moon", kind: "Space" },
   { id: "saucer-wash", name: "Saucer wash", kind: "Space" },
   { id: "star-defender", name: "Star defender", kind: "Space" },
+  { id: "star-pictures", name: "Star pictures", kind: "Space", open: true },
 ];
 export const WORLD_KINDS = ["Across screens", "Sea", "Country", "Town", "Home", "Fantasy", "Space"] as const;
 export type WorldKind = (typeof WORLD_KINDS)[number];

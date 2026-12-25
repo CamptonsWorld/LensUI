@@ -141,8 +141,9 @@ export class BackdropRenderer {
   private lastTime = 0;
   private frame = 0;
   private desk: Desk | null = null;
-  /** When something was last asked to happen by itself, in seconds since 1970. */
+  /** When something was last asked to happen by itself, in seconds since 1970, and whether it may. */
   private livedAt = Date.now() / 1000;
+  private alive = false;
   private cursor: [number, number, number] = [0.5, 0.5, 0];
   private pulse = 0;
   private lost = false;
@@ -428,6 +429,7 @@ export class BackdropRenderer {
   /** Lets something happen by itself now and then. Whoever shows a world to a person asks before each frame. */
   live(): void {
     const world = this.state?.world?.alive ? this.worldOf(this.state) : null;
+    this.alive = !!world;
     if (!world) return;
     const now = Date.now() / 1000;
     const next = byItself(world.header, now, this.livedAt);
@@ -614,6 +616,7 @@ export class BackdropRenderer {
     touch.row = desk && { at: desk.at, of: desk.of, pitch: screenWidth(world.header, s.world!.size) };
     const felt = s.world!.touch && to === null;
     touch.point(felt ? this.pointer : null, felt ? this.beyond : null);
+    touch.time = this.alive ? this.livedAt : null;
     this.worlds().draw({
       world,
       s: sky,

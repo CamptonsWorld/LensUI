@@ -27,7 +27,7 @@ export function deepSea(): Scene {
   const U: Vec3 = [-0.35, 1.32, 0.35];
   // It follows the foot of its searchlight, which goes to the place on the bottom you point at.
   const chest: Vec3 = [1.18, ground(1.18, 0.75), 0.75];
-  const dives = scene.follower({ home: chest, from: [-0.55, chest[1], 0.0], to: [1.75, chest[1], 1.75], speed: 1.5 });
+  const dives = scene.follower({ home: chest, from: [-0.55, chest[1], 0.0], to: [1.75, chest[1], 1.75], speed: 1.5, strolls: 40 });
   const sub = scene.part({ pivot: U, axis: [0, 0, 1], swing: 0.025, move: [0.03, 0.05, 0], beats: 1, with: { who: dives } });
   const hull = shape((x, y, z) => { const taper = x < 0 ? clamp(-x / 0.95, 0, 1) ** 2 * 0.72 : clamp(x / 0.8, 0, 1) ** 2.6 * 0.6; const r = 0.4 * (1 - taper); return Math.max(flat(y * 1.02, z) - r, Math.abs(x) - 0.92) * 0.72; }, [0, 0, 0], 1.02);
   const boat = new Thing()

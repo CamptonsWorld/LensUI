@@ -209,9 +209,9 @@ async function run() {
       r.render(time);
       return r.readPixels();
     };
-    const worlds: Record<string, { seam: number; flicker: number; covers: number; error: number }> = {};
+    const worlds: Record<string, { seam: number; flicker: number; covers: number; line: boolean; error: number }> = {};
     const only = q.get("only")?.split(",");
-    for (const { id } of WORLDS) {
+    for (const { id, row } of WORLDS) {
       if (only && !only.includes(id)) continue;
       await new Promise((res) => setTimeout(res, 0));
       const s = await worldState(id);
@@ -220,7 +220,7 @@ async function run() {
       const flicker = changed(at(s, 5), at(s, 5 + 1 / 12));
       // Against the same sky with the world out of the picture.
       const covers = changed(at(s, 5), at({ ...s, world: { ...s.world!, x: 9 } }, 5));
-      worlds[id] = { seam, flicker, covers, error: gl.getError() };
+      worlds[id] = { seam, flicker, covers, line: !!row, error: gl.getError() };
     }
     W.result = { worlds };
     return;

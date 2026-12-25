@@ -8,7 +8,7 @@ import { WORLDS, WorldTouch, defaultWorld, onPicture, readWorld, viewWorld, worl
 import { TAU } from "../studio/backdrop/engine/clock";
 import { add, cross, dot, long, unit } from "../studio/backdrop/engine/vec";
 import type { WorldFollower, WorldHeader } from "../studio/backdrop/engine/world-file";
-import { Followers, lengthOf, onRound } from "../studio/backdrop/engine/world-follow";
+import { Followers, lengthOf, onRound, type Row } from "../studio/backdrop/engine/world-follow";
 import { carried } from "../studio/backdrop/engine/world-touch";
 
 type Place = [number, number, number];
@@ -169,6 +169,158 @@ describe("somebody shy", () => {
   });
 });
 
+describe("a stroll", () => {
+  const strolls = 30;
+  /** Lets `list` go about by themselves from one time of day to another, ten pictures a second. */
+  function between(list: WorldFollower[], from: number, to: number, each: (places: Place[], all: Followers) => void = () => {}): Place[] {
+    const all = new Followers(list);
+    const places = () => list.map((f, who) => all.carrier(who).place(f.home));
+    for (let time = from; time < to; time += 0.1) {
+      all.step({ dt: 0.1, phase: 0, loop: 20, pointer: null, time });
+      each(places(), all);
+    }
+    return places();
+  }
+
+  test("takes them somewhere else in their box now and then, at a walk, without asking for more pictures", () => {
+    const seen: Place[] = [];
+    let last: Place | null = null;
+    let fastest = 0;
+    between([{ ...dog, strolls }], 1000, 1000 + strolls * 20, ([at], all) => {
+      last ??= at;
+      fastest = Math.max(fastest, far(at, last) / 0.1);
+      if (far(at, last) < 1e-6 && !seen.some((p) => far(p, at) < 0.3)) seen.push(at);
+      last = at;
+      expect(all.busy).toBe(false);
+    });
+    expect(seen.length).toBeGreaterThan(8);
+    expect(seen.some((p) => far(p, dog.home) < 0.3)).toBe(true);
+    for (const p of seen) [Math.abs(p[0]) <= 3, p[1] === 0, Math.abs(p[2]) <= 2].forEach((within) => expect(within).toBe(true));
+    expect(fastest).toBeWithin(dog.speed * 0.2, dog.speed * 0.4);
+  });
+
+  test("ends in the same place on every screen, whenever that one was switched on", () => {
+    const three = [-2, 0, 2].map((x, i) => ({ ...dog, home: [x, 0, 1] as Place, strolls: strolls + i * 7 }));
+    for (let until = 5000; until < 5900; until += 71) {
+      const [early, late] = [600, 45].map((ago) => between(three, until - ago, until));
+      early.forEach((p, who) => expect(far(p, late[who])).toBeLessThan(0.05));
+    }
+    // And they leave each other some room.
+    let nearest = 9;
+    for (let k = 0; k < 12; k++) {
+      const [a, b, c] = between(three, 9000 + k * strolls, 9000 + (k + 4) * strolls);
+      nearest = Math.min(nearest, far(a, b), far(b, c), far(a, c));
+    }
+    expect(nearest).toBeGreaterThan(0.45);
+  });
+
+  test("goes on while a screen draws slowly, or not at all behind a full-screen window", () => {
+    const from = 7000;
+    const until = from + strolls * 6;
+    /** Where it is on a screen that draws a picture so many seconds apart, but none between two times. */
+    const seen = (apart: number, [closed, open] = [0, 0], to: Place | null = null) => {
+      const all = new Followers([{ ...dog, strolls }]);
+      let last = from;
+      for (let time = from; time <= until + 1e-6; time += apart) {
+        if (time > closed && time < open) continue;
+        all.step({ dt: time - last, phase: 0, loop: 20, time, pointer: to && time > until - 1.9 ? { eye: EYE, way: add(to, EYE, -1) } : null });
+        last = time;
+      }
+      return all.carrier(0).place(dog.home);
+    };
+    const smooth = seen(0.05);
+    expect(far(smooth, dog.home)).toBeGreaterThan(0.5);
+    for (const where of [seen(1), seen(3), seen(0.05, [from + 10, until - 0.06])]) expect(far(where, smooth)).toBeLessThan(0.1);
+    // It comes to the pointer at the same speed too.
+    const near = seen(0.05, [0, 0], [-3, 0, 2]);
+    expect(far(near, smooth)).toBeGreaterThan(0.5);
+    expect(far(seen(0.5, [0, 0], [-3, 0, 2]), near)).toBeLessThan(0.4);
+  });
+
+  test("is under way on the first picture of a world, which is home again without one", () => {
+    const { header, discs } = world("dog-park");
+    const { eye } = viewWorld(header, defaultWorld(header.id), 1600, 900);
+    const places = (times: (number | null)[]) => {
+      const touch = new WorldTouch({ header, discs });
+      times.forEach((time, i) => {
+        touch.time = time;
+        touch.pose({ eye, now: 400 + i / 10, phase: 0, loop: 20, lamps: [1, 1] });
+      });
+      return header.followers!.map((f, who) => touch["carriers"][who].place(f.home));
+    };
+    const homes = header.followers!.map((f) => f.home);
+    const out = places([9000]);
+    expect(out.some((p, who) => far(p, homes[who]) > 0.3)).toBe(true);
+    const minute = places(Array.from({ length: 600 }, (_, i) => 9000 - 59.9 + i / 10));
+    out.forEach((p, who) => expect(far(p, minute[who])).toBeLessThan(0.1));
+    places([null]).forEach((p, who) => expect(far(p, homes[who])).toBeLessThan(1e-9));
+  });
+
+  test("ends when somebody points, or when nothing may happen by itself", () => {
+    const all = new Followers([{ ...dog, strolls }]);
+    const at = () => all.carrier(0).place(dog.home);
+    const go = (seconds: number, to: Place | null, time: number | null) => {
+      for (let t = 0; t < seconds; t += 0.05) all.step({ dt: 0.05, phase: 0, loop: 20, pointer: to && { eye: EYE, way: add(to, EYE, -1) }, time: time === null ? null : time + t });
+      return at();
+    };
+    const away = [0, 1, 2, 3].map((k) => go(strolls, null, 1000 + k * strolls)).find((p) => far(p, dog.home) > 0.5);
+    expect(away).toBeDefined();
+    expect(far(go(3, [1, 0, 0.5], 1120), [1, 0, 0.5])).toBeLessThan(0.05);
+    expect(far(go(20, null, null), dog.home)).toBeLessThan(0.05);
+  });
+});
+
+describe("somebody who goes along a whole line", () => {
+  const PITCH = 7;
+  const boat: Leader = { ...dog, home: [0.5, 0, 1], line: true };
+  const duck: WorldFollower = { home: [0.5, 0, 0.5], front: [0, 0, 1], after: { who: 0, gap: 0.5 } };
+  /** The same boat on `of` screens, each with its own idea of where the pointer is. Gives where each screen has it, measured along the line. */
+  function screens(of: number) {
+    const all = Array.from({ length: of }, () => new Followers([boat, duck]));
+    const now = () => all.map((one, at) => [boat, duck].map((f, who) => add(one.carrier(who).place(f.home), [at * PITCH, 0, 0])));
+    const run = (seconds: number, to: Place | null) => {
+      for (let i = 0; i < seconds * 30; i++)
+        all.forEach((one, at) => {
+          const row: Row = { at, of, pitch: PITCH };
+          // The eye of the screen the pointer is on stands in front of that screen's own place.
+          const place = to && Math.floor((to[0] + PITCH / 2) / PITCH);
+          const eye = add(EYE, [((place ?? 0) - at) * PITCH, 0, 0]);
+          const along = to && { eye, way: add(add(to, [-at * PITCH, 0, 0]), eye, -1) };
+          one.step({ dt: 1 / 30, phase: 0, loop: 20, row, pointer: along && { eye: EYE, way: [0, -1, -9], along } });
+        });
+      return now();
+    };
+    return { all, run };
+  }
+
+  test("is at home on the middle screen, and every screen knows where that is", () => {
+    for (const [of, middle] of [[1, 0], [2, 0], [3, 1], [4, 1]])
+      for (const [first, second] of screens(of).run(1, null)) {
+        expect(far(first, add(boat.home, [middle * PITCH, 0, 0]))).toBeLessThan(1e-9);
+        expect(far(second, add(duck.home, [middle * PITCH, 0, 0]))).toBeLessThan(1e-9);
+      }
+  });
+
+  test("comes to the pointer on any screen, on the same way for all of them, with whoever goes after it", () => {
+    const { run } = screens(3);
+    for (const to of [[-2, 0, 0], [15.5, 0, 1], [6, 0, -1]] as Place[]) {
+      const [left, middle, right] = run(9, to);
+      expect(far(left[0], to)).toBeLessThan(0.05);
+      for (const one of [middle, right]) one.forEach((p, who) => expect(far(p, left[who])).toBeLessThan(1e-6));
+      expect(far(left[0], left[1])).toBeCloseTo(0.5, 1);
+    }
+    // The line ends where its last place does.
+    expect(run(9, [30, 0, 0])[1][0][0]).toBeCloseTo(2 * PITCH + 3, 1);
+    expect(far(run(9, null)[2][0], add(boat.home, [PITCH, 0, 0]))).toBeLessThan(0.05);
+  });
+
+  test("stays in its own place when each screen shows another world", () => {
+    const all = new Followers([boat]);
+    for (let i = 0; i < 150; i++) all.step({ dt: 1 / 30, phase: 0, loop: 20, pointer: { eye: EYE, way: add([40, 0, 0], EYE, -1) } });
+    expect(all.carrier(0).place(boat.home)[0]).toBeCloseTo(3, 1);
+  });
+});
+
 describe("what goes along with them", () => {
   const all = world("lighthouse");
   /** Only what never moves, so its other parts and bursts can go. */
@@ -323,6 +475,9 @@ describe("what goes along with them", () => {
       [{ ...dog, stops: 1 }],
       [{ ...dog, shy: { near: 0 } }],
       [{ ...dog, shy: { near: 1, of: 0 } }],
+      [{ ...dog, strolls: 1 }],
+      [{ ...dog, line: true, stops: 3 }],
+      [{ ...dog, line: true, from: lawn.to, to: lawn.from }],
       Array.from({ length: 25 }, () => dog),
     ])
       expect(file(wrong)).toThrow("who comes to the pointer");

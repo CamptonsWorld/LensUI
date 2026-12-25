@@ -10,7 +10,7 @@
 import type { Vec3 } from "./color";
 import { add, around, clamp, cross, dot, eased, smooth, unit } from "./vec";
 import { crosses, DISC, DISC_BYTES, repeats, SURFACES, WORLD_LIMITS, type World, type WorldAct, type WorldHeader, type WorldPart, type WorldSpot } from "./world-file";
-import { Followers, type Carrier } from "./world-follow";
+import { Followers, type Carrier, type Row } from "./world-follow";
 import { RINGS } from "./world-glsl";
 
 /** Where a world is seen from: the eye, and the ray through any place on the picture. */
@@ -237,6 +237,8 @@ export class WorldTouch {
   private running: Running[] = [];
   /** Acts that stay the way a touch left them, and since when they go there. */
   private readonly flipped = new Map<Running["act"], { to: number; was: number; from: number }>();
+  /** Rows of parts that take each other's place, by their first part: which one is there now. */
+  private readonly rows = new Map<number, { parts: number[]; now: number }>();
   /** Lamps a person switched: how bright they should be, or null when the hour decides. */
   private readonly switched: [number | null, number | null] = [null, null];
   private readonly lampsNow: [number, number] = [0, 0];
@@ -249,13 +251,15 @@ export class WorldTouch {
   private readonly playedAt = new Map<WorldSpot, number>();
   private clock = 0;
   private readonly header: WorldHeader;
-  /** This world's place in a row that runs across several screens, counted from the left, and how far
-   *  it is from one screen to the next in the world's own units. */
-  row: { at: number; of: number; pitch: number } | null = null;
+  /** This world's place in a row that runs across several screens. */
+  row: Row | null = null;
+  /** Seconds since 1970 while things may happen by themselves, or null when they shouldn't, as in a film. */
+  time: number | null = null;
 
   constructor(private readonly world: World) {
     this.header = world.header;
     this.followers = new Followers(world.header.followers ?? []);
+    for (const act of this.header.spots.flatMap((s) => s.acts)) if (act.do === "show") this.rows.set(act.parts[0], { parts: act.parts, now: 0 });
   }
 
   /** The pointer's place on the picture (0 to 1, y down), or null when it isn't there. While it is on
@@ -290,6 +294,13 @@ export class WorldTouch {
 
   private ray(eye: Eye, [x, y] = this.last): Vec3 {
     return add(add(eye.ahead, eye.across, x), eye.up, y);
+  }
+
+  /** The pointer as the screen sees it that it is on, that many places along this world's row. */
+  private along(eye: Eye, [x, y]: [number, number]): { eye: Vec3; way: Vec3 } | undefined {
+    if (!this.row) return undefined;
+    const places = Math.floor((x + 1) / 2);
+    return { eye: add(eye.at, [places * this.row.pitch, 0, 0]), way: this.ray(eye, [x - places * 2, y]) };
   }
 
   /** What a click at the pointer reaches. */
@@ -352,6 +363,9 @@ export class WorldTouch {
       this.switched[act.group] = lit ? 0 : Math.max(0.9, base[act.group]);
     } else if (act.do === "dim") {
       this.dark = [...this.dark, { group: act.group, seconds: act.seconds, from: now }];
+    } else if (act.do === "show") {
+      const row = this.rows.get(act.parts[0])!;
+      row.now = (row.now + 1) % row.parts.length;
     } else if (act.do === "send") {
       this.followers.send(act.who, act.to, act.seconds);
     } else if (act.do === "burst") {
@@ -405,8 +419,10 @@ export class WorldTouch {
   pose(o: { eye: Eye; now: number; phase: number; loop: number; lamps: [number, number]; date?: Date }): Pose {
     const { header } = this;
     const { now, eye } = o;
+    const since = Math.max(0, now - this.clock);
+    const dt = Math.min(0.25, since);
+    const first = !this.eye;
     this.eye = eye;
-    const dt = Math.min(0.25, Math.max(0, now - this.clock));
     this.clock = Math.max(this.clock, now);
     if (this.moved) this.movedAt = now;
     if (this.stirred) this.stirredAt = now;
@@ -418,8 +434,9 @@ export class WorldTouch {
     const seen = this.at ? this.last : this.beyond;
     if (seen) for (const k of [0, 1] as const) this.gaze[k] += (seen[k] - this.gaze[k]) * (this.gaze[2] < 0.02 ? 1 : eased(EASE.gaze, dt));
     this.gaze[2] += ((seen ? 1 : 0) - this.gaze[2]) * eased(EASE.gaze, dt);
-    const called = seen && now - this.stirredAt < PATIENCE_S;
-    this.followers.step({ dt, phase: o.phase, loop: o.loop, pointer: called ? { eye: eye.at, way: this.ray(eye, seen) } : null });
+    const called = seen && !first && now - this.stirredAt < PATIENCE_S;
+    // On the first picture those who go for strolls have been out for a while.
+    this.followers.step({ dt: first ? Infinity : since, phase: o.phase, loop: o.loop, row: this.row, time: this.time, pointer: called ? { eye: eye.at, way: this.ray(eye, seen), along: this.along(eye, seen) } : null });
     if (this.at) {
       const { spot, at, hit } = this.find(eye);
       [this.spot, this.spotAt] = [spot, at];
@@ -443,6 +460,7 @@ export class WorldTouch {
     const doing = this.doing(now);
     this.carriers = (header.followers ?? []).map(({ home }, who) => doing.reduce((by, d) => ("who" in d.act && d.act.who === who ? touchedBy(by, home, d) : by), this.followers.carrier(who)));
     const date = o.date ?? new Date();
+    const hidden = new Set([...this.rows.values()].flatMap(({ parts, now }) => parts.filter((_, i) => i !== now)));
     const parts = new Float32Array(WORLD_LIMITS.parts * 16);
     header.parts.forEach((p, i) => {
       const by = p.with && this.carriers[p.with.who];
@@ -456,7 +474,7 @@ export class WorldTouch {
         move = add(move, act.move, far);
       }
       const when = p.with?.when;
-      const gone = when === "called" ? !this.followers.called : when && by!.goes !== (when === "goes");
+      const gone = hidden.has(i) || (when === "called" ? !this.followers.called : when && by!.goes !== (when === "goes"));
       if (gone || (p.away && !touched.length)) move = AWAY;
       turnAndMove(parts, i * 16, p.pivot, { axis: p.axis, angle }, move, p.watch ? this.look(p.watch, add(p.pivot, move), eye, by) : null, gone ? undefined : by);
     });

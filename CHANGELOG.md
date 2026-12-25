@@ -99,6 +99,8 @@ up and migrates `%APPDATA%\LensUI` where it can.
   others drew a white bar with arrows in a dark window. With a contrast theme the bar is there again.
 - **Settings with a screen reader.** A switch is read out with the line beside it, and a dial says its
   name and value once. The arrow keys take the focus along in a row of choices.
+- **Afternoon Wall and Blue Hour Wall.** The stem of the leaf shadow no longer ends in a hard edge when the
+  light is soft.
 
 ## [0.7.6] - 2026-12-23
 

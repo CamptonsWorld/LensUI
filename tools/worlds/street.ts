@@ -1,9 +1,11 @@
 /**
  * A street at night with neon signs, across several screens (line.ts). A train that hangs from a rail goes
- * over it to the right, and a parade of paper lanterns walks through it to the left.
+ * over it to the right, and a parade of paper lanterns walks through it to the left. A cat on a scooter
+ * comes to the pointer (leads.ts).
  */
 import { DISC, type WorldAct } from "../../src/studio/backdrop/engine/world-file";
 import { shadeOf, type Colour, type Kit } from "./kit";
+import { scooterCat } from "./leads";
 import { LINE, land, stage } from "./line";
 import { pane } from "./railway";
 import { act, type Scene, Thing } from "./sculpt";
@@ -274,6 +276,7 @@ export function neonStreet(scene: Scene, kit: Kit, o: StreetOptions): Passers {
   scene.put(hangingTrain(kit, made), [0, TRAIN.y, TRAIN.z], { part: train });
   const parade = lanternParade(kit, made);
   for (const [thing, part, at] of [[parade.walkers, walkers, [0, 0, 0]], [parade.head, head, FISH], [parade.tail, tail, FISH]] as [Thing, number, Vec3][]) scene.put(thing, [at[0], at[1], PARADE.z + at[2]], { part });
+  const scooter = scooterCat(scene, kit, made);
   const pace = { train: (2 * TRAIN.out) / TRAIN.seconds, parade: (2 * PARADE.out) / PARADE.seconds };
   return {
     trainAt: (x) => (x + TRAIN.out - TRAIN.half) / pace.train,
@@ -283,6 +286,7 @@ export function neonStreet(scene: Scene, kit: Kit, o: StreetOptions): Passers {
     ...made,
     calls(trains, parades) {
       const way = (y: number, z: number): [Vec3, Vec3] => [[-half, y, z], [half, y, z]];
+      scooter();
       scene.spot("Send the lantern parade through", way(0.3, PARADE.z), 0.42, ...[walkers, head, tail].map((part) => act.pass(part, PARADE.seconds, [-PARADE.out, 0, 0])), ...parades.map(act.late));
       scene.spot("Send the hanging train over", way(TRAIN.y - 0.24, TRAIN.z), 0.3, act.pass(train, TRAIN.seconds, [TRAIN.out, 0, 0]), ...trains.map(act.late));
     },
