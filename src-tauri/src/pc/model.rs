@@ -10,7 +10,7 @@ pub const OUTLINE_MAX: usize = 24_000;
 const CHANGES_MAX: usize = 60;
 
 /// Accessibility patterns the control offers.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct Can {
     pub invoke: bool,
     pub toggle: bool,
@@ -341,7 +341,24 @@ pub fn fits<'a>(elems: &'a [Elem], name: &str, to_type: bool) -> Vec<&'a Elem> {
     let pool: Vec<(&Elem, String)> = elems.iter().filter(|e| e.id > 0 && (!to_type || editable(e) || e.password)).map(|e| (e, plain(&e.name))).filter(|(_, n)| !n.is_empty()).collect();
     let of = |t: &dyn Fn(&Elem, &str) -> bool| -> Vec<&'a Elem> { pool.iter().filter(|(e, n)| t(e, n)).map(|(e, _)| *e).collect() };
     let tries: [&dyn Fn(&Elem, &str) -> bool; 4] = [&|_, n| n == want, &|e, n| n.starts_with(&want) && plain(&super::show::split_keys(&e.name).0) == want, &|_, n| n.starts_with(&want), &|_, n| n.contains(&want)];
-    tries.iter().map(|t| of(t)).find(|hits| !hits.is_empty()).unwrap_or_default()
+    tries.iter().map(|t| one_a_place(of(t))).find(|hits| !hits.is_empty()).unwrap_or_default()
+}
+
+/// Two things that fill the same place are one to a person: a tab, and the button inside it. The one that does something when
+/// it is pressed stands for both.
+fn one_a_place(hits: Vec<&Elem>) -> Vec<&Elem> {
+    let size = |r: &[i32; 4]| r[2] as i64 * r[3] as i64;
+    let fills = |a: &[i32; 4], b: &[i32; 4]| inside(a, b) && size(a) * 10 >= size(b) * 6;
+    let does = |e: &Elem| e.can.invoke || e.can.toggle || e.can.expand;
+    let mut out: Vec<&Elem> = Vec::with_capacity(hits.len());
+    for e in hits {
+        match out.iter_mut().find(|o| fills(&e.rect, &o.rect) || fills(&o.rect, &e.rect)) {
+            Some(o) if does(e) && !does(o) => *o = e,
+            Some(_) => {}
+            None => out.push(e),
+        }
+    }
+    out
 }
 
 /// Finds a control by its name. Two that fit equally well is an error that lists them, never a guess.
@@ -461,12 +478,17 @@ pub fn inside(a: &[i32; 4], b: &[i32; 4]) -> bool {
 /// Leaves out what only repeats something: text that says the name of the control it sits in
 /// ("Save" inside the Save button), a list row that only holds a link of the same name, and the
 /// name cell of a file in File Explorer (which would also rename the file). Anything inside a
-/// password field goes too.
+/// password field goes too. An open menu can come twice, as a window of its own and as a part of
+/// the one it opened from: its lines count once.
 pub fn tidy(elems: Vec<Elem>) -> Vec<Elem> {
     let secret: Vec<[i32; 4]> = elems.iter().filter(|e| e.password).map(|e| e.rect).collect();
+    let mut had = std::collections::HashSet::with_capacity(elems.len());
     let mut out: Vec<Elem> = Vec::with_capacity(elems.len());
     for e in elems {
         if !e.password && (secret.iter().any(|r| inside(&e.rect, r)) || e.auto_id == "System.ItemNameDisplay") {
+            continue;
+        }
+        if !had.insert((e.kind, e.name.clone(), e.auto_id.clone(), e.rect, e.can)) {
             continue;
         }
         if out.last().is_some_and(|p| p.kind == "item" && p.can == Can::default() && e.kind != "text" && p.name == e.name && inside(&e.rect, &p.rect)) {

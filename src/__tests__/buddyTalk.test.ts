@@ -566,7 +566,8 @@ function stage(over: Partial<TalkPorts> = {}, options: Partial<TalkOptions> = {}
   const asks: FakeAsk[] = [];
   const lines: FakeLine[] = [];
   const mics: FakeMic[] = [];
-  const kept: string[] = [];
+  /** Words that go back in the box: those that got no answer, and those that the microphone had heard. */
+  const kept: string[] = [], heardToo: string[] = [];
   const ports: TalkPorts = {
     brains: BUDDY_BRAINS,
     ask: (req, onText, signal) => new Promise<string>((resolve, reject) => void asks.push({ req, onText, signal, resolve, reject })),
@@ -580,10 +581,10 @@ function stage(over: Partial<TalkPorts> = {}, options: Partial<TalkOptions> = {}
     ...over,
   };
   const body = { phases: [] as TalkPhase[], words: 0, setTalk: (p: TalkPhase) => void body.phases.push(p), word: () => void body.words++ };
-  const runner = new TalkRunner(body, ports, { name: "Pip", brain: "claude", speak: true, voice: "", onKept: (t) => void kept.push(t), ...options });
+  const runner = new TalkRunner(body, ports, { name: "Pip", brain: "claude", speak: true, voice: "", onKept: (t, heard) => void (heard ? heardToo : kept).push(t), ...options });
   let changes = 0;
   const unwatch = runner.watch(() => void changes++);
-  return { runner, ports, asks, lines, mics, kept, body, unwatch, get changes() { return changes; } };
+  return { runner, ports, asks, lines, mics, kept, heardToo, body, unwatch, get changes() { return changes; } };
 }
 
 describe("a talk, run", () => {
@@ -872,11 +873,11 @@ describe("a talk, run", () => {
     s.mics[0].on.kept("  remind me to  ");
     expect(s.runner.now()).toMatchObject({ phase: "idle", turns: [] });
     expect(s.asks).toHaveLength(0);
-    expect(s.kept).toEqual(["remind me to"]);
+    expect(s.heardToo).toEqual(["remind me to"]);
     // Nothing heard: nothing to hand back.
     s.runner.listen();
     s.mics[1].on.kept("");
-    expect(s.kept).toEqual(["remind me to"]);
+    expect(s.heardToo).toEqual(["remind me to"]);
   });
 
   test("a microphone that can't be used says so in one line, even when it says so at once", () => {
@@ -906,18 +907,18 @@ describe("a talk, run", () => {
     s.mics[0].on.partial("book a table for");
     s.mics[0].on.trouble("The microphone couldn't be used just now. Type to it.", "  book a table for  ");
     expect(s.runner.now()).toMatchObject({ phase: "idle", trouble: "The microphone couldn't be used just now. Type to it." });
-    expect(s.kept).toEqual(["book a table for"]);
+    expect(s.heardToo).toEqual(["book a table for"]);
     expect(s.asks).toEqual([]);
     // One that had heard nothing hands nothing back.
     s.runner.listen();
     s.mics[1].on.trouble("The microphone is busy just now. Try again in a moment.", "");
     s.runner.listen();
     s.mics[2].on.trouble("The microphone is busy just now. Try again in a moment.");
-    expect(s.kept).toEqual(["book a table for"]);
+    expect(s.heardToo).toEqual(["book a table for"]);
     // A late failure from a microphone that is no longer the open one changes nothing.
     s.runner.send("typed instead");
     s.mics[2].on.trouble("late", "late words");
-    expect(s.kept).toEqual(["book a table for"]);
+    expect(s.heardToo).toEqual(["book a table for"]);
     expect(s.runner.now().phase).toBe("thinking");
   });
 
@@ -953,7 +954,7 @@ describe("a talk, run", () => {
     s.mics[0].on.trouble("old trouble");
     s.mics[0].on.kept("old words");
     expect(s.runner.now()).toMatchObject({ phase: "listening", heard: "", trouble: null });
-    expect(s.kept).toEqual([]);
+    expect([...s.kept, ...s.heardToo]).toEqual([]);
     s.runner.stop();
     expect(s.mics[1].dropped).toBe(1);
     expect(s.runner.now().phase).toBe("idle");

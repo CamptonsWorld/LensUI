@@ -7,6 +7,11 @@ fn el(kind: &'static str, name: &str) -> Elem {
     Elem { kind, name: name.into(), enabled: true, rect: [0, 0, 10, 10], can, ..Default::default() }
 }
 
+/// One under the other.
+fn list(elems: Vec<Elem>) -> Vec<Elem> {
+    elems.into_iter().enumerate().map(|(i, e)| Elem { rect: [0, 20 * i as i32, 10, 10], ..e }).collect()
+}
+
 fn view_of(exe: &str, mut elems: Vec<Elem>, prev: Option<&View>) -> View {
     let next = model::number(&mut elems, prev);
     View { id: "v1".into(), win: Win { hwnd: 5, exe: exe.into(), title: "T".into(), rect: [100, 200, 800, 600] }, elems, next, ..Default::default() }
@@ -271,6 +276,20 @@ fn a_row_that_only_repeats_its_link_is_left_out() {
     assert_eq!(left, [("link", "Story"), ("item", "Budget"), ("link", "Budget"), ("item", "Report")], "a row that can be picked stays");
 }
 
+/// Windows can tell of an open menu twice: as a window of its own, and in the window that it opened from.
+#[test]
+fn a_line_of_an_open_menu_counts_once() {
+    let line = |name: &str, y| at(el("menu item", name), [189, y, 233, 22], None);
+    let menu = || vec![line("Go To...\tCtrl+G", 384), line("Select All\tCtrl+A", 406), line("Time/Date\tF5", 428)];
+    let bar = at(el("menu item", "Edit"), [150, 115, 39, 19], None);
+    let v = view_of("notepad.exe", model::tidy(menu().into_iter().chain([bar]).chain(menu()).collect()), None);
+    assert_eq!(v.elems.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(), ["Go To...\tCtrl+G", "Select All\tCtrl+A", "Time/Date\tF5", "Edit"]);
+    assert_eq!(model::find(&v.elems, "Time/Date", false).map(|e| e.id), Ok(3));
+    // Two that look the same in two places are two.
+    let two = model::tidy(vec![line("Delete", 0), line("Delete", 22)]);
+    assert!(model::find(&view_of("app.exe", two, None).elems, "Delete", false).unwrap_err().starts_with("2 things"));
+}
+
 #[test]
 fn moving_the_focus_is_not_a_change() {
     let a = view_of("app.exe", vec![el("button", "Slow"), el("text", "Ready")], None);
@@ -290,7 +309,7 @@ fn a_long_outline_is_cut_and_says_so() {
 
 #[test]
 fn a_name_finds_one_control_or_says_which() {
-    let v = view_of("app.exe", vec![el("button", "Save"), el("button", "Save as…"), el("field", "Search"), el("button", "Search"), el("item", "One"), el("item", "One")], None);
+    let v = view_of("app.exe", list(vec![el("button", "Save"), el("button", "Save as…"), el("field", "Search"), el("button", "Search"), el("item", "One"), el("item", "One")]), None);
     assert_eq!(model::find(&v.elems, "save", false).unwrap().id, 1);
     assert_eq!(model::find(&v.elems, "Save as", false).unwrap().id, 2);
     assert_eq!(model::find(&v.elems, "search", true).unwrap().kind, "field");
@@ -305,11 +324,16 @@ fn a_line_in_a_menu_is_found_beside_one_that_starts_like_it() {
     assert_eq!(model::find(&v.elems, "Save As", false).unwrap().id, 2);
     assert_eq!(model::find(&v.elems, "Page Setup", false).unwrap().id, 3);
     assert_eq!(model::find(&v.elems, "Say hello twice", false).unwrap().id, 4, "a sentence has no quotes inside a name");
+    // A tab and the button that fills it are one thing, and it is the button that can be pressed. A row and a link in it aren't.
+    let there = |kind, name, rect| at(el(kind, name), rect, None);
+    let v = view_of("app.exe", vec![there("tab", "Home", [0, 0, 100, 30]), there("button", "Home", [4, 2, 90, 26]), there("row", "Budget", [0, 40, 800, 20]), there("link", "Budget", [0, 40, 60, 20])], None);
+    assert_eq!(model::find(&v.elems, "Home", false).unwrap().kind, "button");
+    assert!(model::find(&v.elems, "Budget", false).unwrap_err().starts_with("2 things"));
 }
 
 #[test]
 fn one_of_several_by_its_place() {
-    let v = view_of("app.exe", vec![el("button", "Open"), el("button", "Open"), el("button", "Open file"), el("button", "Open")], None);
+    let v = view_of("app.exe", list(vec![el("button", "Open"), el("button", "Open"), el("button", "Open file"), el("button", "Open")]), None);
     let nth = |n| model::nth(&v.elems, "open", n, false).map(|e| e.id);
     assert_eq!([nth(1), nth(2), nth(3), nth(-1), nth(-3)], [Ok(1), Ok(2), Ok(4), Ok(4), Ok(1)]);
     assert_eq!(nth(4), Err("Only 3 things called \"open\" are showing.".into()));

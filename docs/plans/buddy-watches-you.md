@@ -82,6 +82,9 @@ an app do. A reminder with the routine's name in it ("remind me every Monday at 
   they press it. The same reading as for "what's this?" (`pc/win/point.rs`), from the smallest thing up to the first that has a name and can be used.
 - The press counts when the button comes up over the same thing. A drag isn't a step, and Lens says so. One of several with the same name has its number: `click the second "Open"`.
 - A menu and what is in it become one sentence: `click "Format" in Notepad, then turn on "Word Wrap"`. What can be on is turned on or off, so doing it twice doesn't undo it.
+  Lens looks at such a thing once more after the press, for up to a second: what it is by then is the step, whether the app was slow or the hand was quicker than Lens.
+- **Quick hands.** What was done waits in line while Lens reads the app for the first time. Letters after a press on a field belong to that field, wherever the keyboard is by the time
+  Lens looks. When they were typed before Lens could read what was there, a field is noted as a whole (`fill in …`), and of a page Lens says that it was too quick.
 - **Keys:** Ctrl and Alt with a letter, and Enter, Esc, Tab, Delete, the arrows and F1 to F12. Alt+F4 and the buttons in a window's corner become `close Notepad`, `minimise`, `maximise`
   and `restore`. The Windows key only says that another app may come up.
 - **Text:** what a field has when you leave it, if that is something else than when you came. A field of one line gets just that: `fill in "Subject" with "Hello" in Outlook`. In a text
@@ -137,6 +140,7 @@ Each step is a sentence that Lens's own reading of plain commands (`pc/instant.r
 - [x] What is typed for a password is in no field of what it keeps, and that field is never asked for its text
 - [x] It ends when the PC is locked, over a full screen app, without its bar, without the hooks, after five quiet minutes and when the routine is full
 - [x] A press that is over before Lens has looked still counts, and a letter typed before Lens knows the field does too
+- [x] A whole form filled in while Lens takes its first look at the app: every step is there, the box that was ticked is turned on, and the password isn't in it
 - [x] The bar and the bubble in dark, light and a contrast theme, with 1, 3 and 13 steps, and a long name
 - [ ] On GitHub's Windows PC: a menu with quick clicks, typing, F5, "not that one", telling Lens something meanwhile, "done", "do it now", "keep it", "run the weekly note"; a sign-in window
   with a password, without a Buddy; and a full screen app

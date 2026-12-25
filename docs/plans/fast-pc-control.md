@@ -78,6 +78,9 @@ Everything in AGENTS.md holds, and these are built into the engine:
 - **One new permission**, "See and use your apps". It asks first by default. "Approve similar actions" trusts one app (`notepad.exe`) for this run, a day or always.
 - **Always a card**: anything that reads as send, post, submit, delete, install, download or allow; Enter outside a text editor or a search box; the Delete key; buttons with no name; everything in terminals, remote desktops and Windows' own system tools.
 - **Never**: paying, signing in, password fields, card numbers, password managers, security prompts, games with anti-cheat, full-screen apps, private browser windows, banking pages, the Windows key, and Lens or another AI app's own window (an agent must not be able to press its own Approve).
+- **One name, one thing.** A name that fits two controls is an error that lists them, never a guess. Windows can tell of an open menu twice, as a window of its own and in the one it opened
+  from: its lines count once. So do a tab and the button that fills it.
+- **No menu is left open.** When a step of somebody's own sentence fails, the menu that was opened for it closes again. An AI's stays, because it reads on from there.
 - **Checked twice.** The card is worked out from the plan. Before each step Lens reads the live control again; if its name changed, or it needs a card the plan didn't show, the batch stops there and says so.
 - **The person wins.** Esc or Stop ends a batch between steps. Moving the mouse, holding a modifier or bringing another window forward stops pointer and keyboard steps.
 - **App text is someone else's text.** It is scanned and marked untrusted, like a web page.

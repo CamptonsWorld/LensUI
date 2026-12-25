@@ -86,8 +86,8 @@ pub enum Did {
     Letter,
     /// They brought another app to the front, or opened it.
     Front(String),
-    /// The line in a menu that they pressed last has a tick now, so it is one that can be on.
-    TurnedOn(Thing),
+    /// Something that they pressed is on now, or off. That wins over what it looked like when they pressed it.
+    Turned(Thing, bool),
     /// They typed in a field that has more in it than Lens reads.
     Long(Thing),
     /// What they typed was gone before Lens had read all of it.
@@ -118,7 +118,7 @@ pub const PASSWORD: &str = "I left the password out. You type it each time.";
 pub const LETTER: &str = "I can't see what you type there, so I left it out.";
 pub const TOO_LONG: &str = "That's more text than a step holds, so I left it out.";
 pub const LONG: &str = "There's too much text in there for me to see what you added.";
-pub const MISSED: &str = "That was gone before I had read all of it, so I left it out.";
+pub const MISSED: &str = "That was too quick for me to read, so I left it out.";
 pub const AWAY: &str = "I stay out of that app, so nothing there is noted.";
 pub const LENS_ITSELF: &str = "That's Lens itself. Tell me instead, such as \"turn on dark mode\".";
 pub const TAKEN_AWAY: &str = "I can note what you add, not what you take away.";
@@ -330,7 +330,7 @@ impl Notes {
                 }
                 Heard::Nothing
             }
-            Did::TurnedOn(on) => self.turned_on(&on, now),
+            Did::Turned(on, is) => self.turned(&on, is),
             Did::Long(field) if !field.app.is_empty() => Heard::Not(LONG),
             Did::Missed(field) if !field.app.is_empty() => Heard::Not(MISSED),
             Did::Long(_) | Did::Missed(_) => Heard::Nothing,
@@ -471,19 +471,20 @@ impl Notes {
         self.add(&thing, pieces, inside || again, now)
     }
 
-    /// What they pressed in a menu can be on, and is now.
-    fn turned_on(&mut self, thing: &Thing, now: u64) -> Heard {
-        let was = Step::Click { on: on(thing), press: Press::Left };
-        let Some(mut line) = self.lines.last().filter(|l| l.app == thing.app).cloned() else { return Heard::Nothing };
-        let Does::Steps(pieces) = &mut line.does else { return Heard::Nothing };
-        let Some(last) = pieces.last_mut().filter(|p| p.step == was) else { return Heard::Nothing };
-        last.step = Step::Click { on: on(thing), press: Press::Set(true) };
+    /// What they pressed can be on, and is now, or it isn't any more. They may have gone on since.
+    fn turned(&mut self, thing: &Thing, is: bool) -> Heard {
+        let (step, to) = (|press| Step::Click { on: on(thing), press }, Press::Set(is));
+        let pressed = |p: &Piece| [Press::Left, Press::Set(!is), to].into_iter().any(|press| p.step == step(press));
+        let Some(line) = self.lines.iter_mut().rev().find(|l| l.app == thing.app && l.pieces().iter().any(pressed)) else { return Heard::Nothing };
+        let mut new = line.clone();
+        let Does::Steps(pieces) = &mut new.does else { return Heard::Nothing };
+        let Some(last) = pieces.iter_mut().rfind(|p| pressed(p)).filter(|p| p.step != step(to)) else { return Heard::Nothing };
+        last.step = step(to);
         let done = instant::did(&[last.step.clone()]);
-        line.at = now;
-        if !line.reads_back() {
+        if !new.reads_back() {
             return Heard::Nothing;
         }
-        *self.lines.last_mut().expect("there is a last one") = line;
+        *line = new;
         Heard::Noted(done)
     }
 

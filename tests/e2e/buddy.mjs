@@ -561,6 +561,9 @@ try {
   };
   /** Says something there, with real keys. Gives the time of Enter. */
   const typeDesk = async (say) => {
+    // Words that got no answer wait there. They are marked, so these go in their place.
+    const left = await desk.locator(".bst-talk-box").evaluate((b) => (b.value.slice(b.selectionStart, b.selectionEnd) === b.value ? "" : (b.select(), b.value)));
+    if (left) note(`"${left}" is still in its box, and isn't marked`);
     await d(`type ${say}`);
     await until("the words are in its box", () => desk.locator(".bst-talk-box").inputValue(), (v) => v === say, 4000);
     const t = Date.now();
@@ -1162,6 +1165,16 @@ try {
       await until("the ring goes", ring, (r) => !r, 4000);
     });
 
+    await check("a step that isn't there", async () => {
+      const say = 'click "Edit" in Notepad, then click "Purple elephant"';
+      await asks(say, /Nothing called "Purple elephant"/);
+      const { ms } = await until("the menu closes", () => d("menu Edit>Undo"), (m) => !m.shown, 2000, 20);
+      const box = await desk.locator(".bst-talk-box").evaluate((b) => ({ has: b.value, marked: b.value.slice(b.selectionStart, b.selectionEnd) }));
+      note(`the menu that was opened for it is closed ${ms} ms later, and what was said is back in the box: ${JSON.stringify(box)}`);
+      if (box.has !== say || box.marked !== say) throw new Error("what was said isn't in the box to be changed or typed over");
+      await asks("what time is it", /\d:\d\d/);
+    });
+
     await check("what things are, one after the other", async () => {
       const from = (await news.read()).length;
       await asks("tell me as I point", /^Rest your pointer on anything/);
@@ -1395,12 +1408,14 @@ try {
         await click(named("Keep me signed in"));
         const at = Date.now();
         await click(named("Go on"));
-        const got = await noted(/"Go on"/, at);
+        await noted(/"Go on"/, at);
+        // These hands are quicker than any person's. What a box is a moment later says what they did to it.
+        const got = (await until("it knows that the box was ticked", last, (n) => /turn on "Keep me signed in"/.test(n.steps.join("\n")), 3000, 20).catch(last)).last?.steps ?? (await last()).steps;
         note(`it noted: ${JSON.stringify(got)}, and the window says "${await said()}"`);
         const told = (await all()).slice(from);
         if (!told.some((n) => n.how === "not" && /password/i.test(n.line))) throw new Error("it doesn't say that it left the password out");
         if (JSON.stringify(told).includes(SECRET)) throw new Error("the password is in what it tells");
-        if (!/"User name" with "Ada"/.test(got.join("\n")) || !/tick "Keep me signed in"/.test(got.join("\n"))) throw new Error("a step is missing");
+        if (!/"User name" with "Ada"/.test(got.join("\n")) || !/turn on "Keep me signed in"/.test(got.join("\n"))) throw new Error("a step is missing");
         // What it does itself, such as "Do it now" below, is in there as ever.
         const log = await invoke(dock, "tester_log_get", { after: 0, limit: 5000 });
         if (log.some((l) => l.message.includes(SECRET) || /User name|Keep me signed in/.test(l.message))) throw new Error("the log says what was done in that window");

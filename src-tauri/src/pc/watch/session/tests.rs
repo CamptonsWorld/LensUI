@@ -33,6 +33,9 @@ impl Eyes for Notepad {
     fn tick(&mut self, _: &Thing) -> Option<bool> {
         None
     }
+    fn on(&mut self, _: u64) -> Option<bool> {
+        None
+    }
     fn front(&mut self) -> String {
         self.front.into()
     }

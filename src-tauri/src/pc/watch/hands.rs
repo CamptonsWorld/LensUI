@@ -28,8 +28,9 @@ const ACT: u64 = 60;
 const TYPING: u64 = 100;
 /// An app that comes to the front this soon after they asked for one is that one. Some take long to start.
 const BRINGS: u64 = 20_000;
-/// A line in an older menu has its tick by then, or it is none that can be on.
-const TICKS: u64 = 250;
+/// What can be on or off shows it after this long. Lens looks so often until it does, and then no more.
+const TURNS: u64 = 250;
+const TURNED: u64 = 1_000;
 /// So many menus deep, and then some.
 const GONE_OVER: usize = 12;
 
@@ -77,6 +78,8 @@ pub trait Eyes {
     fn text(&mut self, id: u64) -> Option<Text>;
     /// Whether a line in one of the window's older menus has a tick. None: there is no such line.
     fn tick(&mut self, thing: &Thing) -> Option<bool>;
+    /// Whether something that was seen lately is on. None: it is gone, or can't be on.
+    fn on(&mut self, id: u64) -> Option<bool>;
     /// The app in front. Empty: a part of Windows, or Lens. Quick.
     fn front(&mut self) -> String;
 }
@@ -94,10 +97,54 @@ struct Field {
     unread: u32,
     /// Something else than typing changed it, such as Ctrl+V. What it has next is where typing starts from.
     begins: bool,
+    /// They may have been typing in it already when Lens first looked at it.
+    late: bool,
+    /// So many letters since then. None: something else changed it too, such as Backspace.
+    letters: Option<u32>,
+}
+
+impl Field {
+    fn new(seen: Seen, had: Option<Text>, late: bool) -> Field {
+        Field { seen, has: had.clone(), had, typed: false, unread: 0, begins: false, late, letters: Some(0) }
+    }
+
+    /// They typed something there, a letter or not.
+    fn hears(&mut self, letter: bool) {
+        (self.typed, self.unread) = (true, self.unread + 1);
+        self.letters = self.letters.map(|n| n + 1).filter(|_| letter);
+    }
+
+    /// Whether all that they typed came after the first look: it has as many letters more as they typed.
+    fn whole(&self, has: &Option<Text>) -> bool {
+        let count = |t: &Option<Text>| match t {
+            Some(Text::Is(t)) => Some(t.replace("\r\n", "\n").chars().count() as u32),
+            _ => None,
+        };
+        !self.late || count(&self.had).zip(self.letters).zip(count(has)).is_some_and(|((had, typed), has)| had + typed == has)
+    }
+}
+
+/// The field that they pressed: they are about to type there.
+#[derive(Debug, Clone)]
+struct Coming {
+    seen: Seen,
+    /// What it had in it then, and in which tick that was read.
+    had: Option<Text>,
+    tick: u64,
+}
+
+/// Something that can be on or off was pressed.
+#[derive(Debug)]
+struct Turn {
+    seen: Seen,
+    /// When Lens looks at it next, and for the last time.
+    next: u64,
+    until: u64,
 }
 
 #[derive(Debug)]
 pub struct Hands {
+    ticks: u64,
     /// Two presses that are no further apart are a double click.
     twice: u64,
     at: Spot,
@@ -116,10 +163,11 @@ pub struct Hands {
     focus: Option<(Option<Seen>, u64)>,
     look_at: u64,
     field: Option<Field>,
-    /// The field that they pressed, with what it had in it then: they are about to type there.
-    coming: Option<(Seen, Option<Text>)>,
-    /// A line in a menu that had no tick when it was pressed. It may have one soon.
-    ticks: Option<(Thing, u64)>,
+    /// The last thing they pressed was a field, and nothing was looked at since.
+    coming: Option<Coming>,
+    /// What can be on or off, as it was when it was pressed. An app may take a moment to change it, and Lens may have come
+    /// after it did: what it is then says what they did.
+    turns: Vec<Turn>,
     front: Option<String>,
     /// When they last did something that brings up an app.
     asked: Option<u64>,
@@ -150,21 +198,18 @@ fn same(a: &Seen, b: &Seen) -> bool {
 
 impl Hands {
     pub fn new(twice: u64) -> Hands {
-        Hands { twice, at: (i32::MIN, i32::MIN), since: 0, over: None, down: None, last: None, gone_over: vec![], opened: None, focus: None, look_at: 0, field: None, coming: None, ticks: None, front: None, asked: None }
+        Hands { ticks: 0, twice, at: (i32::MIN, i32::MIN), since: 0, over: None, down: None, last: None, gone_over: vec![], opened: None, focus: None, look_at: 0, field: None, coming: None, turns: vec![], front: None, asked: None }
     }
 
     /// Everything that happened since the last time, and what it comes to. `now` in ms, `at` is where the pointer is.
     pub fn tick(&mut self, now: u64, at: Spot, acts: &[Act], eyes: &mut dyn Eyes) -> Vec<Did> {
         let mut out = Vec::new();
+        self.ticks += 1;
         for act in acts {
             self.act(now, *act, eyes, &mut out);
         }
         self.rest(now, at, eyes);
-        if self.ticks.as_ref().is_some_and(|(_, due)| now >= *due) {
-            if let Some((thing, _)) = self.ticks.take() {
-                out.extend((eyes.tick(&thing) == Some(true)).then_some(Did::TurnedOn(thing)));
-            }
-        }
+        self.turned(now, false, eyes, &mut out);
         if now >= self.look_at {
             self.look(now, eyes, &mut out);
         }
@@ -172,9 +217,12 @@ impl Hands {
         out
     }
 
-    /// What they typed and haven't left yet, for when they say that they are done.
-    pub fn finish(&mut self, eyes: &mut dyn Eyes) -> Option<Did> {
-        self.typed(eyes)
+    /// What they typed and haven't left yet, and what they turned on, for when they say that they are done.
+    pub fn finish(&mut self, now: u64, eyes: &mut dyn Eyes) -> Vec<Did> {
+        let mut out = Vec::new();
+        self.turned(now, true, eyes, &mut out);
+        out.extend(self.typed(eyes));
+        out
     }
 
     /// They tell Lens to do something. An app that comes up now is the one they mean.
@@ -190,9 +238,9 @@ impl Hands {
             Act::Letter => self.letter(now, eyes, out),
             Act::Switch => {
                 out.extend(self.typed(eyes));
-                self.asked = Some(now);
+                (self.asked, self.coming) = (Some(now), None);
             }
-            Act::Gap => (self.down, self.over, self.focus) = (None, None, None),
+            Act::Gap => (self.down, self.over, self.focus, self.coming) = (None, None, None, None),
         }
     }
 
@@ -241,23 +289,23 @@ impl Hands {
             Some((s, _, knows)) => (s, knows),
             None => (eyes.under(at), false),
         };
+        self.coming = None;
         if let Some(s) = &mut seen {
             // Into another field, or on a button: what they typed is read before the press does something to it.
             if self.field.as_ref().is_some_and(|f| f.seen.id != s.id) {
                 out.extend(self.typed(eyes));
             }
+            s.thing.password |= s.secret();
+            // They may be typing already, so this comes before the long look at the whole window.
+            let had = if s.thing.types && !s.thing.password && !s.away { eyes.text(s.id) } else { None };
             if !knows && s.pressable() {
                 eyes.which(s);
             }
-            if s.thing.types && !s.secret() && !s.away {
-                self.coming = Some((s.clone(), eyes.text(s.id)));
+            if (s.thing.types || s.thing.password) && !s.away {
+                self.coming = Some(Coming { seen: s.clone(), had, tick: self.ticks });
             }
-            if s.thing.kind == "menu item" && s.thing.on.is_none() {
-                match eyes.tick(&s.thing) {
-                    Some(true) => s.thing.on = Some(true),
-                    Some(false) => self.ticks = Some((s.thing.clone(), u64::MAX)),
-                    None => {}
-                }
+            if s.thing.kind == "menu item" && s.thing.on.is_none() && eyes.tick(&s.thing) == Some(true) {
+                s.thing.on = Some(true);
             }
         }
         self.down = Some((seen, at, right));
@@ -274,7 +322,6 @@ impl Hands {
         }
         let text = seen.thing.types || matches!(seen.thing.kind, "" | "text" | "page");
         if !near(from, at) && (text || !holds(&seen.thing.rect, at)) {
-            self.ticks = None;
             // A menu can be held down on, and let go on what is in it.
             match eyes.under(at).filter(|to| is_menu(&seen) && to.thing.kind == "menu item" && !to.away) {
                 Some(mut to) => {
@@ -296,8 +343,9 @@ impl Hands {
 
     fn press(&mut self, now: u64, mut seen: Seen, how: Press, out: &mut Vec<Did>) {
         self.asked = seen.thing.app.is_empty().then_some(now).filter(|_| how != Press::Right);
-        if let Some((_, due)) = &mut self.ticks {
-            *due = now + TICKS;
+        if how == Press::Left && !seen.thing.opens && (seen.thing.on.is_some() || seen.thing.kind == "menu item") {
+            self.turns.retain(|t| !same(&t.seen, &seen));
+            self.turns.push(Turn { seen: seen.clone(), next: now + TURNS, until: now + TURNED });
         }
         let over = std::mem::take(&mut self.gone_over);
         if seen.thing.kind == "menu item" {
@@ -320,10 +368,43 @@ impl Hands {
         out.push(Did::Press(seen.thing, how));
     }
 
+    /// Looks at what can be on or off, a moment after it was pressed. It says so when that is news: a line in a menu that has
+    /// its tick now, or something that is still what it was, because it had changed before Lens saw it.
+    fn turned(&mut self, now: u64, last: bool, eyes: &mut dyn Eyes, out: &mut Vec<Did>) {
+        for mut t in std::mem::take(&mut self.turns) {
+            if now < t.next && !last {
+                self.turns.push(t);
+                continue;
+            }
+            let is = if t.seen.thing.kind == "menu item" { eyes.tick(&t.seen.thing) } else { eyes.on(t.seen.id) };
+            let Some(is) = is else { continue };
+            if t.seen.thing.on.is_none() && is {
+                out.push(Did::Turned(t.seen.thing, true));
+            } else if t.seen.thing.on.unwrap_or(false) == is {
+                if now < t.until && !last {
+                    t.next = now + TURNS;
+                    self.turns.push(t);
+                } else if t.seen.thing.on.is_some() {
+                    out.push(Did::Turned(t.seen.thing, is));
+                }
+            }
+        }
+    }
+
     // ------------------------------------------------------------------------------------- the keyboard
 
     /// What has the keyboard, as it was before a key does something to it.
     fn typing_at(&mut self, now: u64, eyes: &mut dyn Eyes, out: &mut Vec<Did>) -> Option<Seen> {
+        // They pressed a field and type already, and Lens has looked at nothing since: that field has the keyboard. What has
+        // it by the time Lens looks may be the next one.
+        if let Some(Coming { seen, had, tick }) = self.coming.take() {
+            if self.field.as_ref().is_none_or(|f| f.seen.id != seen.id) {
+                out.extend(self.typed(eyes));
+                // What was heard in the tick after that one may have been done before that tick was over.
+                self.field = Some(Field::new(seen.clone(), had, self.ticks < tick + 2));
+            }
+            self.focus = Some((Some(seen), now));
+        }
         if self.focus.as_ref().is_none_or(|(_, when)| now.saturating_sub(*when) > FIELD) {
             self.look(now, eyes, out);
         }
@@ -346,7 +427,7 @@ impl Hands {
         self.look_at = self.look_at.min(now + ACT);
         if on.thing.types && !c.alt && (writes || moves && (area || !matches!(c.vk, 0x21 | 0x22 | 0x26 | 0x28))) {
             if let Some(f) = self.field.as_mut().filter(|_| writes) {
-                (f.typed, f.unread) = (true, f.unread + 1);
+                f.hears(matches!(c.vk, ENTER | 0x09));
             }
             return;
         }
@@ -381,7 +462,7 @@ impl Hands {
             out.push(on.stays_out());
         } else if on.thing.types || on.thing.password {
             if let Some(f) = &mut self.field {
-                (f.typed, f.unread) = (true, f.unread + 1);
+                f.hears(true);
             }
             self.look_at = self.look_at.min(now + LETTER);
         } else if !on.thing.app.is_empty() {
@@ -392,6 +473,8 @@ impl Hands {
     /// Looks at what has the keyboard, and at what they have typed there so far.
     fn look(&mut self, now: u64, eyes: &mut dyn Eyes, out: &mut Vec<Did>) {
         self.look_at = now + FIELD;
+        // While the button is down the keyboard may not be there yet.
+        let coming = if self.down.is_none() { self.coming.take() } else { self.coming.clone() };
         let mut seen = eyes.focus();
         if let Some(s) = seen.as_mut().filter(|s| s.secret()) {
             s.thing.password = true;
@@ -412,11 +495,11 @@ impl Hands {
         self.field = None;
         if let Some(s) = seen.as_mut().filter(|s| !s.away) {
             if s.thing.types || s.thing.password {
-                let had = match self.coming.take().filter(|(was, _)| was.id == s.id && !s.thing.password) {
+                let had = match coming.filter(|c| c.seen.id == s.id && !s.thing.password) {
                     // Which one it is was read when they pressed it.
-                    Some((was, text)) => {
-                        *s = was;
-                        text
+                    Some(c) => {
+                        *s = c.seen;
+                        c.had
                     }
                     None => {
                         let text = if s.thing.password { None } else { eyes.text(s.id) };
@@ -424,7 +507,7 @@ impl Hands {
                         text
                     }
                 };
-                self.field = Some(Field { seen: s.clone(), has: had.clone(), had, typed: false, unread: 0, begins: false });
+                self.field = Some(Field::new(s.clone(), had, false));
             } else if s.pressable() {
                 eyes.which(s);
             }
@@ -449,8 +532,15 @@ impl Hands {
             return Some(Did::Missed(field));
         }
         let has = if left { f.has.clone() } else { now.or_else(|| f.has.clone()) };
+        let whole = f.whole(&has);
         let had = std::mem::replace(&mut f.had, has.clone());
-        (f.has, f.unread, f.begins) = (has.clone(), 0, left);
+        (f.has, f.unread, f.begins, f.late, f.letters) = (has.clone(), 0, left, false, Some(0));
+        let had = match whole {
+            true => had,
+            // A field is filled in as a whole. Of a page nobody can say what of it is new.
+            false if field.kind != "text area" => Some(Text::Is(String::new())),
+            false => return Some(Did::Missed(field)),
+        };
         match (had, has) {
             (Some(Text::Is(had)), Some(Text::Is(has))) => Some(Did::Text { field, had, has }),
             (_, Some(Text::Long)) | (Some(Text::Long), _) => Some(Did::Long(field)),
@@ -467,7 +557,7 @@ impl Hands {
             return;
         }
         let first = self.front.replace(app.clone()).is_none();
-        (self.over, self.focus) = (None, None);
+        (self.over, self.focus, self.coming) = (None, None, None);
         self.look_at = self.look_at.min(now + ACT);
         if !first && !app.is_empty() && self.asked.take_if(|when| now.saturating_sub(*when) <= BRINGS).is_some() {
             out.push(Did::Front(app));

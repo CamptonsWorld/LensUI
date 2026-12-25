@@ -88,10 +88,10 @@ export interface TalkOptions {
   acts?: boolean;
   /**
    * Called with words that were not answered, so they can go back in the box: what had been heard
-   * when something other than the person closed the microphone or it failed part-way, and what was
-   * asked when the brain could not answer.
+   * when something other than the person closed the microphone or it failed part-way (`heard`), and
+   * what was asked when the brain could not answer.
    */
-  onKept?: (text: string) => void;
+  onKept?: (text: string, heard?: boolean) => void;
 }
 
 /** What a talk moves: the Buddy's body. The engine is one (engine.setTalk, engine.word). */
@@ -1208,13 +1208,13 @@ export class TalkRunner {
         if (!mine()) return;
         closed();
         unheard();
-        if (text.trim()) this.options.onKept?.(text.trim());
+        if (text.trim()) this.options.onKept?.(text.trim(), true);
       },
       trouble: (line, heard) => {
         if (!mine()) return;
         closed();
         unheard(line);
-        if (heard?.trim()) this.options.onKept?.(heard.trim());
+        if (heard?.trim()) this.options.onKept?.(heard.trim(), true);
       },
     }, { follow });
     // A microphone that could not open says so at once, and is not kept.

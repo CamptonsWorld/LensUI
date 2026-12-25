@@ -27,7 +27,7 @@ export function useBuddyTalk(
   engine: BuddyEngine,
   ports: TalkPorts,
   { settings, patch }: Pick<BuddySettingsHandle, "settings" | "patch">,
-  onKept: (text: string) => void,
+  onKept: (text: string, heard?: boolean) => void,
   { desk, onDress, clip, copying }: { desk?: TalkDesk | null; onDress?: () => void; clip?: (wish: ClipWish) => void; copying?: CopyPort } = {},
 ): Talk {
   const { brain, claude, speak, voice, speed, pitch, acts, followUp, temper, level } = settings;

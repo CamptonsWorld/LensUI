@@ -541,6 +541,8 @@ struct Batch<'a> {
     before: Option<Arc<View>>,
     /// This step is the last one and the answer describes the window.
     last: bool,
+    /// Others come after this step.
+    more: bool,
     /// Something was pressed since `view` was read.
     dirty: bool,
     /// Only text was set since then: the controls themselves are still the ones in `view`.
@@ -621,6 +623,22 @@ fn escape(h: HWND) -> Result<(), String> {
         };
         PostMessageW(to, WM_KEYDOWN, WPARAM(keys::ESC as usize), LPARAM(0x0001_0001)).map_err(|e| text_of(&e))?;
         PostMessageW(to, WM_KEYUP, WPARAM(keys::ESC as usize), LPARAM(0xC001_0001u32 as i32 as isize)).map_err(|e| text_of(&e))
+    }
+}
+
+/// Whether an older menu is open in the window's app.
+fn in_menu(h: HWND) -> bool {
+    let mut gi = GUITHREADINFO { cbSize: std::mem::size_of::<GUITHREADINFO>() as u32, ..Default::default() };
+    unsafe { GetGUIThreadInfo(GetWindowThreadProcessId(h, None), &mut gi) }.is_ok() && gi.flags.0 & (GUI_INMENUMODE.0 | GUI_POPUPMENUMODE.0) != 0
+}
+
+/// Closes the older menus that are open there, from the innermost out.
+fn close_menus(h: HWND) {
+    for _ in 0..4 {
+        if !in_menu(h) || escape(h).is_err() {
+            return;
+        }
+        soon(Duration::from_millis(80), || in_menu(h), |open| !open);
     }
 }
 
@@ -924,13 +942,14 @@ impl Engine {
         // The same plan the card was worked out from: with a view when the call gave one.
         let planned = super::plan(steps, &win.exe, matches!(target, Target::View(_)).then_some(&*first));
         let mut b =
-            Batch { win, guard, pids: pids(hwnd(win.hwnd)), view: first.clone(), live: l, picture_view: first.clone(), before: matches!(target, Target::Window(_)).then(|| first.clone()), last: false, dirty: false, typed: false, pressed: None, acted: Vec::new(), fronted: false, mouse: cursor() };
+            Batch { win, guard, pids: pids(hwnd(win.hwnd)), view: first.clone(), live: l, picture_view: first.clone(), before: matches!(target, Target::Window(_)).then(|| first.clone()), last: false, more: false, dirty: false, typed: false, pressed: None, acted: Vec::new(), fronted: false, mouse: cursor() };
         let started = Instant::now();
         let mut done = 0;
         let mut stop = None;
         let acting = super::Acting::start();
         for (i, st) in steps.iter().enumerate() {
-            b.last = look && i + 1 == steps.len();
+            b.more = i + 1 < steps.len();
+            b.last = look && !b.more;
             let step = b
                 .check_stop()
                 .and_then(|_| if started.elapsed() > BATCH_MAX { Err("Out of time for one request; send the rest in another.".into()) } else { Ok(()) })
@@ -946,6 +965,10 @@ impl Engine {
             }
         }
         drop(acting);
+        if stop.is_some() && !look && !b.acted.is_empty() {
+            // Nobody goes on from here, and an open menu would take their next press.
+            close_menus(hwnd(win.hwnd));
+        }
         let mut text = match &stop {
             None => format!("Done: {}.", super::steps_n(steps.len())),
             Some(why) => format!("Did {done} of {} steps. Stopped at step {}: {why}", steps.len(), done + 1),
@@ -1060,8 +1083,16 @@ impl Engine {
                 if let Press::Set(want) = press {
                     if ticked(&e, &ui) == *want {
                         // As it should be already. A menu that was opened for it closes again.
-                        return if e.kind == "menu item" { escape(hwnd(b.win.hwnd)).map(|_| b.dirty = true) } else { Ok(()) };
+                        if e.kind == "menu item" {
+                            close_menus(hwnd(b.win.hwnd));
+                            b.dirty = true;
+                        }
+                        return Ok(());
                     }
+                }
+                if b.more && *press == Press::Left && e.kind == "menu item" && e.open == Some(true) {
+                    // It is open, and the next step is in it. Pressing it would close it.
+                    return Ok(());
                 }
                 exceeds(&risk::click(&e, &b.win.exe, *press == Press::Double), planned)?;
                 self.pressing(b, "Click");

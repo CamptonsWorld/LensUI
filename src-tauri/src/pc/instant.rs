@@ -167,7 +167,14 @@ pub fn outcome(text: &str, did: &str) -> Result<String, String> {
     };
     // Control numbers are for a model: the person never saw any.
     Err(match why.split_once(" Use a number: ") {
-        Some((many, _)) => format!("{many} Say more of its name."),
+        Some((many, which)) => {
+            let names: Vec<&str> = which.split("; ").filter_map(|l| l.split('"').nth(1)).collect();
+            match names.as_slice() {
+                // There is no more of it to say.
+                [one, others @ ..] if others.iter().all(|n| n == one) => format!("{many} Say which one, such as the first \"{one}\"."),
+                _ => format!("{many} Say more of its name."),
+            }
+        }
         None => why.to_string(),
     })
 }
@@ -618,7 +625,9 @@ mod tests {
     fn a_batch_ends_in_one_plain_line() {
         assert_eq!(outcome("Done: 2 steps.\nmore", "Clicked \"Save\" in Notepad"), Ok("Clicked \"Save\" in Notepad.".into()));
         assert_eq!(outcome("Did 0 of 1 steps. Stopped at step 1: No control called \"Save\": try another.\nv3", "x"), Err("No control called \"Save\": try another.".into()));
-        assert_eq!(outcome("Did 0 of 1 steps. Stopped at step 1: 2 things fit \"Save\". Use a number: [3] button Save", "x"), Err("2 things fit \"Save\". Say more of its name.".into()));
+        assert_eq!(outcome("Did 0 of 1 steps. Stopped at step 1: 2 things fit \"Save\". Use a number: 3 button \"Save as\"; 9 button \"Save all\"", "x"), Err("2 things fit \"Save\". Say more of its name.".into()));
+        assert_eq!(outcome("Did 0 of 1 steps. Stopped at step 1: 2 things fit \"Delete\". Use a number: 3 button \"Delete\"; 9 button \"Delete\" (off)", "x"), Err("2 things fit \"Delete\". Say which one, such as the first \"Delete\".".into()));
+        assert_eq!(steps("click the first \"Delete\""), json!([{ "do": "click", "on": "=Delete", "nth": 1 }]), "and that is understood");
         assert!(outcome("Did 1 of 2 steps. Stopped at step 2: it moved.", "x").unwrap_err().starts_with("Did 1 of 2"));
     }
 }

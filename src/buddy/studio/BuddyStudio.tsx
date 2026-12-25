@@ -56,9 +56,9 @@ import { ShapeTab } from "./ShapeTab";
 import { ShareTab } from "./ShareTab";
 import { TalkTab } from "./TalkTab";
 import { WearTab, type WeatherSwitch } from "./WearTab";
-import { LENS_STATES, PROCESSOR_NOTE_MS, REEL_KEY, SIGHT_COPY, SOUND_COPY, TAB_COPY, TALK_KEY, backInBox, hintFor, lensStateForKey, pictureLabel, sightLine, statusOf, wornCount } from "./model";
+import { LENS_STATES, PROCESSOR_NOTE_MS, REEL_KEY, SIGHT_COPY, SOUND_COPY, TAB_COPY, TALK_KEY, hintFor, lensStateForKey, pictureLabel, sightLine, statusOf, wornCount } from "./model";
 import { SpeechBubble } from "./SpeechBubble";
-import { TalkBox, useCalled, useShown, useVoiceKey, useWatched } from "./TalkBox";
+import { TalkBox, useCalled, useShown, useTyped, useVoiceKey, useWatched } from "./TalkBox";
 import { TalkNews } from "./TalkNews";
 import { useSight } from "./useSight";
 import "./studio.css";
@@ -121,7 +121,6 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   const [mic, setMic] = useState<MicStatus>("off");
   const [reelOn, setReelOn] = useState(false);
   const [status, setStatus] = useState("Awake");
-  const [typed, setTyped] = useState("");
   const box = useRef<HTMLInputElement>(null);
   const panel = useId();
   const [hidden, setHidden] = useState(-1);
@@ -187,9 +186,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
     setZoom(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next)));
   };
 
-  // Words the microphone heard before something else closed it wait in the box, to send or change.
-  // Words that got no answer go back in the box, unless the person has typed something new there.
-  const giveBack = useCallback((text: string) => setTyped((now) => backInBox(now, text)), []);
+  const { typed, setTyped, giveBack } = useTyped(box);
   const talk = useBuddyTalk(engine, ports, { settings, patch }, giveBack, {
     desk, onDress: () => keepForUndo(), clip: makeClipOf, copying: sight ? { on: seeing, sees: sight.phase === "copying", copy: sight.copy, teach: sight.teach } : undefined,
   });

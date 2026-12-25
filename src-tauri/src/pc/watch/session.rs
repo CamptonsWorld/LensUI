@@ -175,8 +175,12 @@ impl Session {
             return now.saturating_sub(self.heard) >= QUIET && self.over(WatchHow::Ended, NOTHING, now, bar);
         };
         // What they typed and haven't left yet belongs to it.
-        if say != Say::Word(WatchWord::Drop) && self.hands.finish(eyes).is_some_and(|did| self.hear(did, now, bar)) {
-            return true;
+        if say != Say::Word(WatchWord::Drop) {
+            for did in self.hands.finish(now, eyes) {
+                if self.hear(did, now, bar) {
+                    return true;
+                }
+            }
         }
         let word = match say {
             Say::Word(word) => word,

@@ -1,12 +1,12 @@
 // Lens Buddy: where the person talks to it: the microphone key, the box to type in, and Send or
 // Stop. The studio and Desk Buddy use this one.
-import React, { useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUp, Mic, Square } from "lucide-react";
 import { IconButton, KeyChip } from "../../ui";
 import { poseOf } from "../talk/machine";
 import type { TalkPorts } from "../talk/ports";
 import type { Talk } from "../talk/useTalk";
-import { TALK_KEY, sayPlaceholder } from "./model";
+import { TALK_KEY, backInBox, sayPlaceholder } from "./model";
 
 /** This much typed is more than most plain commands: an AI may have to answer it. */
 const LONG_SAY = 14;
@@ -51,6 +51,24 @@ export function useWatched(ports: TalkPorts, talk: React.RefObject<Talk>): void 
   useEffect(() => ports.watches?.heard((news) => talk.current?.learns(news)), [ports, talk]);
 }
 
+/**
+ * What is typed in the box. Words that got no answer go back in there, marked: they can be sent again, changed, or typed over.
+ * Words that the microphone heard before something closed it wait there as well, for more to be typed behind them.
+ */
+export function useTyped(box: React.RefObject<HTMLInputElement | null>): { typed: string; setTyped: (text: string) => void; giveBack: (text: string, heard?: boolean) => void } {
+  const [typed, setTyped] = useState("");
+  const back = useRef<string | null>(null);
+  const giveBack = useCallback((text: string, heard = false) => {
+    back.current = heard ? null : text;
+    setTyped((now) => backInBox(now, text));
+  }, []);
+  useLayoutEffect(() => {
+    if (typed && typed === back.current) box.current?.select();
+    back.current = null;
+  }, [typed, box]);
+  return { typed, setTyped, giveBack };
+}
+
 export const TalkBox: React.FC<{
   talk: Talk;
   name: string;
@@ -62,6 +80,8 @@ export const TalkBox: React.FC<{
   /** Fewer words in the empty box, where there is little room, and no key that jumps to it. */
   small?: boolean;
 }> = ({ talk, name, typed, onTyped, box, onStart, small = false }) => {
+  // It opened with words in it from the last time.
+  useLayoutEffect(() => box.current?.select(), [box]);
   // While a step waits for them there is something to say, and Stop is in the bubble.
   const phase = poseOf(talk.state);
   const listening = phase === "listening";

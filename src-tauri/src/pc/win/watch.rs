@@ -79,6 +79,7 @@ fn run(mut watch: Session, says: &mpsc::Receiver<Told>, bar: &dyn Bar, answer: &
     if !soon(COMES_UP, || bar.shows(), |up| *up) {
         return not(NOT_UP.into());
     }
+    eyes.wake();
     let (to, acts) = mpsc::channel();
     let hooks = Hooks::on(to);
     if !soon(AGAIN, || hooks.live(), |live| *live) {
@@ -278,6 +279,18 @@ impl Sees {
         id
     }
 
+    /// The first look at an app takes longest, so that comes before they are told to go ahead.
+    fn wake(&mut self) {
+        if let Some(p) = Some(unsafe { GetForegroundWindow() }).filter(|h| !h.0.is_null()).and_then(place).filter(|p| !p.away && !p.app.is_empty()) {
+            let _ = self.read.eng.list(&win_of(p.main, title(p.main), frame_of(p.main)));
+            self.focus();
+        }
+    }
+
+    fn thing(&self, id: u64) -> Option<IUIAutomationElement> {
+        self.things.iter().find(|(was, _)| *was == id).map(|(_, e)| e.clone())
+    }
+
     /// All that is known of a window that Lens looks no further into.
     fn whole(p: &Place) -> Seen {
         Seen { id: p.here.0 as usize as u64, away: p.away, thing: Thing { app: p.app.clone(), window: p.here.0 as isize as i64, rect: frame_of(p.here), ..Thing::default() } }
@@ -360,7 +373,7 @@ impl Eyes for Sees {
     }
 
     fn text(&mut self, id: u64) -> Option<Text> {
-        let e = self.things.iter().find(|(was, _)| *was == id).map(|(_, e)| e.clone())?;
+        let e = self.thing(id)?;
         let has = unsafe {
             let own = e.GetCurrentPropertyValueEx(UIA_ValueValuePropertyId, true).ok().and_then(|v| BSTR::try_from(&v).ok());
             own.or_else(|| e.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId).ok()?.DocumentRange().ok()?.GetText(READS as i32 + 1).ok())?
@@ -373,6 +386,12 @@ impl Eyes for Sees {
         let named = |s: &str| show::split_keys(s).0.replace('&', "").trim_end_matches(['.', '…']).to_lowercase();
         let want = named(&thing.name);
         menus(main_of(hwnd(thing.window))).into_iter().find(|(line, _)| named(&line.text) == want).map(|(_, on)| on)
+    }
+
+    fn on(&mut self, id: u64) -> Option<bool> {
+        let e = self.thing(id)?;
+        let is = unsafe { e.GetCurrentPatternAs::<IUIAutomationTogglePattern>(UIA_TogglePatternId).ok()?.CurrentToggleState() };
+        is.ok().map(|is| is == ToggleState_On)
     }
 
     fn front(&mut self) -> String {

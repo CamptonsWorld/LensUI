@@ -12,6 +12,8 @@ struct Screen {
     front: String,
     /// Lines in older menus, and whether they have a tick.
     ticks: HashMap<String, bool>,
+    /// Text that goes into fields while Lens takes its first look at something.
+    meanwhile: Vec<(u64, &'static str)>,
     /// Every text that was asked for.
     read: Vec<u64>,
     /// How often a whole window was read.
@@ -20,6 +22,9 @@ struct Screen {
 
 impl Eyes for Screen {
     fn under(&mut self, at: Spot) -> Option<Seen> {
+        for (id, text) in self.meanwhile.drain(..) {
+            self.texts.insert(id, text.into());
+        }
         let hit = self.things.iter().rev().find(|s| holds(&s.thing.rect, at)).cloned();
         match hit {
             Some(s) if s.thing.name == "Lens's bar" => None,
@@ -45,6 +50,9 @@ impl Eyes for Screen {
     }
     fn tick(&mut self, thing: &Thing) -> Option<bool> {
         self.ticks.get(&thing.name).copied()
+    }
+    fn on(&mut self, id: u64) -> Option<bool> {
+        self.things.iter().find(|t| t.id == id)?.thing.on
     }
     fn front(&mut self) -> String {
         self.front.clone()
@@ -171,7 +179,7 @@ impl Desk {
         self.acts(&[Act::Key(keys::parse(k).unwrap())]);
     }
     fn done(mut self) -> Vec<String> {
-        let last = self.hands.finish(&mut self.on);
+        let last = self.hands.finish(self.now, &mut self.on);
         self.hear(last);
         self.notes.finish(self.now).0
     }
@@ -375,6 +383,90 @@ fn a_password_is_never_read() {
     assert_eq!(d.done(), ["go to Edge", "fill in \"User name\" with \"ada\" in Edge", "click \"Go on\" in Edge"]);
 }
 
+/// The first look at an app can take so long that they are done with a whole form by then. Everything they did waits in
+/// line, and the app shows only how it all ended.
+#[test]
+fn hands_that_are_quicker_than_lens() {
+    let mut d = Desk::new("Try");
+    let user = d.put("Try", 1, "field", "User name", [100, 100, 200, 30]);
+    let pass = d.put("Try", 1, "field", "Password", [100, 150, 200, 30]);
+    d.that(pass, |s| s.thing.password = true);
+    let keep = d.put("Try", 1, "tick box", "Keep me signed in", [100, 200, 200, 20]);
+    let go = d.put("Try", 1, "button", "Go on", [100, 250, 80, 30]);
+    let at = |d: &Desk, name: &str| [false, true].map(|up| if up { Act::Up { at: d.spot(name), right: false } } else { Act::Down { at: d.spot(name), right: false } });
+    let mut acts = at(&d, "User name").to_vec();
+    acts.extend([Act::Letter; 3]);
+    acts.extend(at(&d, "Password"));
+    acts.extend([Act::Letter; 8]);
+    acts.extend(at(&d, "Keep me signed in"));
+    acts.extend(at(&d, "Go on"));
+    d.on.meanwhile.push((user, "Ada"));
+    d.that(keep, |s| s.thing.on = Some(true));
+    d.focus(Some(go));
+    d.now += 20;
+    d.acts(&acts);
+    assert_eq!(d.said, ["Filled in \"User name\" with \"Ada\"", notes::PASSWORD, "Turned off \"Keep me signed in\"", "Clicked \"Go on\""], "so it looks at first");
+    d.wait(1_500);
+    assert_eq!(d.said.last().unwrap(), "Turned on \"Keep me signed in\"", "it is on, so that is what they did");
+    assert_eq!(d.on.read.iter().filter(|id| **id == pass).count(), 0);
+    assert_eq!(d.done(), ["go to Try", "fill in \"User name\" with \"Ada\" in Try", "turn on \"Keep me signed in\" in Try", "click \"Go on\" in Try"]);
+    // A page that had words in it already: what of them is new nobody can say.
+    let mut d = Desk::new("Word");
+    let page = d.put("Word", 1, "text area", "Page 1", [100, 100, 600, 800]);
+    let mut acts = at(&d, "Page 1").to_vec();
+    acts.extend([Act::Letter; 3]);
+    d.on.meanwhile.push((page, "Dear Ada"));
+    d.now += 20;
+    d.acts(&acts);
+    d.focus(Some(page));
+    d.key("ctrl+s");
+    d.types(" and all");
+    assert_eq!(d.said, [notes::MISSED, "Pressed Ctrl+S"]);
+    assert_eq!(d.done(), ["go to Word", "press Ctrl+S in Word", "type \" and all\" into \"Page 1\" in Word"], "from there on it is known");
+    // As many letters more as they typed: Lens was there in time after all.
+    let mut d = Desk::new("Word");
+    let page = d.put("Word", 1, "text area", "Page 1", [100, 100, 600, 800]);
+    d.on.texts.insert(page, "Dear ".into());
+    let mut acts = at(&d, "Page 1").to_vec();
+    acts.extend([Act::Letter; 3]);
+    d.now += 20;
+    d.acts(&acts);
+    d.focus(Some(page));
+    d.on.texts.insert(page, "Dear Ada".into());
+    d.key("ctrl+s");
+    assert_eq!(d.done(), ["go to Word", "type \"Ada\" into \"Page 1\" in Word, then press Ctrl+S"]);
+}
+
+/// What is on after the press says what the press was for, however long the app takes and whatever they do meanwhile.
+#[test]
+fn a_box_to_tick() {
+    let mut d = Desk::new("Word");
+    let bold = d.put("Word", 1, "tick box", "Bold", [100, 100, 80, 30]);
+    d.that(bold, |s| s.thing.on = Some(false));
+    d.click("Bold");
+    assert_eq!(d.said, ["Turned on \"Bold\""]);
+    // A slow app: only now it is on.
+    d.wait(600);
+    d.that(bold, |s| s.thing.on = Some(true));
+    d.wait(3_000);
+    assert_eq!(d.said.len(), 1, "that was said already");
+    // Twice, one right after the other: it is what it was.
+    d.click("Bold");
+    d.that(bold, |s| s.thing.on = Some(false));
+    d.wait(300);
+    d.now += 600;
+    d.click("Bold");
+    d.that(bold, |s| s.thing.on = Some(true));
+    d.wait(1_500);
+    assert_eq!(d.said, ["Turned on \"Bold\"", "Turned off \"Bold\"", "Turned on \"Bold\""]);
+    // Done, and Lens hadn't looked again yet.
+    let mut d = Desk::new("Word");
+    let bold = d.put("Word", 1, "tick box", "Bold", [100, 100, 80, 30]);
+    d.that(bold, |s| s.thing.on = Some(true));
+    d.click("Bold");
+    assert_eq!(d.done(), ["go to Word", "turn on \"Bold\" in Word"]);
+}
+
 #[test]
 fn a_window_that_lens_stays_out_of() {
     let mut d = Desk::new("");
@@ -495,6 +587,7 @@ fn enter_and_space_on_a_button_press_it() {
     d.focus(Some(bold));
     d.wait(300);
     d.key("space");
+    d.that(bold, |s| s.thing.on = Some(true));
     d.key("tab");
     d.focus(Some(ok));
     d.wait(300);

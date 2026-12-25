@@ -25,9 +25,9 @@ import { buildFor } from "../buddy/render/shape";
 import { holdsSign, putDownSign, saysAway } from "../buddy/sign";
 import { nameNow, styleNow } from "../buddy/store";
 import { SpeechBubble } from "../buddy/studio/SpeechBubble";
-import { TalkBox, useCalled, useShown, useVoiceKey, useWatched } from "../buddy/studio/TalkBox";
+import { TalkBox, useCalled, useShown, useTyped, useVoiceKey, useWatched } from "../buddy/studio/TalkBox";
 import { TalkNews } from "../buddy/studio/TalkNews";
-import { type DeskIs, type DeskMenuId, backInBox, deskMenu, pictureLabel, statusOf } from "../buddy/studio/model";
+import { type DeskIs, type DeskMenuId, deskMenu, pictureLabel, statusOf } from "../buddy/studio/model";
 import { meet } from "../buddy/talk/fives";
 import { lensTalkPorts } from "../buddy/talk/lensPorts";
 import { bubbleOf, isKept, makesRoom, poseOf, type Bubble, type Offer } from "../buddy/talk/machine";
@@ -218,7 +218,6 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   const [held, setHeld] = useState(false);
   const [near, setNear] = useState(false);
   const [note, setNote] = useState<OwnLine | null>(null);
-  const [typed, setTyped] = useState("");
   const [hidden, setHidden] = useState(-1);
   useLensDoing(engine, {
     quiet: () => life.hushed,
@@ -241,7 +240,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
     return () => document.documentElement.classList.remove("desk-buddy-page");
   }, []);
 
-  const giveBack = useCallback((text: string) => setTyped((now) => backInBox(now, text)), []);
+  const { typed, setTyped, giveBack } = useTyped(box);
   /** The question in which it was sent to an edge, or along with the pointer: its box is in the way of that. */
   const [sent, setSent] = useState(-1);
   /** And the one in which it was called while the pointer was on it. */
