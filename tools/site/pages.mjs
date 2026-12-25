@@ -2,6 +2,7 @@
 // Download. Text lives here and in content/features.mjs; theme values come from the real packs.
 import { miniDemo } from "./lib/minidemos.mjs";
 import { esc } from "./lib/markdown.mjs";
+import { knownIssues } from "../changelog/notes.mjs";
 import { WORKS_ON } from "./content/features.mjs";
 import { THUMBDESK } from "./content/thumbdesk.mjs";
 import { REPO } from "./lib/layout.mjs";
@@ -655,21 +656,21 @@ ${supportButtons({ direct: true })}
 // ---- Testers: today's plan as cards, and how Lens evolves ----------------------------------------------
 const RISK_CLASS = { high: "bad", med: "warn", low: "ok" };
 const RISK_WORD = { high: "Check first", med: "Worth a look", low: "Quick check" };
-export function testersPage({ L, src, version = "", repo }) {
+export function testersPage({ L, version = "", repo }) {
   const steps = L?.test_steps ?? [];
   const order = { high: 0, med: 1, low: 2 };
   const sorted = [...steps].sort((a, b) => (order[a.risk] ?? 3) - (order[b.risk] ?? 3));
   const EVOLVE = [
-    ["You try it", `Each plan on this page names what changed and what to check. Ten minutes on a real Windows PC finds things no lab does.`],
+    ["You try it", `This page names what changed and what to check. Ten minutes on a real Windows PC finds things no lab does.`],
     ["You report it", `Press <strong>Report an issue</strong> in Lens, or use the <a href="feedback.html#write">Feedback page</a>. You read every word before anything is sent.`],
     ["It's fixed in the open", `Reports become public issues, and every fix is a public pull request on <a href="${repo}/pulls">GitHub</a>. Anyone can read one or <a href="build.html">send one</a>.`],
     ["It ships to you", `Fixes go out as a numbered release. Lens updates itself, and the <a href="${repo}/releases">release notes</a> name each change.`],
   ];
   return `<section class="hero tp-hero" style="padding-top:56px"><div class="inner">
-<p class="eyebrow">For testers</p><h1>Today's test plan.</h1>
+<p class="eyebrow">For testers</p><h1>What to try${L?.build_ref ? ` in ${esc(L.build_ref)}` : ""}.</h1>
 <p class="lede tp-lede">Lens is in beta${version ? ` (${esc(version)})` : ""}. Testing on real Windows PCs is the most useful thing anyone can do for it right now.</p>
 <p class="tp-jump"><a class="btn primary" href="#steps">See the ${steps.length || ""} checks</a><a class="btn ghost" href="#evolves">How Lens evolves</a><a class="btn ghost" href="#report">How to report</a></p>
-<p class="meta tp-meta">${L ? `Plan dated ${esc(L.date ?? "")} · build ${esc(L.build_ref ?? "")}` : ""}${src === "example" ? " · example plan, shown until the first daily notes are published" : ""}</p>
+<p class="meta tp-meta">${L?.date ? `Written ${esc(L.date)}` : ""}</p>
 </div></section>
 <section style="padding-top:24px"><div class="inner">
 ${sorted.length ? `<h2 id="steps">Please test</h2>
@@ -736,17 +737,6 @@ export const smartscreenSteps = (file = "Lens.UI_x64-setup.exe") => `<ol class="
     <div class="ss-win" aria-hidden="true"><p class="ss-t">Windows protected your PC</p><p>Microsoft Defender SmartScreen prevented an unrecognised app from starting. Running this app might put your PC at risk.</p><p class="ss-meta">App: ${esc(file)}<br>Publisher: Campton Wilkins</p><div class="ss-btns"><span class="ss-b ss-hit">Run anyway</span><span class="ss-b">Don't run</span></div></div></li>
 </ol>`;
 
-/** What a tester should know before installing. Each entry drops off the page by itself once the
- *  release on offer reaches `until` (the version that fixes it); no `until` = stays until removed here. */
-export const KNOWN_ISSUES = [
-  { until: "0.7.3", t: "Send in Help & Feedback doesn't go through", d: `Use the <a href="feedback.html">feedback page</a> on this site instead. Fixed in 0.7.3.` },
-  { until: "0.7.3", t: "The selection bar fades too fast", d: "The Copy and Ask Lens bar over selected text goes away after about two seconds. Fixed in 0.7.3." },
-  { t: "Lens Browser is not a full browser yet", d: "No private window, no extensions and no second window. Keep your usual browser next to it." },
-  { t: "Updating closes Lens", d: "The installer closes Lens to update it, so save your work first." },
-];
-const verNum = (v) => String(v ?? "").replace(/^v/, "").split(".").map((n) => parseInt(n, 10) || 0);
-const verLt = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) < (y[i] ?? 0); return false; };
-export const knownIssues = (version) => KNOWN_ISSUES.filter((k) => !k.until || !version || verLt(version, k.until));
 const fmtMB = (bytes) => (bytes ? `${Math.round(bytes / 1048576)} MB` : "");
 
 export function download({ log, stars = null, release = null, version = "" }) {
@@ -782,7 +772,7 @@ export function download({ log, stars = null, release = null, version = "" }) {
     </div>
     <div class="dl-card" id="known">
       <h2>Known issues${ver ? ` in ${esc(ver)}` : ""}</h2>
-      <ul class="dl-list">${issues.map((k) => `<li><b>${esc(k.t)}.</b> ${k.d}</li>`).join("")}</ul>
+      <ul class="dl-list">${issues.map((k) => `<li><b>${esc(k.title)}.</b> ${esc(k.detail)}</li>`).join("")}</ul>
       <p class="fine">Lens is in beta. Found something else? <a href="feedback.html">Tell us</a>.</p>
     </div>
   </div>
