@@ -43,8 +43,8 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **City Night is a real city.** A photo of Johannesburg, lit by the sun and the moon where you are: gold in
   the evening, then street lights, then windows coming on one by one. Not yet checked on a real PC.
 - **Windows' own frames.** Pick Windows' own in Settings › Appearance › Other apps' windows, and title bars,
-  borders and corners stay as Windows draws them. Your window rules and the border round the active window
-  still work. Not yet checked on a real PC.
+  borders and corners stay as Windows draws them, whichever theme you choose. Your window rules and the border
+  round the active window still work. Not yet checked on a real PC.
 - **Run a routine by its name.** Type or say "run focus" or "start my wind down routine" in search and with Lens
   Voice. It only worked in Lens Command. A routine now holds 24 steps, not 12.
 - **How fast Lens speaks.** Settings › Hands-free › Voice has Slower, Usual, Faster and Fastest, and Hear it.
@@ -104,6 +104,9 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Search, Help and Lens Magic no longer lead to what isn't in Lens yet.** Lens Forum and Shell Mode came up,
   with nothing behind them.
 - **Sums by voice.** "What's twelve times seven" wasn't understood.
+- **"Remind me at 10 to 5 to call mum" is ten to five.** It was set for 10 o'clock.
+- **Lens's window buttons on Windows 10.** Turning off "Also on apps with their own title bar" took them off every
+  app. Not yet checked on a real PC.
 - **Troubleshoot no longer calls normal memory a problem.** Its self-test held Lens to 250 MB. It now counts as
   Task Manager does, and compares with what your performance setting aims for. Lens also writes its memory to the
   log every hour.
