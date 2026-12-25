@@ -4,10 +4,11 @@ import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
 import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, mix, noise, pole, shape, sphere, together, uneven, type Vec3 } from "../shapes";
+import { flies } from "../wings";
 
 export function bonsai(): Scene {
   const scene = new Scene("bonsai", "Bonsai", { rock: "#76706C", grass: "#7F9E4C", wall: "#F6E9D0", roof: "#D43B2C", wood: "#75492F", water: "#1F97A6", light: "#FFC95E", pine: "#2D5B49", cloth: "#F27A33", bloom: "#F4B0A2", metal: "#4C5160", snow: "#FFFCF2" });
-  scene.about = "A red maple in a blue pot, and the very small people who look after it.";
+  scene.about = "A red maple in a blue pot, the small people who look after it, and a paper crane that flies to your pointer.";
   scene.words = "japan japanese garden pond calm autumn bridge";
   scene.view = { yaw: 0.32, pitch: 0.26, distance: 17, target: [0, 1.0, 0] };
   scene.light = "day";
@@ -68,17 +69,17 @@ export function bonsai(): Scene {
   scene.add(together(...[-0.055, 0.055].map((d) => pole([ladder[0][0] + d, ladder[0][1], ladder[0][2]], [ladder[1][0] + d, ladder[1][1], ladder[1][2]], 0.012)), ...Array.from({ length: 8 }, (_, i) => { const u = (i + 0.7) / 8.4; const p: Vec3 = [mix(ladder[0][0], ladder[1][0], u), mix(ladder[0][1], ladder[1][1], u), mix(ladder[0][2], ladder[1][2], u)]; return pole([p[0] - 0.055, p[1], p[2]], [p[0] + 0.055, p[1], p[2]], 0.01); })), { mat: bark, tone: 1.3 });
   const G: Vec3 = [-0.965, 0.92, 0.42];
   scene.put(person(kit, { coat: "water", legs: "dark", hat: "straw", hatMat: "wall" }), G, { yaw: 2.6, size: 0.92 });
-  const shears = scene.part({ pivot: [G[0] + 0.03, G[1] + 0.3, G[2] - 0.02], axis: [0, 0, 1] });
+  const shears = scene.part({ pivot: [G[0] + 0.03, G[1] + 0.3, G[2] - 0.02], axis: [0, 0, 1], near: { reach: 0.34, turn: -0.3 } });
   scene.add(together(capsule([G[0] + 0.05, G[1] + 0.24, G[2] - 0.01], [G[0] + 0.12, G[1] + 0.36, G[2] - 0.05], 0.022), pole([G[0] + 0.11, G[1] + 0.36, G[2] - 0.05], [G[0] + 0.17, G[1] + 0.52, G[2] - 0.08], 0.012, 0.018), pole([G[0] + 0.13, G[1] + 0.35, G[2] - 0.05], [G[0] + 0.11, G[1] + 0.54, G[2] - 0.08], 0.012, 0.018)), (_x, y) => (y > G[1] + 0.37 ? kit.mat("metal", { gain: 1.3 }) : kit.mat("water")), { part: shears, shadow: false });
   const cut = scene.burst({ at: [-0.8, 1.46, 0.36], count: 46, mat: [red, orange], r: 0.032, speed: 0.55, gravity: 1.5, seconds: 1.7, spread: 1, wide: 0.12 });
   const hang: Vec3 = [0.86, 1.1, 0.16];
-  const swing = scene.part({ pivot: hang, axis: [0, 0, 1], swing: 0.12, beats: 5 });
+  const swing = scene.part({ pivot: hang, axis: [0, 0, 1], swing: 0.12, beats: 5, near: { reach: 0.4, at: [hang[0], hang[1] - 0.32, hang[2]], turn: 0.4 } });
   scene.add(together(pole([hang[0], hang[1], hang[2] - 0.06], [hang[0], hang[1] - 0.46, hang[2] - 0.06], 0.009), pole([hang[0], hang[1], hang[2] + 0.06], [hang[0], hang[1] - 0.46, hang[2] + 0.06], 0.009), box(hang[0], hang[1] - 0.46, hang[2], 0.04, 0.012, 0.085)), { mat: bark, tone: 1.25 }, { part: swing });
   scene.put(person(kit, { coat: "bloom", legs: "wall", hat: "none", sits: true }).add(together(sphere(0, 0.27, -0.02, 0.058), sphere(-0.055, 0.29, -0.02, 0.026), sphere(0.055, 0.29, -0.02, 0.026)), black), [hang[0], hang[1] - 0.47, hang[2]], { yaw: 1.2, size: 0.92, part: swing });
 
   // ── tea on the right: an iron pot and a bowl ──
   const P: Vec3 = [1.86, 0, 0.3];
-  const pour = scene.part({ pivot: [P[0], 0.22, P[2]], axis: [-0.55, 0, 0.83] });
+  const pour = scene.part({ pivot: [P[0], 0.22, P[2]], axis: [-0.55, 0, 0.83], near: { reach: 0.46, turn: 0.16, move: [-0.02, 0.05, 0.02] } });
   scene.add(melted(0.03, lathe(P, [[0.01, 0.17], [0.06, 0.24], [0.16, 0.27], [0.28, 0.2], [0.32, 0.1]]), pole([P[0] - 0.2, 0.16, P[2] + 0.13], [P[0] - 0.34, 0.32, P[2] + 0.22], 0.04, 0.026)), (x, y, z) => ({ mat: iron, tone: fract(y / 0.055 + fract((Math.atan2(z - P[2], x - P[0]) / 6.2832) * 14) * 0.5) < 0.24 ? 1.25 : 0.9 }), { part: pour });
   scene.add(together(sphere(P[0], 0.35, P[2], 0.03), ...Array.from({ length: 7 }, (_, i) => { const a = (i / 7) * Math.PI; const b = ((i + 1) / 7) * Math.PI; return capsule([P[0] + Math.cos(a) * 0.17, 0.27 + Math.sin(a) * 0.24, P[2]], [P[0] + Math.cos(b) * 0.17, 0.27 + Math.sin(b) * 0.24, P[2]], 0.016); })), gold, { part: pour });
   const B: Vec3 = [1.3, 0, 0.98];
@@ -90,7 +91,7 @@ export function bonsai(): Scene {
   const [ax, az] = [-1.62, 0.78];
   scene.add(box(ax, 0.012, az, 0.52, 0.012, 0.36, 0.004), (x, _y, z) => { const [u, v] = [x - ax, z - az]; return u > 0.36 && u < 0.43 && v > 0.2 && v < 0.28 ? red : { mat: paper, tone: 1.12 }; });
   scene.add(together(box(ax - 0.5, 0.03, az, 0.016, 0.018, 0.38, 0.008), box(ax + 0.5, 0.03, az, 0.016, 0.018, 0.38, 0.008)), bark);
-  const brush = scene.part({ pivot: [ax + 0.66, 0.04, az + 0.1], axis: [0, 0, 1] });
+  const brush = scene.part({ pivot: [ax + 0.66, 0.04, az + 0.1], axis: [0, 0, 1], near: { reach: 0.4, at: [ax + 0.7, 0.3, az + 0.06], move: [0, 0.07, 0], turn: 0.18 } });
   scene.add(together(pole([ax + 0.66, 0.1, az + 0.1], [ax + 0.76, 0.52, az + 0.02], 0.018), cone(ax + 0.655, 0.07, az + 0.105, 0.004, 0.026, 0.05)), (_x, y) => (y < 0.12 ? black : y < 0.16 ? gold : { mat: kit.mat("bamboo", { surface: "light", gain: 0.72 }), tone: 1 }), { part: brush });
   scene.add(lathe([ax + 0.66, 0, az + 0.1], [[0.005, 0.1], [0.05, 0.11]]), (_x, _y, _z, _nx, ny) => (ny > 0.5 ? black : iron));
   const ridge = (u: number) => 0.2 - 0.36 * Math.exp(-Math.pow((u + 0.08) / 0.13, 2)) - 0.2 * Math.exp(-Math.pow((u - 0.2) / 0.1, 2));
@@ -104,19 +105,23 @@ export function bonsai(): Scene {
   scene.add(together(cone(C[0] - 0.11, 0.67, C[2], 0.07, 0.008, 0.07), cone(C[0] + 0.11, 0.67, C[2], 0.07, 0.008, 0.07)), (_x, _y, z) => (z > C[2] + 0.02 ? red : white));
   scene.add(together(sphere(C[0] - 0.065, 0.53, C[2] + 0.185, 0.02), sphere(C[0] + 0.065, 0.53, C[2] + 0.185, 0.02), sphere(C[0], 0.485, C[2] + 0.2, 0.014)), black, { shadow: false });
   scene.add(together(ellipsoid(C[0] - 0.1, 0.05, C[2] + 0.13, 0.06, 0.05, 0.08), ellipsoid(C[0] + 0.1, 0.05, C[2] + 0.13, 0.06, 0.05, 0.08)), white);
-  const paw = scene.part({ pivot: [C[0] + 0.2, 0.36, C[2] + 0.03], axis: [1, 0, 0], swing: 0.1, beats: 6 });
+  // It waves for as long as somebody is there.
+  const paw = scene.part({ pivot: [C[0] + 0.2, 0.36, C[2] + 0.03], axis: [1, 0, 0], swing: 0.42, beats: 22, near: { reach: 0.62, at: [C[0], 0.4, C[2]], wakes: true, turn: 0.4 } });
   scene.add(capsule([C[0] + 0.2, 0.34, C[2] + 0.03], [C[0] + 0.235, 0.66, C[2] + 0.05], 0.052), (_x, y) => (Math.abs(y - 0.54) < 0.022 ? red : white), { part: paw });
   const luck = scene.burst({ at: [C[0], 0.75, C[2] + 0.1], count: 56, mat: gold, r: 0.036, speed: 1.35, gravity: 2.1, seconds: 1.6, spread: 0.7, wide: 0.08, light: [1, 1, 0.2, 0] });
   const Q: Vec3 = [0.28, 0.06, 1.16];
-  const crane = scene.part({ pivot: [0, 0, 0] });
-  const fold = kit.mat("fold", { surface: "snow", gain: 1.06, glow: 0.12, grain: 0.03 });
-  scene.put(
+  const [fold, print] = [kit.mat("fold", { surface: "snow", gain: 1.0, glow: 0.3, grain: 0.03 }), kit.mat("printed paper", { surface: "water", gain: 0.56, glow: 0.4, grain: 0.03 })];
+  const creased = (x: number, _y: number, z: number) => (z > 0.22 ? red : x > 0 ? print : { mat: print, tone: 0.86 });
+  // A sheet that narrows to its tip: folded up beside the body, or spread out to fly.
+  const sheet = (up: number) => (s: number) => new Thing().add(shape((x, y, z) => { const u = x * s; return Math.max(Math.abs(y - u * up) - 0.014, Math.abs(z) - 0.1 * (1 - u / 0.32), u - 0.32, -u) * 0.7; }, [s * 0.16, 0.16 * up, 0], 0.24), (x, _y, z) => { const inside = 0.1 * (1 - Math.abs(x) / 0.32) - Math.abs(z); return { mat: inside < 0.022 || Math.abs(x) > 0.23 ? print : flat(Math.abs(x) - 0.1, z) < 0.03 ? red : fold, tone: s > 0 ? 1 : 0.9 }; });
+  const bodyOf = () =>
     new Thing()
-      .add(shape((x, y, z) => { const u = Math.abs(x); const wing = Math.max(Math.abs(y - 0.06 - u * 0.62) - 0.014, Math.abs(z) - 0.1 * (1 - u / 0.3), u - 0.3) * 0.7; const body = Math.max((Math.abs(x) + Math.abs(y - 0.05) * 0.7 - 0.045) * 0.7, Math.abs(z) - 0.12); return Math.min(wing, body); }, [0, 0.12, 0], 0.36), (x) => (x > 0 ? fold : { mat: fold, tone: 0.86 }))
-      .add(together(pole([0, 0.05, 0.1], [0, 0.23, 0.2], 0.026, 0.01), pole([0, 0.23, 0.2], [0, 0.18, 0.29], 0.013, 0.004), pole([0, 0.05, -0.1], [0, 0.25, -0.24], 0.026, 0.005)), (_x, _y, z) => (z > 0.22 ? red : fold)),
-    Q,
-    { yaw: Math.atan2(Q[0], Q[2]) + Math.PI / 2, size: 1.15, part: crane }
-  );
+      .add(shape((x, y, z) => Math.max((Math.abs(x) + Math.abs(y - 0.05) * 0.7 - 0.045) * 0.7, Math.abs(z) - 0.12), [0, 0.05, 0], 0.15), creased)
+      .add(together(pole([0, 0.05, 0.1], [0, 0.23, 0.2], 0.026, 0.01), pole([0, 0.23, 0.2], [0, 0.18, 0.29], 0.013, 0.004), pole([0, 0.05, -0.1], [0, 0.25, -0.24], 0.026, 0.005)), creased);
+  const { who: crane } = flies(scene, { body: bodyOf(), wing: sheet(0.12), shoulder: [0.01, 0.07, 0] }, Q, {
+    yaw: Math.atan2(Q[0], Q[2]) + Math.PI / 2, size: 1.2, flaps: 0.55, beats: 26, rest: bodyOf().with(sheet(0.62)(1), [0.01, 0.07, 0]).with(sheet(0.62)(-1), [-0.01, 0.07, 0]),
+    from: [-2.1, 0.5, 1.0], to: [2.1, 2.3, 1.15], speed: 1.7, strolls: 16,
+  });
 
   // ── what a touch does ──
   scene.spot("Call the koi up", [POND[0], TOP, POND[1]], 0.18, act.spin(koi, 1.3, 1), act.burst(drops, 0.3));
@@ -126,7 +131,7 @@ export function bonsai(): Scene {
   scene.spot("Pour the tea", [P[0], 0.25, P[2]], 0.34, act.go(pour, 4.4, { move: [-0.2, 0.36, 0.16], turn: 0.62 }), act.burst(stream, 1.2), act.burst(stream, 1.9));
   scene.spot("Paint a mountain", [ax, 0.05, az], 0.46, act.go(brush, 5.2, { move: [-0.92, 0.0, -0.06], turn: 0.15 }), act.burst(painting, 0.3));
   scene.spot("Greet the lucky cat", [C[0] + 0.08, 0.48, C[2] + 0.05], 0.32, ...[0, 0.6, 1.2].map((after) => act.hop(paw, 0.55, 0, { turn: 1.0, after })), act.burst(luck, 0.3));
-  scene.spot("Fly the paper crane", Q, 0.26, act.spin(crane, 6.5, 1, { move: [0, 1.5, 0] }));
+  scene.spot("Make the paper crane loop", { who: crane, at: [Q[0], Q[1] + 0.12, Q[2]] }, 0.28, act.spin({ who: crane, through: [Q[0], Q[1] + 0.42, Q[2]], along: [0, 0, 1] }, 1.7, 2));
   scene.spot("Shake the maple", [0.05, 1.85, 0], 0.62, act.swing(crown, 2, { turn: 0.05 }), act.burst(leaves));
   return scene;
 }

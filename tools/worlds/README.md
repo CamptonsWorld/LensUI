@@ -91,7 +91,7 @@ Good to know:
 `scene.follower({ home, front, from, to, speed })` adds somebody with a box to stay in, and gives a number. Everything with that number goes along: `scene.part({ …, with: { who } })`, `scene.spot("Pat the dog", { who, at }, …)` and `scene.burst({ who, at, … })`. Make its parts where it is at home, looking along `front`.
 
 - **Dogs and kittens**: `dogOf` or `kittenOf`, and `running` puts one in the scene with its legs, its head and its shadow. Give each one a `beside`, or they all stop in the same place. `dog-park.ts` is a good one to start from.
-- **Anything in one piece**: `comes` in `extras.ts` sets down a boat, a balloon or a paper plane that comes to the pointer, in one call. With `hops` it leaps. With `waddles` it goes sideways from foot to foot, for what should always face you, as the gingerbread man in `holiday-market.ts` does.
+- **Anything in one piece**: `comes` in `extras.ts` sets down a boat, a balloon or a paper plane that comes to the pointer, in one call. With `hops` it bobs along and with `leaps` it leaves the ground; both take `[how high, how long]`. With `waddles` it goes sideways from foot to foot, for what should always face you, as the gingerbread man in `holiday-market.ts` does.
 - **What has wings**: `flies` in `wings.ts`, with `birdOf`, `butterflyOf`, `dragonflyOf` or `batOf`, or with a body and a wing of your own. With `rest` it sits at home with folded wings until somebody points. See the vulture in `western-town.ts`.
 - **A row**: whoever goes after another one needs only `after: { who, gap }`. See the ducklings in `farmyard.ts` and the dragon in `sky-dragon.ts`.
 - **What never stands still**, such as a fish or a bee, needs `circles` and a `round`. See `koi-pond.ts`.
@@ -102,7 +102,7 @@ Good to know:
 - **Along a whole line**: `line: true`. Its box grows with the row, its home is on the middle screen, and every place of the line has to list the same one. See `leads.ts`.
 - **By itself**: `strolls`, in seconds. While nobody points it goes somewhere else in its box about that often, and home now and then.
 - **What hovers**: put its home and its box on the ground below it. A box high up is much nearer to the eye than the ground behind the pointer, so it seems to fly off to one side.
-- Legs and wheels move as far as it goes, whatever the time: `with: { who, pace }` swings a part, `rolls` turns it (1 divided by a wheel's radius). `when` shows a part only while its follower `goes` or `stays`, only at `home` or `away` from there, or only while somebody points (`called`). See the mole in `building-site.ts`, who goes along as a heap of earth.
+- Legs and wheels move as far as it goes, whatever the time: `with: { who, pace }` swings a part, `rolls` turns it (1 divided by a wheel's radius). With `leaps: true` beside `pace` the part only rises, once for every π radians. `when` shows a part only while its follower `goes` or `stays`, only at `home` or `away` from there, or only while somebody points (`called`). See the mole in `building-site.ts`, who goes along as a heap of earth.
 - A touch can move all of it (`act.hop({ who }, …)`) or send it to a place (`act.send`). A burst with `whole: true` keeps small pictures together, such as the hearts from `pictures`.
 - It is lit as if it stood alone, by the lamps along its whole way, and throws no shadow. `shadeOn` makes one that goes along.
 

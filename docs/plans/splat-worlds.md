@@ -59,7 +59,7 @@ Every world has at least three things that answer: a lamp goes on, a train leave
 - **Some look at the pointer.** The cats in a café, the portraits in a museum, a giant robot, a drone with a searchlight: the head or the eyes turn to the pointer, also while it is on another screen, and back when it has gone. In a world's file this is `watch`: which way it looks by itself, and how far it can turn. People turn round on their feet (`upright`), and don't see what is right behind them. What goes round by itself, such as the beam of a lighthouse, stops and points to where the pointer is.
 - **Some come to it, or run from it.** Dogs race over the lawn to wherever you point, koi circle around the pointer, ducklings follow the duck, a vulture leaves its roof, and you steer the claw, the goalkeeper or the submarine. A tram climbs its hill to you, and marbles and toy cars come along their own tracks. Sheep run from the dog you lead, mice from your light.
   - In a world's file each of them is one of the `followers` (`engine/world-follow.ts`): a box it stays in, how fast it goes, and what it does while nobody points: it waits, or goes its round. Others can go after it on the same way (`after`). One that leads can circle around the pointer (`circles`), stop at a few places only, as a lift does (`stops`), go up and down a hill (`slope`), stay on rails (`rails`), or run away (`shy`).
-  - Its moving parts, the places to touch it and what it throws go along with it (`with`). A touch can move the whole of it, or send it somewhere for a moment (`send`).
+  - Its moving parts, the places to touch it and what it throws go along with it (`with`): legs keep time with the way it goes, wheels roll, and a hare or a knight leaves the ground (`leaps`). A touch can move the whole of it, or send it somewhere for a moment (`send`).
   - They go home once the pointer has gone, or has lain still for 15 seconds. The world then costs as little as any other. With the pointer on another screen they come to that side.
 - **Some go for a stroll while nobody points** (`strolls`). Every half a minute or so the dogs, the mice or the submarine go somewhere else in their box, slowly, and home now and then. Where to comes from the clock alone, so all screens agree, also after one of them was covered for a while. The switch **Things happen by themselves** stops them too.
 - **Everything you can click sets off a little when the pointer comes onto it**: the canoe slips out a hand's width and back, the lid lifts, the lamp flickers. So a person sees what a click would do before they click. No scene has to do anything for that: it is a small share of the touch itself, once each time the pointer arrives.
@@ -144,7 +144,7 @@ Every world can be shown by night, at dusk and by day. A world that is open to t
 | File | 2 MB, about 400 KB packed | at most 1.8 MB, 395 KB packed |
 | Changes in one step | 6% of the picture, in every weather | at most 5.5% (Beaver dam in the rain) |
 | Loop | the last frame meets the first | no difference |
-| Things to touch | at least 3 | 6 to 13, 1,859 in all |
+| Things to touch | at least 3 | 6 to 13, 1,864 in all |
 
 ### Where it is
 
@@ -168,7 +168,7 @@ Every world can be shown by night, at dusk and by day. A world that is open to t
 
 Ideas for more: a birthday party, a skyscraper, a wedding, a fossil dig, a carnival parade, a rock pool, a mammoth camp, a chocolate works, a lantern bazaar with a flying carpet, a port with a crane you steer. More lines that run across the screens: a race track, a city on stilts, a dinosaur valley.
 
-**What they weigh.** All 187 are 209 MB on disk and 43 MB packed, next to an installer of 34 MB. Before the switch comes off, decide which ones come with Lens and which are fetched when someone picks them, and build those once more. The sculpting tool has since learned to close small gaps along edges and in flat floors, and to give lawns and hills their full light. The older files have neither.
+**What they weigh.** All 187 are 210 MB on disk and 43 MB packed, next to an installer of 34 MB. Before the switch comes off, decide which ones come with Lens and which are fetched when someone picks them, and build those once more. The sculpting tool has since learned to close small gaps along edges and in flat floors, and to give lawns and hills their full light. The older files have neither.
 
 ## Release gate
 

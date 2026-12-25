@@ -568,12 +568,15 @@ export class WorldTouch {
       const near = this.near(i, p, eye, now, first ? Infinity : since);
       const awake = p.near?.wakes ? near : 1;
       if (p.near?.wakes) this.wound[i] = (this.wound[i] + (p.turns * TAU * near * dt) / 20) % TAU;
-      const beat = awake * (by && p.with?.pace ? Math.sin(by.gone * by.fits(p.with.pace) + p.start) * by.effort : p.beats ? Math.sin(o.phase * repeats(p.beats, o.loop) + p.start) : 0);
+      const stride = by && p.with?.pace ? by.gone * by.fits(p.with.pace) + p.start : 0;
+      // In a leap it leans back on its way up and forward on its way down, so it swings twice as often.
+      const beat = awake * (by && p.with?.pace ? Math.sin(p.with.leaps ? stride * 2 : stride) * by.effort : p.beats ? Math.sin(o.phase * repeats(p.beats, o.loop) + p.start) : 0);
+      const out = by && p.with?.leaps ? awake * Math.abs(Math.sin(stride)) * by.effort : beat;
       const turned = p.near?.wakes ? this.wound[i] : repeats(p.turns, o.loop) * o.phase;
       // What goes round by itself and also looks, as the beam of a lighthouse, stops going round meanwhile.
       let angle = p.swing * beat + (p.watch ? Math.atan2(Math.sin(turned), Math.cos(turned)) * (1 - this.gaze[2]) : turned) + (by && p.with?.rolls ? by.gone * by.fits(p.with.rolls) : 0);
       if (p.hand) angle -= Math.PI * 2 * (p.hand === "hour" ? ((date.getHours() % 12) + date.getMinutes() / 60) / 12 : date.getMinutes() / 60);
-      let move: Vec3 = [p.move[0] * beat, p.move[1] * beat, p.move[2] * beat];
+      let move: Vec3 = [p.move[0] * out, p.move[1] * out, p.move[2] * out];
       if (p.near) {
         angle += (p.near.turn ?? 0) * near;
         move = add(move, p.near.move ?? STILL, near);

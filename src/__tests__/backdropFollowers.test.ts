@@ -484,6 +484,18 @@ describe("what goes along with them", () => {
     expect(lean(1)).toBeCloseTo(Math.acos(Math.cos(5 * gone)), 2);
   });
 
+  test("who leaps only goes up, and comes down to the ground between two leaps", () => {
+    const { pose, over } = withDog({ parts: [{ ...still, move: [0, 0.4, 0], with: { who: 0, pace: Math.PI / 0.5, leaps: true } }] });
+    over(there);
+    const heights = Array.from({ length: 90 }, () => carried(pose(1 / 60).parts, 0, dog.home)[1] - dog.home[1]);
+    expect(Math.min(...heights)).toBeGreaterThan(-1e-6);
+    expect(Math.max(...heights)).toBeWithin(0.36, 0.401);
+    const landings = heights.filter((y, i) => i > 20 && y < heights[i - 1] && y < (heights[i + 1] ?? 0));
+    expect(landings.length).toBeGreaterThan(1);
+    expect(Math.max(...landings)).toBeLessThan(0.12);
+    expect(carried(pose(5).parts, 0, dog.home)[1]).toBeCloseTo(dog.home[1], 5);
+  });
+
   test("the place to touch it goes along, and a touch can move all of it", () => {
     const hop: WorldAct = { do: "hop", who: 0, ...moves, move: [0, 0.6, 0] };
     const { touch, pose, over, now } = withDog({ spots: [{ name: "Let the dog jump", at: dog.home, reach: 0.4, with: 0, acts: [hop] }] });
@@ -581,7 +593,7 @@ describe("what goes along with them", () => {
       expect(file(wrong)).toThrow("who comes to the pointer");
     const part = (by: object) => file([dog], { parts: [{ ...still, with: by as WorldPart["with"] }] });
     expect(part({ who: 0, when: "stays" })).not.toThrow();
-    for (const wrong of [{ who: 1 }, { who: 0, when: "sleeps" }, { who: 0, pace: -1 }]) expect(part(wrong)).toThrow("moving part");
+    for (const wrong of [{ who: 1 }, { who: 0, when: "sleeps" }, { who: 0, pace: -1 }, { who: 0, leaps: true }]) expect(part(wrong)).toThrow("moving part");
     const act = (a: object) => file([dog, after(0) as WorldFollower], { spots: [{ name: "Try it", at: there, reach: 1, acts: [a as WorldAct] }] });
     expect(act({ do: "send", who: 0, to: there, seconds: 2, after: 0 })).not.toThrow();
     for (const wrong of [{ do: "send", who: 1, to: there, seconds: 2, after: 0 }, { do: "send", who: 0, seconds: 2, after: 0 }, { do: "hop", who: 2, ...moves }, { do: "pass", who: 0, ...moves }, { do: "hop", ...moves }]) expect(act(wrong)).toThrow("what a touch does");
@@ -629,6 +641,12 @@ describe("the worlds with somebody who comes to you", () => {
       }
       go(20);
       expect(touch.busy).toBe(false);
-      list.forEach((f, who) => !("after" in f) && !f.round && expect(far(at(who), f.home)).toBeLessThan(0.05));
+      list.forEach((f, who) => {
+        if ("after" in f || f.round) return;
+        // Who goes round by itself is on its way round again.
+        const { rails } = f;
+        const line = rails?.laps ? new Rails(rails.through, true) : null;
+        expect(far(at(who), line ? line.at((rails!.starts ?? 0) + line.long * rails!.laps! * ((now % 20) / 20)).at : f.home)).toBeLessThan(0.05);
+      });
     });
 });

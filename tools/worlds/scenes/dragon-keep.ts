@@ -3,10 +3,11 @@ import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
 import { box, capsule, cone, cylinder, ellipsoid, flat, fract, melted, mix, noise, pole, shape, sphere, step, together, unit, without, type Shape, type Vec3 } from "../shapes";
+import { flies, sailOf } from "../wings";
 
 export function dragonKeep(): Scene {
   const scene = new Scene("dragon-keep", "Dragon keep", { rock: "#5B5468", grass: "#5E7F55", wall: "#B9A99C", roof: "#4A5478", wood: "#70493A", water: "#5C8FB0", light: "#FFC65C", pine: "#2FA184", cloth: "#E0503A", bloom: "#F2A0A8", metal: "#7E8296", snow: "#F6EDE4" });
-  scene.about = "A castle on a crag with a dragon wound around its tower. It breathes fire, and the drawbridge goes up and down.";
+  scene.about = "A castle on a crag with a dragon wound around its tower. The dragon's young one flies to your pointer.";
   scene.words = "medieval knights guards mountain fantasy breathing red green wings lair";
   scene.view = { yaw: 0.42, pitch: 0.28, distance: 17, target: [0, 1.0, 0] };
   scene.light = "dusk";
@@ -96,6 +97,7 @@ export function dragonKeep(): Scene {
   const scales = kit.mat("scales", { surface: "pine", gain: 1.35, grain: 0.12 });
   const belly = kit.mat("belly", { surface: "light", gain: 0.62, grain: 0.08 });
   const horn = kit.mat("trim");
+  const eye = kit.mat("eye", { surface: "light", gain: 1, glow: 0.9 });
   const along = (u: number): Vec3 => {
     const a = 3.6 + u * 8.2;
     const out = 0.62 + 0.05 * Math.sin(u * 9);
@@ -121,19 +123,19 @@ export function dragonKeep(): Scene {
   const neck = along(1);
   const head: Vec3 = [neck[0] + 0.32, neck[1] + 0.42, neck[2] + 0.5];
   const look = 0.55;
-  const skull = scene.part({ pivot: neck, axis: [0, 1, 0], swing: 0.16, beats: 2 });
+  const skull = scene.part({ pivot: neck, axis: [0, 1, 0], swing: 0.16, beats: 2, watch: { front: [Math.sin(look), 0, Math.cos(look)], most: 0.7 } });
   scene.add(melted(0.06, capsule(neck, [neck[0] + 0.12, neck[1] + 0.3, neck[2] + 0.1], 0.13), capsule([neck[0] + 0.12, neck[1] + 0.3, neck[2] + 0.1], [head[0], head[1], head[2]], 0.105)), scales, { part: skull });
   const face = new Thing()
     .add(melted(0.05, ellipsoid(0, 0.02, 0, 0.14, 0.115, 0.17), ellipsoid(0, 0.01, 0.2, 0.085, 0.06, 0.16)), scales)
     .add(ellipsoid(0, -0.085, 0.14, 0.07, 0.03, 0.17), belly)
     .add(together(...[-1, 1].flatMap((s) => [cone(s * 0.08, 0.16, -0.1, 0.03, 0.003, 0.09), sphere(s * 0.045, 0.07, 0.32, 0.022)])), horn)
-    .add(together(sphere(-0.1, 0.065, 0.09, 0.03), sphere(0.1, 0.065, 0.09, 0.03)), kit.mat("eye", { surface: "light", gain: 1, glow: 0.9 }), { shadow: false });
+    .add(together(sphere(-0.1, 0.065, 0.09, 0.03), sphere(0.1, 0.065, 0.09, 0.03)), eye, { shadow: false });
   scene.put(face, head, { yaw: look, part: skull, size: 1.25 });
   // Wings, half open, and they beat.
   const flaps: number[] = [];
   for (const side of [-1, 1]) {
     const root = along(0.72);
-    const flap = scene.part({ pivot: root, axis: [Math.cos(look), 0, -Math.sin(look)].map((v) => v * side) as Vec3, swing: 0.1, beats: 4 });
+    const flap = scene.part({ pivot: root, axis: [Math.cos(look), 0, -Math.sin(look)].map((v) => v * side) as Vec3, swing: 0.1, beats: 4, near: { reach: 1.1, turn: 0.2, at: head, stays: 0.6 } });
     flaps.push(flap);
     const t = new Thing();
     const tip: Vec3 = [side * 1.35, 0.95, -0.25];
@@ -157,10 +159,13 @@ export function dragonKeep(): Scene {
     .add(together(pole([-0.15, 0.78, 0], [-0.15, 1.3, 0], 0.028), pole([0.15, 0.78, 0], [0.15, 1.3, 0], 0.028), pole([-0.17, 1.28, 0], [0.17, 1.28, 0], 0.026)), wood)
     .add(shape((x, y, z) => Math.max(Math.abs(z) * 0.75 + (y - 1.48) * 0.66, Math.abs(x) - 0.24, 1.3 - y) * 0.9, [0, 1.38, 0], 0.32), { mat: kit.mat("roof"), tone: 1 });
   scene.put(frame, gate, { yaw: facing });
-  const bell = scene.part({ pivot: over(0, 1.26, 0), axis: ahead });
+  const bell = scene.part({ pivot: over(0, 1.26, 0), axis: ahead, swing: 0.3, beats: 8, near: { reach: 0.42, wakes: true, at: over(0, 1.1, 0) } });
   scene.put(new Thing().add(lathe([0, 0, 0], [[0.95, 0.105], [0.99, 0.085], [1.08, 0.066], [1.18, 0.05], [1.23, 0.012]]), { mat: kit.mat("brass"), tone: 1.15 }).add(sphere(0, 0.94, 0, 0.03), iron), gate, { yaw: facing, part: bell });
-  const guards = scene.part({ pivot: [-0.2, 0, 1.09] });
-  for (const x of [-0.38, 0.02]) scene.put(person(kit, { coat: "cloth", legs: "iron", hat: "cap", hatMat: "metal" }).add(pole([0.12, 0, 0.03], [0.12, 0.62, 0.03], 0.013), wood).add(cone(0.12, 0.66, 0.03, 0.03, 0.003, 0.05), kit.mat("metal")), [x, 0.5, 1.09], { yaw: 0.2, size: 0.85, part: guards });
+  const guards = [-0.38, 0.02].map((x) => {
+    const part = scene.part({ pivot: [x, 0, 1.09] });
+    scene.put(person(kit, { coat: "cloth", legs: "iron", hat: "cap", hatMat: "metal" }).add(pole([0.12, 0, 0.03], [0.12, 0.62, 0.03], 0.013), wood).add(cone(0.12, 0.66, 0.03, 0.03, 0.003, 0.05), kit.mat("metal")), [x, 0.5, 1.09], { yaw: 0.2, size: 0.85, part, looks: 1 });
+    return part;
+  });
 
   const C: Vec3 = [-1.72, 0.02, 0.66];
   const aim = 1.31;
@@ -189,23 +194,41 @@ export function dragonKeep(): Scene {
       .add(together(cylinder(0, 0.41, 0, 0.105, 0.012, 0.008), cone(0, 0.55, -0.01, 0.066, 0.005, 0.14)), (_x, y) => (Math.abs(y - 0.45) < 0.018 ? kit.mat("brass") : robe))
       .add(ellipsoid(0, 0.29, 0.06, 0.045, 0.085, 0.03), kit.mat("white")),
     W,
-    { yaw: 0.45, size: 1.05 }
+    { yaw: 0.45, size: 1.05, looks: 0.9 }
   );
   const staff = scene.part({ pivot: W });
+  scene.watches(staff, W, 0.45, 0.9);
   scene.add(pole([W[0] + 0.16, W[1], W[2] + 0.05], [W[0] + 0.16, W[1] + 0.56, W[2] + 0.05], 0.018), { mat: wood, tone: 1.4 }, { part: staff });
   scene.add(sphere(W[0] + 0.16, W[1] + 0.61, W[2] + 0.05, 0.05), stars[2], { part: staff, shadow: false });
   const spell = scene.burst({ at: [W[0] + 0.16, W[1] + 0.95, W[2] + 0.1], count: 190, mat: stars, r: 0.036, speed: 1.35, gravity: 0.55, seconds: 2.2, ball: true, wide: 0.05, light: [1, 1, 0, 0] });
   const gust = scene.burst({ at: [high[0], 1.9, high[2] + 0.5], count: 80, mat: kit.mat("smoke"), r: 0.05, speed: 1.6, gravity: 0.3, seconds: 1.5, spread: 1.3, wide: 0.8, way: [Math.sin(look), -0.25, Math.cos(look)] });
 
   const mouth: Vec3 = [head[0] + Math.sin(look) * 0.52, head[1] - 0.02, head[2] + Math.cos(look) * 0.52];
-  const fire = scene.burst({ at: mouth, count: 210, mat: [kit.mat("breath", { surface: "light", gain: 0.8, glow: 1, soft: true }), kit.mat("breath edge", { surface: "light", gain: 0.55, glow: 0.62, soft: true })], r: 0.058, speed: 3.1, gravity: -0.5, seconds: 2.3, spread: 0.2, wide: 0.03, way: [Math.sin(look), -0.05, Math.cos(look)], light: [0.8, 0.6, 0, 0] });
+  const flame = [kit.mat("breath", { surface: "light", gain: 0.8, glow: 1, soft: true }), kit.mat("breath edge", { surface: "light", gain: 0.55, glow: 0.62, soft: true })];
+  const fire = scene.burst({ at: mouth, count: 210, mat: flame, r: 0.058, speed: 3.1, gravity: -0.5, seconds: 2.3, spread: 0.2, wide: 0.03, way: [Math.sin(look), -0.05, Math.cos(look)], light: [0.8, 0.6, 0, 0] });
   const smoke = scene.burst({ at: mouth, count: 40, mat: kit.mat("smoke"), r: 0.055, speed: 0.8, gravity: -1.1, seconds: 2.2, spread: 0.5, way: [Math.sin(look), 0.3, Math.cos(look)] });
+  scene.parts[skull].near = { reach: 0.9, throws: { bursts: [smoke], by: [0, 0, 0] } };
+
+  // ── the dragon's young one sits on the gatehouse, until somebody points ──
+  const [young, sail] = [kit.mat("young scales", { surface: "pine", gain: 1.7, glow: 0.5, grain: 0.08 }), kit.mat("young wing", { surface: "cloth", gain: 1.05, glow: 0.55, grain: 0.06 })];
+  const child = (sits: boolean): Thing => new Thing()
+    .add(melted(0.035, ellipsoid(0, 0, 0, 0.07, 0.07, 0.13), capsule([0, 0.03, 0.09], [0, 0.13, 0.17], 0.042), ellipsoid(0, 0.165, 0.205, 0.058, 0.052, 0.07), ellipsoid(0, 0.15, 0.285, 0.036, 0.028, 0.05)), (x, y, z) => ({ mat: y < -0.02 && z < 0.13 && Math.abs(x) < 0.05 ? belly : young, tone: 1 }))
+    .add(melted(0.02, capsule([0, -0.01, -0.1], [0, sits ? -0.05 : 0, -0.24], 0.04), capsule([0, sits ? -0.05 : 0, -0.24], [0, sits ? 0.03 : 0.05, -0.38], 0.022)), young)
+    .add(together(cone(0, sits ? 0.08 : 0.1, -0.41, 0.045, 0.004, 0.05), ...[-0.2, -0.1, 0, 0.09].map((z) => cone(0, 0.075 - 0.4 * Math.max(0, -0.05 - z) + 0.5 * Math.max(0, z - 0.02), z, 0.02, 0.003, 0.035))), sail)
+    .add(together(...[-1, 1].map((k) => cone(k * 0.035, 0.235, 0.165, 0.016, 0.003, 0.04))), horn)
+    .add(together(...[-1, 1].map((k) => sphere(k * 0.047, 0.185, 0.242, 0.017))), eye, { shadow: false })
+    .add(together(...[-1, 1].map((k) => (sits ? capsule([k * 0.055, -0.03, 0.06], [k * 0.06, -0.09, 0.09], 0.024) : capsule([k * 0.045, -0.05, -0.03], [k * 0.05, -0.09, -0.1], 0.02)))), young);
+  const folded = child(true).add(together(...[-1, 1].map((k) => ellipsoid(k * 0.078, 0.04, -0.06, 0.018, 0.07, 0.15))), sail);
+  const roost = over(0.42, 1.06, 0);
+  const { who: flyer, body: small } = flies(scene, { body: child(false), wing: sailOf(young, sail, 0.42), shoulder: [0.04, 0.03, 0.02] }, roost, { yaw: 1.0, size: 1.8, rest: folded, flaps: 0.6, beats: 22, from: [-2.4, 0.95, 1.8], to: [2.4, 2.5, 1.86], speed: 2.3, strolls: 14 });
+  const puff = scene.burst({ who: flyer, at: [roost[0] + Math.sin(1) * 0.5, roost[1] + 0.22, roost[2] + Math.cos(1) * 0.5], count: 60, mat: flame, r: 0.04, speed: 1.3, gravity: -0.4, seconds: 1.1, spread: 0.35, wide: 0.02, way: [Math.sin(1), 0.05, Math.cos(1)] });
   scene.spot("Make the dragon beat its wings", [head[0] - 0.55, head[1] + 0.1, head[2] - 0.35], 0.3, ...flaps.map((part) => act.swing(part, 2.8, { turn: 1 })), act.burst(gust, 0.2), act.burst(gust, 1.75));
   scene.spot("Ask the wizard for a spell", [W[0], W[1] + 0.35, W[2]], 0.3, act.go(staff, 2.4, { move: [0, 0.2, 0] }), act.burst(spell, 0.6));
-  scene.spot("Ring the alarm bell", over(0, 1.15, 0), 0.24, act.swing(bell, 3, { turn: 0.75 }), act.go(guards, 4, { move: [0.32, 0, 0], after: 0.4 }), ...[0, 1, 2, 3].map((i) => act.bow(guards, 0.36, [0, 0.07, 0], 0.4 + i * 0.38)));
+  scene.spot("Ring the alarm bell", over(0, 1.15, 0), 0.24, act.swing(bell, 3, { turn: 0.75 }), ...guards.flatMap((guard, k) => [act.go(guard, 4, { move: [0.32, 0, 0], after: 0.4 }), ...[0, 1, 2, 3].map((i) => act.bow(guard, 0.36, [0, 0.07, 0], 0.4 + i * 0.38 + k * 0.12))]));
   scene.spot("Fire the catapult", [C[0], C[1] + 0.25, C[2]], 0.36, act.go(arm, 2.4, { turn: 1.5 }), act.go(shot, 4.4, { move: [lands[0] - from[0], lands[1] - from[1], lands[2] - from[2]], after: 0.3 }), act.bow(shot, 4.4 * 0.38, [0, 2.1, 0], 0.3), act.bow(shot, 4.4 * 0.38, [0, -0.6, -2.7], 0.3 + 4.4 * 0.62), act.burst(crash, 1.85));
   scene.spot("Make the dragon breathe fire", head, 0.5, act.swing(skull, 1.8, { turn: 0.12 }), act.burst(fire, 0.15), act.burst(smoke, 1.6));
   scene.spot("Raise or lower the drawbridge", [hinge[0] + ahead[0] * 0.6, 0.15, hinge[2] + ahead[2] * 0.6], 0.55, act.flip(bridge, 2.2, { turn: -1.42 }));
+  scene.spot("Make the young dragon loop", { who: flyer, at: roost }, 0.32, act.hop(small, 0.6, 0.06), act.burst(puff, 0.25), act.spin({ who: flyer, through: [roost[0], roost[1] + 0.35, roost[2]], along: [Math.cos(1), 0, -Math.sin(1)] }, 1.3, -1, { after: 1.0 }));
   scene.spot("Switch the castle's lights", [-0.35, 0.85, -0.2], 0.6, act.lamps(0));
   scene.spot("Light or put out the torches", [gate[0], 0.45, gate[2]], 0.5, act.lamps(1));
   return scene;

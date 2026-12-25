@@ -1,6 +1,6 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { leaper } from "../animals";
-import { cross, lathe, person } from "../extras";
+import { comes, cross, lathe, person } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
 import { skyLike } from "../skies";
@@ -12,7 +12,7 @@ const [SOUP, RIM] = [0.95, 1.06];
 
 export function ramenBath(): Scene {
   const scene = new Scene("ramen-bath", "Ramen baths", { rock: "#8E8782", grass: "#86C94A", wall: "#FFE2A0", roof: "#F28A34", wood: "#B8773F", water: "#4E9AD8", light: "#F0AE3C", pine: "#2C4A3E", cloth: "#DB3A2C", bloom: "#F88FB4", metal: "#C6CCDA", snow: "#FFFDF6" });
-  scene.about = "The best baths in town are hot, salty and full of noodles. Bring a towel and leave your chopsticks outside.";
+  scene.about = "The best baths in town are hot, salty and full of noodles. A rice ball running late comes to your pointer.";
   scene.words = "soup noodles bowl japan japanese food egg pork swim swimming bathing people tiny spa hot spring spoon slide chopsticks funny";
   scene.view = { yaw: 0.3, pitch: 0.42, distance: 17, target: [0, 1.1, 0] };
   scene.headroom = 0.24;
@@ -32,7 +32,7 @@ export function ramenBath(): Scene {
   const steam = kit.mat("vapour", { surface: "snow", gain: 1, glow: 0.9 });
 
   // ── the counter ──
-  scene.add(shape((x, y, z) => Math.max(flat(Math.max(0, Math.abs(x) - 1.98), Math.max(0, Math.abs(z) - 1.28)) - 0.36, Math.abs(y + 0.09) - 0.09), [0, -0.09, 0], 3.1), (x, y, z, _nx, ny): Paint => {
+  scene.add(shape((x, y, z) => Math.max(flat(Math.max(0, Math.abs(x) - 1.98), Math.max(0, Math.abs(z - 0.17) - 1.45)) - 0.36, Math.abs(y + 0.09) - 0.09), [0, -0.09, 0.17], 3.2), (x, y, z, _nx, ny): Paint => {
     if (ny < 0.5) return { mat: wood, tone: 0.7 + 0.06 * noise(x * 3, y * 20, z * 3) };
     const row = Math.floor((z + 9) / 0.52);
     return { mat: wood, tone: fract((z + 9) / 0.52) < 0.04 ? 0.66 : 0.92 + 0.1 * shadeOf(row, 3) + 0.09 * noise(x * 1.6 + row * 7, 1, z * 13) };
@@ -149,17 +149,17 @@ export function ramenBath(): Scene {
   };
   const crowd = ([[-1.24, -0.32, fair, 0, true], [-1.0, -0.76, brown, 1, true], [1.28, 0.34, fair, 2, true]] as const).map(([x, z, skin, hair, towel], i) => {
     const part = scene.part({ pivot: [x, SOUP, z], move: [0, 0.02, 0], beats: 4 + i, start: i * 0.3 });
-    scene.put(bather(skin, hairs[hair], towel), [x, SOUP + 0.01, z], { yaw: i === 2 ? -0.5 : 0.75 - i * 0.3, size: 1.12, part });
+    scene.put(bather(skin, hairs[hair], towel), [x, SOUP + 0.01, z], { yaw: i === 2 ? -0.5 : 0.75 - i * 0.3, size: 1.12, part, looks: 0.9 });
     return part;
   });
 
   const D: Vec3 = [TIP[0] + 0.1, TIP[1] + 0.06, TIP[2] - 0.03];
   const diver = scene.part({ pivot: [D[0], D[1] + 0.2, D[2]], axis: [0, 0, 1] });
-  scene.put(swimmer({ skin: brown, suit: blue, hair: black, wave: true }), D, { yaw: 0.1, size: 0.95, part: diver });
+  scene.put(swimmer({ skin: brown, suit: blue, hair: black, wave: true }), D, { yaw: 0.1, size: 0.95, part: diver, looks: 0.7 });
   const LAND: Vec3 = [-0.92, SOUP - 0.62, 0.06];
 
   const K: Vec3 = [NX, 1.12, NZ + 0.2];
-  const climber = scene.part({ pivot: [K[0], K[1] + 0.2, K[2]], axis: [0, 0, 1] });
+  const climber = scene.part({ pivot: [K[0], K[1] + 0.2, K[2]], axis: [0, 0, 1], near: { reach: 0.28, move: [0, 0.12, 0] } });
   scene.put(new Thing()
     .add(together(capsule([-0.035, 0.16, 0], [-0.075, 0.07, -0.05], 0.028), capsule([0.035, 0.16, 0], [0.08, 0.12, -0.05], 0.028)), fair)
     .add(melted(0.03, ellipsoid(0, 0.19, 0, 0.07, 0.055, 0.055), capsule([0, 0.2, 0], [0, 0.28, 0], 0.058)), (_x, y) => (y < 0.215 ? red : fair))
@@ -168,11 +168,11 @@ export function ramenBath(): Scene {
 
   const TOP: Vec3 = [B[0] - e[0] * 0.16 + n[0] * 0.05, B[1] - e[1] * 0.16 + n[1] * 0.05, B[2] - e[2] * 0.16 + n[2] * 0.05];
   const slider = scene.part({ pivot: TOP, axis: [0, 1, 0] });
-  scene.put(swimmer({ skin: fair, suit: pink, hair: hairs[2], sits: true, wave: true }), TOP, { yaw: Math.atan2(-e[0], -e[2]), size: 0.98, part: slider });
+  scene.put(swimmer({ skin: fair, suit: pink, hair: hairs[2], sits: true, wave: true }), TOP, { yaw: Math.atan2(-e[0], -e[2]), size: 0.98, part: slider, looks: 0.5 });
 
   // ── a slice of fish cake for a raft ──
   const F: Vec3 = [-0.3, SOUP + 0.015, 0.98];
-  const raft = scene.part({ pivot: F, move: [0, 0.012, 0], beats: 5 });
+  const raft = scene.part({ pivot: F, move: [0, 0.012, 0], beats: 5, near: { reach: 0.36, turn: 0.8 } });
   scene.put(new Thing()
     .add(shape((x, y, z) => Math.max(flat(x, z) - 0.25 - 0.02 * Math.cos(Math.atan2(z, x) * 14), Math.abs(y - 0.02) - 0.045) * 0.8, [0, 0.02, 0], 0.3), (x, _y, z, _nx, ny): Paint => {
       const [r, a] = [flat(x, z), Math.atan2(z, x)];
@@ -183,7 +183,7 @@ export function ramenBath(): Scene {
 
   // ── half an egg for a boat, with bean sprouts for oars ──
   const G: Vec3 = [0.86, SOUP + 0.02, 0.6];
-  const egg = scene.part({ pivot: G, axis: [Math.sin(0.3), 0, Math.cos(0.3)], move: [0, 0.012, 0], beats: 4 });
+  const egg = scene.part({ pivot: G, axis: [Math.sin(0.3), 0, Math.cos(0.3)], move: [0, 0.012, 0], beats: 4, near: { reach: 0.38, turn: 0.12, move: [0, 0.02, 0] } });
   const sprout = (side: number) => together(pole([side * 0.14, 0.17, 0.02], [side * 0.36, -0.01, 0.1], 0.014), ellipsoid(side * 0.385, -0.02, 0.11, 0.045, 0.02, 0.03));
   scene.put(new Thing()
     .add(without(ellipsoid(0, 0.09, 0, 0.255, 0.2, 0.34), box(0, 0.39, 0, 0.4, 0.3, 0.4)), (_x, y) => ({ mat: white, tone: y > 0.07 ? 1.08 : 0.96 }))
@@ -195,7 +195,7 @@ export function ramenBath(): Scene {
   const O: Vec3 = [0.34, SOUP + 0.02, 0.98];
   const swim = scene.part({ pivot: O, move: [0, 0.018, 0], beats: 6 });
   const hoop = (r: number, thick: number) => shape((x, y, z) => flat(flat(x, z) - r, y) - thick, [0, 0, 0], r + thick + 0.02);
-  scene.put(new Thing().add(hoop(0.15, 0.05), (_x, y, _z) => ({ mat: onion, tone: y > 0.02 ? 1.12 : 0.92 })).with(bather(brown, hairs[1], false), [0, 0.03, 0], 0, 1.05), O, { yaw: 0.2, part: swim });
+  scene.put(new Thing().add(hoop(0.15, 0.05), (_x, y, _z) => ({ mat: onion, tone: y > 0.02 ? 1.12 : 0.92 })).with(bather(brown, hairs[1], false), [0, 0.03, 0], 0, 1.05), O, { yaw: 0.2, part: swim, looks: 0.8 });
   for (let k = 0; k < 15; k += 1) {
     const [a, r] = [kit.rnd() * TAU, kit.between(0.5, 1.38)];
     const at: Vec3 = [Math.cos(a) * r, SOUP + 0.01, Math.sin(a) * r];
@@ -246,7 +246,7 @@ export function ramenBath(): Scene {
     const t = (i + 0.7) / 7.6;
     return pole([E[0] - 0.12 * t - 0.1, (RIM + 0.14) * t, E[2] + 0.16 - 0.46 * t], [E[0] - 0.12 * t + 0.1, (RIM + 0.14) * t, E[2] + 0.16 - 0.46 * t], 0.014);
   })), { mat: wood, tone: 1.32 });
-  [[1.38, 1.46, fair, blue, 0], [1.68, 1.38, brown, red, 1], [1.96, 1.2, fair, pink, 2]].forEach(([x, z, skin, suit, hair], i) => scene.put(swimmer({ skin, suit, hair: hairs[hair], towel: i !== 1, wave: i === 1 }), [x, 0, z], { yaw: -0.9 + i * 0.35, size: 1.02 }));
+  [[1.38, 1.46, fair, blue, 0], [1.68, 1.38, brown, red, 1], [1.96, 1.2, fair, pink, 2]].forEach(([x, z, skin, suit, hair], i) => scene.put(swimmer({ skin, suit, hair: hairs[hair], towel: i !== 1, wave: i === 1 }), [x, 0, z], { yaw: -0.9 + i * 0.35, size: 1.02, looks: 1 }));
 
   const GATE: Vec3 = [0.36, 0, 1.52];
   scene.add(together(...[-0.29, 0.29].map((x) => pole([GATE[0] + x, 0, GATE[2]], [GATE[0] + x, 0.72, GATE[2]], 0.018)), pole([GATE[0] - 0.36, 0.7, GATE[2]], [GATE[0] + 0.36, 0.7, GATE[2]], 0.02)), { mat: wood, tone: 1.2 });
@@ -268,13 +268,13 @@ export function ramenBath(): Scene {
     return Math.max(y - 0.02 - high, -y, Math.abs(Z) - 0.062 * Math.sqrt(Math.max(0, 1 - u * u)) * (1.12 - clamp(y / 0.16, 0, 1)) - pleat) * 0.7;
   }, [0, 0.07, 0], 0.2), (_x, y) => (y < 0.035 ? { mat: pork, tone: 1.15 } : { mat: cream, tone: 1.06 })), [DISH[0] + x, 0.06, DISH[2] + z], { yaw });
   const J: Vec3 = [-1.98, 0, -0.42];
-  const jar = scene.part({ pivot: [J[0], 0.28, J[2]], axis: [0, 0, 1] });
+  const jar = scene.part({ pivot: [J[0], 0.28, J[2]], axis: [0, 0, 1], near: { reach: 0.34, turn: -0.22, move: [0, 0.05, 0] } });
   scene.put(new Thing()
     .add(cylinder(0, 0.22, 0, 0.19, 0.22, 0.03), (x, y, z) => ({ mat: Math.abs(y - 0.22) < 0.09 && z > 0.05 ? cream : red, tone: Math.abs(y - 0.22) < 0.09 && z > 0.05 ? 1 : 0.9 + 0.3 * noise(x * 26, y * 26, z * 26) }))
     .add(cylinder(0, 0.485, 0, 0.165, 0.05, 0.014), (_x, y, _z, _nx, ny) => ({ mat: steel, tone: ny > 0.5 ? 1.1 : fract(y / 0.03) < 0.4 ? 0.85 : 1 }))
     .add(together(capsule([-0.04, 0.25, 0.19], [0.03, 0.2, 0.19], 0.02), pole([-0.04, 0.25, 0.19], [-0.07, 0.29, 0.19], 0.01)), red, { shadow: false }), J, { yaw: 0.2, part: jar });
   const SAUCE: Vec3 = [2.02, 0, 0.42];
-  const bottle = scene.part({ pivot: [SAUCE[0], 0.4, SAUCE[2]], axis: [0, 0, 1] });
+  const bottle = scene.part({ pivot: [SAUCE[0], 0.4, SAUCE[2]], axis: [0, 0, 1], near: { reach: 0.34, turn: 0.2, move: [0, 0.05, 0] } });
   scene.put(new Thing()
     .add(lathe([0, 0, 0], [[0, 0.18], [0.04, 0.2], [0.24, 0.17], [0.38, 0.075], [0.48, 0.07]]), (_x, y, z) => (Math.abs(y - 0.17) < 0.06 && z > 0.06 ? { mat: white, tone: 1 } : { mat: wood, tone: 0.42 }))
     .add(together(cylinder(0, 0.52, 0, 0.085, 0.045, 0.014), pole([-0.05, 0.53, 0], [-0.15, 0.57, 0], 0.026, 0.018)), red), SAUCE, { yaw: 0.15, size: 1.1, part: bottle });
@@ -289,6 +289,24 @@ export function ramenBath(): Scene {
   const LEAP: Vec3 = [-0.1, SOUP - 0.12, 0.42];
   const leap = leaper(scene, prawn, LEAP, 0.46, { yaw: 1.45, size: 1.1 });
 
+  // ── a rice ball with a towel on its head runs along the counter: it is late ──
+  const LATE: Vec3 = [-0.62, 0, 1.8];
+  const riceBall = new Thing()
+    .add(shape((x, y, z) => {
+      const [a, b] = [0.2 - y, Math.hypot(x, 0.035) * 0.866 + (y - 0.2) * 0.5];
+      const side = Math.max(a, b) + 0.02 * Math.exp(-(((a - b) / 0.05) ** 2)) - 0.115;
+      return (flat(Math.max(side + 0.035, 0), Math.max(Math.abs(z) - 0.045, 0)) + Math.min(0, Math.max(side + 0.035, Math.abs(z) - 0.045)) - 0.035) * 0.85;
+    }, [0, 0.24, 0], 0.26), (x, y, z): Paint => (Math.abs(x) < 0.062 && y < 0.185 ? { mat: nori, tone: 0.9 } : { mat: white, tone: 0.98 + 0.14 * noise(x * 42, y * 42, z * 42) }))
+    .add(together(...[-1, 1].map((k) => sphere(k * 0.045, 0.235, 0.078, 0.0135))), black, { shadow: false })
+    .add(together(...[-1, 1].map((k) => ellipsoid(k * 0.082, 0.205, 0.072, 0.017, 0.012, 0.012))), pink, { shadow: false })
+    .add(together(...[-1, 1].flatMap((k) => [capsule([k * 0.05, 0.09, 0], [k * 0.052, 0.025, 0.005], 0.017), ellipsoid(k * 0.052, 0.014, 0.022, 0.026, 0.016, 0.042)])), dark)
+    .add(together(...[-1, 1].map((k) => capsule([k * 0.115, 0.19, 0.01], [k * 0.16, 0.13, 0.06], 0.014))), dark)
+    .add(box(0, 0.425, 0, 0.066, 0.022, 0.05, 0.012), (x) => ({ mat: Math.abs(x) > 0.034 && Math.abs(x) < 0.05 ? white : red, tone: 1 }))
+    // Its bucket, with the soap in it.
+    .add(without(cylinder(0.185, 0.1, 0.075, 0.055, 0.042, 0.008), cylinder(0.185, 0.14, 0.075, 0.042, 0.045)), (_x, y) => ({ mat: wood, tone: Math.abs(y - 0.1) < 0.01 ? 0.7 : 1.3 }))
+    .add(sphere(0.185, 0.115, 0.075, 0.026), blue);
+  const { who: late, part: runs } = comes(scene, riceBall, LATE, { yaw: 0.35, size: 1.55, turns: false, hops: [0.045, 0.26], from: [-2.05, 0, 1.76], to: [2.1, 0, 1.83], speed: 1.9 });
+  const grains = scene.burst({ who: late, at: [LATE[0], 0.4, LATE[2]], count: 46, mat: white, r: 0.024, speed: 0.95, gravity: 1.9, seconds: 1.2, spread: 1.1, wide: 0.08 });
   // ── what a touch does ──
   const drops = (at: Vec3, count: number, speed: number) => scene.burst({ at, count, mat: [broth, noodle, white], r: 0.036, speed, gravity: 2.3, seconds: 1.3, spread: 0.75, wide: 0.1 });
   const [plop, plunge, jump] = [drops([LAND[0], SOUP + 0.02, LAND[2]], 70, 1.7), drops([A[0] + 0.1, SOUP + 0.02, A[2]], 60, 1.5), drops([LEAP[0], SOUP + 0.02, LEAP[2]], 70, 1.35)];
@@ -304,6 +322,7 @@ export function ramenBath(): Scene {
   scene.spot("Bounce in the onion ring", [O[0], O[1] + 0.1, O[2]], 0.2, act.spin(swim, 1.6, 1, { move: [0, 0.2, 0] }), act.hop(swim, 0.5, 0.08, { after: 1.65 }));
   scene.spot("Shake chilli into the soup", [J[0], 0.3, J[2]], 0.29, act.go(jar, 4.6, { move: [1.12, 1.78, 0.6], turn: -2.25 }), ...[1.8, 2.1, 2.4].map((t, i) => act.hop(jar, 0.3, 0.08, { after: t, turn: i % 2 ? 0.15 : -0.15 })), act.burst(flakes, 1.85));
   scene.spot("Pour in some soy sauce", [SAUCE[0], 0.36, SAUCE[2]], 0.29, act.go(bottle, 4.6, { move: [-0.72, 1.28, 0], turn: 1.95 }), act.burst(pour, 1.7), act.burst(pour, 2.4));
+  scene.spot("Make the rice ball somersault", { who: late, at: [LATE[0], 0.34, LATE[2]] }, 0.3, act.spin({ who: late, through: [LATE[0], 0.34, LATE[2]], along: [0, 0, 1] }, 0.95, 1, { move: [0, 0.42, 0] }), act.hop(runs, 0.4, 0.07, { after: 1 }), act.burst(grains, 0.3));
   scene.spot("Switch the paper lanterns", [1.34, 2.44, -0.28], 0.3, act.lamps(0));
   scene.spot("Call the prawn out", [LEAP[0], SOUP + 0.03, LEAP[2]], 0.26, act.spin(leap, 1.8, 1), act.burst(jump, 0.25), act.burst(jump, 1.35));
   scene.spot("Turn up the heat", [0.1, 0.42, 1.42], 0.42, act.burst(boil), ...[...crowd, raft, egg, swim].map((p, i) => act.hop(p, 0.5, 0.12, { after: 0.2 + i * 0.12 })), act.burst(boil, 1.5));

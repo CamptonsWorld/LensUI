@@ -1,5 +1,5 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { burstOf, lathe } from "../extras";
+import { burstOf, comes, lathe } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
 import { skyLike } from "../skies";
@@ -10,7 +10,7 @@ const [LONG, WIDE, SLATS, TOP] = [1.5, 0.82, 1.2, 1.55];
 
 export function underTheBed(): Scene {
   const scene = new Scene("under-the-bed", "Under the bed", { rock: "#8E88A8", grass: "#4FC6A2", wall: "#F2D9A8", roof: "#EE8A3A", wood: "#A8683C", water: "#4FB8E0", light: "#FFE3A0", pine: "#3C4C9A", cloth: "#DB4468", bloom: "#F6A0C0", metal: "#B4C0D6", snow: "#FFF9EE" });
-  scene.about = "There is a monster under this bed. It knits, it takes in lost socks, and it is a little afraid of children.";
+  scene.about = "The monster under this bed knits and takes in lost socks. Its dust bunnies hop over to your pointer.";
   scene.words = "bedroom child asleep dream teddy bear cat quilt socks knitting wool robot dust bunny torch cosy night scary cute friendly";
   scene.view = { yaw: 0.3, pitch: 0.14, distance: 17, target: [0, 1.1, 0] };
   scene.headroom = 0.12;
@@ -21,14 +21,14 @@ export function underTheBed(): Scene {
   const kit = new Kit(scene, 1313);
   const [wood, white, black, red, navy, mint, pink, gold, orange, grey, steel, lit, lit2, cream, sky] = [
     kit.mat("wood", { gain: 1.1, glow: 0.38 }), kit.mat("white", { glow: 0.6 }), kit.mat("black"), kit.mat("cloth", { glow: 0.42 }), kit.mat("navy", { surface: "pine", gain: 1.08, glow: 0.42 }),
-    kit.mat("fur", { surface: "grass", gain: 0.94, glow: 0.5, grain: 0.1 }), kit.mat("bloom", { glow: 0.55 }), kit.mat("mustard", { surface: "light", gain: 0.8, glow: 0.42 }), kit.mat("roof", { glow: 0.45 }), kit.mat("dust", { surface: "metal", gain: 1.0, glow: 0.62 }),
+    kit.mat("fur", { surface: "grass", gain: 0.94, glow: 0.5, grain: 0.1 }), kit.mat("bloom", { glow: 0.55 }), kit.mat("mustard", { surface: "light", gain: 0.8, glow: 0.42 }), kit.mat("roof", { glow: 0.45 }), kit.mat("dust", { surface: "metal", gain: 1.3, glow: 0.7 }),
     kit.mat("metal", { glow: 0.45 }), kit.mat("lit"), kit.mat("lit2"), kit.mat("cream", { surface: "wall", gain: 1.05, glow: 0.5 }), kit.mat("blue", { surface: "water", gain: 1, glow: 0.45 }),
   ];
   const skin = kit.mat("skin", { surface: "wall", gain: 1.02, glow: 0.72 });
   const hair = kit.mat("hair", { surface: "wood", gain: 0.62, glow: 0.4 });
 
   // ── the floor, and the rug by the bed ──
-  scene.add(shape((x, y, z) => Math.max((flat(x / 2.12, z / 1.42) - 1) * 1.3, Math.abs(y + 0.09) - 0.09) * 0.9, [0, -0.09, 0], 2.2), (x, _y, z, _nx, ny): Paint => {
+  scene.add(shape((x, y, z) => Math.max((flat(x / 2.2, z / 1.58) - 1) * 1.3, Math.abs(y + 0.09) - 0.09) * 0.9, [0, -0.09, 0], 2.3), (x, _y, z, _nx, ny): Paint => {
     if (ny < 0.5) return { mat: wood, tone: 0.66 };
     const rug = flat((x - 0.1) / 1.5, (z - 0.8) / 0.5);
     if (rug < 1) return { mat: rug > 0.9 ? red : rug > 0.8 ? cream : navy, tone: rug > 0.8 ? 1 : 0.9 };
@@ -99,7 +99,7 @@ export function underTheBed(): Scene {
 
   // ── the cat at the foot, and a teddy on the edge ──
   const CAT: Vec3 = [1.12, TOP + 0.045, 0.1];
-  const cat = scene.part({ pivot: CAT, axis: [0, 0, 1] });
+  const cat = scene.part({ pivot: CAT, axis: [0, 0, 1], near: { reach: 0.36, turn: 0.07, move: [0, 0.02, 0], stays: 0.6 } });
   scene.put(new Thing()
     .add(melted(0.05, ellipsoid(0, 0.11, 0, 0.23, 0.12, 0.18), sphere(0.13, 0.13, 0.13, 0.1), capsule([-0.18, 0.06, 0.12], [0.06, 0.05, 0.215], 0.04)), (x, y, z) => ({ mat: orange, tone: flat(x - 0.13, z - 0.13) > 0.1 && fract((x + z * 0.4 + 5) / 0.1) < 0.4 && y > 0.09 ? 0.74 : 1.04 }))
     .add(together(...[-1, 1].map((s) => tipped(cone(0.13 + s * 0.062, 0.25, 0.12, 0.04, 0.004, 0.05), [0.13, 0.2, 0.12], [0, 0, 1], -s * 0.2))), orange)
@@ -116,7 +116,7 @@ export function underTheBed(): Scene {
     .add(ellipsoid(0, 0.295, 0.14, 0.06, 0.046, 0.04), cream).add(sphere(0, 0.308, 0.182, 0.019), black, { shadow: false })
     .add(together(sphere(-0.058, 0.375, 0.13, 0.016), sphere(0.058, 0.375, 0.13, 0.016)), black, { shadow: false })
     .add(together(pole([0.17, 0.22, 0.1], [0.2, 0.62, 0.12], 0.016), box(0.178, 0.32, 0.105, 0.05, 0.012, 0.014, 0.004)), gold)
-    .add(shape((x, y, z) => Math.max(Math.abs(z - 0.03) - 0.05 * (1 - (y - 0.4) / 0.17), Math.abs(x) - 0.13 * (1 - (y - 0.4) / 0.17), 0.41 - y) * 0.7, [0, 0.47, 0.03], 0.16), cream), TED, { yaw: 0.25, size: 1.16, part: teddy });
+    .add(shape((x, y, z) => Math.max(Math.abs(z - 0.03) - 0.05 * (1 - (y - 0.4) / 0.17), Math.abs(x) - 0.13 * (1 - (y - 0.4) / 0.17), 0.41 - y) * 0.7, [0, 0.47, 0.03], 0.16), cream), TED, { yaw: 0.25, size: 1.16, part: teddy, looks: 0.5 });
 
   // ── the monster in its armchair, which is a lost baseball glove ──
   const M: Vec3 = [-0.22, 0, -0.06];
@@ -140,12 +140,13 @@ export function underTheBed(): Scene {
     // Its feet, in one striped sock and one spotted one.
     .add(melted(0.03, capsule([-0.13, 0.17, 0.14], [-0.16, 0.15, 0.36], 0.075), ellipsoid(-0.16, 0.2, 0.42, 0.075, 0.11, 0.06)), (_x, y) => ({ mat: fract((y + 0.02) / 0.085) < 0.5 ? red : white, tone: 1 }))
     .add(melted(0.03, capsule([0.13, 0.17, 0.14], [0.16, 0.15, 0.36], 0.075), ellipsoid(0.16, 0.2, 0.42, 0.075, 0.11, 0.06)), (x, y, z) => ({ mat: noise(x * 22, y * 22, z * 22) > 0.32 ? gold : navy, tone: 1.05 }));
-  scene.put(monster, [M[0], 0.13, M[2] + 0.02], { yaw: 0.22, size: 0.98, part: body });
+  scene.put(monster, [M[0], 0.13, M[2] + 0.02], { yaw: 0.22, size: 0.98, part: body, looks: 0.3 });
   // Its arms and the knitting go up and down.
   const knit = new Thing()
     .add(furry(together(...[-1, 1].map((s) => melted(0.02, capsule([s * 0.24, 0.46, 0.05], [s * 0.29, 0.32, 0.2], 0.058), capsule([s * 0.29, 0.32, 0.2], [s * 0.1, 0.31, 0.33], 0.052)))), 0.014), { mat: mint, tone: 0.92 })
     .add(together(pole([-0.2, 0.25, 0.36], [0.08, 0.41, 0.38], 0.014), pole([0.2, 0.25, 0.36], [-0.08, 0.41, 0.38], 0.014), sphere(0.085, 0.415, 0.38, 0.024), sphere(-0.085, 0.415, 0.38, 0.024)), steel);
   scene.put(knit, [M[0], 0.13, M[2] + 0.02], { yaw: 0.22, size: 0.98, part: arms });
+  scene.watches(arms, [M[0], 0, M[2] + 0.1], 0.22, 0.3);
   // The scarf is already far too long: out of its lap, over the floor, and round a leg of the bed.
   const path: Vec3[] = [[-0.16, 0.44, 0.3], [0.04, 0.39, 0.27], [0.19, 0.32, 0.24], [0.27, 0.03, 0.42], [0.5, 0.03, 0.5], [0.76, 0.03, 0.42], [1.0, 0.03, 0.52], [1.25, 0.03, 0.46], [1.44, 0.03, 0.6]];
   const scarf = new Thing();
@@ -227,7 +228,7 @@ export function underTheBed(): Scene {
   scene.put(reel(0.27, 0.11, gold), T);
   scene.add(cylinder(T[0], 0.29, T[2], 0.24, 0.02, 0.01), (x, _y, z) => ({ mat: navy, tone: flat(Math.abs(x - T[0]) - 0.045, Math.abs(z - T[2]) - 0.045) < 0.022 ? 0.4 : flat(x - T[0], z - T[2]) > 0.2 ? 1.3 : 1.05 }));
   const POT: Vec3 = [T[0] + 0.07, 0.31, T[2] - 0.05];
-  const pot = scene.part({ pivot: [POT[0] - 0.12, POT[1] + 0.12, POT[2]], axis: [0, 0, 1] });
+  const pot = scene.part({ pivot: [POT[0] - 0.12, POT[1] + 0.12, POT[2]], axis: [0, 0, 1], near: { reach: 0.22, turn: 0.16, move: [0, 0.03, 0] } });
   scene.put(new Thing()
     .add(together(ellipsoid(0, 0.1, 0, 0.115, 0.095, 0.115), sphere(0, 0.21, 0, 0.022), pole([-0.09, 0.09, 0], [-0.19, 0.17, 0], 0.028, 0.018), shape((x, y, z) => flat(flat(x - 0.12, y - 0.11) - 0.055, z) - 0.014, [0.12, 0.11, 0], 0.08)), (x, y, z) => ({ mat: noise(x * 17, y * 17, z * 17) > 0.36 ? red : white, tone: 1.02 })), POT, { yaw: 0, part: pot });
   for (const [x, z] of [[-0.14, 0.05], [0.02, 0.15]]) scene.put(new Thing().add(lathe([0, 0, 0], [[0, 0.036], [0.075, 0.05]]), (_x, y) => (y > 0.07 ? { mat: orange, tone: 0.55 } : { mat: steel, tone: fract(y / 0.03) < 0.4 ? 0.82 : 1.12 })), [T[0] + x, 0.31, T[2] + z], {});
@@ -271,9 +272,10 @@ export function underTheBed(): Scene {
     .add(furry(melted(0.04, ellipsoid(0, 0.17, 0, 0.125, 0.14, 0.11), capsule([-0.09, 0.22, 0.03], [-0.09, 0.31, 0.13], 0.032), capsule([0.09, 0.2, 0.03], [0.09, 0.17, 0.14], 0.032), capsule([-0.05, 0.06, 0.02], [-0.06, 0.01, 0.1], 0.034), capsule([0.05, 0.06, 0.02], [0.06, 0.09, 0.12], 0.034)), 0.016), (x, y, z) => ({ mat: orange, tone: 0.98 + 0.16 * noise(x * 11, y * 11, z * 11) }))
     .add(sphere(0, 0.225, 0.075, 0.066), white).add(sphere(0, 0.225, 0.13, 0.03), black, { shadow: false })
     .add(together(capsule([-0.05, 0.29, 0], [-0.09, 0.38, 0], 0.012), capsule([0.05, 0.29, 0], [0.09, 0.38, 0], 0.012), sphere(-0.092, 0.39, 0, 0.026), sphere(0.092, 0.39, 0, 0.026)), gold), [F[0] + 0.11, 0.02, F[2]], { yaw: -Math.PI / 2 + 0.75, size: 1.02, part: scout });
+    scene.watches(scout, [F[0], 0, F[2]], -Math.PI / 2 + 0.75, 0.8);
 
   // ── a tin robot that was lost last winter ──
-  const ROBOT: Vec3 = [1.18, 0, 0.98];
+  const ROBOT: Vec3 = [1.18, 0, 0.92];
   const robot = scene.part({ pivot: ROBOT, axis: [0, 0, 1] });
   scene.put(new Thing()
     .add(together(box(-0.055, 0.045, 0.01, 0.038, 0.045, 0.055, 0.01), box(0.055, 0.045, 0.01, 0.038, 0.045, 0.055, 0.01)), red)
@@ -282,7 +284,7 @@ export function underTheBed(): Scene {
     .add(box(0, 0.335, 0, 0.08, 0.065, 0.065, 0.014), sky)
     .add(together(sphere(-0.035, 0.345, 0.065, 0.02), sphere(0.035, 0.345, 0.065, 0.02)), lit, { shadow: false })
     .add(together(pole([0, 0.4, 0], [0, 0.46, 0], 0.008), sphere(0, 0.47, 0, 0.02)), red)
-    .add(together(pole([0, 0.18, -0.07], [0, 0.18, -0.13], 0.012), shape((x, y, z) => Math.max(Math.abs(flat(Math.abs(x) - 0.035, y - 0.18) - 0.028) - 0.01, Math.abs(z + 0.14) - 0.01), [0, 0.18, -0.14], 0.08)), gold), ROBOT, { yaw: -0.5, size: 1.05, part: robot });
+    .add(together(pole([0, 0.18, -0.07], [0, 0.18, -0.13], 0.012), shape((x, y, z) => Math.max(Math.abs(flat(Math.abs(x) - 0.035, y - 0.18) - 0.028) - 0.01, Math.abs(z + 0.14) - 0.01), [0, 0.18, -0.14], 0.08)), gold), ROBOT, { yaw: -0.5, size: 1.05, part: robot, looks: 1.0 });
 
   // ── dust bunnies, which are real ──
   const bunny = () => new Thing()
@@ -290,12 +292,11 @@ export function underTheBed(): Scene {
     .add(together(capsule([-0.028, 0.18, 0.06], [-0.05, 0.27, 0.03], 0.018), capsule([0.028, 0.18, 0.06], [0.05, 0.27, 0.03], 0.018)), { mat: grey, tone: 1.1 })
     .add(sphere(0, 0.09, -0.1, 0.035), white)
     .add(together(sphere(-0.032, 0.155, 0.12, 0.014), sphere(0.032, 0.155, 0.12, 0.014)), black, { shadow: false });
-  const warren = ([[-1.0, 0.92, 0.9], [-0.62, 1.12, 0.4], [-0.28, 0.96, 1.3]] as const).map(([x, z, yaw], i) => {
-    const part = scene.part({ pivot: [x, 0, z], axis: [0, 0, 1] });
-    scene.put(bunny(), [x, 0, z], { yaw, size: i === 1 ? 1.12 : 0.94, part });
-    return part;
-  });
-  const fluff = scene.burst({ at: [-0.62, 0.08, 1.0], count: 60, mat: [grey, white], r: 0.024, speed: 0.6, gravity: 0.25, seconds: 1.8, spread: 1.4, wide: 0.3 });
+  const first = scene.followers.length;
+  const warren = ([[-0.4, 1.17, 1.2, 1.2], [-0.76, 1.12, 1.0, 1], [-1.08, 1.04, 0.8, 0.94]] as const).map(([x, z, yaw, size], i) =>
+    comes(scene, bunny(), [x, 0, z], { yaw, size, leaps: [0.19, 0.4], ...(i ? { after: { who: first, gap: i * 0.34 } } : { from: [-1.4, 0, 1.14], to: [1.42, 0, 1.19], speed: 1.7 }) })
+  );
+  const fluff = scene.burst({ who: first, at: [-0.4, 0.08, 1.17], count: 60, mat: [grey, white], r: 0.024, speed: 0.6, gravity: 0.25, seconds: 1.8, spread: 1.4, wide: 0.3 });
 
   // ── what a touch does ──
   const zed = (at: Vec3, start: number, size = 0.03) => ["111", "001", "010", "100", "111"].flatMap((row, j) => [...row].flatMap((c, i) => (c === "1" ? [{ at: [at[0] + (i - 1) * size, at[1] + (2 - j) * size, at[2]] as Vec3, faces: [0.2, 0.1, 1] as Vec3, r: size * 0.72, mat: cream, start }] : [])));
@@ -326,7 +327,7 @@ export function underTheBed(): Scene {
 
   scene.spot("Pour tea into the thimbles", [POT[0], POT[1] + 0.1, POT[2]], 0.2, act.go(pot, 3, { turn: 0.62, move: [-0.02, 0.09, 0.05] }), act.burst(tea, 0.8));
   scene.spot("Rock the baby monster", [S[0], 0.2, S[2]], 0.32, act.swing(cradle, 3.2, { turn: 0.3 }), act.burst(lullaby, 0.3));
-  scene.spot("Let the dust bunnies hop", [-0.62, 0.14, 1.02], 0.36, ...warren.flatMap((p, i) => [0, 0.42, 0.84, 1.26].map((t) => act.hop(p, 0.42, 0.2, { after: t + i * 0.13, turn: i % 2 ? 0.2 : -0.2 }))), act.burst(fluff, 0.1), act.burst(fluff, 1.0));
+  scene.spot("Let the dust bunnies hop", { who: first, at: [-0.4, 0.14, 1.17] }, 0.34, ...warren.flatMap(({ part }, i) => [0, 0.42, 0.84, 1.26].map((t) => act.hop(part, 0.42, 0.2, { after: t + i * 0.13, turn: i % 2 ? 0.2 : -0.2 }))), act.burst(fluff, 0.1), act.burst(fluff, 1.0));
   scene.spot("Wind up the tin robot", [ROBOT[0], 0.24, ROBOT[2]], 0.26, act.go(robot, 7, { move: [-1.0, 0, 0.12] }), act.swing(robot, 2.6, { turn: 0.16 }), act.swing(robot, 2.6, { turn: 0.16, after: 4.4 }));
   scene.spot("Switch the torch on the string", [L[0], L[1], L[2]], 0.17, act.lamps(0));
   scene.spot("Tickle the monster's feet", [M[0] + 0.12, 0.34, M[2] + 0.36], 0.24, ...[0, 0.3, 0.6, 0.9].flatMap((t, i) => [act.hop(body, 0.3, 0.05, { after: t, turn: i % 2 ? 0.07 : -0.07 }), act.hop(arms, 0.3, 0.05, { after: t })]), act.burst(giggle, 0.2));

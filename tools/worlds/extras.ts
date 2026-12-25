@@ -228,13 +228,15 @@ export const roundTrip = (part: number, seconds: number, move: Vec3, after = 0):
  *  by itself, around the way it goes; with `hops` it goes in leaps instead, so high and so long. With `turns: false` it
  *  always looks the same way, and with `waddles` it goes sideways like that, from foot to foot: how far it leans, and
  *  how long two steps are. Gives who it is, and its part for the touches. */
-export function comes(scene: Scene, thing: Thing, at: Vec3, o: Comes & { yaw?: number; size?: number; rocks?: number; bobs?: number; beats?: number; hops?: [number, number]; waddles?: [number, number]; turns?: false; near?: WorldNear }): { who: number; part: number } {
-  const { yaw = 0, size, rocks = 0.05, bobs = 0, beats = 5, hops, waddles, turns, near, ...goes } = o;
+export function comes(scene: Scene, thing: Thing, at: Vec3, o: Comes & { yaw?: number; size?: number; rocks?: number; bobs?: number; beats?: number; hops?: [number, number]; leaps?: [number, number]; waddles?: [number, number]; turns?: false; near?: WorldNear }): { who: number; part: number } {
+  const { yaw = 0, size, rocks = 0.05, bobs = 0, beats = 5, hops, leaps, waddles, turns, near, ...goes } = o;
   const ahead: Vec3 = [Math.sin(yaw), 0, Math.cos(yaw)];
   const who = scene.follower({ home: at, ...(turns !== false && { front: ahead }), ...goes });
-  const leaps = hops && { axis: [ahead[2], 0, -ahead[0]] as Vec3, swing: 0.16, move: [0, hops[0], 0] as Vec3, start: 1.6, with: { who, pace: TAU / hops[1] } };
+  const across: Vec3 = [ahead[2], 0, -ahead[0]];
+  const trots = hops && { axis: across, swing: 0.16, move: [0, hops[0], 0] as Vec3, start: 1.6, with: { who, pace: TAU / hops[1] } };
+  const jumps = leaps && { axis: across, swing: -0.24, move: [0, leaps[0], 0] as Vec3, with: { who, pace: Math.PI / leaps[1], leaps: true as const } };
   const steps = waddles && { axis: ahead, swing: waddles[0], with: { who, pace: TAU / waddles[1] } };
-  const moves = leaps ?? steps ?? { axis: ahead, swing: rocks, move: [0, bobs, 0] as Vec3, beats, with: { who } };
+  const moves = jumps ?? trots ?? steps ?? { axis: ahead, swing: rocks, move: [0, bobs, 0] as Vec3, beats, with: { who } };
   const part = scene.part({ pivot: at, near, ...moves });
   scene.put(thing, at, { yaw, size, part });
   return { who, part };

@@ -6,7 +6,7 @@ import { box, capsule, cone, cylinder, ellipsoid, flat, fract, melted, pole, sha
 
 export function dollsHouse(): Scene {
   const scene = new Scene("dolls-house", "Doll's house", { rock: "#A996E4", grass: "#7ED3A4", wall: "#FFE0C2", roof: "#F0627E", wood: "#B97F55", water: "#69B7EA", light: "#FFD56E", pine: "#2F9C93", cloth: "#E44A68", bloom: "#FFAFC6", metal: "#8D97B4", snow: "#FFFFFF" });
-  scene.about = "Somebody is busy in every room behind the open front, on the rug of a child's bedroom.";
+  scene.about = "Somebody is busy in every room behind the open front. On the rug, a toy car drives to your pointer.";
   scene.words = "dollhouse toys toy playroom piano kitchen bathroom attic ghost home family dog cute children";
   scene.view = { yaw: 0.3, pitch: 0.2, distance: 17, target: [0, 1.3, 0] };
   scene.light = "dusk";
@@ -129,11 +129,11 @@ export function dollsHouse(): Scene {
   scene.add(together(box(K[0], K[1] + 0.62, K[2] - 0.1, 0.25, 0.03, 0.1, 0.01), box(K[0], K[1] + 0.76, K[2] - 0.14, 0.1, 0.12, 0.06, 0.01)), { mat: red, tone: 1 });
   scene.add(together(cylinder(K[0] - 0.02, K[1] + 0.365, K[2] + 0.03, 0.11, 0.02), pole([K[0] - 0.1, K[1] + 0.37, K[2] + 0.05], [K[0] - 0.27, K[1] + 0.39, K[2] + 0.09], 0.018)), black);
   const PAN: Vec3 = [K[0] - 0.02, K[1] + 0.4, K[2] + 0.03];
-  const pancake = scene.part({ pivot: PAN, axis: [1, 0, 0] });
+  const pancake = scene.part({ pivot: PAN, axis: [1, 0, 0], near: { reach: 0.26, turn: Math.PI, move: [0, 0.1, 0] } });
   scene.add(cylinder(...PAN, 0.088, 0.017, 0.012), { mat: gold, tone: 1.1 }, { part: pancake });
   const COOK: Vec3 = [-0.76, FLOOR[0], -0.5];
   const cook = scene.part({ pivot: COOK });
-  scene.put(doll(red, dark, { hat: white }), COOK, { yaw: 0.75, size: 1.25, part: cook });
+  scene.put(doll(red, dark, { hat: white }), COOK, { yaw: 0.75, size: 1.25, part: cook, looks: 0.9 });
   const T: Vec3 = [-1.16, FLOOR[0], -0.36];
   scene.add(together(cylinder(T[0], T[1] + 0.3, T[2], 0.23, 0.02, 0.008), pole([T[0], T[1], T[2]], [T[0], T[1] + 0.3, T[2]], 0.026)), (x, y, z) => ({ mat: y > T[1] + 0.27 ? ((Math.floor((x + 9) / 0.07) + Math.floor((z + 9) / 0.07)) % 2 ? red : white) : maple, tone: 1 }));
   scene.add(together(cylinder(T[0] - 0.05, T[1] + 0.335, T[2] + 0.03, 0.08, 0.012), cylinder(T[0] + 0.1, T[1] + 0.35, T[2] - 0.04, 0.035, 0.035)), white);
@@ -142,7 +142,7 @@ export function dollsHouse(): Scene {
   scene.put(new Thing()
     .add(melted(0.02, ellipsoid(0, 0.13, 0, 0.07, 0.07, 0.12), sphere(0, 0.21, 0.11, 0.07), ellipsoid(0, 0.19, 0.18, 0.035, 0.03, 0.04), ...[-1, 1].flatMap((a) => [-1, 1].map((b) => capsule([a * 0.045, 0.1, b * 0.075], [a * 0.045, 0.025, b * 0.08], 0.024))), capsule([0, 0.16, -0.1], [0.02, 0.24, -0.16], 0.018)), (x, y, z) => ({ mat: maple, tone: z > 0.13 && y < 0.2 ? 1.4 : fract(x * 6 + z * 5) < 0.3 ? 0.6 : 1.05 }))
     .add(together(ellipsoid(-0.07, 0.2, 0.1, 0.02, 0.055, 0.035), ellipsoid(0.07, 0.2, 0.1, 0.02, 0.055, 0.035)), dark)
-    .add(together(sphere(0, 0.205, 0.215, 0.016), sphere(-0.03, 0.235, 0.17, 0.011), sphere(0.03, 0.235, 0.17, 0.011)), black), DOG, { yaw: 0.9, size: 1.2, part: dog });
+    .add(together(sphere(0, 0.205, 0.215, 0.016), sphere(-0.03, 0.235, 0.17, 0.011), sphere(0.03, 0.235, 0.17, 0.011)), black), DOG, { yaw: 0.9, size: 1.2, part: dog, looks: 1.0 });
   bulb(-1.16, FLOOR[1] - 0.07, -0.35, red);
 
   // The living room: a piano, a fire, somebody who listens.
@@ -158,7 +158,7 @@ export function dollsHouse(): Scene {
   scene.lamp([F[0], F[1] + 0.2, F[2] + 0.4], { reach: 0.85, power: 0.6, group: 1, halo: 0.4 });
   const CLOCK: Vec3 = [F[0], F[1] + 0.49, F[2] + 0.02];
   scene.add(together(box(CLOCK[0], CLOCK[1], CLOCK[2], 0.1, 0.11, 0.05, 0.01), shape((x, y, z) => Math.max(y - CLOCK[1] - 0.2 + Math.abs(x - CLOCK[0]) * 0.8, CLOCK[1] + 0.08 - y, Math.abs(z - CLOCK[2]) - 0.065) * 0.75, [CLOCK[0], CLOCK[1] + 0.13, CLOCK[2]], 0.17)), (x, y, z) => ({ mat: z > CLOCK[2] + 0.04 && flat(x - CLOCK[0], y - CLOCK[1] + 0.01) < 0.075 ? (Math.abs(x - CLOCK[0]) < 0.014 && y > CLOCK[1] - 0.02 ? black : white) : y > CLOCK[1] + 0.1 ? red : maple, tone: 1 }));
-  const cuckoo = scene.part({ pivot: CLOCK });
+  const cuckoo = scene.part({ pivot: CLOCK, near: { reach: 0.26, move: [0, 0, 0.14], stays: 0.8 } });
   scene.add(together(sphere(CLOCK[0], CLOCK[1] + 0.11, CLOCK[2] - 0.05, 0.048), ellipsoid(CLOCK[0], CLOCK[1] + 0.12, CLOCK[2] + 0.005, 0.016, 0.016, 0.03)), (_x, _y, z) => ({ mat: z > CLOCK[2] - 0.01 ? red : gold, tone: 1.25 }), { part: cuckoo });
   const SOFA: Vec3 = [0.2, FLOOR[0], -0.3];
   scene.add(melted(0.02, box(SOFA[0], SOFA[1] + 0.09, SOFA[2], 0.13, 0.07, 0.25, 0.03), box(SOFA[0] - 0.1, SOFA[1] + 0.2, SOFA[2], 0.05, 0.16, 0.25, 0.03), ...[-1, 1].map((s) => box(SOFA[0] + 0.01, SOFA[1] + 0.14, SOFA[2] + s * 0.25, 0.13, 0.11, 0.045, 0.03))), { mat: red, tone: 1 });
@@ -172,7 +172,7 @@ export function dollsHouse(): Scene {
   for (let i = 0; i < 46; i += 1) { const [a, r] = [kit.between(0, 6.28), Math.sqrt(kit.between(0, 1))]; scene.disc({ at: [B[0] + Math.cos(a) * r * 0.33, B[1] + 0.28 + kit.between(0, 0.05), B[2] + Math.sin(a) * r * 0.15], faces: [Math.cos(a) * 0.4, 1, Math.sin(a) * 0.4 + 0.3], r: kit.between(0.03, 0.055), mat: i % 4 ? white : pink, tone: 1.1 }); }
   scene.put(doll(skin, gold, { arms: 0.12 }), [B[0] - 0.13, B[1] + 0.1, B[2] - 0.03], { yaw: 0.5, size: 1.15 });
   const DUCK: Vec3 = [B[0] + 0.17, B[1] + 0.35, B[2] + 0.02];
-  const duck = scene.part({ pivot: DUCK });
+  const duck = scene.part({ pivot: DUCK, near: { reach: 0.3, turn: 0.9, move: [0, 0.03, 0] } });
   scene.add(melted(0.012, ellipsoid(DUCK[0], DUCK[1], DUCK[2], 0.045, 0.035, 0.06), sphere(DUCK[0], DUCK[1] + 0.055, DUCK[2] + 0.035, 0.033)), { mat: gold, tone: 1.25 }, { part: duck });
   scene.add(sphere(DUCK[0], DUCK[1] + 0.05, DUCK[2] + 0.075, 0.014), { mat: red, tone: 1.2 }, { part: duck });
   scene.add(together(pole([B[0] + 0.42, B[1], B[2] - 0.1], [B[0] + 0.42, B[1] + 0.68, B[2] - 0.1], 0.014), pole([B[0] + 0.42, B[1] + 0.68, B[2] - 0.1], [B[0] + 0.2, B[1] + 0.7, B[2] - 0.06], 0.014), cone(B[0] + 0.2, B[1] + 0.67, B[2] - 0.06, 0.05, 0.02, 0.03)), gold);
@@ -188,7 +188,7 @@ export function dollsHouse(): Scene {
   const kids = [[BED[0] - 0.18, BED[2] + 0.06, 0.5, mint, dark], [BED[0] + 0.1, BED[2] - 0.05, -0.3, blue, gold]].map(([x, z, yaw, coat, hair], i) => {
     const at: Vec3 = [x, BED[1] + 0.26, z];
     const part = scene.part({ pivot: at });
-    scene.put(doll(coat, hair, { arms: 0.12, bow: i ? red : undefined }), at, { yaw, size: 0.92, part });
+    scene.put(doll(coat, hair, { arms: 0.12, bow: i ? red : undefined }), at, { yaw, size: 0.92, part, looks: 0.8 });
     return part;
   });
   scene.put(new Thing().add(melted(0.015, ellipsoid(0, 0.08, 0, 0.065, 0.075, 0.055), sphere(0, 0.18, 0.01, 0.055), sphere(-0.045, 0.23, 0, 0.022), sphere(0.045, 0.23, 0, 0.022), sphere(-0.05, 0.02, 0.05, 0.028), sphere(0.05, 0.02, 0.05, 0.028)), { mat: maple, tone: 1.15 }).add(together(sphere(-0.02, 0.19, 0.062, 0.009), sphere(0.02, 0.19, 0.062, 0.009), sphere(0, 0.17, 0.068, 0.011)), black), [0.24, FLOOR[1], -0.06], { yaw: 0.4, size: 1.3 });
@@ -197,10 +197,10 @@ export function dollsHouse(): Scene {
   // The attic: boxes, a trunk, and who lives in it.
   const TR: Vec3 = [0.0, FLOOR[2], -0.5];
   scene.add(box(TR[0], TR[1] + 0.11, TR[2], 0.23, 0.11, 0.15, 0.01), (x, y) => ({ mat: Math.abs(Math.abs(x - TR[0]) - 0.14) < 0.022 || y > TR[1] + 0.19 ? gold : dark, tone: 1.1 }));
-  const lid = scene.part({ pivot: [TR[0], TR[1] + 0.22, TR[2] - 0.15], axis: [1, 0, 0] });
+  const lid = scene.part({ pivot: [TR[0], TR[1] + 0.22, TR[2] - 0.15], axis: [1, 0, 0], near: { reach: 0.36, turn: -0.6, stays: 1 } });
   scene.add(shape((x, y, z) => Math.max(flat((y - TR[1] - 0.22) * 1.5, z - TR[2]) - 0.15, TR[1] + 0.22 - y, Math.abs(x - TR[0]) - 0.23) * 0.7, [TR[0], TR[1] + 0.27, TR[2]], 0.29), (x) => ({ mat: Math.abs(Math.abs(x - TR[0]) - 0.14) < 0.022 ? gold : dark, tone: 1.15 }), { part: lid });
   const G: Vec3 = [TR[0], TR[1] - 0.24, TR[2]];
-  const ghost = scene.part({ pivot: G, shown: [0.12, 0.42, 0.1] });
+  const ghost = scene.part({ pivot: G, shown: [0.12, 0.42, 0.1], near: { reach: 0.36, move: [0.03, 0.2, 0.03], at: [TR[0], TR[1] + 0.22, TR[2]], stays: 1 } });
   scene.add(melted(0.03, sphere(G[0], G[1] + 0.32, G[2], 0.105), shape((x, y, z) => Math.max(flat(x - G[0], z - G[2]) - 0.1 - 0.018 * Math.sin(Math.atan2(z - G[2], x - G[0]) * 5), G[1] + 0.06 - y, y - G[1] - 0.3) * 0.8, [G[0], G[1] + 0.18, G[2]], 0.18), capsule([G[0] - 0.09, G[1] + 0.24, G[2]], [G[0] - 0.16, G[1] + 0.29, G[2] + 0.05], 0.028), capsule([G[0] + 0.09, G[1] + 0.24, G[2]], [G[0] + 0.16, G[1] + 0.29, G[2] + 0.05], 0.028)), kit.mat("ghost", { surface: "snow", gain: 1.1, glow: 0.75 }), { part: ghost, shadow: false });
   scene.add(together(ellipsoid(G[0] - 0.035, G[1] + 0.34, G[2] + 0.1, 0.016, 0.024, 0.012), ellipsoid(G[0] + 0.035, G[1] + 0.34, G[2] + 0.1, 0.016, 0.024, 0.012), ellipsoid(G[0], G[1] + 0.285, G[2] + 0.104, 0.016, 0.02, 0.01)), black, { part: ghost, shadow: false });
   scene.put(kit.crate(0.24), [-0.72, FLOOR[2], -0.6], { yaw: 0.2 });
@@ -212,22 +212,26 @@ export function dollsHouse(): Scene {
 
   // ── on the rug: a car with a key, blocks, a ball ──
   const CAR: Vec3 = [-0.95, 0, 1.32];
-  const car = scene.part({ pivot: CAR });
+  const driver = scene.follower({ home: CAR, front: [1, 0, 0], from: [-1.55, 0, 1.28], to: [1.42, 0, 1.44], speed: 1.8 });
+  const car = scene.part({ pivot: CAR, axis: [1, 0, 0], swing: 0.035, with: { who: driver, pace: 15 } });
   scene.put(new Thing()
     .add(melted(0.025, box(0, 0.1, 0, 0.12, 0.065, 0.24, 0.04), ellipsoid(0, 0.18, -0.02, 0.095, 0.09, 0.13)), (_x, y, z) => ({ mat: y > 0.17 && y < 0.235 && Math.abs(z + 0.02) < 0.115 ? blue : gold, tone: y > 0.17 && y < 0.235 ? 1.3 : 1.12 }))
     .add(together(...[-1, 1].flatMap((a) => [-1, 1].map((b) => turned(shape((x, y, z) => Math.max(flat(y - 0.05, z - b * 0.14) - 0.052, Math.abs(x - a * 0.12) - 0.022), [a * 0.12, 0.05, b * 0.14], 0.06), 0, 0, 0)))), black)
-    .add(together(pole([0, 0.16, -0.2], [0, 0.2, -0.32], 0.014), sphere(-0.045, 0.22, -0.34, 0.035), sphere(0.045, 0.22, -0.34, 0.035)), red)
     .add(together(sphere(-0.07, 0.11, 0.235, 0.022), sphere(0.07, 0.11, 0.235, 0.022)), white), CAR, { yaw: Math.PI / 2, size: 1.25, part: car });
+    // The key in its back turns as it goes.
+    const KEY: Vec3 = [CAR[0] - 0.4, 0.25, CAR[2]];
+    const key = scene.part({ pivot: KEY, axis: [1, 0, 0], with: { who: driver, rolls: 3 } });
+    scene.add(together(pole([KEY[0] + 0.15, KEY[1], KEY[2]], KEY, 0.02), sphere(KEY[0] - 0.02, KEY[1], KEY[2] - 0.06, 0.046), sphere(KEY[0] - 0.02, KEY[1], KEY[2] + 0.06, 0.046)), red, { part: key });
   const BLOCKS: [Vec3, number, number][] = [[[1.62, 0.13, 0.86], red, 0.3], [[1.95, 0.13, 0.72], blue, -0.2], [[1.78, 0.39, 0.78], gold, 0.1]];
   BLOCKS.forEach(([at, mat, yaw]) => scene.add(turned(box(...at, 0.13, 0.13, 0.13, 0.014), at[0], at[2], yaw), (x, y, z) => ({ mat: Math.max(Math.abs(x - at[0]), Math.abs(y - at[1]), Math.abs(z - at[2])) > 0.105 && [Math.abs(x - at[0]) > 0.085, Math.abs(y - at[1]) > 0.085, Math.abs(z - at[2]) > 0.085].filter(Boolean).length > 1 ? mat : white, tone: 1 })));
   const BALL: Vec3 = [0.95, 0.17, 1.42];
-  const ball = scene.part({ pivot: BALL, axis: [0, 0, 1] });
+  const ball = scene.part({ pivot: BALL, axis: [-0.97, 0, -0.24], near: { reach: 0.62, turn: 0.5 / 0.17, move: [0.12, 0, -0.485], of: [driver] } });
   scene.add(sphere(...BALL, 0.17), (x, y, z) => ({ mat: [red, white, blue, white, gold, white][Math.floor(((Math.atan2(z - BALL[2], x - BALL[0]) / 6.283 + 0.5) * 6)) % 6], tone: Math.abs(y - BALL[1]) > 0.15 ? 1.2 : 1 }), { part: ball });
 
   // ── somebody much larger, who sits behind the house and stretches to look over the roof ──
   const C: Vec3 = [-1.16, 1.38, -1.42];
   const fur = kit.mat("fur", { surface: "wood", gain: 1.6, glow: 0.45, grain: 0.1 });
-  const cat = scene.part({ pivot: C, shown: [-0.08, 1.22, 0] });
+  const cat = scene.part({ pivot: C, shown: [-0.08, 1.22, 0], near: { reach: 0.8, move: [-0.05, 0.86, 0], at: [-0.55, 2.8, -0.3], stays: 1.5 } });
   const stripes = (x: number, y: number): Paint => ({ mat: fur, tone: fract(y / 0.17 + 0.25 * Math.sin((x - C[0]) * 5)) < 0.3 ? 0.62 : 1 });
   scene.add(ellipsoid(C[0], 0.62, C[2], 0.46, 0.68, 0.36), stripes, { shadow: false });
   scene.add(melted(0.06, ellipsoid(C[0], C[1], C[2], 0.46, 0.38, 0.33), ...[-1, 1].map((s) => cone(C[0] + s * 0.29, C[1] + 0.4, C[2], 0.15, 0.02, 0.15)), ellipsoid(C[0], C[1] - 0.12, C[2] + 0.27, 0.18, 0.12, 0.1)), (x, y, z) => (z > C[2] + 0.28 && y < C[1] - 0.02 ? { mat: white, tone: 1 } : { mat: fur, tone: y > C[1] + 0.16 && z > C[2] && fract((x - C[0]) / 0.13 + 0.5) < 0.35 ? 0.62 : 1 }), { part: cat, shadow: false });
@@ -251,7 +255,7 @@ export function dollsHouse(): Scene {
   scene.spot("Splash in the bath", [B[0], B[1] + 0.32, B[2] + 0.05], 0.3, act.burst(foam), act.hop(duck, 0.9, 0.26, { turn: Math.PI * 2 }), act.hop(duck, 0.5, 0.08, { after: 0.9 }));
   scene.spot("Jump on the bed", [BED[0] - 0.05, BED[1] + 0.42, BED[2]], 0.34, ...[0, 0.62, 1.24, 1.86].map((t) => act.hop(kids[0], 0.55, 0.15, { after: t })), ...[0.3, 0.92, 1.54, 2.16].map((t, i) => act.hop(kids[1], 0.55, 0.16, { after: t, turn: i === 2 ? Math.PI * 2 : 0 })));
   scene.spot("Open the trunk in the attic", [TR[0], TR[1] + 0.24, TR[2]], 0.24, act.go(lid, 5, { turn: -1.7 }), act.burst(dust, 0.4), act.go(ghost, 4, { move: [0.12, 0.42, 0.1], after: 0.5 }), act.swing(ghost, 2.4, { turn: 0.45, after: 1.3 }));
-  scene.spot("Wind up the toy car", [CAR[0], 0.16, CAR[2]], 0.28, act.hop(car, 0.25, 0.05), act.go(car, 5, { move: [1.5, 0, 0.02], after: 0.2 }), act.go(ball, 3.4, { move: [0.36, 0, 0], turn: -0.36 / 0.17, after: 1.55 }));
+  scene.spot("Wind up the toy car", { who: driver, at: [CAR[0], 0.16, CAR[2]] }, 0.3, act.hop(car, 0.25, 0.05), act.spin(key, 0.9, 2), act.spin({ who: driver, through: [CAR[0], 0, CAR[2] - 0.3], along: [0, 1, 0] }, 2.8, 2, { after: 0.3 }));
   scene.spot("Shut the front for a moment", [-W - 0.28, 1.05, 0.9], 0.55, act.go(doors[0], 7, { turn: OPEN[0] }), act.go(doors[1], 7, { turn: -OPEN[1] }));
   scene.spot("Call the cat behind the house", [0.45, 2.85, -0.3], 0.42, act.go(cat, 6, { move: [-0.08, 1.22, 0] }), act.swing(cat, 2.4, { turn: 0.16, after: 1.9 }));
   scene.spot("Switch the lights in the house", [0, 1.35, 0.15], 0.9, act.lamps(0));

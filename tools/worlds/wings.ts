@@ -140,6 +140,20 @@ export function dragonflyOf(kit: Kit, o: { body: Colour; bands?: Colour; wings?:
   return { body, wing, shoulder: [0.012, 0.022, 0] };
 }
 
+/** Wings of skin between long fingers, with a scalloped edge behind: a bat's or a dragon's. */
+export function sailOf(bone: number, skin: number, span = 0.36): Flyer["wing"] {
+  const k = span / 0.36;
+  return (side) => {
+    const sail = new Thing();
+    for (let u = 0; u < 0.36; u += 0.0165 / k) {
+      const front = 0.075 - 0.36 * Math.max(0, u - 0.2);
+      const hem = -0.115 + 0.06 * Math.abs(Math.sin((u / 0.36) * Math.PI * 3)) + 0.22 * Math.max(0, u - 0.2);
+      for (let v = hem; v <= front; v += 0.0165 / k) for (const up of [1, -1]) sail.disc({ at: [side * u * k, 0.004 * up, v * k], faces: [0, up, 0], r: 0.0135, mat: front - v < 0.02 || Math.abs(((u / 0.12) % 1) - 0.5) > 0.44 ? bone : skin, tone: up > 0 ? 1 : 0.85 });
+    }
+    return sail;
+  };
+}
+
 /** A bat, about 0.7 across. */
 export function batOf(kit: Kit, o: { fur: Colour; skin?: Colour; eyes?: Colour }): Flyer {
   const [fur, skin, eyes] = [kit.mat(o.fur), kit.mat(o.skin ?? o.fur), kit.mat(o.eyes ?? "glow")];
@@ -147,15 +161,5 @@ export function batOf(kit: Kit, o: { fur: Colour; skin?: Colour; eyes?: Colour }
     .add(melted(0.03, ellipsoid(0, 0, 0, 0.055, 0.058, 0.09), sphere(0, 0.03, 0.095, 0.055)), fur)
     .add(together(...[-1, 1].map((s) => tipped(cone(s * 0.034, 0.105, 0.09, 0.026, 0.004, 0.038), [s * 0.034, 0.08, 0.09], [0, 0, 1], -s * 0.2))), { mat: skin, tone: 1 })
     .add(together(...[-1, 1].map((s) => sphere(s * 0.022, 0.044, 0.143, 0.0135))), eyes, { shadow: false });
-  // Skin between long fingers, with a scalloped edge behind.
-  const wing = (s: number) => {
-    const sail = new Thing();
-    for (let x = 0; x < 0.36; x += 0.0165) {
-      const front = 0.075 - 0.45 * Math.max(0, x - 0.2) * 0.8;
-      const hem = -0.115 + 0.06 * Math.abs(Math.sin((x / 0.36) * Math.PI * 3)) + 0.22 * Math.max(0, x - 0.2);
-      for (let z = hem; z <= front; z += 0.0165) for (const up of [1, -1]) sail.disc({ at: [s * x, 0.004 * up, z], faces: [0, up, 0], r: 0.0135, mat: front - z < 0.02 || Math.abs(((x / 0.12) % 1) - 0.5) > 0.44 ? fur : skin, tone: up > 0 ? 1 : 0.85 });
-    }
-    return sail;
-  };
-  return { body, wing, shoulder: [0.035, 0.012, 0] };
+  return { body, wing: sailOf(fur, skin), shoulder: [0.035, 0.012, 0] };
 }

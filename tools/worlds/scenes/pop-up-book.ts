@@ -2,7 +2,7 @@ import { burstOf, leaning } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
 import { skyLike } from "../skies";
-import { box, clamp, cone, cylinder, ellipsoid, flat, fract, melted, mix, noise, pole, ring, shape, sphere, together, type Vec3 } from "../shapes";
+import { box, clamp, cone, cylinder, ellipsoid, flat, fract, melted, mix, noise, pole, ring, shape, sphere, tipped, together, type Vec3 } from "../shapes";
 
 /** Something cut out of paper: below 0 where the paper is. */
 type Outline = (x: number, y: number) => number;
@@ -20,7 +20,7 @@ const PAGE = 0.2;
 
 export function popUpBook(): Scene {
   const scene = new Scene("pop-up-book", "Pop-up book", { rock: "#B59AF0", grass: "#58C466", wall: "#FFF2D8", roof: "#F2503E", wood: "#D08C58", water: "#4AB6F2", light: "#FFD45C", pine: "#3558C9", cloth: "#FF7FA8", bloom: "#FF9E3D", metal: "#8D95B8", snow: "#FFFFFF" });
-  scene.about = "An open pop-up book on a desk, where a dragon guards a castle and a ship rocks on cut-out waves.";
+  scene.about = "An open book on a desk. Its paper knight gallops to your pointer, and the scissors walk over on two blades.";
   scene.words = "paper craft origami cranes scissors confetti fairy tale story knight whale rainbow sun moon cat pencils mug desk lamp children dolls";
   scene.view = { yaw: 0.26, pitch: 0.4, distance: 17, target: [0, 0.4, 0] };
   scene.light = "dusk";
@@ -113,7 +113,7 @@ export function popUpBook(): Scene {
   scene.put(hump(1.1), [-0.5, BASE, 0.1]);
   scene.put(cut(any(line(0, 0, -0.03, 0.14, 0.05, 0.04), line(-0.03, 0.14, -0.1, 0.2, 0.04, 0.02), peak(-0.13, 0.2, 0.07, 0.1)), [-0.06, 0.14], 0.24, (_x, y) => ({ mat: y > 0.2 ? orange : green, tone: 0.95 })), [-1.42, BASE, 0.12]);
   const HEAD: Vec3 = [-0.2, BASE, 0.12];
-  const rear = scene.part({ pivot: HEAD, axis: [0, 0, 1], swing: 0.05, beats: 4 });
+  const rear = scene.part({ pivot: HEAD, axis: [0, 0, 1], swing: 0.05, beats: 4, near: { reach: 0.34, turn: -0.2 } });
   const neck = any(line(0, 0, -0.05, 0.3, 0.1, 0.075), line(-0.05, 0.3, 0.03, 0.56, 0.075, 0.065));
   const skull = any(round(0.07, 0.64, 0.105), line(0.09, 0.64, 0.27, 0.6, 0.075, 0.055));
   const horns = any(line(0.02, 0.72, -0.08, 0.84, 0.026, 0.012), line(0.09, 0.73, 0.03, 0.87, 0.026, 0.012));
@@ -129,9 +129,10 @@ export function popUpBook(): Scene {
   }), HEAD, { part: rear });
   const fire = scene.burst({ at: [HEAD[0] + 0.32, HEAD[1] + 0.62, HEAD[2]], count: 110, mat: [orange, yellow, red], r: 0.06, speed: 1.25, gravity: -0.3, seconds: 1.7, spread: 0.24, wide: 0.02, way: [1, 0.12, 0.08] });
 
-  // ── a knight on a strip of card ──
+  // ── a knight of card, who gallops along the front of the pages ──
   const KNIGHT: Vec3 = [-1.3, BASE, 0.56];
-  const ride = scene.part({ pivot: KNIGHT });
+  const knight = scene.follower({ home: KNIGHT, front: [1, 0, 0], from: [-1.38, BASE, 0.99], to: [1.38, BASE, 1.01], speed: 2, beside: [0.62, 0, 0] });
+  const ride = scene.part({ pivot: KNIGHT, axis: [0, 0, -1], swing: -0.2, move: [0, 0.13, 0], with: { who: knight, pace: Math.PI / 0.4, leaps: true } });
   const horse = any(rect(0, 0.21, 0.13, 0.065), line(0.1, 0.23, 0.19, 0.37, 0.05, 0.04), line(0.19, 0.37, 0.27, 0.32, 0.04, 0.028), line(-0.12, 0.25, -0.2, 0.13, 0.024, 0.014), ...[-0.11, -0.05, 0.06, 0.115].map((x) => rect(x, 0.08, 0.018, 0.08)));
   const rider = any(rect(-0.01, 0.35, 0.045, 0.075), round(-0.005, 0.465, 0.048));
   const lance = line(-0.08, 0.33, 0.36, 0.43, 0.015);
@@ -140,7 +141,7 @@ export function popUpBook(): Scene {
     if (rider(x, y) < 0.004) return { mat: Math.abs(y - 0.47) < 0.014 && x > 0 ? black : steel, tone: 1.15 };
     if (y > 0.48) return { mat: red, tone: 1.05 };
     if (flat(x - 0.215, y - 0.365) < 0.013) return { mat: black, tone: 1 };
-    return Math.abs(x) < 0.075 && y > 0.14 ? { mat: blue, tone: 1.1 } : { mat: edge, tone: 1 };
+    return Math.abs(x) < 0.075 && y > 0.14 ? { mat: blue, tone: 1.1 } : { mat: brown, tone: 1.3 };
   }), KNIGHT, { size: 1.24, part: ride });
 
   // Trees at the front of the page.
@@ -172,7 +173,7 @@ export function popUpBook(): Scene {
     return { mat: brown, tone: 1 };
   }), SHIP, { part: rock });
   const WHALE: Vec3 = [1.14, BASE - 0.14, 0.03];
-  const rise = scene.part({ pivot: WHALE, axis: [0, 0, 1], shown: [0, 0.34, 0] });
+  const rise = scene.part({ pivot: WHALE, axis: [0, 0, 1], shown: [0, 0.34, 0], near: { reach: 0.34, move: [0, 0.17, 0], at: [WHALE[0], BASE + 0.2, WHALE[2]], stays: 1 } });
   const body = any((x, y) => (flat(x / 0.29, (y - 0.17) / 0.17) - 1) * 0.17, line(0.2, 0.2, 0.33, 0.36, 0.06, 0.03));
   const flukes = any(line(0.33, 0.37, 0.24, 0.45, 0.035, 0.018), line(0.33, 0.37, 0.43, 0.43, 0.035, 0.018));
   scene.put(cut(any(body, flukes), [0.05, 0.22], 0.44, (x, y) => {
@@ -184,7 +185,7 @@ export function popUpBook(): Scene {
 
   // The sun on one side of the wheel and the moon on the other.
   const WHEEL: Vec3 = [1.2, BASE + 0.47, -0.72];
-  const wheel = scene.part({ pivot: WHEEL, axis: [0, 0, 1] });
+  const wheel = scene.part({ pivot: WHEEL, axis: [0, 0, 1], near: { reach: 0.36, turn: -0.6, at: [WHEEL[0], WHEEL[1] + 0.2, WHEEL[2]] } });
   scene.put(cut(round(0, 0, 0.44), [0, 0], 0.46, (x, y) => {
     const v = Math.abs(y) - 0.2;
     const [r, a] = [flat(x, v), Math.atan2(v, x)];
@@ -194,7 +195,7 @@ export function popUpBook(): Scene {
   }), WHEEL, { part: wheel });
 
   // ── a flap, and tabs to pull ──
-  const flap = scene.part({ pivot: [0.76, top(0.76) + 0.02, 0.56], axis: [1, 0, 0] });
+  const flap = scene.part({ pivot: [0.76, top(0.76) + 0.02, 0.56], axis: [1, 0, 0], near: { reach: 0.34, turn: -0.6, at: [0.76, 0.24, 0.74], stays: 0.8 } });
   scene.add(shape((x, y, z) => Math.max(Math.abs(x - 0.76) - 0.23, Math.abs(z - 0.74) - 0.18, Math.abs(y - top(0.76) - 0.02) - 0.022) * 0.9, [0.76, top(0.76) + 0.02, 0.74], 0.33), (x, _y, z, _nx, ny) => {
     if (Math.abs(ny) < 0.5) return { mat: edge, tone: 1.05 };
     const [r, a] = [flat(x - 0.76, z - 0.75), Math.atan2(x - 0.76, 0.75 - z)];
@@ -209,7 +210,7 @@ export function popUpBook(): Scene {
 
   // ── paper dolls hand in hand ──
   const DOLLS: Vec3 = [-0.1, 0, 1.46];
-  const dance = scene.part({ pivot: DOLLS, axis: [0, 0, 1] });
+  const dance = scene.part({ pivot: DOLLS, axis: [0, 0, 1], swing: 0.06, beats: 13, near: { reach: 0.5, wakes: true, at: [DOLLS[0], 0.25, DOLLS[2]] } });
   const [STEP, COUNT] = [0.31, 5];
   scene.add(shape((x, y, z) => {
     const i = clamp(Math.floor((x - DOLLS[0]) / STEP + COUNT / 2), 0, COUNT - 1);
@@ -229,23 +230,28 @@ export function popUpBook(): Scene {
       return Math.max(out - 0.028, Math.abs(z + 0.02) - 0.17 * (1 - up / 0.46), -up) * 0.85;
     }, [0, 0.28, 0], 0.4), (x, y) => ({ mat, tone: fract((Math.abs(x) * 0.6 + (y - 0.1) * 0.8) / 0.23) < 0.12 ? 0.8 : 1.08 }))
     .add(together(pole([0, 0.1, 0.06], [0, 0.42, 0.22], 0.036, 0.02), pole([0, 0.42, 0.22], [0, 0.33, 0.33], 0.024, 0.012), pole([0, 0.1, -0.06], [0, 0.36, -0.28], 0.036, 0.012)), { mat, tone: 1.1 });
-  const flock = scene.part({ pivot: [-2.05, 0.2, 1.2] });
+  const flock = scene.part({ pivot: [-2.05, 0.2, 1.2], near: { reach: 0.5, turn: 0.25, move: [0.05, 0.16, 0] } });
   ([[-2.3, 1.0, red], [-1.72, 1.36, yellow], [-2.32, 1.5, sea]] as const).forEach(([x, z, mat], i) => scene.put(crane(mat), [x, 0, z], { yaw: 1.25 + i * 0.25, part: flock }));
 
-  // ── scissors and what they cut ──
-  const PIN: Vec3 = [2.0, 0.045, 1.02];
-  const blade = (s: number): Thing => new Thing()
-    .add(shape((x, y, z) => Math.max(Math.abs(y) - 0.022, Math.abs(x) - 0.042 * clamp((0.46 - z) / 0.4, 0, 1), z - 0.46, -0.06 - z) * 0.8, [0, 0, 0.2], 0.3), { mat: steel, tone: 1.15 })
-    .add(together(pole([0, 0, 0], [s * 0.03, 0, -0.16], 0.026), ring(s * 0.07, 0, -0.25, 0.08, 0.026)), { mat: red, tone: 1 });
-  const snip = scene.part({ pivot: PIN, axis: [0, 1, 0] });
-  scene.put(blade(1), PIN, { yaw: -2.35 });
-  scene.put(blade(-1), [PIN[0], PIN[1] + 0.04, PIN[2]], { yaw: -1.8, part: snip });
-  scene.add(cylinder(PIN[0], PIN[1] + 0.05, PIN[2], 0.024, 0.03), { mat: yellow, tone: 1 }, { shadow: false });
+  // ── scissors that walk about on their two blades, and what they cut ──
+  const PIN: Vec3 = [1.92, 0.52, 1.6];
+  const walker = scene.follower({ home: [PIN[0], 0, PIN[2]], from: [-1.4, 0, 1.64], to: [2.35, 0, 1.68], speed: 1.5 });
+  const legs = [-1, 1].map((side) => {
+    const part = scene.part({ pivot: PIN, axis: [0, 0, 1], swing: side * 0.3, with: { who: walker, pace: 9 } });
+    const blade = new Thing()
+      .add(shape((x, y, z) => Math.max(Math.abs(z) - 0.024, Math.abs(x) - 0.05 * clamp((0.47 + y) / 0.36, 0, 1), -0.46 - y, y - 0.07) * 0.8, [0, -0.2, 0], 0.32), { mat: steel, tone: 1.15 })
+      .add(together(pole([0, 0, 0], [side * 0.03, 0.15, 0], 0.03), tipped(ring(side * 0.085, 0.27, 0, 0.09, 0.03), [side * 0.085, 0.27, 0], [1, 0, 0], Math.PI / 2)), { mat: red, tone: 1 })
+      .add(ellipsoid(side * 0.085, 0.27, 0, 0.064, 0.064, 0.02), { mat: edge, tone: 1 })
+      .add(sphere(side * 0.085 + 0.012, 0.265, 0.026, 0.022), black, { shadow: false });
+    scene.put(leaning(blade, [0, 0, 1], side * -0.2), [PIN[0], PIN[1], PIN[2] + side * 0.026], { size: 1.13, part });
+    return part;
+  });
+  scene.add(sphere(PIN[0], PIN[1], PIN[2] + 0.055, 0.03), { mat: yellow, tone: 1 }, { part: legs[1], shadow: false });
   for (let i = 0; i < 46; i += 1) {
     const [a, r] = [i * 2.39996, 0.1 + 0.055 * Math.sqrt(i)];
     scene.disc({ at: [1.72 + Math.cos(a) * r * 1.1, 0.014, 1.38 + Math.sin(a) * r * 0.62], faces: [0, 1, 0], r: 0.028, mat: [red, yellow, sea, green, pink, lilac][i % 6] });
   }
-  const confetti = scene.burst({ at: [1.72, 0.08, 1.2], count: 130, mat: [red, yellow, sea, green, pink, lilac], r: 0.032, speed: 1.7, gravity: 1.5, seconds: 2.6, spread: 0.6, wide: 0.05 });
+  const confetti = scene.burst({ who: walker, at: [PIN[0], 0.1, PIN[2] + 0.05], count: 130, mat: [red, yellow, sea, green, pink, lilac], r: 0.032, speed: 1.7, gravity: 1.5, seconds: 2.6, spread: 0.6, wide: 0.05 });
 
   // ── what else is on the desk ──
   const MUG: Vec3 = [2.18, 0, -0.32];
@@ -277,7 +283,7 @@ export function popUpBook(): Scene {
     .add(together(ellipsoid(0, 0.234, 0.088, 0.034, 0.021, 0.024), ellipsoid(0, 0.11, 0.058, 0.042, 0.075, 0.03)), edge)
     .disc({ at: [-0.03, 0.266, 0.108], faces: [-0.2, 0.2, 1], r: 0.0125, mat: black })
     .disc({ at: [0.03, 0.266, 0.108], faces: [0.2, 0.2, 1], r: 0.0125, mat: black })
-    .add(sphere(0, 0.243, 0.108, 0.0095), pink, { shadow: false }), CAT, { yaw: 0.45, size: 2.2, part: purrs });
+    .add(sphere(0, 0.243, 0.108, 0.0095), pink, { shadow: false }), CAT, { yaw: 0.45, size: 2.2, part: purrs, looks: 0.5 });
   const HEART = ["01010", "11111", "11111", "01110", "00100"];
   const love = burstOf(scene, { speed: 0.02, gravity: -0.2, seconds: 2.8 }, HEART.flatMap((row, j) => [...row].flatMap((v, i) => (v === "1" ? [{ at: [CAT[0] - 0.09 + i * 0.046, 1.12 - j * 0.046, CAT[2] + 0.1] as Vec3, faces: [0.4, 0.2, 0.3] as Vec3, r: 0.032, mat: pink, start: 0 }] : []))));
 
@@ -295,7 +301,7 @@ export function popUpBook(): Scene {
 
   // ── what a person can touch ──
   const fold = (part: number, turn: number) => act.go(part, 4.2, { turn, move: [0, 0.03, 0] });
-  scene.spot("Send the knight to the gate", [KNIGHT[0] + 0.05, BASE + 0.28, KNIGHT[2]], 0.26, act.go(ride, 4.4, { move: [0.52, 0, -0.34] }), act.hop(ride, 0.5, 0.05, { after: 0.2 }), act.hop(ride, 0.5, 0.05, { after: 0.9 }));
+  scene.spot("Make the knight's horse rear up", { who: knight, at: [KNIGHT[0] + 0.05, BASE + 0.3, KNIGHT[2]] }, 0.28, act.hop(ride, 1.2, 0.1, { turn: -0.75 }), act.hop(ride, 0.7, 0.3, { after: 1.25 }));
   scene.spot("Let the dragon breathe fire", [HEAD[0] + 0.04, BASE + 0.58, HEAD[2]], 0.24, act.go(tabs, 2.4, { move: [0, 0, 0.2] }), act.swing(rear, 2.2, { turn: 0.3 }), act.burst(fire, 0.35), act.burst(fire, 0.9));
   scene.spot("Raise the whale with its tab", [WHALE[0], BASE + 0.22, WHALE[2]], 0.24, act.go(tabsRight, 3.2, { move: [0, 0, 0.2] }), act.go(rise, 3.4, { move: [0, 0.34, 0] }), act.burst(spout, 1.1), act.burst(spout, 1.6));
   scene.spot("Swap the sun and the moon", [WHEEL[0] + 0.08, WHEEL[1] + 0.22, WHEEL[2]], 0.24, act.flip(wheel, 1.6, { turn: -Math.PI }));
@@ -304,7 +310,7 @@ export function popUpBook(): Scene {
   scene.spot("Open or shut the star flap", [0.76, 0.24, 0.76], 0.26, act.flip(flap, 0.9, { turn: -2.1 }));
   scene.spot("Let the paper dolls dance", [DOLLS[0], 0.2, DOLLS[2]], 0.36, act.swing(dance, 3, { turn: 0.16 }), act.hop(dance, 0.5, 0.12), act.hop(dance, 0.5, 0.12, { after: 0.7 }), act.hop(dance, 0.5, 0.1, { after: 1.4 }));
   scene.spot("Fly the paper cranes", [-2.1, 0.18, 1.26], 0.42, act.go(flock, 5.4, { move: [1.9, 1.75, -0.9] }), act.bow(flock, 2.4, [0, 0.35, 0.3]), act.bow(flock, 2.4, [0, 0.35, 0.3], 3));
-  scene.spot("Snip confetti with the scissors", [PIN[0] - 0.08, 0.06, PIN[2]], 0.34, act.swing(snip, 1.8, { turn: 0.5 }), act.burst(confetti, 0.25), act.burst(confetti, 0.9));
+  scene.spot("Snip confetti with the scissors", { who: walker, at: PIN }, 0.36, ...legs.map((leg, i) => act.swing(leg, 1.8, { turn: i ? -0.4 : 0.4 })), act.burst(confetti, 0.25), act.burst(confetti, 0.9));
   scene.spot("Stroke the cat on the desk", [CAT[0], 0.45, CAT[2]], 0.4, act.swing(purrs, 2, { turn: 0.09 }), act.burst(love, 0.2));
   scene.spot("Switch the desk lamp", shade, 0.34, act.lamps(0));
   return scene;
