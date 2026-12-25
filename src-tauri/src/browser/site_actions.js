@@ -8,13 +8,18 @@
 // exactly like the right-click menu: Lens pulls them; the page never pushes and gets no IPC.
 // The bars live in CLOSED shadow roots. Which buttons show is decided by the shared pure logic in
 // LensMarks (siteButtons, postLink, postCopyText, youtubeLink, postBarPosition).
+//
+// Only a real press runs a button: every listener that can queue something or open the list goes
+// through the port's `hear`, and each button is bound to its own action when it is made.
 (() => {
+  "use strict";
   const M = globalThis.LensMarks;
   // Keep the shared logic to ourselves (the marks script, when on, brings its own copy).
   try { delete globalThis.LensMarks; } catch (_) { /* not ours to remove */ }
   if (window.top !== window) return;
   const port = window.__lensSitePort; // read once; gone for everyone after this
   if (!port || !M) return;
+  const { on, hear, halt, prevent, dom, later, then } = port.kit;
   const W = window;
   const D = document;
   const site0 = M.siteFor(location.hostname, "/watch") === "youtube";
@@ -23,6 +28,7 @@
   // search) play muted previews on hover, so they get nothing.
   const anySite = !site0 && !postSite && !/(^|\.)youtube\.com$/.test(location.hostname);
   if (!site0 && !postSite && !anySite) return;
+  const apply = Reflect.apply;
   const natAttach = Element.prototype.attachShadow;
   const natWrite = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText.bind(navigator.clipboard) : null;
   const MO = W.MutationObserver;
@@ -31,16 +37,16 @@
 
   // Built from nodes, never from HTML strings: YouTube enforces Trusted Types, so any innerHTML
   // there throws ("This document requires 'TrustedHTML' assignment") and the bar never showed.
-  const natCreate = Document.prototype.createElement;
-  const natCreateNS = Document.prototype.createElementNS;
   const SVGNS = "http://www.w3.org/2000/svg";
   const el = (tag, attrs, kids) => {
-    const n = natCreate.call(D, tag);
-    for (const k in attrs || {}) n.setAttribute(k, attrs[k]);
-    for (const c of kids || []) n.append(c);
+    const n = dom.element(D, tag);
+    for (const k in attrs || {}) dom.attr(n, k, attrs[k]);
+    if (kids) into(n, kids);
     return n;
   };
-  const styleOf = (css) => { const n = natCreate.call(D, "style"); n.textContent = css; return n; };
+  /** Adds nodes (or text) to `n`, one by one. */
+  const into = (n, kids) => { for (let i = 0; i < kids.length; i++) dom.append(n, typeof kids[i] === "string" ? dom.text(D, kids[i]) : kids[i]); };
+  const styleOf = (css) => el("style", null, [css]);
   const ICON = {
     text: [["rect", { x: 3, y: 5, width: 18, height: 14, rx: 2 }], ["path", { d: "M7 13h3M14 13h3M7 16h10" }]],
     captions: [["rect", { x: 3, y: 5, width: 18, height: 14, rx: 2 }], ["path", { d: "M10 10.5a2 2 0 1 0 0 3M17 10.5a2 2 0 1 0 0 3" }]],
@@ -53,13 +59,13 @@
     check: [["path", { d: "M5 12l5 5 9-10" }]],
   };
   const svg = (n) => {
-    const s = natCreateNS.call(D, SVGNS, "svg");
-    s.setAttribute("viewBox", "0 0 24 24");
-    s.setAttribute("aria-hidden", "true");
+    const s = dom.elementNS(D, SVGNS, "svg");
+    dom.attr(s, "viewBox", "0 0 24 24");
+    dom.attr(s, "aria-hidden", "true");
     for (const [t, a] of ICON[n] || []) {
-      const e = natCreateNS.call(D, SVGNS, t);
-      for (const k in a) e.setAttribute(k, String(a[k]));
-      s.append(e);
+      const e = dom.elementNS(D, SVGNS, t);
+      for (const k in a) dom.attr(e, k, `${a[k]}`);
+      dom.append(s, e);
     }
     return s;
   };
@@ -81,23 +87,21 @@
     .tip.below{bottom:auto;top:calc(100% + 6px)}`;
 
   /** Keeps every press inside a shadow root: YouTube would toggle play, X would open the post. */
-  function hold(root, onClick) {
-    for (const t of ["click", "dblclick", "mousedown", "mouseup", "pointerdown", "pointerup", "keydown", "keyup", "keypress", "contextmenu", "wheel"]) {
-      root.addEventListener(t, (e) => {
-        e.stopPropagation();
-        if (t === "click" && onClick) onClick(e);
-      });
-    }
+  const HELD = ["click", "dblclick", "mousedown", "mouseup", "pointerdown", "pointerup", "keydown", "keyup", "keypress", "contextmenu", "wheel"];
+  function hold(root) {
+    for (let i = 0; i < HELD.length; i++) on(root, HELD[i], (e) => halt(e));
   }
+  /** A closed root, so a page doesn't come across what is inside. */
+  const shut = (host) => apply(natAttach, host, [{ mode: "closed" }]);
 
   /** A closed-shadow bar: { host, bar, draw(buttons), flash(id) }. `onPick(id, button)` on click. */
   function makeBar(tag, hostCss, onPick, tipBelow) {
-    const host = natCreate.call(D, tag);
+    const host = dom.element(D, tag);
     host.style.cssText = hostCss;
-    const root = natAttach.call(host, { mode: "closed" });
+    const root = shut(host);
     const bar = el("div", { class: "bar", role: "toolbar", "aria-label": "Lens" });
     const tip = el("div", { class: `tip${tipBelow ? " below" : ""}`, "aria-hidden": "true" });
-    root.append(styleOf(CSS), bar, tip);
+    into(root, [styleOf(CSS), bar, tip]);
     let key = "";
     const showTip = (b) => {
       if (!b) return tip.classList.remove("on");
@@ -106,14 +110,11 @@
       const w = tip.offsetWidth;
       tip.style.left = `${Math.round(b.offsetLeft + b.offsetWidth / 2 - w / 2)}px`;
     };
-    hold(root, (e) => {
-      const b = e.target.closest && e.target.closest("button");
-      if (b) onPick(b.dataset.id, b);
-    });
-    root.addEventListener("pointerover", (e) => showTip(e.target.closest && e.target.closest("button")));
-    root.addEventListener("pointerout", (e) => { if (!e.relatedTarget || !bar.contains(e.relatedTarget)) showTip(null); });
-    root.addEventListener("focusin", (e) => showTip(e.target.closest && e.target.closest("button")));
-    root.addEventListener("focusout", () => showTip(null));
+    hold(root);
+    on(root, "pointerover", (e) => showTip(e.target.closest && e.target.closest("button")));
+    on(root, "pointerout", (e) => { if (!e.relatedTarget || !bar.contains(e.relatedTarget)) showTip(null); });
+    on(root, "focusin", (e) => showTip(e.target.closest && e.target.closest("button")));
+    on(root, "focusout", () => showTip(null));
     return {
       host,
       bar,
@@ -121,7 +122,11 @@
         const k = buttons.map((b) => b.id).join(",");
         if (k === key) return;
         key = k;
-        bar.replaceChildren(...buttons.map((b) => el("button", { type: "button", "data-id": b.id, "data-tip": b.label, "aria-label": b.label }, [svg(b.icon)])));
+        bar.replaceChildren(...buttons.map((b) => {
+          const button = el("button", { type: "button", "data-id": b.id, "data-tip": b.label, "aria-label": b.label }, [svg(b.icon)]);
+          hear(button, "click", () => onPick(b.id, button));
+          return button;
+        }));
       },
       flash(b, label) {
         const icon = b.firstChild;
@@ -224,14 +229,15 @@
     return f;
   }
   function makeOrb() {
-    const host = natCreate.call(D, "lens-yt-orb");
-    const root = natAttach.call(host, { mode: "closed" });
+    const host = dom.element(D, "lens-yt-orb");
+    const root = shut(host);
     const btn = el("button", { class: "o", type: "button", "aria-label": "Lens", "aria-haspopup": "menu", "aria-expanded": "false" }, [face()]);
-    root.append(styleOf(ORB_CSS), btn);
-    hold(root, () => (menu && !menu.closing ? closeMenu(false) : openMenu()));
-    root.addEventListener("keydown", (e) => {
-      if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); if (!menu || menu.closing) openMenu(); }
-      if (e.key === "Escape" && menu) { e.preventDefault(); closeMenu(true); }
+    into(root, [styleOf(ORB_CSS), btn]);
+    hold(root);
+    hear(btn, "click", () => (menu && !menu.closing ? closeMenu(false) : openMenu()));
+    hear(root, "keydown", (e) => {
+      if (e.key === "ArrowUp" || e.key === "ArrowDown") { prevent(e); if (!menu || menu.closing) openMenu(); }
+      if (e.key === "Escape" && menu) { prevent(e); closeMenu(true); }
     });
     return { host, btn, inRow: false };
   }
@@ -261,36 +267,35 @@
   function openMenu() {
     if (!player || !yt) return;
     if (menu) menu.host.remove();
-    const host = natCreate.call(D, "lens-yt-menu");
-    const root = natAttach.call(host, { mode: "closed" });
+    const host = dom.element(D, "lens-yt-menu");
+    const root = shut(host);
     const rows = rowsNow();
     const title = (D.title || "").replace(/ - YouTube$/, "").replace(/^\(\d+\)\s*/, "");
     const head = el("div", { class: "hd", role: "presentation" });
     const url = markUrl();
-    if (url) head.append(el("img", { src: url, alt: "" }));
-    head.append(el("span", {}, ["Lens"]), el("span", { class: "t" }, [title]));
+    if (url) into(head, [el("img", { src: url, alt: "" })]);
+    into(head, [el("span", {}, ["Lens"]), el("span", { class: "t" }, [`${title}`])]);
     const plate = el("div", { class: "m", role: "menu", "aria-label": "Lens" }, [head]);
     rows.forEach((r, i) => {
-      if (r.id === "pip" || (r.id === "yt_copy_time" && i && rows[i - 1].id !== "pip")) plate.append(el("div", { class: "sep", role: "separator" }));
+      if (r.id === "pip" || (r.id === "yt_copy_time" && i && rows[i - 1].id !== "pip")) into(plate, [el("div", { class: "sep", role: "separator" })]);
       const line = ROW_LINE[r.id];
       const label = el("span", { class: "l" }, [r.label]);
-      if (line) label.append(el("small", {}, [line]));
-      plate.append(el("button", { type: "button", role: "menuitem", "data-id": r.id }, [svg(r.icon), label]));
+      if (line) into(label, [el("small", {}, [line])]);
+      const button = el("button", { type: "button", role: "menuitem", "data-id": r.id }, [svg(r.icon), label]);
+      hear(button, "click", () => menuPick(r.id, button));
+      into(plate, [button]);
     });
-    root.append(styleOf(MENU_CSS), plate);
-    hold(root, (e) => {
-      const b = e.target.closest && e.target.closest("button");
-      if (b) menuPick(b.dataset.id, b);
-    });
-    root.addEventListener("keydown", (e) => {
+    into(root, [styleOf(MENU_CSS), plate]);
+    hold(root);
+    hear(root, "keydown", (e) => {
       const items = [...plate.querySelectorAll("button")];
       const at = items.indexOf(root.activeElement);
-      if (e.key === "Escape") { e.preventDefault(); closeMenu(true); }
+      if (e.key === "Escape") { prevent(e); closeMenu(true); }
       else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        e.preventDefault();
+        prevent(e);
         const n = items.length;
         items[(at + (e.key === "ArrowDown" ? 1 : n - 1) + n) % n].focus();
-      } else if (e.key === "Home" || e.key === "End") { e.preventDefault(); items[e.key === "Home" ? 0 : items.length - 1].focus(); }
+      } else if (e.key === "Home" || e.key === "End") { prevent(e); items[e.key === "Home" ? 0 : items.length - 1].focus(); }
       else if (e.key === "Tab") closeMenu(false);
     });
     // Above the orb, its right edge on the orb's right edge, inside the player.
@@ -315,11 +320,11 @@
     setTimeout(() => { m.host.remove(); if (menu === m) menu = null; schedule(); }, reduce ? 0 : 160);
     if (refocus && yt) yt.btn.focus({ preventScroll: true });
   }
-  function confirmRow(b, label, then) {
+  function confirmRow(b, label, next) {
     const small = b.querySelector("small");
     b.replaceChildren(svg("check"), el("span", { class: "l" }, [label]));
     if (small) b.querySelector(".l").append(small);
-    setTimeout(then, 700);
+    later(next, 700);
   }
   function menuPick(id, b) {
     const v = ytVideo();
@@ -331,7 +336,7 @@
     if (id === "yt_copy_time") {
       const link = M.timeLink(M.youtubeLink(location.href) || location.href, v ? v.currentTime : 0);
       const done = () => confirmRow(b, DONE.yt_copy_time, () => closeMenu(false));
-      if (natWrite) natWrite(link).then(done, () => { port.push("post_copy", { text: link, url: link, copied: false }); done(); });
+      if (natWrite) then(natWrite(link), done, () => { port.push("post_copy", { text: link, url: link, copied: false }); done(); });
       else { port.push("post_copy", { text: link, url: link, copied: false }); done(); }
       return;
     }
@@ -436,7 +441,7 @@
         pb.flash(b, "Copied");
         port.push("post_copy", { text, url: info.url, copied: ok });
       };
-      if (natWrite) natWrite(text).then(() => done(true), () => done(false));
+      if (natWrite) then(natWrite(text), () => done(true), () => done(false));
       else done(false);
       return;
     }

@@ -450,7 +450,9 @@ fn magic_snip_tab_script_carries_the_logic_and_the_magic_pointer() {
     // 2026-12-11: 310 KB to 320 KB when release/0.7.2 took in main's Fable sweep wave 1 (Lens's own
     // markup built node by node, lensDom in page_agent.js, so the menu, Magic and site buttons work on
     // Trusted Types pages): both sides grew page_agent.js and together they measure 316 KB.
-    assert!(s.len() < 320_000, "tab script stays small: {}", s.len());
+    // 2026-12-25: 320 KB to 330 KB for the menu, Magic and the site buttons keeping their own parts
+    // to themselves (the "What only a person can do" block in page_agent.js): 324 KB.
+    assert!(s.len() < 330_000, "tab script stays small: {}", s.len());
 }
 
 #[test]

@@ -60,7 +60,7 @@ const ACCENTS: Record<string, RGB> = {
 function sourcesUnder(dir: string): { rel: string; text: string }[] {
   const out: { rel: string; text: string }[] = [];
   const walk = (d: string) => {
-    for (const name of readdirSync(d)) {
+    for (const name of readdirSync(d).sort()) {
       const p = join(d, name);
       if (statSync(p).isDirectory()) {
         if (name !== "__tests__" && name !== "node_modules") walk(p);

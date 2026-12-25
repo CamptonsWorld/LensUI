@@ -19,7 +19,9 @@ const src = join(here, "../../../src-tauri/src/browser");
 const scheme = process.env.MENU_SCHEME === "light" ? "light" : "dark";
 const before = process.env.MENU_BEFORE;
 const mark = "data:image/svg+xml;base64," + Buffer.from(await readFile(join(here, "../../../docs/brand/lens-logo.svg"))).toString("base64");
-const agentJs = before ? await readFile(before, "utf8") : (await readFile(join(src, "page_agent.js"), "utf8")).replace('"" /*__LENS_MARK__*/', JSON.stringify(mark));
+// The key Lens writes into the tab script and sends with what only Lens may ask for.
+const KEY = "parity-key";
+const agentJs = before ? await readFile(before, "utf8") : (await readFile(join(src, "page_agent.js"), "utf8")).replace('"" /*__LENS_MARK__*/', JSON.stringify(mark)).replace('"" /*__LENS_LEARN_KEY__*/', JSON.stringify(KEY));
 const tabScript = [await readFile(join(src, "magic_snip.js"), "utf8"), await readFile(join(src, "page_menu.js"), "utf8"), await readFile(join(src, "page_find.js"), "utf8"), agentJs].join("\n");
 
 const PHOTO = `<svg xmlns="http://www.w3.org/2000/svg" width="280" height="180" viewBox="0 0 280 180"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc4f5"/><stop offset="1" stop-color="#f7d9a8"/></linearGradient></defs><rect width="280" height="180" fill="url(#s)"/><circle cx="215" cy="48" r="22" fill="#fff3b0"/><path d="M0 140 L70 90 L120 125 L180 70 L280 135 L280 180 L0 180 Z" fill="#3d6b4f"/></svg>`;
@@ -65,7 +67,7 @@ await page.goto("https://menu.test/");
 await page.waitForTimeout(200);
 
 let nonce = 1;
-const agent = async (cmd) => JSON.parse(await page.evaluate(([n, c]) => window.__lensAgent.run(n, JSON.stringify(c)), [nonce++, cmd])).data;
+const agent = async (cmd) => JSON.parse(await page.evaluate(([n, c]) => window.__lensAgent.run(n, c), [nonce++, JSON.stringify({ key: KEY, learnKey: KEY, ...cmd })])).data;
 const checks = [];
 const check = (name, ok, detail = "") => {
   checks.push({ name, ok });
@@ -232,6 +234,17 @@ await page.waitForTimeout(320);
 await agent({ op: "paste", text: "the" });
 const note = await page.evaluate(() => document.getElementById("note").value);
 check("Paste puts the text in where the selection was", note === "the quick brown fox", note);
+// The Paste row asks Lens for that, and says the menu was in view.
+await page.mouse.click(10, 740);
+await page.evaluate(() => { const t = document.getElementById("note"); t.focus(); t.setSelectionRange(0, 3); });
+await page.mouse.click(p.x, p.y, { button: "right" });
+await page.waitForTimeout(320);
+await agent({ op: "events" });
+for (const id of (await agent({ op: "menuStatus" })).last.groups.flat()) { if (["undo", "redo", "cut", "copy", "paste"].includes(id)) await page.keyboard.press("ArrowDown"); if (id === "paste") break; }
+await page.keyboard.press("Enter");
+await page.waitForTimeout(150);
+const paste = (await agent({ op: "events" })).filter((e) => e.action === "paste");
+check("Paste asks Lens once, with the menu in view", paste.length === 1 && paste[0].seen === true, JSON.stringify(paste));
 // Select all in a field.
 await page.mouse.click(10, 740);
 await page.mouse.click(p.x, p.y, { button: "right" });
@@ -289,6 +302,38 @@ await page.waitForTimeout(400);
 const ms = await agent({ op: "magicStatus" });
 check("Trusted Types page: hold right-click opens the Magic flyout", ms.open && !!ms.flyout, JSON.stringify({ open: ms.open, armed: ms.armed, phase: ms.phase }));
 await page.keyboard.press("Escape");
+
+// The keyboard and a finger open and work the menu too.
+await page.goto("https://menu.test/");
+await page.waitForTimeout(200);
+for (const keys of ["ContextMenu", "Shift+F10"]) {
+  await page.mouse.click(10, 740);
+  await page.focus("#guide");
+  await agent({ op: "events" });
+  await page.keyboard.press(keys);
+  await page.waitForTimeout(320);
+  s = await agent({ op: "menuStatus" });
+  const open = s.open;
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(200);
+  const got = await agent({ op: "events" });
+  check(`${keys} opens the menu, and Enter runs a row`, open && got.some((e) => e.action === "open_link_tab"), JSON.stringify({ open, last: s.last, got }));
+}
+{
+  const cdp = await ctx.newCDPSession(page);
+  p = await center("#guide");
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await page.mouse.click(p.x, p.y, { button: "right" });
+  await page.waitForTimeout(320);
+  s = await agent({ op: "menuStatus" });
+  await agent({ op: "events" });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: s.rect.x + 60, y: s.rect.y + 20 }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await page.waitForTimeout(400);
+  const got = await agent({ op: "events" });
+  check("a tap runs a row", s.open && got.some((e) => e.action === "open_link_tab"), JSON.stringify({ open: s.open, got }));
+}
 
 check("no page errors", errors.length === 0, errors.join(" | "));
 await browser.close();

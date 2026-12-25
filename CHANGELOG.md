@@ -57,6 +57,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
   longer resizes the sand brush; its slider does. Not yet checked on a real PC.
 
 ### Fixed
+- **Lens Browser's menus follow your hand.** The right-click menu, the Magic menu and Lens's buttons on
+  a page respond to your press or key. Paste works while Lens Browser is in front. Not yet checked on a real PC.
+- **Save link and Save image work where you're signed in.** The saved file is also marked as coming
+  from the internet, so Windows and Office check it before it opens. Disc images and Office files with
+  macros are saved with .download on the end; take it off to open them. Not yet checked on a real PC.
 - **"Lock my PC" can be allowed.** The card that asks first said that Lens never lets an AI do it, had no
   Allow key and promised an Undo.
 - **Show me points at the setting itself.** It opens the section or tab the setting is in, scrolls to it

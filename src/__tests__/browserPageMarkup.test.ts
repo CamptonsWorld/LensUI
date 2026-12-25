@@ -22,6 +22,18 @@ class N {
   removeChild(c: N) { this.children = this.children.filter((x) => x !== c); return c; }
   setAttribute(k: string, v: string) { this.attrs[k] = v; }
 }
+// The natives the tab script takes before the page runs (page_agent.js "What only a person can do").
+const method = (owner: { prototype: Record<string, (...a: unknown[]) => unknown> }, name: string) => (self: unknown, ...args: unknown[]) => owner.prototype[name].apply(self, args);
+const dom = {
+  fragment: (d: typeof doc) => d.createDocumentFragment(),
+  element: (d: typeof doc, name: string) => d.createElement(name),
+  elementNS: (d: typeof doc, ns: string, name: string) => d.createElementNS(ns, name),
+  text: (d: typeof doc, t: string) => d.createTextNode(t),
+  append: (n: N, c: N) => n.appendChild(c),
+  first: (n: N) => n.firstChild,
+  drop: (n: N, c: N) => n.removeChild(c),
+  attr: (n: N, k: string, v: string) => n.setAttribute(k, v),
+};
 const SVG = "http://www.w3.org/2000/svg";
 const doc = {
   createDocumentFragment: () => new N("frag"),
@@ -40,7 +52,7 @@ const show = (n: N): string => {
 
 const start = agent.indexOf("/*LENS_DOM_START*/");
 const end = agent.indexOf("/*LENS_DOM_END*/");
-const lensDom = new Function("D", `${agent.slice(start, end)}; return lensDom;`)(doc) as {
+const lensDom = new Function("D", "dom", "method", `${agent.slice(start, end)}; return lensDom;`)(doc, dom, method) as {
   build(d: typeof doc, html: string): N;
   fill(target: N, html: string): void;
 };

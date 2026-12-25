@@ -180,11 +180,18 @@
 
   // ---- Actions ---------------------------------------------------------------------------------
 
+  // The tables can't be changed once made, and a row takes its label from its own id: what the
+  // flyout says is what the row does, whatever a page has changed about arrays and objects.
+  const define = Object.defineProperty;
+  const freeze = Object.freeze;
+  const frozenLists = (table) => { for (const k in table) freeze(table[k]); return freeze(table); };
+
   /**
    * id → [label, icon, group]. Groups: "copy", "ai" (needs the AI helper), "capture" (uses the
    * Snip capture of this exact area), "save", "open", "media". Labels are short verbs.
    */
-  const ACTIONS = Object.freeze({
+  const ACTIONS = frozenLists({
+    __proto__: null,
     copy_text: ["Copy text", "copy", "copy"],
     copy_md: ["Copy as Markdown", "file-text", "copy"],
     copy_code: ["Copy code", "code", "copy"],
@@ -220,7 +227,7 @@
   });
 
   /** The order of actions for each kind, best first. */
-  const KIND_ACTIONS = Object.freeze({
+  const KIND_ACTIONS = frozenLists({
     text: ["copy_text", "summarize", "explain", "translate", "ask", "shelf", "copy_md", "read_aloud", "studio", "copy_image", "record", "pin"],
     word: ["copy_text", "define", "translate", "search", "ask", "shelf", "studio", "copy_image"],
     code: ["copy_code", "explain_code", "review_code", "ask", "shelf", "studio", "copy_image", "pin"],
@@ -280,17 +287,25 @@
     if (s.password) ids = ids.filter((id) => ACTIONS[id][2] !== "ai" && id !== "shelf" && id !== "copy_text" && id !== "copy_md");
     if (!c.ai) ids = ids.filter((id) => ACTIONS[id][2] !== "ai");
     if (!c.transcripts || !c.ai) ids = ids.filter((id) => id !== "transcript");
-    const seen = new Set();
-    const rows = ids
-      .filter((id) => ACTIONS[id] && !seen.has(id) && seen.add(id))
-      .map((id, i) => ({
+    const seen = { __proto__: null };
+    const rows = [];
+    const more = [];
+    for (let i = 0; i < ids.length; i++) {
+      const id = `${ids[i]}`;
+      if (!ACTIONS[id] || seen[id]) continue;
+      seen[id] = true;
+      const list = rows.length < MAX_ROWS ? rows : more;
+      const value = freeze({
+        __proto__: null,
         id,
         label: id === "copy_links" ? `Copy ${(s.links || []).length} links` : id === "record" && k.kind === "video" ? "Record this clip" : ACTIONS[id][0],
         icon: ACTIONS[id][1],
         group: ACTIONS[id][2],
-        key: i < MAX_ROWS ? String(i + 1) : "",
-      }));
-    return { kind: k.kind, also: k.also, label: k.label, rows: rows.slice(0, MAX_ROWS), more: rows.slice(MAX_ROWS) };
+        key: list === rows ? `${rows.length + 1}` : "",
+      });
+      define(list, list.length, { __proto__: null, value, writable: true, enumerable: true, configurable: true });
+    }
+    return { kind: k.kind, also: k.also, label: k.label, rows, more };
   }
 
   // ---- Layout and formats ----------------------------------------------------------------------

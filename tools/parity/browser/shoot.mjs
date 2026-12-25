@@ -345,7 +345,8 @@ const check = (name, ok, detail = "") => { checks.push({ name, ok, detail }); co
   const page = await ctx.newPage();
   const errs = [];
   page.on("pageerror", (e) => errs.push(e.message));
-  const run = (nonce, cmd) => page.evaluate(([n, c]) => JSON.parse(window.__lensAgent.run(n, JSON.stringify(c))), [nonce, cmd]);
+  // As Lens sends it: with the key build.mjs filled in.
+  const run = async (nonce, cmd) => JSON.parse(await page.evaluate(([n, c]) => window.__lensAgent.run(n, c), [nonce, JSON.stringify({ key: "parity-key", learnKey: "parity-key", ...cmd })]));
   const status = async (n) => (await run(n, { op: "siteStatus" })).data;
   await page.goto("https://www.youtube.com/watch?v=x");
   await page.waitForTimeout(200);

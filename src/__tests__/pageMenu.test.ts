@@ -200,6 +200,15 @@ describe("Lens's side", () => {
     expect(await runPageMenu(ev("summarise"), deps)).toBe(false);
     expect(isPageMenuEvent(ev("copy_image"))).toBe(true);
   });
+  test("Paste goes ahead when the menu was in view, and says to press Ctrl+V when it wasn't", async () => {
+    const said: string[] = [];
+    const deps = { openTab: () => {}, flash: (m: string) => said.push(m), shelfAdd: async () => "" };
+    const ev = (extra: any) => ({ action: "paste", selection: "", linkUrl: "", imageUrl: "", hasVideo: false, isYouTube: false, url: "https://a.b", title: "A", videoTime: null, at: 1, ...extra });
+    for (const extra of [{ seen: false }, {}]) expect(await runPageMenu(ev(extra), deps)).toBe(true);
+    expect(said).toEqual(Array(2).fill("Something on this page covers the menu. Press Ctrl+V to paste."));
+    const agent = readFileSync(join(import.meta.dir, "../../src-tauri/src/browser/page_agent.js"), "utf8");
+    expect(agent).toContain('case "paste": restoreField(); pushEvent({ action: "paste", seen }); return;');
+  });
   test("the tab script carries the menu logic and the Lens mark slot", () => {
     const host = readFileSync(join(import.meta.dir, "../../src-tauri/src/browser/host.rs"), "utf8");
     const agent = readFileSync(join(import.meta.dir, "../../src-tauri/src/browser/page_agent.js"), "utf8");
