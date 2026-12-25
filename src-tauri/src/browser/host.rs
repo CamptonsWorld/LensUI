@@ -101,7 +101,8 @@ pub const MARKS_SCRIPT: &str = include_str!("../../../extensions/browser/src/con
 
 pub fn marks_bootstrap() -> String {
     format!(
-        "window.__LENS_MARKS_HOST = {{ settings: {{ on: true, adapters: [\"x\", \"youtube\", \"github\", \"reddit\", \"hn\", \"media\", \"images\", \"models\", \"code\", \"files\"] }} }};\n{MARKS_LOGIC}\n{MARKS_SCRIPT}"
+        "window.__LENS_MARKS_HOST = {{ settings: {{ on: true, adapters: [\"x\", \"youtube\", \"github\", \"reddit\", \"hn\", \"media\", \"images\", \"models\", \"code\", \"files\"] }}, key: {:?} }};\n{MARKS_LOGIC}\n{MARKS_SCRIPT}",
+        super::learn::page_key()
     )
 }
 
@@ -1567,7 +1568,7 @@ mod tests {
     #[test]
     fn page_agent_is_bundled_and_hardened() {
         assert!(PAGE_AGENT.contains("configurable: false"));
-        assert!(PAGE_AGENT.contains("attachShadow({ mode: \"closed\" })"));
+        assert!(PAGE_AGENT.contains("{ __proto__: null, mode: \"closed\" }"));
         assert!(PAGE_AGENT.contains("Lens never types passwords"));
     }
 }

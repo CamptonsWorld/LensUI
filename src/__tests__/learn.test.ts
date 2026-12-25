@@ -243,7 +243,8 @@ describe("Settings › Languages", () => {
     const agent = src("page_agent.js");
     expect(agent).toContain('"__lensLearnPort"');
     expect(agent).toContain('const LEARN_KINDS = ["learn_translate", "learn_save", "learn_known", "learn_never"]');
-    expect(src("learn_page.js")).toContain('{ mode: "closed" }');
+    expect(src("learn_page.js")).toContain("const { hear, attach } = port.kit;");
+    expect(agent).toContain('{ __proto__: null, mode: "closed" }');
     // A page can call the agent itself: settings, replies and actions count only with Lens's key.
     expect(agent).toContain('const LEARN_KEY = "" /*__LENS_LEARN_KEY__*/;');
     expect(agent).toContain("if (c.learn && learnKeyed(c.learnKey)) setLearn(c.learn);");

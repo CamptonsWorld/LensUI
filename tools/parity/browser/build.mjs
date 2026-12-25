@@ -31,11 +31,11 @@ writeFileSync(
 // The page-agent smoke test loads the real injected script into a plain page.
 // The tab script as Lens injects it: the Magic snip logic, the page agent, the marks logic and the
 // site buttons (host.rs page_agent_script; the Magic pointer frames are filled in by Lens, so
-// tests use the fallback).
+// tests use the fallback). Lens's key is filled in with a stand-in, `parity-key`.
 const src = (f) => readFileSync(join(here, "../../..", f), "utf8");
 writeFileSync(
   join(out, "page_agent.js"),
-  ["src-tauri/src/browser/magic_snip.js", "src-tauri/src/browser/page_menu.js", "src-tauri/src/browser/page_find.js", "src-tauri/src/browser/page_agent.js", "extensions/browser/src/content/marksLogic.js", "src-tauri/src/browser/site_actions.js"].map(src).join("\n")
+  ["src-tauri/src/browser/magic_snip.js", "src-tauri/src/browser/page_menu.js", "src-tauri/src/browser/page_find.js", "src-tauri/src/browser/page_agent.js", "extensions/browser/src/content/marksLogic.js", "src-tauri/src/browser/site_actions.js"].map(src).join("\n").replace('"" /*__LENS_LEARN_KEY__*/', '"parity-key"')
 );
 copyFileSync(join(here, "agent-page.html"), join(out, "agent-page.html"));
 console.log(`[parity:browser] built into ${out}`);

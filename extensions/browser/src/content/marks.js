@@ -12,13 +12,21 @@
 // page agent's event queue, window.__lensMarkEvent).
 (function () {
   "use strict";
+  // Lens Browser's settings and the key its page agent wants with each choice (host.rs
+  // marks_bootstrap), read once and gone before any page script runs.
+  const LENS_HOST = globalThis.__LENS_MARKS_HOST;
+  delete globalThis.__LENS_MARKS_HOST;
   if (globalThis.__lensMarksLoaded) return;
   globalThis.__lensMarksLoaded = true;
   const M = globalThis.LensMarks;
   if (!M || window.top !== window) return;
 
   const api = globalThis.browser ?? globalThis.chrome;
-  const IN_LENS_BROWSER = !!globalThis.__LENS_MARKS_HOST;
+  const IN_LENS_BROWSER = !!LENS_HOST;
+  // The mark and its list answer to a person's own press or key: an event a script made is ignored.
+  const applyFn = Reflect.apply;
+  const listen = EventTarget.prototype.addEventListener;
+  const hear = (target, type, fn, opts) => applyFn(listen, target, [type, (e) => { if (e.isTrusted) fn(e); }, opts]);
   const HOST = M.normalizeHost(location.hostname);
   const SIZE = 18;
   const DENY = ["accounts.google.com", "login.microsoftonline.com", "login.live.com", "paypal.com", "appleid.apple.com", "bank", "signin", "login"];
@@ -348,7 +356,7 @@
         + `<button class="row more" role="menuitem" data-i="${rows.length}" aria-selected="${sel === rows.length}">${svg("more")}<span>More in Lens…</span><kbd>M</kbd></button>`;
     };
     render();
-    list.addEventListener("click", (e) => {
+    hear(list, "click", (e) => {
       const b = e.target.closest(".row");
       if (b) choose(Number(b.dataset.i));
     });
@@ -356,7 +364,7 @@
       sel = 0;
       render();
     });
-    menu.addEventListener("keydown", (e) => {
+    hear(menu, "keydown", (e) => {
       if (e.key === "Escape") {
         e.preventDefault();
         closeMenu(true);
@@ -385,15 +393,18 @@
     markBtn.setAttribute("aria-expanded", "true");
     q.focus({ preventScroll: true });
   }
-  markBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
+  const pressMark = () => {
     if (menu) closeMenu(true);
     else if (hovered) openMenu(hovered);
+  };
+  hear(markBtn, "click", (e) => {
+    e.stopPropagation();
+    pressMark();
   });
   document.addEventListener("pointerdown", (e) => {
     if (menu && !e.composedPath().includes(hostEl)) closeMenu();
   }, true);
-  addEventListener("keydown", (e) => {
+  hear(window, "keydown", (e) => {
     if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "l" || e.key === "L") && adapters.length) {
       e.preventDefault();
       openMenu(null, true);
@@ -583,7 +594,7 @@
     const clean = { url: c.url || location.href, title: c.title || document.title, text: String(c.text || "").slice(0, 20000), request: c.request || "", action: c.action || "", media: c.media && typeof c.media === "object" && c.media.length ? c.media : undefined };
     if (IN_LENS_BROWSER) {
       if (typeof window.__lensMarkEvent !== "function") return toast("Lens isn't reachable");
-      window.__lensMarkEvent(kind === "run" ? clean.action : kind, clean);
+      window.__lensMarkEvent(kind === "run" ? clean.action : kind, clean, LENS_HOST.key);
       return toast(kind === "shelf" ? "Saved to Shelf" : "Sent to Lens");
     }
     if (!api?.runtime) return toast("Lens isn't reachable");
@@ -619,7 +630,7 @@
       hide(true);
     }
   }
-  if (IN_LENS_BROWSER) apply(globalThis.__LENS_MARKS_HOST.settings);
+  if (IN_LENS_BROWSER) apply(LENS_HOST.settings);
   else if (api?.storage) {
     api.storage.local.get("lensMarks").then((r) => apply(r.lensMarks)).catch(() => {});
     api.storage.onChanged.addListener((ch, area) => area === "local" && ch.lensMarks && apply(ch.lensMarks.newValue));
@@ -632,8 +643,7 @@
       visible: () => markBtn.classList.contains("on"),
       kind: () => (hovered ? info.get(hovered)?.kind : null),
       rows: () => (menu ? [...menu.querySelectorAll(".row span")].map((e) => e.textContent) : null),
-      open: () => markBtn.click(),
-      key: (k) => menu?.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })),
+      open: pressMark,
       markRect: () => markBtn.getBoundingClientRect().toJSON(),
       rescan: () => scan(),
     };

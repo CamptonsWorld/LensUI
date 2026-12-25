@@ -1,15 +1,16 @@
 //! Lens Browser's right-click menu rows that need Lens rather than the page
 //! (docs/plans/context-menu.md): Save link as / Save image as (into Downloads, shown in the
-//! downloads list), Copy image (decoded by Windows, put on the clipboard as a picture) and Paste
-//! (the clipboard's text handed to the page, which puts it in at the remembered caret), and the
-//! clipboard text for Paste in Lens's own windows.
+//! downloads list, marked for Windows as files from the internet), Copy image (decoded by Windows,
+//! put on the clipboard as a picture) and Paste (the clipboard's text handed to the page, which puts
+//! it in at the remembered caret), and the clipboard text for Paste in Lens's own windows.
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde_json::json;
-use tauri::AppHandle;
+use tauri::webview::cookie::{Cookie, SameSite};
+use tauri::{AppHandle, Url, Webview};
 
 use crate::browser::host;
 
@@ -123,9 +124,17 @@ pub fn file_name(url: &str, disposition: Option<&str>, mime: Option<&str>) -> (S
     (crate::media::paths::sanitize_stem(&stem), ext)
 }
 
-/// Never saves anything Windows would run on a double-click by its extension alone.
+/// Never saves anything Windows would run, install or mount on a double-click, or an Office file
+/// that can carry macros, by its extension alone.
 fn safe_ext(ext: &str) -> String {
-    const RUNS: &[&str] = &["exe", "bat", "cmd", "com", "scr", "pif", "msi", "msp", "ps1", "vbs", "vbe", "js", "jse", "wsf", "wsh", "hta", "lnk", "reg", "cpl", "jar", "url"];
+    #[rustfmt::skip]
+    const RUNS: &[&str] = &[
+        "exe", "bat", "cmd", "com", "scr", "pif", "msi", "msp", "mst", "ps1", "psm1", "vb", "vbs", "vbe", "js", "jse", "ws", "wsf", "wsh", "wsc", "sct",
+        "hta", "chm", "msc", "lnk", "scf", "reg", "inf", "cpl", "jar", "url", "rdp", "diagcab",
+        "appinstaller", "msix", "msixbundle", "appx", "appxbundle",
+        "iso", "img", "vhd", "vhdx",
+        "docm", "dotm", "xlsm", "xlsb", "xltm", "xlam", "xll", "xla", "pptm", "potm", "ppsm", "ppam", "sldm",
+    ];
     if RUNS.contains(&ext) {
         format!("{ext}.download")
     } else {
@@ -140,6 +149,60 @@ fn client() -> Result<reqwest::blocking::Client, String> {
         .timeout(Duration::from_secs(60 * 30))
         .build()
         .map_err(|e| e.to_string())
+}
+
+/// The `Cookie` header the tab would send with a link opened from `page`: nothing Secure over plain
+/// http, a SameSite=Strict cookie only to the page's own site (the same host, or one inside the
+/// other), and nothing a header can't carry.
+fn cookie_header(cookies: &[Cookie<'_>], url: &Url, page: Option<&str>) -> Option<String> {
+    let to = url.host_str().unwrap_or("");
+    let from = page.and_then(|p| Url::parse(p).ok()).and_then(|p| p.host_str().map(str::to_string)).unwrap_or_default();
+    let inside = |a: &str, b: &str| a.strip_suffix(b).is_some_and(|rest| rest.ends_with('.'));
+    let own = !to.is_empty() && !from.is_empty() && (to == from || inside(to, &from) || inside(&from, to));
+    let plain = |t: &str| t.bytes().all(|b| (0x20..0x7f).contains(&b) && b != b';');
+    let sent: Vec<String> = cookies
+        .iter()
+        .filter(|c| url.scheme() == "https" || c.secure() != Some(true))
+        .filter(|c| own || c.same_site() != Some(SameSite::Strict))
+        .filter(|c| !c.name().is_empty() && plain(c.name()) && plain(c.value()))
+        .map(|c| format!("{}={}", c.name(), c.value()))
+        .collect();
+    (!sent.is_empty()).then(|| sent.join("; "))
+}
+
+/// A request for `url` as the open page would make it: the page as its referrer, and the tab's own
+/// cookies for that address, so a file behind a sign-in comes through. Not on the main thread.
+fn request(url: &str, page: Option<&str>, view: Option<&Webview>) -> Result<reqwest::blocking::RequestBuilder, String> {
+    let mut req = client()?.get(url);
+    if let Some(p) = page {
+        req = req.header("Referer", p);
+    }
+    if let (Some(view), Ok(to)) = (view, Url::parse(url)) {
+        let cookies = view.cookies_for_url(to.clone()).unwrap_or_default();
+        if let Some(c) = cookie_header(&cookies, &to, page) {
+            // (The client drops it again if the site sends the request on to another host.)
+            req = req.header("Cookie", c);
+        }
+    }
+    Ok(req)
+}
+
+/// What Windows keeps beside a file from the internet (its `Zone.Identifier` stream), so SmartScreen
+/// checks it before it runs and Office opens it in Protected View, as with any browser's download.
+fn zone_text(host_url: &str, page: Option<&str>) -> String {
+    let line = |s: &str| s.chars().filter(|c| !c.is_control()).take(2048).collect::<String>();
+    let referrer = page.map(|p| format!("ReferrerUrl={}\r\n", line(p))).unwrap_or_default();
+    format!("[ZoneTransfer]\r\nZoneId=3\r\n{referrer}HostUrl={}\r\n", line(host_url))
+}
+
+/// Marks a finished file as from the internet. A drive that can't hold the mark (FAT) goes without,
+/// as it does for every browser.
+fn mark_from_web(path: &Path, host_url: &str, page: Option<&str>) {
+    if cfg!(windows) {
+        let mut stream = path.as_os_str().to_owned();
+        stream.push(":Zone.Identifier");
+        let _ = std::fs::write(stream, zone_text(host_url, page));
+    }
 }
 
 fn save_into(dir: &Path, stem: &str, ext: &str) -> Result<PathBuf, String> {
@@ -157,25 +220,23 @@ fn save_into(dir: &Path, stem: &str, ext: &str) -> Result<PathBuf, String> {
 pub async fn browser_save_url(app: AppHandle, url: String, page: Option<String>) -> Result<u64, String> {
     let url = accept(&url)?;
     let dir = crate::browser::media_dl::downloads_dir(&app);
+    let page = page.filter(|p| p.starts_with("https://") || p.starts_with("http://"));
     if url.starts_with("data:") {
         return blocking(move || {
             let (bytes, ext) = data_url(&url)?;
             let path = save_into(&dir, "image", &ext)?;
             std::fs::write(&path, bytes).map_err(|e| format!("Couldn't save {} ({e}).", path.display()))?;
+            mark_from_web(&path, "about:internet", page.as_deref());
             let shown = path.display().to_string();
             Ok(host::download_add(&app, &shown, Some(shown.clone())))
         })
         .await;
     }
     let id = host::download_add(&app, &url, None);
-    let referer = page.filter(|p| p.starts_with("https://") || p.starts_with("http://"));
+    let view = host::view_for(None).ok().map(|(_, v)| v);
     std::thread::spawn(move || {
         let result = (|| -> Result<PathBuf, String> {
-            let mut req = client()?.get(&url);
-            if let Some(r) = &referer {
-                req = req.header("Referer", r.as_str());
-            }
-            let mut resp = req.send().map_err(|_| "Couldn't reach that site. Check your connection and try again.".to_string())?;
+            let mut resp = request(&url, page.as_deref(), view.as_ref())?.send().map_err(|_| "Couldn't reach that site. Check your connection and try again.".to_string())?;
             if !resp.status().is_success() {
                 return Err(format!("That site wouldn't send it (error {}). Try again later.", resp.status().as_u16()));
             }
@@ -214,6 +275,8 @@ pub async fn browser_save_url(app: AppHandle, url: String, page: Option<String>)
                     }
                 }
             }
+            drop(file);
+            mark_from_web(&path, resp.url().as_str(), page.as_deref());
             Ok(path)
         })();
         host::download_update(&app, id, |d| {
@@ -242,11 +305,9 @@ pub async fn browser_copy_image(url: String, page: Option<String>) -> Result<(),
         let bytes = if url.starts_with("data:") {
             data_url(&url)?.0
         } else {
-            let mut req = client()?.get(&url);
-            if let Some(r) = page.filter(|p| p.starts_with("https://") || p.starts_with("http://")) {
-                req = req.header("Referer", r);
-            }
-            let resp = req.send().map_err(|_| "Couldn't reach that image. Check your connection.".to_string())?;
+            let page = page.filter(|p| p.starts_with("https://") || p.starts_with("http://"));
+            let view = host::view_for(None).ok().map(|(_, v)| v);
+            let resp = request(&url, page.as_deref(), view.as_ref())?.send().map_err(|_| "Couldn't reach that image. Check your connection.".to_string())?;
             if !resp.status().is_success() {
                 return Err(format!("That site wouldn't send it (error {}). Try again later.", resp.status().as_u16()));
             }
@@ -316,11 +377,38 @@ fn decode_picture(bytes: &[u8]) -> Result<crate::snip::stitch::Img, String> {
     Ok(crate::snip::stitch::Img { w, h, px })
 }
 
+/// How fresh the person's last key, press or pointer move must be for Paste. Picking the row is one,
+/// and Lens hears of it within a second.
+const RECENT_INPUT_MS: u64 = 5_000;
+
+/// Paste reads the clipboard only for a person at Lens Browser: its window is in front, and the
+/// keyboard, mouse or touch was used a moment ago.
+fn paste_allowed(idle_ms: u64, in_front: bool) -> bool {
+    in_front && idle_ms <= RECENT_INPUT_MS
+}
+
+/// Is Lens Browser the window in front? (Its pages are child windows inside it.)
+#[cfg(windows)]
+fn browser_in_front() -> bool {
+    let window = host::rt().window.clone();
+    let Some(Ok(own)) = window.map(|w| w.hwnd()) else { return false };
+    let front = unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() };
+    !front.0.is_null() && front.0 as isize == own.0 as isize
+}
+
+#[cfg(not(windows))]
+fn browser_in_front() -> bool {
+    host::rt().window.is_some()
+}
+
 /// Paste: hands the clipboard's text to the page, which puts it in where the caret was when the
 /// menu opened (the page's own paste handling gets it first).
 #[tauri::command]
 pub async fn browser_paste() -> Result<bool, String> {
     blocking(move || {
+        if !paste_allowed(crate::win_desktop_input::idle_ms(), browser_in_front()) {
+            return Err("Nothing was pasted. Choose Paste again.".into());
+        }
         let text = clipboard_text().ok_or("There's no text on the clipboard to paste.")?;
         let (_, view) = host::view_for(None)?;
         let r = host::eval_op(&view, json!({ "op": "paste", "text": text }), Duration::from_secs(3))?;
@@ -377,7 +465,67 @@ mod tests {
     fn nothing_saved_runs_by_its_extension() {
         assert_eq!(safe_ext("exe"), "exe.download");
         assert_eq!(safe_ext("lnk"), "lnk.download");
-        assert_eq!(safe_ext("png"), "png");
+        for ext in ["iso", "img", "vhdx", "docm", "xlsm", "xll", "pptm", "appinstaller", "msix", "chm"] {
+            assert_eq!(safe_ext(ext), format!("{ext}.download"));
+        }
+        for ext in ["png", "pdf", "docx", "xlsx", "zip", "txt"] {
+            assert_eq!(safe_ext(ext), ext);
+        }
+    }
+
+    #[test]
+    fn saved_files_say_where_they_came_from() {
+        assert_eq!(
+            zone_text("https://a.com/report.docx", Some("https://a.com/list")),
+            "[ZoneTransfer]\r\nZoneId=3\r\nReferrerUrl=https://a.com/list\r\nHostUrl=https://a.com/report.docx\r\n"
+        );
+        assert_eq!(zone_text("about:internet", None), "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=about:internet\r\n");
+        // One line each, whatever an address holds.
+        assert_eq!(zone_text("https://a.com/x\r\nZoneId=0", None).lines().filter(|l| l.starts_with("ZoneId=")).count(), 1);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_mark_is_readable_beside_the_file() {
+        let dir = std::env::temp_dir().join(format!("lens-zone-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("report.docx");
+        std::fs::write(&file, b"x").unwrap();
+        mark_from_web(&file, "https://a.com/report.docx", None);
+        // A drive that can't hold the mark goes without; the file is untouched either way.
+        if let Ok(mark) = std::fs::read_to_string(format!("{}:Zone.Identifier", file.display())) {
+            assert!(mark.contains("ZoneId=3"));
+        }
+        assert_eq!(std::fs::read(&file).unwrap(), b"x");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn saving_sends_the_cookies_the_tab_would() {
+        let jar = [
+            Cookie::build(("sid", "abc")).secure(true).same_site(SameSite::Lax).build(),
+            Cookie::build(("strict", "1")).secure(true).same_site(SameSite::Strict).build(),
+            Cookie::build(("theme", "dark")).build(),
+            Cookie::build(("odd", "caf\u{e9}")).build(),
+            Cookie::build(("line", "a\r\nb")).build(),
+        ];
+        let to = |u: &str| Url::parse(u).unwrap();
+        let sent = |url: &str, page: Option<&str>| cookie_header(&jar, &to(url), page).unwrap_or_default();
+        assert_eq!(sent("https://files.a.com/x", Some("https://a.com/list")), "sid=abc; strict=1; theme=dark");
+        assert_eq!(sent("https://a.com/x", Some("https://other.org/")), "sid=abc; theme=dark");
+        assert_eq!(sent("https://a.com/x", Some("https://nota.com/")), "sid=abc; theme=dark");
+        assert_eq!(sent("https://a.com/x", None), "sid=abc; theme=dark");
+        assert_eq!(sent("http://a.com/x", Some("http://a.com/")), "theme=dark");
+        assert_eq!(cookie_header(&[], &to("https://a.com/x"), None), None);
+    }
+
+    #[test]
+    fn paste_needs_a_person_at_the_browser() {
+        assert!(paste_allowed(0, true));
+        assert!(paste_allowed(RECENT_INPUT_MS, true));
+        assert!(!paste_allowed(RECENT_INPUT_MS + 1, true));
+        assert!(!paste_allowed(0, false));
+        assert!(!paste_allowed(u64::MAX, true));
     }
 
     #[test]

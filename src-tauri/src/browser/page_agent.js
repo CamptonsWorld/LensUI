@@ -4,7 +4,11 @@
 // the page never gets Tauri IPC. Everything it returns is treated by Lens as untrusted data.
 // Captured natives (click, value setters, fetch, JSON) are taken before page scripts can patch
 // them, and `__lensAgent` is a frozen, non-configurable global.
+//
+// Lens acts only on what a person did: see "What only a person can do" below before adding a
+// listener, or anything else that queues something for Lens.
 (() => {
+  "use strict";
   if (window.top !== window || window.__lensAgent) return;
   const W = window;
   const D = document;
@@ -21,12 +25,104 @@
   const TEXT_CAP = 200000;
   const refs = new Map(); // ref number → element (rebuilt by each snapshot)
   const jobs = new Map(); // async jobs (captions) → result
-  const events = []; // context-menu choices waiting for Lens to collect
   let muted = false;
   let menuHost = null;
 
   const clip = (s, n) => (s && s.length > n ? s.slice(0, n) : s || "");
   const clean = (s) => (s || "").replace(/\s+/g, " ").trim();
+
+  // ---- What only a person can do ----
+  // The right-click menu, Lens's shortcuts, Magic, Alt+click and the site buttons act on a real
+  // press or key. `hear` lets only the browser's own events through (`isTrusted` can't be set by a
+  // script), and everything between that press and Lens (the queue, the menu, the flyout) uses only
+  // language syntax and the natives taken here, before any page script runs. So it works the same
+  // whatever a page has changed about arrays, objects, events or elements. Two habits keep it so:
+  // lists grow with `put` and are walked by index, and an object that a missing key is read from
+  // starts with `__proto__: null`.
+  const apply = Reflect.apply;
+  const define = Object.defineProperty;
+  const hasOwn = Object.hasOwn;
+  const later = W.setTimeout.bind(W);
+  const notLater = W.clearTimeout.bind(W);
+  const timeNow = Date.now;
+  const { max, min } = Math;
+  const method = (owner, name) => { const f = owner.prototype[name]; return (self, ...args) => apply(f, self, args); };
+  const reader = (o, name) => {
+    const get = Object.getOwnPropertyDescriptor(o, name).get;
+    return (self) => { try { return apply(get, self, []); } catch (_) { return undefined; } };
+  };
+  const getter = (owner, name) => reader(owner.prototype, name);
+  const put = (list, v) => { define(list, list.length, { __proto__: null, value: v, writable: true, enumerable: true, configurable: true }); };
+  const each = (list, fn) => { for (let i = 0; i < list.length; i++) fn(list[i], i); };
+  const listOf = (list, fn) => { const out = []; each(list, (v, i) => put(out, fn(v, i))); return out; };
+  const joined = (list, sep) => { let out = ""; each(list, (v, i) => { out += (i ? sep : "") + v; }); return out; };
+  const lower = method(String, "toLowerCase");
+  const cutText = method(String, "slice");
+
+  const on = method(EventTarget, "addEventListener");
+  /** Listens for what a person did: an event a script made never reaches `fn`. */
+  const hear = (target, type, fn, opts) => on(target, type, (e) => { if (e.isTrusted) fn(e); }, opts);
+  const prevent = method(Event, "preventDefault");
+  const halt = method(Event, "stopPropagation");
+  const haltAll = method(Event, "stopImmediatePropagation");
+  const aim = getter(Event, "target");
+  const when = getter(Event, "timeStamp");
+  const keyName = getter(KeyboardEvent, "key");
+  const keyHeld = { ctrl: getter(KeyboardEvent, "ctrlKey"), meta: getter(KeyboardEvent, "metaKey"), shift: getter(KeyboardEvent, "shiftKey"), alt: getter(KeyboardEvent, "altKey") };
+  const mouse = { x: getter(MouseEvent, "clientX"), y: getter(MouseEvent, "clientY"), button: getter(MouseEvent, "button"), shift: getter(MouseEvent, "shiftKey"), alt: getter(MouseEvent, "altKey") };
+
+  const dom = Object.freeze({
+    fragment: method(Document, "createDocumentFragment"),
+    element: method(Document, "createElement"),
+    elementNS: method(Document, "createElementNS"),
+    text: method(Document, "createTextNode"),
+    append: method(Node, "appendChild"),
+    first: getter(Node, "firstChild"),
+    drop: method(Node, "removeChild"),
+    attr: method(Element, "setAttribute"),
+  });
+  const natAttach = Element.prototype.attachShadow;
+  const attach = (host) => apply(natAttach, host, [{ __proto__: null, mode: "closed" }]);
+  const removeEl = method(Element, "remove");
+  const unset = method(Element, "removeAttribute");
+  const findIn = method(Element, "querySelector");
+  const findAllIn = method(Element, "querySelectorAll"); // read it by index: its `length` is the page's
+  const rootFind = method(DocumentFragment, "querySelector");
+  const focusOn = method(HTMLElement, "focus");
+  const inline = getter(HTMLElement, "style");
+  const setProp = method(CSSStyleDeclaration, "setProperty");
+  const css = (el, name, value) => setProp(inline(el), name, value);
+  const docRoot = getter(Document, "documentElement");
+  const widthOf = getter(HTMLElement, "offsetWidth");
+  const heightOf = getter(HTMLElement, "offsetHeight");
+  const animate = method(Element, "animate");
+  const styleNow = W.getComputedStyle.bind(W);
+  const viewWidth = reader(W, "innerWidth");
+  const viewHeight = reader(W, "innerHeight");
+  // The names of Lens's own elements, taken here so a page can't give them a class of its own.
+  for (const name of ["lens-menu", "lens-magic", "lens-site-bar", "lens-yt-orb", "lens-yt-menu", "lens-learn-card", "lens-learn-pill", "lens-learn-line"]) {
+    try { customElements.define(name, Object.freeze(class extends HTMLElement { static disabledFeatures = ["internals"]; })); } catch (_) { /* a document without them */ }
+  }
+
+  // What waits for Lens to collect it: choices in the menu, shortcuts, Magic, the site buttons.
+  // Each is kept as finished text, the newest 20.
+  const waiting = { __proto__: null };
+  let waitFrom = 0;
+  let waitTo = 0;
+  function tell(ev) {
+    const text = JSONs({ __proto__: null, selection: "", linkUrl: "", imageUrl: "", hasVideo: false, isYouTube: false, url: location.href, title: D.title, videoTime: null, at: timeNow(), ...ev });
+    waiting[waitTo++] = text;
+    if (waitTo - waitFrom > 20) delete waiting[waitFrom++];
+  }
+  function collect() {
+    let out = "";
+    for (; waitFrom < waitTo; waitFrom++) {
+      out += (out && ",") + waiting[waitFrom];
+      delete waiting[waitFrom];
+    }
+    return `[${out}]`;
+  }
+
   // ---- Lens's own markup, built node by node ----
   // Pages that ask for Trusted Types (YouTube, Gmail and other Google sites) refuse a string given
   // to innerHTML, also inside a closed shadow root: the right-click menu, Magic and the site
@@ -44,82 +140,101 @@
     // control characters are ignored first, as the browser does).
     const URL_ATTR = /^(?:href|xlink:href|src|action|formaction|data|poster|background|ping)$/i;
     const BAD_URL = /^(?:javascript:|vbscript:|data:(?!image\/))/i;
-    const NAMED = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
-    const decode = (t) => (t.indexOf("&") < 0 ? t : t.replace(/&(#x[0-9a-f]{1,6}|#[0-9]{1,7}|[a-z]{2,6});/gi, (all, e) => {
-      if (e[0] !== "#") return Object.prototype.hasOwnProperty.call(NAMED, e.toLowerCase()) ? NAMED[e.toLowerCase()] : all;
-      const code = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : all;
-    }));
+    const NAMED = { __proto__: null, amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+    const NUMBER = /^#(x?)([0-9a-f]+)$/i;
+    const ENTITY = /&(#x[0-9a-f]{1,6}|#[0-9]{1,7}|[a-z]{2,6});/gi;
+    const match = method(RegExp, "exec");
+    const find = method(String, "indexOf");
+    const cut = method(String, "slice");
+    const tidy = method(String, "trim");
+    const low = method(String, "toLowerCase");
+    const toInt = parseInt;
+    const fromCode = String.fromCodePoint;
+    const entity = (all, e) => {
+      const n = match(NUMBER, e);
+      if (!n) return NAMED[low(e)] || all;
+      const code = toInt(n[2], n[1] ? 16 : 10);
+      return code > 0 && code <= 0x10ffff ? fromCode(code) : all;
+    };
+    const decode = (t) => {
+      let out = "";
+      let from = 0;
+      ENTITY.lastIndex = 0;
+      for (let m = match(ENTITY, t); m; m = match(ENTITY, t)) {
+        out += cut(t, from, m.index) + entity(m[0], m[1]);
+        from = m.index + m[0].length;
+      }
+      return out + cut(t, from);
+    };
+    const bare = (t) => { let out = ""; for (let i = 0; i < t.length; i++) if (t[i] > " ") out += t[i]; return out; };
     const ATTR = /\s*([^\s"'<>\/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/y;
     /** The nodes `html` describes, as a fragment of `doc`. */
     function build(doc, html) {
-      const s = String(html);
-      const frag = doc.createDocumentFragment();
-      // Open elements: [node, tag name, inside an <svg>].
-      const open = [[frag, "", false]];
-      const top = () => open[open.length - 1];
-      const text = (t) => { if (t) top()[0].appendChild(doc.createTextNode(t)); };
+      const s = `${html}`;
+      const frag = dom.fragment(doc);
+      // Open elements, by depth: [node, tag name, inside an <svg>].
+      const open = { __proto__: null, 0: [frag, "", false] };
+      let depth = 0;
+      const text = (t) => { if (t) dom.append(open[depth][0], dom.text(doc, t)); };
       let i = 0;
       while (i < s.length) {
-        const lt = s.indexOf("<", i);
-        if (lt < 0) { text(decode(s.slice(i))); break; }
-        text(decode(s.slice(i, lt)));
-        if (s.startsWith("<!--", lt)) { const end = s.indexOf("-->", lt + 4); i = end < 0 ? s.length : end + 3; continue; }
+        const lt = find(s, "<", i);
+        if (lt < 0) { text(decode(cut(s, i))); break; }
+        text(decode(cut(s, i, lt)));
+        if (cut(s, lt, lt + 4) === "<!--") { const end = find(s, "-->", lt + 4); i = end < 0 ? s.length : end + 3; continue; }
         if (s[lt + 1] === "/") {
-          const gt = s.indexOf(">", lt);
-          const name = s.slice(lt + 2, gt < 0 ? s.length : gt).trim().toLowerCase();
-          for (let k = open.length - 1; k > 0; k--) if (open[k][1] === name) { open.length = k; break; }
+          const gt = find(s, ">", lt);
+          const name = low(tidy(cut(s, lt + 2, gt < 0 ? s.length : gt)));
+          for (let k = depth; k > 0; k--) if (open[k][1] === name) { depth = k - 1; break; }
           i = gt < 0 ? s.length : gt + 1;
           continue;
         }
-        const m = /^[a-zA-Z][a-zA-Z0-9-]*/.exec(s.slice(lt + 1, lt + 65));
+        const m = match(/^[a-zA-Z][a-zA-Z0-9-]*/, cut(s, lt + 1, lt + 65));
         if (!m) { text("<"); i = lt + 1; continue; }
         const raw = m[0];
-        const name = raw.toLowerCase();
-        if (NEVER.test(name)) throw new Error("Lens markup can't hold <" + name + ">");
-        const svg = name === "svg" || top()[2];
-        const el = svg ? doc.createElementNS(SVG_NS, raw) : doc.createElement(name);
+        const name = low(raw);
+        if (match(NEVER, name)) throw new Error("Lens markup can't hold <" + name + ">");
+        const svg = name === "svg" || open[depth][2];
+        const el = svg ? dom.elementNS(doc, SVG_NS, raw) : dom.element(doc, name);
         let at = lt + 1 + raw.length;
         for (;;) {
           ATTR.lastIndex = at;
-          const a = ATTR.exec(s);
+          const a = match(ATTR, s);
           if (!a || !a[1]) break;
           at = ATTR.lastIndex;
-          const key = svg ? a[1] : a[1].toLowerCase();
+          const key = svg ? a[1] : low(a[1]);
           // Never an event handler or an inline frame's document.
-          if (/^on/i.test(key) || key.toLowerCase() === "srcdoc") continue;
+          if (match(/^on/i, key) || low(key) === "srcdoc") continue;
           const value = decode(a[2] != null ? a[2] : a[3] != null ? a[3] : a[4] != null ? a[4] : "");
-          // eslint-disable-next-line no-control-regex
-          if (URL_ATTR.test(key) && BAD_URL.test(value.replace(/[\u0000-\u0020]/g, ""))) continue;
-          el.setAttribute(key, value);
+          if (match(URL_ATTR, key) && match(BAD_URL, bare(value))) continue;
+          dom.attr(el, key, value);
         }
-        const gt = s.indexOf(">", at);
+        const gt = find(s, ">", at);
         const selfClosed = gt > 0 && s[gt - 1] === "/";
         i = gt < 0 ? s.length : gt + 1;
-        top()[0].appendChild(el);
+        dom.append(open[depth][0], el);
         if (name === "style" && !svg) {
           // A style sheet is plain text up to its end tag (CSS is full of > and &).
-          const end = s.toLowerCase().indexOf("</style", i);
-          const css = s.slice(i, end < 0 ? s.length : end);
-          if (css) el.appendChild(doc.createTextNode(css));
-          const close = end < 0 ? -1 : s.indexOf(">", end);
+          const end = find(low(s), "</style", i);
+          const css = cut(s, i, end < 0 ? s.length : end);
+          if (css) dom.append(el, dom.text(doc, css));
+          const close = end < 0 ? -1 : find(s, ">", end);
           i = close < 0 ? s.length : close + 1;
           continue;
         }
-        if (!selfClosed && !(VOID.test(name) && !svg)) open.push([el, name, svg]);
+        if (!selfClosed && !(match(VOID, name) && !svg)) open[++depth] = [el, name, svg];
       }
       return frag;
     }
     /** Replaces what is inside `target` (an element or a shadow root) with `html`. */
     function fill(target, html) {
-      const made = build(target.ownerDocument || D, html);
-      while (target.firstChild) target.removeChild(target.firstChild);
-      target.appendChild(made);
+      const made = build(D, html);
+      for (let c = dom.first(target); c; c = dom.first(target)) dom.drop(target, c);
+      dom.append(target, made);
     }
     return { build, fill };
   })();
   /*LENS_DOM_END*/
-
 
   // ---- Console for agents (lens_browser_console, docs/plans/browser-build-loop-tools.md) ----
   // The page's last 200 console lines and uncaught errors since it loaded, each cut to 1,000
@@ -638,35 +753,36 @@
   };
   // Chrome's keys outside the page (keys.rs catches them first; this is the fallback).
   const PLAIN_KEYS = { F6: "f6", F11: "f11", F12: "f12" };
-  const ALT_KEYS = Object.assign(Object.create(null), { d: "alt+d", home: "alt+home" });
-  const pushKey = (key) => {
-    events.push({ action: "key", key, selection: "", linkUrl: "", imageUrl: "", hasVideo: false, isYouTube: false, url: location.href, title: D.title, videoTime: null, at: Date.now() });
-    if (events.length > 20) events.shift();
-  };
-  addEventListener("keydown", (e) => {
-    const plain = !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.altKey ? (ALT_KEYS[(e.key || "").toLowerCase()] || "") : (PLAIN_KEYS[e.key] || ""));
+  const ALT_KEYS = { __proto__: null, d: "alt+d", home: "alt+home" };
+  const pushKey = (key) => tell({ action: "key", key });
+  hear(W, "keydown", (e) => {
+    const key = keyName(e) || "";
+    const ctrl = keyHeld.ctrl(e) || keyHeld.meta(e);
+    const shift = keyHeld.shift(e);
+    const alt = keyHeld.alt(e);
+    const plain = !ctrl && !shift && (alt ? ALT_KEYS[lower(key)] || "" : hasOwn(PLAIN_KEYS, key) ? PLAIN_KEYS[key] : "");
     if (plain) {
-      e.preventDefault();
-      e.stopPropagation();
-      events.push({ action: "key", key: plain, selection: "", linkUrl: "", imageUrl: "", hasVideo: false, isYouTube: false, url: location.href, title: D.title, videoTime: null, at: Date.now() });
+      prevent(e);
+      halt(e);
+      pushKey(plain);
       return;
     }
     // F3 and Shift+F3: the next and previous match while Lens's find bar is open (Chrome's keys).
-    if (e.key === "F3" && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      e.preventDefault();
-      e.stopPropagation();
-      pushKey(e.shiftKey ? "shift+f3" : "f3");
+    if (key === "F3" && !ctrl && !alt) {
+      prevent(e);
+      halt(e);
+      pushKey(shift ? "shift+f3" : "f3");
       return;
     }
-    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-    const combo = `ctrl+${e.shiftKey ? "shift+" : ""}${(e.key || "").toLowerCase()}`;
+    if (!ctrl || alt) return;
+    const combo = `ctrl+${shift ? "shift+" : ""}${lower(key)}`;
     // Ctrl+P prints here and now (WebView2 shows its print preview); Lens doesn't need to hear it.
-    if (combo === "ctrl+p") { e.preventDefault(); e.stopPropagation(); setTimeout(() => W.print(), 0); return; }
-    if (!LENS_KEYS[combo]) return;
-    e.preventDefault();
-    e.stopPropagation();
+    if (combo === "ctrl+p") { prevent(e); halt(e); later(() => W.print(), 0); return; }
+    if (!hasOwn(LENS_KEYS, combo)) return;
+    prevent(e);
+    halt(e);
     if (combo === "ctrl+tab" || combo === "ctrl+shift+tab") cycling = true;
-    events.push({ action: "key", key: combo, selection: "", linkUrl: "", imageUrl: "", hasVideo: false, isYouTube: false, url: location.href, title: D.title, videoTime: null, at: Date.now() });
+    pushKey(combo);
   }, true);
   // Most-recent-first Ctrl+Tab switches when Ctrl is let go, so Lens hears that release, but only
   // after a Ctrl+Tab (never every Ctrl press).
@@ -674,35 +790,35 @@
   const ctrlUp = () => {
     if (!cycling) return;
     cycling = false;
-    events.push({ action: "key", key: "ctrl-up", selection: "", linkUrl: "", imageUrl: "", hasVideo: false, isYouTube: false, url: location.href, title: D.title, videoTime: null, at: Date.now() });
+    pushKey("ctrl-up");
   };
-  addEventListener("keyup", (e) => { if (e.key === "Control" || e.key === "Meta") ctrlUp(); }, true);
-  addEventListener("blur", (e) => { if (e.target === W) ctrlUp(); });
+  hear(W, "keyup", (e) => { const key = keyName(e); if (key === "Control" || key === "Meta") ctrlUp(); }, true);
+  hear(W, "blur", (e) => { if (aim(e) === W) ctrlUp(); });
 
   // ---- Glance: Alt+click (or a long press) on a link opens a floating preview in Lens ----
   let pressTimer = 0;
-  const glance = (a) => events.push({ action: "glance", linkUrl: a.href, selection: "", imageUrl: "", hasVideo: false, isYouTube: false, url: location.href, title: D.title, videoTime: null, at: Date.now() });
-  addEventListener("click", (e) => {
-    if (!e.altKey) return;
+  const glance = (a) => tell({ action: "glance", linkUrl: a.href });
+  hear(W, "click", (e) => {
+    if (!mouse.alt(e)) return;
     const a = e.target.closest && e.target.closest("a[href]");
     if (!a || !/^https?:/.test(a.href)) return;
-    e.preventDefault();
-    e.stopPropagation();
+    prevent(e);
+    halt(e);
     glance(a);
   }, true);
-  addEventListener("pointerdown", (e) => {
+  hear(W, "pointerdown", (e) => {
     const a = e.target.closest && e.target.closest("a[href]");
     if (!a || e.pointerType === "mouse" || !/^https?:/.test(a.href)) return;
-    pressTimer = setTimeout(() => glance(a), 550);
+    pressTimer = later(() => glance(a), 550);
   }, true);
-  addEventListener("pointerup", () => clearTimeout(pressTimer), true);
+  hear(W, "pointerup", () => notLater(pressTimer), true);
   // Split view: a press inside this page tells Lens which side the person is working in.
   let lastFocus = 0;
-  addEventListener("pointerdown", () => {
-    const now = Date.now();
+  hear(W, "pointerdown", () => {
+    const now = timeNow();
     if (now - lastFocus < 500) return;
     lastFocus = now;
-    events.push({ action: "focus", selection: "", linkUrl: "", imageUrl: "", hasVideo: false, isYouTube: false, url: location.href, title: D.title, videoTime: null, at: now });
+    tell({ action: "focus" });
   }, true);
 
   // ---- Media ----
@@ -757,25 +873,26 @@
   let aiItems = true;
   let transcriptItems = true;
   let menuCtx = null; // what the open menu was opened on (for its rows and for Paste)
+  let menuPlate = null; // the drawn menu inside menuHost's closed root; never handed to the page
+  let menuRows = []; // the rows that can be pressed, top to bottom
+  let menuAt = -1; // which of them the arrow keys are on
   const SPRING = "linear(0, 0.019, 0.067, 0.134, 0.214, 0.298, 0.384, 0.467, 0.546, 0.618, 0.684, 0.742, 0.793, 0.837, 0.874, 0.906, 0.931, 0.952, 0.969, 0.982, 0.992, 1, 1.005, 1.009, 1.011, 1.012, 1.013, 1.013, 1.012, 1.011, 1.01, 1.009, 1.008, 1.007, 1.006, 1.005, 1.004, 1.004, 1.003, 1.002, 1)";
   const TEXT_INPUTS = /^(text|search|email|url|tel|password|number)$/i;
-  function pushEvent(ev) {
-    events.push(Object.assign({ selection: "", linkUrl: "", imageUrl: "", hasVideo: false, isYouTube: status().isYouTube, url: location.href, title: D.title, videoTime: null, at: Date.now() }, ev));
-    if (events.length > 20) events.shift();
-  }
+  const pushEvent = (ev) => tell({ isYouTube: status().isYouTube, ...ev });
   function closeMenu(soft) {
     const host = menuHost;
     if (!host) return;
-    menuHost = null;
-    const m = host.__m;
+    const m = menuPlate;
+    menuHost = menuPlate = null;
+    menuRows = [];
+    menuAt = -1;
     // Close: 150 ms on the soft exit curve (mirrors --lens-dur-exit / --lens-ease-exit; the page
     // can't read Lens's tokens). A closing menu is already gone for the pointer: a click on its fading spot reaches the page.
-    host.style.pointerEvents = "none";
-    if (soft && m && m.animate && !reduceMotion()) {
-      const a = m.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.98)" }], { duration: 150, easing: "cubic-bezier(0.4, 0, 0.2, 1)", fill: "forwards" });
-      a.onfinish = () => host.remove();
-      setTimeout(() => host.remove(), 260);
-    } else host.remove();
+    if (soft && m && !reduceMotion()) {
+      css(m, "pointer-events", "none");
+      animate(m, { __proto__: null, opacity: [1, 0], transform: ["none", "scale(.98)"] }, { __proto__: null, duration: 150, easing: "cubic-bezier(0.4, 0, 0.2, 1)", fill: "forwards" });
+      later(() => removeEl(host), 160);
+    } else removeEl(host);
   }
   function fieldOf(t) {
     if (!t || t.nodeType !== 1) return null;
@@ -798,10 +915,14 @@
     }
     return false;
   }
-  function measure(e) {
+  /** Where a right-click was, and on what. Both zero: it came from the keyboard. */
+  const spotOf = (e) => {
     const path = e.composedPath ? e.composedPath() : [];
-    const t = (path[0] && path[0].nodeType === 1 ? path[0] : e.target) || D.body;
-    let x = e.clientX, y = e.clientY;
+    return { __proto__: null, x: mouse.x(e), y: mouse.y(e), target: path[0] && path[0].nodeType === 1 ? path[0] : aim(e) };
+  };
+  function measure(spot) {
+    const t = spot.target || D.body;
+    let { x, y } = spot;
     if (!x && !y && t.getBoundingClientRect) { const b = t.getBoundingClientRect(); x = Math.max(4, b.left + 8); y = Math.max(4, b.top + Math.min(b.height, 24)); }
     const field = fieldOf(t);
     let fieldFacts = null, selection = "", range = null;
@@ -932,7 +1053,7 @@
         if (f) { copyText(f.url); pushEvent({ action: "copied_highlight", linkUrl: f.url }); }
         return;
       }
-      case "print": setTimeout(() => W.print(), 0); return;
+      case "print": later(() => W.print(), 0); return;
       case "video_play": if (vid) { if (vid.paused) vid.play().catch(() => {}); else vid.pause(); } return;
       case "video_mute": if (vid) vid.muted = !vid.muted; return;
       case "video_loop": if (vid) vid.loop = !vid.loop; return;
@@ -955,21 +1076,23 @@
     });
   }
   const menuIcon = (name) => `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[name] || ""}</svg>`;
-  function openMenu(e) {
+  function openMenu(spot) {
     closeMenu();
     if (!PM) return;
-    const { facts, x, y } = measure(e);
-    const ctx = PM.read(Object.assign({ url: location.href, title: D.title }, facts));
-    const set = PM.build(ctx, { ai: aiItems, transcripts: transcriptItems });
+    const { facts, x, y } = measure(spot);
+    const ctx = PM.read({ url: location.href, title: D.title, ...facts });
+    const set = PM.build(ctx, { __proto__: null, ai: aiItems, transcripts: transcriptItems });
+    const SEP = '<div class="sep" role="separator"></div>';
     const rowHtml = (r) => `<button role="menuitem" data-id="${r.id}"${r.disabled ? " disabled aria-disabled=\"true\"" : ""}>${menuIcon(r.icon)}<span class="l">${esc(r.label)}</span>${r.kbd ? `<span class="kb">${esc(r.kbd)}</span>` : ""}</button>`;
-    const groupsHtml = set.groups.map((g) => g.map(rowHtml).join("")).join('<div class="sep" role="separator"></div>');
+    const rowsHtml = (list) => joined(listOf(list, rowHtml), "");
+    const groupsHtml = joined(listOf(set.groups, rowsHtml), SEP);
     const lensHtml = set.lens.length
-      ? `${set.groups.length ? '<div class="sep" role="separator"></div>' : ""}<div class="lh" role="presentation">${LENS_MARK ? `<img class="mk" src="${LENS_MARK}" width="18" height="18" alt="">` : ""}<span>Lens</span></div>${set.lens.map(rowHtml).join("")}`
+      ? `${set.groups.length ? SEP : ""}<div class="lh" role="presentation">${LENS_MARK ? `<img class="mk" src="${LENS_MARK}" width="18" height="18" alt="">` : ""}<span>Lens</span></div>${rowsHtml(set.lens)}`
       : "";
-    menuHost = D.createElement("lens-menu");
-    const root = menuHost.attachShadow({ mode: "closed" });
+    const host = dom.element(D, "lens-menu");
+    const root = attach(host);
     lensDom.fill(root, `<style>
-      :host{all:initial}
+      :host{all:initial!important}
       .m{position:fixed;z-index:2147483647;box-sizing:border-box;min-width:224px;max-width:300px;max-height:calc(100vh - 12px);overflow:auto;padding:5px;border-radius:12px;
          background:#0b0b0e;color:#fafafa;border:1px solid rgba(255,255,255,.14);box-shadow:0 14px 36px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.04);
          font:600 12px/16px "Segoe UI Variable Text","Segoe UI",Arial,system-ui,sans-serif;cursor:default;outline:none;scrollbar-width:thin;user-select:none}
@@ -989,54 +1112,72 @@
         .sep{background:rgba(9,9,11,.1)} .kb{color:#71717a} .lh{color:#3f3f46}
       }
     </style><div class="m" role="menu" tabindex="-1" aria-label="${esc(set.title)}">${groupsHtml}${lensHtml}</div>`);
-    const m = root.querySelector(".m");
-    menuHost.__m = m;
-    D.documentElement.appendChild(menuHost);
-    // Down-right of the pointer when it fits, flipped at the edges, always inside the page.
-    const b = m.getBoundingClientRect();
-    const left = x + b.width + 6 > innerWidth ? Math.max(6, x - b.width) : x;
-    const top = y + b.height + 6 > innerHeight ? Math.max(6, y - b.height) : y;
-    m.style.left = `${Math.max(6, Math.min(left, innerWidth - b.width - 6))}px`;
-    m.style.top = `${Math.max(6, Math.min(top, innerHeight - b.height - 6))}px`;
-    menuStats.rect = { x: parseFloat(m.style.left), y: parseFloat(m.style.top), w: b.width, h: b.height };
-    const fromLeft = left >= x - 1, fromTop = top >= y - 1;
-    m.style.transformOrigin = `${fromLeft ? "left" : "right"} ${fromTop ? "top" : "bottom"}`;
-    if (m.animate && !reduceMotion()) {
-      m.animate([{ opacity: 0, transform: `translate(${fromLeft ? -6 : 6}px, ${fromTop ? -6 : 6}px) scale(.96)` }, { opacity: 1, transform: "none" }], { duration: 260, easing: SPRING });
-    }
+    const m = rootFind(root, ".m");
+    // Every row in the order it was drawn, so a press runs the row that was built for that button.
+    const rows = [];
+    each(set.groups, (g) => each(g, (r) => put(rows, r)));
+    each(set.lens, (r) => put(rows, r));
+    const buttons = findAllIn(m, "button");
+    const live = [];
+    each(rows, (r, i) => {
+      if (r.disabled) return;
+      const button = buttons[i];
+      put(live, button);
+      hear(button, "click", () => {
+        if (menuHost !== host) return;
+        closeMenu(true);
+        runRow(r, ctx);
+      });
+    });
     // Keep the page's selection and focus while the pointer is on the menu.
-    m.addEventListener("mousedown", (ev) => ev.preventDefault());
-    m.addEventListener("contextmenu", (ev) => { ev.preventDefault(); ev.stopPropagation(); });
-    const rows = [...set.groups.flat(), ...set.lens];
-    m.addEventListener("click", (ev) => {
-      const btn = ev.target.closest && ev.target.closest("button");
-      if (!btn || btn.disabled) return;
-      const r = rows.find((it) => it.id === btn.dataset.id);
-      closeMenu(true);
-      if (r) runRow(r, ctx);
-    });
-    m.addEventListener("keydown", (ev) => {
-      const list = [...m.querySelectorAll("button:not([disabled])")];
-      const i = list.indexOf(root.activeElement);
-      let n = -1;
-      if (ev.key === "ArrowDown") n = i < 0 ? 0 : (i + 1) % list.length;
-      else if (ev.key === "ArrowUp") n = i < 0 ? list.length - 1 : (i - 1 + list.length) % list.length;
-      else if (ev.key === "Home") n = 0;
-      else if (ev.key === "End") n = list.length - 1;
-      else if (ev.key === "Tab") { ev.preventDefault(); n = ev.shiftKey ? (i - 1 + list.length) % list.length : (i + 1) % list.length; }
-      if (n >= 0 && list[n]) { ev.preventDefault(); list[n].focus(); }
-    });
-    const byKey = !e.clientX && !e.clientY;
-    try { (byKey ? m.querySelector("button:not([disabled])") || m : m).focus({ preventScroll: true }); } catch (_) {}
-    menuStats.opened++; menuStats.openedAt = performance.now(); menuStats.last = { title: set.title, groups: set.groups.map((g) => g.map((r) => r.id)), lens: set.lens.map((r) => r.id), labels: rows.map((r) => r.label) };
+    on(m, "mousedown", (ev) => prevent(ev));
+    on(m, "contextmenu", (ev) => { prevent(ev); halt(ev); });
+    menuHost = host;
+    menuPlate = m;
+    menuRows = live;
+    dom.append(docRoot(D), host);
+    // Down-right of the pointer when it fits, flipped at the edges, always inside the page.
+    const w = widthOf(m), h = heightOf(m), vw = viewWidth(W), vh = viewHeight(W);
+    const left = x + w + 6 > vw ? max(6, x - w) : x;
+    const top = y + h + 6 > vh ? max(6, y - h) : y;
+    const atX = max(6, min(left, vw - w - 6)), atY = max(6, min(top, vh - h - 6));
+    css(m, "left", `${atX}px`);
+    css(m, "top", `${atY}px`);
+    menuStats.rect = { x: atX, y: atY, w, h };
+    const fromLeft = left >= x - 1, fromTop = top >= y - 1;
+    css(m, "transform-origin", `${fromLeft ? "left" : "right"} ${fromTop ? "top" : "bottom"}`);
+    if (!reduceMotion()) {
+      animate(m, { __proto__: null, opacity: [0, 1], transform: [`translate(${fromLeft ? -6 : 6}px, ${fromTop ? -6 : 6}px) scale(.96)`, "none"] }, { __proto__: null, duration: 260, easing: SPRING });
+    }
+    menuAt = !spot.x && !spot.y && live.length ? 0 : -1;
+    try { focusOn(menuAt === 0 ? live[0] : m, { __proto__: null, preventScroll: true }); } catch (_) {}
+    menuStats.opened++; menuStats.openedAt = perfNow(); menuStats.last = { title: set.title, groups: listOf(set.groups, (g) => listOf(g, (r) => r.id)), lens: listOf(set.lens, (r) => r.id), labels: listOf(rows, (r) => r.label) };
+  }
+  // The open menu's keys: arrows, Home, End and Tab move between its rows. Enter and Space press
+  // the row that has the focus, as on any button, so they need nothing here.
+  function menuKey(e) {
+    const n = menuRows.length;
+    if (!menuHost || !n || aim(e) !== menuHost) return;
+    const key = keyName(e);
+    let to = -1;
+    if (key === "ArrowDown") to = (menuAt + 1) % n;
+    else if (key === "ArrowUp") to = (max(menuAt, 0) - 1 + n) % n;
+    else if (key === "Home") to = 0;
+    else if (key === "End") to = n - 1;
+    else if (key === "Tab") to = (keyHeld.shift(e) ? max(menuAt, 0) - 1 + n : menuAt + 1) % n;
+    if (to < 0) return;
+    prevent(e);
+    halt(e);
+    menuAt = to;
+    focusOn(menuRows[to]);
   }
   const menuStats = { opened: 0, last: null, rect: null, error: "", openedAt: 0 };
   // Opens Lens's menu and says whether it is showing. If anything about this click breaks the
   // menu, the page's own menu shows instead (the event is not cancelled), so a right-click always
   // gives a menu, and the reason is kept for the menu check (menuStatus().error).
-  function openMenuSafe(e) {
+  function openMenuSafe(spot) {
     try {
-      openMenu(e);
+      openMenu(spot);
     } catch (err) {
       closeMenu();
       menuStats.error = String((err && (err.stack || err.message)) || err).slice(0, 400);
@@ -1047,7 +1188,7 @@
   }
   // A focus change or resize in the moment the menu opens is Lens or Windows settling (a bar
   // stepping aside, the tab taking focus), not the person leaving: it doesn't close the menu.
-  const menuSettled = () => performance.now() - menuStats.openedAt > 300;
+  const menuSettled = () => perfNow() - menuStats.openedAt > 300;
   // ---- Magic snip: hold the right button, then drag over anything (magic_snip.js) ----
   // Hold and let go = Magic on the thing under the pointer; hold and drag = an area. A quick
   // right-click is untouched. The flyout's choice goes to Lens through the same queue as the
@@ -1066,7 +1207,8 @@
   let swallowUntil = 0;
   let deferredMenu = null;
   let magicHost = null;
-  let magicRoot = null;
+  let magicParts = null; // { root, ov, box, hint } inside magicHost; never handed to the page
+  let magicKeys = null; // what a key does while the flyout is open
   let cursorTimer = 0;
   let magicArea = null;
   let magicFocus = 0;
@@ -1074,6 +1216,7 @@
   let magicSet = null;
 
   const IC = {
+    __proto__: null,
     copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
     "file-text": '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h6"/>',
     code: '<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
@@ -1118,17 +1261,23 @@
     printer: '<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
   };
   const icon = (n) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || IC.sparkles}</svg>`;
-  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const ESC = { __proto__: null, "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  const esc = (s) => {
+    const t = `${s}`;
+    let out = "";
+    for (let i = 0; i < t.length; i++) out += ESC[t[i]] || t[i];
+    return out;
+  };
   const reduceMotion = () => { try { return W.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (_) { return false; } };
   const ours = (el) => !!el && (el === magicHost || el === menuHost);
 
   function magicClose() {
     if (cursorTimer) { clearInterval(cursorTimer); cursorTimer = 0; }
-    if (magicHost) { magicHost.remove(); magicHost = null; magicRoot = null; }
+    if (magicHost) { removeEl(magicHost); magicHost = magicParts = magicKeys = null; }
     magicArea = null;
   }
   function magicCancel() {
-    if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+    if (holdTimer) { notLater(holdTimer); holdTimer = 0; }
     if (MS && gs && gs.phase !== "idle") gs = MS.step(gs, { type: "cancel" })[0];
     magicClose();
   }
@@ -1136,12 +1285,12 @@
   function magicArm() {
     closeMenu();
     magicClose();
-    swallowUntil = Date.now() + 60000;
-    magicHost = D.createElement("lens-magic");
-    magicRoot = magicHost.attachShadow({ mode: "closed" });
+    swallowUntil = timeNow() + 60000;
+    const host = dom.element(D, "lens-magic");
+    const root = attach(host);
     const frames = MAGIC_CURSORS.length ? MAGIC_CURSORS : [MAGIC_FALLBACK];
-    lensDom.fill(magicRoot, `<style>
-      :host{all:initial}
+    lensDom.fill(root, `<style>
+      :host{all:initial!important}
       .ov{position:fixed;inset:0;z-index:2147483646;cursor:${frames[0]};background:rgba(0,0,0,.06)}
       .ov.has{background:transparent}
       .r{position:fixed;display:none;border:1.5px solid #fafafa;outline:1px solid rgba(9,9,11,.55);border-radius:4px;background:rgba(250,250,250,.08);box-shadow:0 0 0 100vmax rgba(9,9,11,.28);pointer-events:none}
@@ -1161,24 +1310,25 @@
       hr{border:0;border-top:1px solid rgba(255,255,255,.08);margin:4px 2px}
       .more{opacity:.7}
       @media (prefers-color-scheme: light){.f,.hint{background:#fafafa;color:#09090b;border-color:rgba(9,9,11,.14)} button:hover,button:focus-visible,button.on{background:rgba(9,9,11,.07)} .orb{box-shadow:0 0 0 2px #fafafa,0 0 0 3px rgba(9,9,11,.2)} hr{border-top-color:rgba(9,9,11,.1)} .note{color:#7a5a00}}
-    </style><div class="ov" part="overlay"></div><div class="r"></div><div class="hint">Drag over anything \u00b7 let go for what's under the pointer \u00b7 Esc cancels</div>`);
-    D.documentElement.appendChild(magicHost);
-    const ov = magicRoot.querySelector(".ov");
-    ov.addEventListener("contextmenu", (e) => e.preventDefault());
-    ov.addEventListener("pointerdown", (e) => { if (magicArea && e.button === 0) { e.preventDefault(); magicClose(); swallowUntil = 0; } });
+    </style><div class="ov"></div><div class="r"></div><div class="hint">Drag over anything \u00b7 let go for what's under the pointer \u00b7 Esc cancels</div>`);
+    const ov = rootFind(root, ".ov");
+    magicHost = host;
+    magicParts = { root, ov, box: rootFind(root, ".r"), hint: rootFind(root, ".hint") };
+    dom.append(docRoot(D), host);
+    on(ov, "contextmenu", (e) => prevent(e));
+    hear(ov, "pointerdown", (e) => { if (magicArea && mouse.button(e) === 0) { prevent(e); magicClose(); swallowUntil = 0; } });
     if (frames.length > 1 && !reduceMotion()) {
       let i = 0;
-      cursorTimer = setInterval(() => { i = (i + 1) % frames.length; if (magicRoot) magicRoot.querySelector(".ov").style.cursor = frames[i]; }, 167);
+      cursorTimer = setInterval(() => { i = (i + 1) % frames.length; if (magicParts) css(magicParts.ov, "cursor", frames[i]); }, 167);
     }
   }
   function magicDraw(r) {
-    if (!magicRoot || !r) return;
-    const el = magicRoot.querySelector(".r");
-    el.style.display = "block";
-    el.style.left = `${r.x}px`; el.style.top = `${r.y}px`; el.style.width = `${r.w}px`; el.style.height = `${r.h}px`;
-    magicRoot.querySelector(".ov").classList.add("has");
-    const hint = magicRoot.querySelector(".hint");
-    if (hint) hint.remove();
+    if (!magicParts || !r) return;
+    const { ov, box, hint } = magicParts;
+    css(box, "display", "block");
+    css(box, "left", `${r.x}px`); css(box, "top", `${r.y}px`); css(box, "width", `${r.w}px`); css(box, "height", `${r.h}px`);
+    dom.attr(ov, "class", "ov has");
+    if (hint) { removeEl(hint); magicParts.hint = null; }
   }
 
   // What's under the pointer for "hold and let go": the media first, then a code block, table,
@@ -1360,8 +1510,8 @@
     const t0 = performance.now();
     const sense = senseArea(area);
     magicStats.senseMs = Math.round(performance.now() - t0);
-    const set = MS.actionsFor(sense, { ai: magicAi, transcripts: magicTranscripts, userLang: navigator.language || "en" });
-    magicSet = { kind: set.kind, label: set.label, rows: set.rows.map((r) => r.id), more: set.more.map((r) => r.id), labels: set.rows.map((r) => r.label), password: !!sense.password, words: sense.words };
+    const set = MS.actionsFor(sense, { __proto__: null, ai: magicAi, transcripts: magicTranscripts, userLang: navigator.language || "en" });
+    magicSet = { kind: set.kind, label: set.label, rows: listOf(set.rows, (r) => r.id), more: listOf(set.more, (r) => r.id), labels: listOf(set.rows, (r) => r.label), password: !!sense.password, words: sense.words };
     magicStats.last = `${how}:${set.kind}`;
     const snippet = set.kind === "link" ? (sense.links[0] || {}).href || ""
       : set.kind === "image" ? (sense.images.slice().sort((x, y) => y.cover - x.cover)[0] || {}).alt || ""
@@ -1369,64 +1519,78 @@
       : set.kind === "code" && sense.code ? sense.code.text.split("\n").find((l) => l.trim()) || ""
       : sense.text.replace(/\s+/g, " ");
     const row = (r, i) => `<button role="menuitem" data-id="${r.id}" data-i="${i}">${menuIcon(r.icon)}<span class="l">${esc(r.label)}</span><span class="kb">${r.key}</span></button>`;
-    const f = D.createElement("div");
-    f.className = "f";
-    f.setAttribute("role", "menu");
-    f.setAttribute("aria-label", `Lens Magic: ${set.label}`);
-    lensDom.fill(f, `<div class="hd"><span class="orb"></span><span class="k">${esc(set.label)}</span></div>${snippet ? `<div class="sn">${esc(clip(snippet, 140))}</div>` : ""}${sense.password ? '<div class="note">A password field is in this area. Lens left it out.</div>' : ""}${set.rows.map(row).join("")}${set.more.length ? `<hr><button class="more" data-more="1">${icon("sparkles")}<span class="l">More (${set.more.length})</span><span class="kb">\u2026</span></button><div class="mr" hidden>${set.more.map((r, i) => row(r, set.rows.length + i)).join("")}</div>` : ""}`);
-    magicRoot.appendChild(f);
-    const pos = MS.flyoutPosition(area, { w: 252, h: f.offsetHeight || 320 }, { w: innerWidth, h: innerHeight });
-    f.style.left = `${pos.x}px`;
-    f.style.top = `${pos.y}px`;
-    const all = () => [...f.querySelectorAll("button[data-id]")].filter((b) => !b.closest("[hidden]"));
-    magicFocus = 0;
-    const focus = (i) => { const bs = all(); if (!bs.length) return; magicFocus = (i + bs.length) % bs.length; bs.forEach((b, j) => b.classList.toggle("on", j === magicFocus)); bs[magicFocus].focus({ preventScroll: true }); };
+    const f = dom.element(D, "div");
+    dom.attr(f, "class", "f");
+    dom.attr(f, "role", "menu");
+    dom.attr(f, "aria-label", `Lens Magic: ${set.label}`);
+    const rowsHtml = (list, from) => joined(listOf(list, (r, i) => row(r, from + i)), "");
+    lensDom.fill(f, `<div class="hd"><span class="orb"></span><span class="k">${esc(set.label)}</span></div>${snippet ? `<div class="sn">${esc(clip(snippet, 140))}</div>` : ""}${sense.password ? '<div class="note">A password field is in this area. Lens left it out.</div>' : ""}${rowsHtml(set.rows, 0)}${set.more.length ? `<hr><button class="more" data-more="1">${icon("sparkles")}<span class="l">More (${set.more.length})</span><span class="kb">\u2026</span></button><div class="mr" hidden>${rowsHtml(set.more, set.rows.length)}</div>` : ""}`);
+    const host = magicHost;
+    dom.append(magicParts.root, f);
+    const place = (left) => {
+      const pos = MS.flyoutPosition(area, { w: 252, h: heightOf(f) || 320 }, { w: viewWidth(W), h: viewHeight(W) });
+      if (left) css(f, "left", `${pos.x}px`);
+      css(f, "top", `${pos.y}px`);
+    };
+    place(true);
     const runId = (id) => {
       const area0 = magicArea;
+      if (!area0 || magicHost !== host) return;
       magicClose();
       swallowUntil = 0;
       const vid = sense.videos[0];
       const img = sense.images.slice().sort((x, y) => y.cover - x.cover)[0];
       const tab = sense.tables.slice().sort((x, y) => y.chars - x.chars)[0];
-      events.push({
+      tell({
         action: "magic:" + id,
         selection: sense.code && (id === "copy_code" || id === "explain_code" || id === "review_code") ? sense.code.text : sense.text,
         linkUrl: (sense.links[0] || {}).href || "",
         imageUrl: (img && img.src) || "",
         hasVideo: !!vid,
         isYouTube: !!(vid && vid.youtube),
-        url: location.href,
-        title: D.title,
         videoTime: vid ? vid.time : null,
-        at: Date.now(),
         magic: {
+          __proto__: null,
           kind: set.kind, label: set.label,
-          rect: { x: Math.round(area0.x), y: Math.round(area0.y), w: Math.round(area0.w), h: Math.round(area0.h) },
-          dpr: W.devicePixelRatio || 1, vw: innerWidth, vh: innerHeight,
+          rect: { __proto__: null, x: Math.round(area0.x), y: Math.round(area0.y), w: Math.round(area0.w), h: Math.round(area0.h) },
+          dpr: W.devicePixelRatio || 1, vw: viewWidth(W), vh: viewHeight(W),
           lang: sense.lang, words: sense.words,
-          code: sense.code ? { lang: sense.code.lang, text: sense.code.text } : null,
+          code: sense.code ? { __proto__: null, lang: sense.code.lang, text: sense.code.text } : null,
           table: tab ? tab.cells : null,
           links: sense.links.slice(0, 100),
-          image: img ? { src: img.src, alt: img.alt } : null,
-          video: vid ? { src: vid.src, time: vid.time, youtube: vid.youtube } : null,
+          image: img ? { __proto__: null, src: img.src, alt: img.alt } : null,
+          video: vid ? { __proto__: null, src: vid.src, time: vid.time, youtube: vid.youtube } : null,
         },
       });
-      if (events.length > 20) events.shift();
       if (id === "pip") { const v = D.querySelector("video"); v && v.requestPictureInPicture && v.requestPictureInPicture().catch(() => {}); }
     };
-    f.addEventListener("click", (ev) => {
-      const b = ev.target.closest && ev.target.closest("button");
-      if (!b) return;
-      if (b.dataset.more) { const m = f.querySelector(".mr"); m.hidden = !m.hidden; b.remove(); const pos2 = MS.flyoutPosition(area, { w: 252, h: f.offsetHeight }, { w: innerWidth, h: innerHeight }); f.style.top = `${pos2.y}px`; return; }
-      if (b.dataset.id) runId(b.dataset.id);
-    });
-    f.addEventListener("keydown", (ev) => {
-      if (ev.key === "Escape") { ev.preventDefault(); magicClose(); swallowUntil = 0; return; }
-      if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { ev.preventDefault(); focus(magicFocus + (ev.key === "ArrowDown" ? 1 : -1)); return; }
-      if (ev.key === "Enter") { ev.preventDefault(); const b = all()[magicFocus]; b && runId(b.dataset.id); return; }
-      const hit = /^[1-9]$/.test(ev.key) && set.rows.find((r) => r.key === ev.key);
-      if (hit) { ev.preventDefault(); runId(hit.id); }
-    });
+    // Each button with the row it was drawn for; More sits between the two lists.
+    const buttons = findAllIn(f, "button");
+    const pair = (r, i) => { const button = buttons[i]; hear(button, "click", () => runId(r.id)); return { button, id: r.id }; };
+    const n = set.rows.length;
+    const shown = listOf(set.rows, pair);
+    if (set.more.length) {
+      const rest = listOf(set.more, (r, i) => pair(r, n + 1 + i));
+      hear(buttons[n], "click", () => {
+        each(rest, (p) => put(shown, p));
+        unset(findIn(f, ".mr"), "hidden");
+        removeEl(buttons[n]);
+        place(false);
+      });
+    }
+    magicFocus = 0;
+    const focus = (i) => {
+      if (!shown.length) return;
+      magicFocus = (i + shown.length) % shown.length;
+      each(shown, (p, j) => dom.attr(p.button, "class", j === magicFocus ? "on" : ""));
+      focusOn(shown[magicFocus].button, { __proto__: null, preventScroll: true });
+    };
+    magicKeys = (e) => {
+      const key = keyName(e);
+      if (key === "ArrowDown" || key === "ArrowUp") { prevent(e); focus(magicFocus + (key === "ArrowDown" ? 1 : -1)); return; }
+      if (key === "Enter") { prevent(e); if (shown[magicFocus]) runId(shown[magicFocus].id); return; }
+      for (let i = 0; i < n; i++) if (key && set.rows[i].key === key) { prevent(e); runId(set.rows[i].id); return; }
+    };
     focus(0);
   }
 
@@ -1436,48 +1600,49 @@
     gs = r[0];
     return r[1];
   };
-  addEventListener("pointerdown", (e) => {
+  hear(W, "pointerdown", (e) => {
     if (!MS || !magicOn) return;
-    if (e.button === 2 && ours(e.target) && magicHost) {
+    const button = mouse.button(e);
+    if (button === 2 && ours(aim(e)) && magicHost) {
       // Right-click on the open flyout or the dimmed page: close Magic, eat that menu.
       magicClose();
-      swallowUntil = Date.now() + 1500;
+      swallowUntil = timeNow() + 1500;
       return;
     }
-    if (e.button === 2 && !e.shiftKey && !ours(e.target)) {
+    if (button === 2 && !mouse.shift(e) && !ours(aim(e))) {
       if (magicArea) magicClose();
-      if (holdTimer) clearTimeout(holdTimer);
+      if (holdTimer) notLater(holdTimer);
       gs = MS.IDLE;
       deferredMenu = null;
-      magicStep({ type: "down", button: "right", x: e.clientX, y: e.clientY, t: e.timeStamp });
-      const t0 = e.timeStamp;
-      holdTimer = setTimeout(() => {
+      const t0 = when(e);
+      magicStep({ type: "down", button: "right", x: mouse.x(e), y: mouse.y(e), t: t0 });
+      holdTimer = later(() => {
         holdTimer = 0;
         const res = magicStep({ type: "tick", t: t0 + magicHoldMs });
         if (res.kind === "armed") magicArm();
       }, magicHoldMs);
-    } else if (gs && gs.phase !== "idle" && e.button === 0) {
+    } else if (gs && gs.phase !== "idle" && button === 0) {
       magicCancel();
     }
   }, true);
-  addEventListener("pointermove", (e) => {
+  hear(W, "pointermove", (e) => {
     if (!MS || !gs || gs.phase === "idle" || gs.phase === "passthrough") return;
-    const res = magicStep({ type: "move", x: e.clientX, y: e.clientY, t: e.timeStamp });
+    const res = magicStep({ type: "move", x: mouse.x(e), y: mouse.y(e), t: when(e) });
     if (res.kind === "passthrough") {
-      if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+      if (holdTimer) { notLater(holdTimer); holdTimer = 0; }
       if (deferredMenu) { const d = deferredMenu; deferredMenu = null; if (menuEnabled) openMenuSafe(d); }
       return;
     }
     if (res.kind === "armed") magicArm();
-    if (gs.phase === "grabbing") { e.preventDefault(); magicDraw(gs.rect); }
+    if (gs.phase === "grabbing") { prevent(e); magicDraw(gs.rect); }
   }, true);
-  addEventListener("pointerup", (e) => {
+  hear(W, "pointerup", (e) => {
     // The menu that Windows sends right after this release belongs to the gesture: eat it, but
     // never hold on to a swallow longer than that.
-    if (e.button === 2 && swallowUntil > Date.now()) swallowUntil = Date.now() + 400;
-    if (!MS || !gs || gs.phase === "idle" || e.button !== 2) return;
-    if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
-    const res = magicStep({ type: "up", x: e.clientX, y: e.clientY, t: e.timeStamp });
+    if (mouse.button(e) === 2 && swallowUntil > timeNow()) swallowUntil = timeNow() + 400;
+    if (!MS || !gs || gs.phase === "idle" || mouse.button(e) !== 2) return;
+    if (holdTimer) { notLater(holdTimer); holdTimer = 0; }
+    const res = magicStep({ type: "up", x: mouse.x(e), y: mouse.y(e), t: when(e) });
     if (res.kind === "click") {
       magicStats.clicks++;
       // Platforms that send the menu on press (not Windows) had it held back: open it now.
@@ -1486,46 +1651,50 @@
     }
     if (res.kind === "hold") {
       magicStats.holds++;
-      e.preventDefault();
-      swallowUntil = Date.now() + 400;
+      prevent(e);
+      swallowUntil = timeNow() + 400;
       magicShow(pickAt(res.x, res.y), "hold");
     } else if (res.kind === "grab") {
       magicStats.grabs++;
-      e.preventDefault();
-      swallowUntil = Date.now() + 400;
+      prevent(e);
+      swallowUntil = timeNow() + 400;
       magicShow(res.rect, "grab");
     }
   }, true);
-  addEventListener("contextmenu", (e) => {
-    if (!MS || !magicOn || e.shiftKey) return;
-    if (Date.now() < swallowUntil) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
+  hear(W, "contextmenu", (e) => {
+    if (!MS || !magicOn || mouse.shift(e)) return;
+    if (timeNow() < swallowUntil) {
+      prevent(e);
+      haltAll(e);
       swallowUntil = 0;
       return;
     }
     // A menu sent on press (Linux, macOS) while a hold may still start waits for the release: the
     // window's bubble listener below holds it (after the site had its chance to draw its own).
   }, true);
-  addEventListener("keydown", (e) => { if (e.key === "Escape" && (magicHost || (gs && gs.phase !== "idle"))) magicCancel(); }, true);
+  hear(W, "keydown", (e) => {
+    if (keyName(e) === "Escape" && (magicHost || (gs && gs.phase !== "idle"))) {
+      if (magicArea) { prevent(e); swallowUntil = 0; }
+      magicCancel();
+    } else if (magicKeys && aim(e) === magicHost) magicKeys(e);
+  }, true);
   addEventListener("blur", () => { if (gs && gs.phase !== "idle" && gs.phase !== "passthrough") magicCancel(); });
   addEventListener("scroll", () => { if (magicArea) magicClose(); }, { passive: true });
 
   // Bubble phase on the window: a site that draws its own menu (Docs, Figma, a game) cancels the
   // event first, and keeps its menu.
-  addEventListener("contextmenu", (e) => {
-    if (!menuEnabled || e.shiftKey || e.defaultPrevented) return;
+  hear(W, "contextmenu", (e) => {
+    if (!menuEnabled || mouse.shift(e) || e.defaultPrevented) return;
     if (MS && magicOn && gs && gs.phase === "pressed") {
-      e.preventDefault();
-      const path = e.composedPath ? e.composedPath() : [];
-      deferredMenu = { clientX: e.clientX, clientY: e.clientY, target: (path[0] && path[0].nodeType === 1 ? path[0] : e.target) };
+      prevent(e);
+      deferredMenu = spotOf(e);
       return;
     }
     // The page's own menu is cancelled only once Lens's is showing.
-    if (openMenuSafe(e)) e.preventDefault();
+    if (openMenuSafe(spotOf(e))) prevent(e);
   });
-  addEventListener("mousedown", (e) => { if (menuHost && !e.composedPath().includes(menuHost)) closeMenu(); }, true);
-  addEventListener("keydown", (e) => { if (e.key === "Escape" && menuHost) { e.preventDefault(); closeMenu(true); } }, true);
+  addEventListener("mousedown", (e) => { if (menuHost && aim(e) !== menuHost) closeMenu(); }, true);
+  hear(W, "keydown", (e) => { if (menuHost && keyName(e) === "Escape") { prevent(e); closeMenu(true); } else menuKey(e); }, true);
   addEventListener("blur", () => { if (menuSettled()) closeMenu(); });
   addEventListener("resize", () => { if (menuSettled()) closeMenu(); });
   addEventListener("scroll", () => closeMenu(), { passive: true });
@@ -1693,16 +1862,16 @@
     return { ok: true, found: total > 0, total, index: total ? findState.index + 1 : 0, capped: findState.capped };
   }
 
-  // In-page Lens marks hand their choice to Lens through the same queue as the right-click menu.
+  // In-page Lens marks hand their choice to Lens through the same queue as the right-click menu,
+  // with the key Lens gave them (marks.js), so only a press on a mark gets here.
   // Only "mark:<id>" actions; Lens Browser maps them to safe flows (Shelf, panels, Command
   // prefilled for the person to confirm).
   Object.defineProperty(W, "__lensMarkEvent", {
-    value: (id, ctx) => {
-      if (!/^[a-z][a-z-]{1,24}$/.test(String(id))) return;
+    value: (id, ctx, key) => {
+      if (!learnKeyed(key) || !/^[a-z][a-z-]{1,24}$/.test(String(id))) return;
       const c = ctx || {};
       const vid = D.querySelector("video");
-      events.push({ action: "mark:" + id, selection: String(c.text || c.request || "").slice(0, 20000), linkUrl: String(c.url || "").slice(0, 2000), imageUrl: "", hasVideo: !!vid, isYouTube: /(^|\.)youtube\.com$/.test(location.hostname), url: location.href, title: D.title, videoTime: vid ? vid.currentTime : null, at: Date.now() });
-      if (events.length > 20) events.shift();
+      tell({ action: "mark:" + id, selection: String(c.text || c.request || "").slice(0, 20000), linkUrl: String(c.url || "").slice(0, 2000), hasVideo: !!vid, isYouTube: /(^|\.)youtube\.com$/.test(location.hostname), videoTime: vid ? vid.currentTime : null });
     },
     writable: false, configurable: false, enumerable: false,
   });
@@ -1717,13 +1886,16 @@
   let siteListener = null;
   let siteStatus = null;
   let sitePortTaken = false;
+  // What a press on Lens's own buttons needs, for the scripts that take a port (they load with this
+  // one): the same trusted-only listener, and the natives a page can't get between.
+  const kit = Object.freeze({ on, hear, halt, prevent, attach, dom, later, then: method(Promise, "then") });
   const sitePort = Object.freeze({
+    kit,
     push(id, ctx) {
       if (!SITE_IDS.includes(id)) return;
       const c = ctx || {};
       const vid = D.querySelector("video");
-      events.push({ action: id, selection: clip(String(c.text || ""), 20000), linkUrl: clip(String(c.url || ""), 2000), imageUrl: "", hasVideo: !!c.hasVideo, isYouTube: /(^|\.)youtube\.com$/.test(location.hostname), url: location.href, title: D.title, videoTime: vid ? vid.currentTime : null, copied: !!c.copied, at: Date.now() });
-      if (events.length > 20) events.shift();
+      tell({ action: id, selection: clip(String(c.text || ""), 20000), linkUrl: clip(String(c.url || ""), 2000), hasVideo: !!c.hasVideo, isYouTube: /(^|\.)youtube\.com$/.test(location.hostname), videoTime: vid ? vid.currentTime : null, copied: !!c.copied });
     },
     settings: () => ({ on: siteOn, ai: aiItems, transcripts: transcriptItems, videoSaves, mark: LENS_MARK }),
     listen(fn) { siteListener = typeof fn === "function" ? fn : null; },
@@ -1747,10 +1919,10 @@
   // (`learn`); translations Lens Magic made come back with the "learn" op. Only the kinds below
   // can be queued, and Lens checks each again (src/browser/learn.ts).
   //
-  // A page can call `__lensAgent.run` itself, so settings, replies and actions for language
-  // learning count only with the key Lens filled in here when it built this script (new every
-  // time Lens starts, host.rs `page_agent_script`). Without it a page could turn translation on
-  // for itself and have Lens Magic work on whatever text it likes.
+  // A page can call `__lensAgent.run` itself, so what is waiting for Lens (op "events"), the menu's
+  // settings (op "menu"), the marks, and the settings, replies and actions for language learning
+  // count only with the key Lens filled in here when it built this script (new every time Lens
+  // starts, host.rs `page_agent_script`).
   const LEARN_KEY = "" /*__LENS_LEARN_KEY__*/;
   const learnKeyed = (k) => LEARN_KEY !== "" && k === LEARN_KEY;
   const LEARN_KINDS = ["learn_translate", "learn_save", "learn_known", "learn_never"];
@@ -1761,13 +1933,13 @@
   let learnAct = null;
   let learnPortTaken = false;
   const learnPort = Object.freeze({
+    kit,
     push(kind, payload) {
       if (!LEARN_KINDS.includes(kind)) return;
       let body = "";
       try { body = JSONs(payload || {}); } catch (_) { return; }
       if (body.length > 20000) return;
-      events.push({ action: kind, selection: body, linkUrl: "", imageUrl: "", hasVideo: false, isYouTube: false, url: location.href, title: D.title, videoTime: null, at: Date.now() });
-      if (events.length > 20) events.shift();
+      tell({ action: kind, selection: body });
     },
     settings: () => learnSettings,
     listen(fn) { learnListener = typeof fn === "function" ? fn : null; },
@@ -1802,7 +1974,6 @@
     // The build loop: the page's console since it loaded (newest `limit`), and which document this is.
     console: (c) => conRead(c),
     loadInfo: () => ({ doc: DOC_ID, ready: D.readyState }),
-    events: () => events.splice(0, events.length),
     captionsStart: (c) => { startCaptions(String(c.job), String(c.lang || "en")); return { ok: true }; },
     job: (c) => { const r = jobs.get(String(c.job)); if (r && r.done) jobs.delete(String(c.job)); return r || { done: false }; },
     seek: (c) => { const v = D.querySelector("video"); if (v) v.currentTime = Math.max(0, Number(c.t) || 0); return { ok: !!v }; },
@@ -1823,6 +1994,7 @@
     // the key listener above).
     print: () => { setTimeout(() => W.print(), 0); return { ok: true }; },
     menu: (c) => {
+      if (!learnKeyed(c.learnKey)) return { ok: false };
       menuEnabled = !!c.on; aiItems = c.ai !== false; transcriptItems = c.transcripts !== false; if (!menuEnabled) closeMenu();
       if (typeof c.magic === "boolean") { magicOn = c.magic; if (!magicOn) magicCancel(); }
       if (c.holdMs) magicHoldMs = Math.max(200, Math.min(1200, Number(c.holdMs) || 400));
@@ -1843,8 +2015,8 @@
     learnStatus: () => (learnStatus ? learnStatus() : { loaded: false }),
     // What the flyout shows right now (Lens's E2E and the parity check; the flyout's shadow root is closed).
     magicStatus: () => {
-      const ov = magicRoot && magicRoot.querySelector(".ov");
-      return { on: magicOn && !!MS, holdMs: magicHoldMs, phase: gs ? gs.phase : "off", armed: !!magicHost, open: !!magicArea, cursor: ov ? getComputedStyle(ov).cursor : "", area: magicArea, flyout: magicArea ? magicSet : null, ...magicStats };
+      const ov = magicParts && magicParts.ov;
+      return { on: magicOn && !!MS, holdMs: magicHoldMs, phase: gs ? gs.phase : "off", armed: !!magicHost, open: !!magicArea, cursor: ov ? styleNow(ov).cursor : "", area: magicArea, flyout: magicArea ? magicSet : null, ...magicStats };
     },
     // What the site buttons show right now (the parity check; their shadow root is closed).
     siteStatus: () => (siteStatus ? siteStatus() : { loaded: false }),
@@ -2031,10 +2203,14 @@
     run(nonce, cmd) {
       try {
         const c = typeof cmd === "string" ? JSONp(cmd) : cmd || {};
+        // What the person chose since Lens last asked. Finished text already, and only for Lens.
+        if (c.op === "events") return `{"nonce":${JSONs(nonce)},"ok":true,"data":${learnKeyed(c.key) ? collect() : "[]"},"error":null}`;
         const h = handlers[c.op];
         return JSONs({ nonce, ok: true, data: h ? h(c) : null, error: h ? null : "unknown_op" });
       } catch (e) {
-        return JSONs({ nonce, ok: false, error: String((e && e.message) || e).slice(0, 300) });
+        let why = "error";
+        try { why = cutText(`${(e && e.message) || e}`, 0, 300); } catch (_) { /* an error that can't be read */ }
+        return JSONs({ __proto__: null, nonce, ok: false, error: why });
       }
     },
   });

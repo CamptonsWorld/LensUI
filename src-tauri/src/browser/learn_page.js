@@ -12,6 +12,7 @@
 // starter words don't ride on every page: the ones for the language being learnt arrive with the
 // settings (`words`, learn.rs `page_words`) when learning is on.
 (() => {
+  "use strict";
   if (window.top !== window) return;
   const W = window;
   const D = document;
@@ -20,6 +21,8 @@
   let port;
   try { port = W.__lensLearnPort; } catch (_) { port = undefined; }
   if (!port || !L) return;
+  // A press on Lens's keys counts only when a person made it: `hear` lets nothing else through.
+  const { hear, attach } = port.kit;
 
   // Natives, taken before page scripts can patch them.
   const natCreate = Document.prototype.createElement;
@@ -346,7 +349,7 @@
 
   function host(tag) {
     const h = natCreate.call(D, tag);
-    const r = h.attachShadow({ mode: "closed" });
+    const r = attach(h);
     natAppend.call(D.documentElement, h);
     return [h, r];
   }
@@ -418,9 +421,7 @@
     c.addEventListener("mousedown", (e) => e.preventDefault());
     c.addEventListener("focusout", (e) => { if (cardFor && cardFor.s === s && (!e.relatedTarget || !c.contains(e.relatedTarget))) scheduleHide(); });
     c.addEventListener("focusin", () => clearTimeout(hideTimer));
-    c.addEventListener("click", (e) => {
-      // Only a real press counts: a page can't click Lens's keys with a made-up event.
-      if (!e.isTrusted) return;
+    hear(c, "click", (e) => {
       const b2 = e.target.closest && e.target.closest("button");
       if (!b2) return;
       const a = natAttr.call(b2, "data-a");
@@ -505,7 +506,7 @@
     if (cardFor && !cardFor.keys) scheduleHide();
   });
   // A click on a swapped word shows the English there (and back), like flipping a flash card.
-  addEventListener("click", (e) => {
+  hear(W, "click", (e) => {
     if (e.button !== 0 || e.defaultPrevented || !ours.size || stats.mode === "page") return;
     const sel = D.getSelection && D.getSelection();
     if (sel && !sel.isCollapsed) return;
@@ -551,7 +552,7 @@
       return;
     }
   }
-  addEventListener("keydown", (e) => {
+  hear(W, "keydown", (e) => {
     if (e.key === "Escape" && cardHost) return void hideCard(true);
     if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === "KeyL" && stats.swaps) {
       e.preventDefault();
@@ -777,7 +778,7 @@
       blocks.forEach((b, k) => {
         if (out[k] == null || !b.isConnected || lined.has(b)) return;
         const el = natCreate.call(D, "lens-learn-line");
-        const sr = el.attachShadow({ mode: "closed" });
+        const sr = attach(el);
         port.fill(sr, `<style>:host{all:initial;display:block;font:inherit;color:inherit;letter-spacing:inherit;text-align:inherit;direction:inherit}div{margin:.3em 0 .1em;padding-inline-start:.7em;border-inline-start:2px solid ${accentOf()}99;opacity:.72}</style><div lang="${esc(to)}"></div>`);
         textSetter.call(sr.querySelector("div"), out[k].trim());
         lined.add(b);
@@ -857,8 +858,7 @@
     // The note slides in once; a change of state (Translating to Translated) swaps its words in place.
     if (!had && p.animate && !calm()) p.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: SPRING });
     p.addEventListener("mousedown", (e) => e.preventDefault());
-    p.addEventListener("click", (e) => {
-      if (!e.isTrusted) return;
+    hear(p, "click", (e) => {
       const b = e.target.closest && e.target.closest("button");
       if (!b) return;
       const a = natAttr.call(b, "data-a");
