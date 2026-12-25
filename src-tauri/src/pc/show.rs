@@ -449,7 +449,12 @@ pub fn split_keys(name: &str) -> (String, Option<String>) {
             return (trim(rest), Some(keys));
         }
     }
-    if let Some((rest, last)) = name.rsplit_once(['\t', ' ', '\u{a0}']) {
+    // A menu has the keys in a column of their own, where one alone is no part of the name: "Time/Date\tF5", "Delete\tDel".
+    if let Some((rest, keys)) = name.split_once('\t') {
+        let one = || Some(keys.trim()).filter(|k| (2..=9).contains(&k.chars().count()) && k.chars().all(char::is_alphabetic));
+        return (trim(rest), chord(keys).or_else(|| one().map(String::from)));
+    }
+    if let Some((rest, last)) = name.rsplit_once([' ', '\u{a0}']) {
         if let Some(keys) = chord(last).filter(|k| k.contains('+')) {
             return (trim(rest), Some(keys));
         }

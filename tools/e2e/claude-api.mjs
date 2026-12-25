@@ -2,7 +2,7 @@
 // asking Claude anything. It answers Claude Code's requests on 127.0.0.1:
 //
 //   use set_volume {"level":30}   (anywhere in what was asked)  -> calls that Lens tool with that
-//   the result of a tool                                        -> "It said: <the result>"
+//   the result of a tool                                        -> "It said: <the first line of the result>"
 //   anything else                                               -> "Heard 2: <the last thing asked>",
 //                                                                  2 being how many things it was told
 //
@@ -24,7 +24,8 @@ export function answerTo(body) {
   const users = body.messages.filter((m) => m.role === "user");
   const last = users[users.length - 1];
   const results = parts(last).filter((b) => b.type === "tool_result");
-  if (results.length) return { text: `It said: ${results.map((r) => words(r.content ?? "").trim()).join(" / ")}` };
+  // Its first line: what is in a window comes after that, and would take a minute to read out.
+  if (results.length) return { text: `It said: ${results.map((r) => words(r.content ?? "").trim().split("\n")[0]).join(" / ")}` };
   const told = users.filter((m) => plain(words(m.content)) && !parts(m).some((b) => b.type === "tool_result"));
   const asked = plain(words(last.content));
   // The last one: what was said before that is in the prompt again once a talk had to start over.

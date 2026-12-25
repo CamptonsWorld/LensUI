@@ -58,9 +58,12 @@ pub enum Feature {
     /// Clicks outside an open flyout (Search, Quick Settings, Settings on the Dock) close it
     /// (`app::outside_click`). Claimed only while one is open; it observes and never swallows.
     FlyoutClick = 8,
+    /// A click on the thing in the ring, while Lens shows somebody something (`pc::clicks`).
+    /// Claimed only while a ring is up; it counts clicks and never swallows one.
+    ShowMe = 9,
 }
 
-pub const FEATURES: usize = 9;
+pub const FEATURES: usize = 10;
 
 impl Feature {
     pub const ALL: [Feature; FEATURES] = [
@@ -73,6 +76,7 @@ impl Feature {
         Feature::AgentStop,
         Feature::MagicMouse,
         Feature::FlyoutClick,
+        Feature::ShowMe,
     ];
 
     pub fn name(self) -> &'static str {
@@ -86,6 +90,7 @@ impl Feature {
             Feature::AgentStop => "Esc stops an agent",
             Feature::MagicMouse => "Magic Mouse",
             Feature::FlyoutClick => "Click outside a flyout",
+            Feature::ShowMe => "Click on what Lens shows you",
         }
     }
 }
@@ -445,14 +450,15 @@ mod rt {
     ];
 
     /// Mouse dispatch order: the two features that can swallow a click first, observers after.
-    const MOUSE_TABLE: [(Feature, MouseHandler, WhenPaused); 6] = [
+    const MOUSE_TABLE: [(Feature, MouseHandler, WhenPaused); 7] = [
         (Feature::AltDrag, crate::win_altdrag::input_mouse, WhenPaused::Skip),
         (Feature::Magic, crate::magic::win::input_mouse, WhenPaused::Skip),
         (Feature::MagicMouse, crate::magic_waves::mouse_win::input_mouse, WhenPaused::Skip),
         (Feature::ClipBubble, crate::clip::uia::input_mouse, WhenPaused::Skip),
         (Feature::CursorFx, crate::win_cursor_fx::input_mouse, WhenPaused::Skip),
-        // Last: it only counts presses, after every feature that may swallow one has had it.
+        // Last: they only count presses, after every feature that may swallow one has had it.
         (Feature::FlyoutClick, crate::app::outside_click::input_mouse, WhenPaused::Skip),
+        (Feature::ShowMe, crate::pc::win::point::input_mouse, WhenPaused::Skip),
     ];
 
     /// Told when the pause signal turns on, so a half-finished gesture is dropped.
@@ -567,7 +573,7 @@ mod rt {
         })
     }
 
-    fn mouse_slots(now: u64) -> [Slot<MouseEvent>; 6] {
+    fn mouse_slots(now: u64) -> [Slot<MouseEvent>; 7] {
         MOUSE_TABLE.map(|(f, handler, when_paused)| Slot {
             handler: (MOUSE_CLAIMED[f as usize].load(Ordering::Relaxed) && !benched(f, now)).then_some(handler),
             when_paused,

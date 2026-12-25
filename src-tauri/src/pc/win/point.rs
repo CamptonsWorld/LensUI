@@ -7,6 +7,7 @@
 //! is slow to answer holds up nothing else.
 
 use super::super::show::{self, About, Ask, Found, MenuLine, ShowNeed, Owner, Place};
+use super::super::clicks::{self, Ear};
 use super::super::pointing::{Due, Pointing, Told};
 use super::super::showing::{self, End, Eyes, Frame, Hand, Over, Ring, ShowAsked, ShowHow, ShowNews, ShowWord, Showing, Shown, Sight, Stage, Thing, Want};
 use super::super::{app_name, On};
@@ -845,13 +846,23 @@ struct Watch<'a> {
     last: Sight,
     /// The mouse button that picks things: the right one for who has them the other way round.
     pick: u16,
+    /// Hears the clicks once the ring is up.
+    ear: Option<Ear>,
+}
+
+/// The input service's handler while a ring is up. What Lens itself presses is no click of theirs.
+pub(crate) fn input_mouse(e: &crate::input::MouseEvent) -> bool {
+    if e.extra != crate::clip::uia::LENS_EXTRA_INFO {
+        clicks::note(e.msg, e.x, e.y);
+    }
+    false
 }
 
 impl<'a> Watch<'a> {
     fn new(p: &'a Point, win: Win, on: What, rect: [i32; 4]) -> Watch<'a> {
         let main = hwnd(win.hwnd);
         let pick = if unsafe { GetSystemMetrics(SM_SWAPBUTTON) } != 0 { 0x02 } else { 0x01 };
-        Watch { p, pids: pids(main), main, win, on, types: false, last: Sight::Here { rect, state: show::State::default() }, pick }
+        Watch { p, pids: pids(main), main, win, on, types: false, last: Sight::Here { rect, state: show::State::default() }, pick, ear: None }
     }
 
     /// `e`: how `ui` was a moment ago, for when its app is too busy to say how it is now.
@@ -912,10 +923,13 @@ impl Eyes for Watch<'_> {
     }
 
     fn hand(&mut self) -> Hand {
-        let at = cursor();
+        let up = self.ear.get_or_insert_with(Ear::new).since();
+        let at = up.map_or_else(cursor, |u| POINT { x: u.x, y: u.y });
+        // What Windows says counts too: the hook can be gone for a moment.
         let button = unsafe { GetAsyncKeyState(self.pick as i32) } as u16;
         let enter = [keys::ENTER, 0x20].map(struck).contains(&true);
-        Hand { x: at.x, y: at.y, down: button & 0x8000 != 0, tapped: button & 1 != 0, over: self.mine(unsafe { WindowFromPoint(at) }), enter }
+        let tapped = up.map_or(button & 1 != 0, |u| u.click);
+        Hand { x: at.x, y: at.y, down: button & 0x8000 != 0, up: up.is_some(), tapped, over: self.mine(unsafe { WindowFromPoint(at) }), enter }
     }
 
     fn look(&mut self) -> Sight {

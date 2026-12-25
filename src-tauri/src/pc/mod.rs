@@ -11,6 +11,7 @@
 //! ([`needs`]), and keeps the last looks so a card can say what a number stands for.
 //! Permissions, cards and Stop are Lens Control's (`control::lens`).
 
+pub mod clicks;
 pub mod instant;
 pub mod keys;
 pub mod model;

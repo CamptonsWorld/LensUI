@@ -42,11 +42,14 @@ pub enum Sight {
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Hand {
+    /// Where the pointer is, or where the button was let go since the last look.
     pub x: i32,
     pub y: i32,
     /// The button that picks things is down.
     pub down: bool,
-    /// It went down and up again since the last look.
+    /// It was let go since the last look.
+    pub up: bool,
+    /// It went down there as well: a click, however quick.
     pub tapped: bool,
     /// The app is what a click there would reach, and nothing over it.
     pub over: bool,
@@ -438,11 +441,25 @@ impl Showing {
         Tick { turned: Some(to), ..self.ring() }
     }
 
+    /// The pointer is where the thing in the ring was a moment ago.
+    fn there(&self, hand: &Hand) -> bool {
+        self.seen && self.opening.is_none() && inside(&[hand.x, hand.y, 1, 1], &self.rect)
+    }
+
     /// Every 40 ms or so. `now` in ms.
     pub fn tick(&mut self, now: u64, eyes: &mut dyn Eyes) -> Tick {
-        match eyes.window() {
-            Frame::Closed => return self.end(if self.lately(now) && self.opening.is_none_or(|(to, _)| to + 1 >= self.way.len()) { End::Used } else { End::Closed }),
+        let (frame, hand) = (eyes.window(), eyes.hand());
+        match frame {
+            Frame::Closed => {
+                // The click that closed it can be news still.
+                let used = self.lately(now) || (hand.up && self.there(&hand));
+                return self.end(if used && self.opening.is_none_or(|(to, _)| to + 1 >= self.way.len()) { End::Used } else { End::Closed });
+            }
             Frame::Minimised => {
+                // The button they were shown did that.
+                if let Some(end) = (hand.up && self.there(&hand)).then(|| self.next(now)).flatten() {
+                    return end;
+                }
                 (self.frame, self.moved) = (None, Some(now));
                 return if now >= self.until { self.end(if self.glance { End::Seen } else { End::Late }) } else { self.ring() };
             }
@@ -458,10 +475,11 @@ impl Showing {
                 self.frame = Some(f);
             }
         }
-        let hand = eyes.hand();
-        let on_it = hand.over && self.seen && self.opening.is_none() && inside(&[hand.x, hand.y, 1, 1], &self.rect);
-        let pressed = self.used.mouse(hand.down, hand.tapped, on_it);
-        if pressed || hand.enter {
+        let there = self.there(&hand);
+        let pressed = self.used.mouse(hand.down, hand.tapped, hand.over && there);
+        // Let go on a line of a menu, that menu is closed by now, and what is behind it can be any window. Whether that was
+        // it, the next look tells.
+        if pressed || hand.enter || (hand.up && there) {
             self.pressed = Some(now);
         }
         if pressed {

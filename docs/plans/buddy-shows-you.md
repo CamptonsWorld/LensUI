@@ -197,3 +197,14 @@ Tests without Windows had passed. The try found these, each fixed with a test th
   Windows gives it to the window first, and the window hands it on. The page took that moment for "the keyboard is in another window now". It waits 0.4 s now and
   looks again (`src/buddy/keyboard.ts`). This had been so since it first came to the desktop, and every try before had missed it, because of what the test tool
   told the pages. The try also waits before it types now, as someone does who thinks first.
+
+### And the fourth, with clicks that take no time
+
+- **A quick click on a line in a menu wasn't noticed**, and it asked for the menu once more. Lens looked at the mouse 25 times a second, and a tap on a touchpad is down
+  and up between two looks. Windows keeps a note of that, but one for every program that asks, and Lens's own watcher had read it. The clicks are counted by
+  Lens's mouse hook now while a ring is up (`pc/clicks.rs`). That also tells it when somebody goes through a menu with the button held, or presses what closes or
+  minimises the window.
+- **"Where's Time/Date?" still got an answer about Windows Settings.** The menu has F5 beside it, in a column of its own. Lens only took keys off a name there when they had
+  a plus sign, so the name was "Time/Date F5".
+- **Its talk box stayed open after an AI's step**, because the stand-in for Claude read out everything that Notepad has in its window, which takes a minute. While
+  it speaks, the box stays, because Stop is in it. The stand-in is brief now, and the try clicks into the box before it types there.

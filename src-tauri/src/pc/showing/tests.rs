@@ -31,7 +31,7 @@ impl Eyes for Desk {
     }
     fn hand(&mut self) -> Hand {
         let h = self.hand;
-        (self.hand.tapped, self.hand.enter) = (false, false);
+        (self.hand.up, self.hand.tapped, self.hand.enter) = (false, false, false);
         h
     }
     fn look(&mut self) -> Sight {
@@ -140,6 +140,67 @@ fn press(s: &mut Showing, d: &mut Desk, name: &str, now: u64) -> Tick {
     s.tick(now, d);
     d.hand.down = false;
     s.tick(now + 40, d)
+}
+
+/// Down and up between two looks: a touchpad does that, and a quick finger.
+fn tap(s: &mut Showing, d: &mut Desk, name: &str, now: u64) -> Tick {
+    d.point(name);
+    (d.hand.up, d.hand.tapped) = (true, true);
+    s.tick(now, d)
+}
+
+#[test]
+fn a_quick_click_on_a_line_in_a_menu_is_no_menu_that_closed_again() {
+    let there = || {
+        let (mut s, mut d) = (two(), Desk::new());
+        assert_eq!(tap(&mut s, &mut d, "File", 100), Tick::default(), "waits for the menu");
+        d.things.insert("Save", SAVE);
+        let (t, now) = run(&mut s, &mut d, 140, 1_000);
+        assert_eq!((t.ring, t.turned), (Some(SAVE.rect), Some(1)));
+        (s, d, now + 40)
+    };
+    // By the next look the menu is closed, and there is their app behind it.
+    let (mut s, mut d, now) = there();
+    d.point("Save");
+    (d.hand.up, d.hand.tapped) = (true, true);
+    d.things.remove("Save");
+    assert_eq!(s.tick(now, &mut d).end, Some(End::Used));
+    // A long menu goes past its window, and then something else is behind it.
+    let (mut s, mut d, now) = there();
+    d.point("Save");
+    (d.hand.up, d.hand.tapped, d.hand.over) = (true, true, false);
+    d.things.remove("Save");
+    assert_eq!(run(&mut s, &mut d, now, 1_000).0.end, Some(End::Used));
+    // Held on "File" and let go on "Save".
+    let (mut s, mut d, now) = there();
+    d.point("Save");
+    (d.hand.up, d.hand.over) = (true, false);
+    d.things.remove("Save");
+    assert_eq!(run(&mut s, &mut d, now, 1_000).0.end, Some(End::Used));
+    // A click somewhere else closes the menu too, and that is another matter.
+    let (mut s, mut d, now) = there();
+    (d.hand.x, d.hand.y, d.hand.up, d.hand.tapped) = (600, 500, true, true);
+    d.things.remove("Save");
+    assert_eq!(run(&mut s, &mut d, now, 2_000).0.turned, Some(0), "from the beginning");
+}
+
+#[test]
+fn a_click_that_takes_the_window_away_was_the_one() {
+    for (frame, end) in [(Frame::Closed, End::Used), (Frame::Minimised, End::Used)] {
+        let (mut s, mut d) = (one(), Desk::new());
+        run(&mut s, &mut d, 0, 400);
+        d.frame = frame;
+        assert_eq!(tap(&mut s, &mut d, "File", 440).end, Some(end));
+        // Closed or minimised in some other way, it wasn't.
+        let (mut s, mut d) = (one(), Desk::new());
+        run(&mut s, &mut d, 0, 400);
+        d.frame = frame;
+        (d.hand.up, d.hand.tapped) = (true, true);
+        assert_eq!(s.tick(440, &mut d).end, (frame == Frame::Closed).then_some(End::Closed));
+    }
+    // Only pointed out, it is over with that.
+    let (mut s, mut d) = (Showing::glance(FILE.rect, false, 0, 5_000), Desk::new());
+    assert_eq!(tap(&mut s, &mut d, "File", 40).end, Some(End::Seen));
 }
 
 #[test]

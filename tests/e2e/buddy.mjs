@@ -551,11 +551,21 @@ try {
     }
     return went;
   };
-  /** Says something there, with real keys. */
+  /** Its talk box is open and has the keyboard. Open still from what was said before, it is clicked into, as anyone would. */
+  const inTalk = async () => {
+    const spot = await desk.locator(".bst-talk-box").evaluate((b) => ((r, px) => [(r.x + r.width / 2) * px, (r.y + r.height / 2) * px])(b.getBoundingClientRect(), devicePixelRatio), null, { timeout: 100 }).catch(() => null);
+    if (!spot) return openTalk();
+    if ((await fg()) === PAGE) return;
+    await clickDesk(...spot);
+    await until("it has the keyboard again", fg, (t) => t === PAGE, 4000);
+  };
+  /** Says something there, with real keys. Gives the time of Enter. */
   const typeDesk = async (say) => {
     await d(`type ${say}`);
     await until("the words are in its box", () => desk.locator(".bst-talk-box").inputValue(), (v) => v === say, 4000);
+    const t = Date.now();
     await d("key 13");
+    return t;
   };
   /** Closes it, and gives back the title of the app that has the keyboard then. */
   const closeTalk = async (front) => {
@@ -771,7 +781,7 @@ try {
       await press("out");
       await until("it ends", line, (t) => t.startsWith("We'll leave it there"), 3000);
 
-      if (!(await desk.locator(".bst-talk-box").count())) await openTalk();
+      await inTalk();
       await typeDesk("rest my eyes with me");
       await until("it says where to look", line, (t) => t.startsWith("Find something far away"), 4000);
       await until("it begins", now, (t) => t === "Look far away", 12000);
@@ -1048,12 +1058,9 @@ try {
     const says = () => desk.evaluate(() => document.querySelector(".bst-bubble.is-reply p, .bst-bubble.is-step p")?.textContent.trim() ?? "");
     /** Asked in its own talk box, with real keys. `x`, `y`: where the pointer is by then, instead of on it. */
     const asks = async (say, want, x, y) => {
-      if (!(await desk.locator(".bst-talk-box").count())) await openTalk();
+      await inTalk();
       if (x) await d(`move ${Math.round(x)} ${Math.round(y)}`);
-      await d(`type ${say}`);
-      await until("the words are in its box", () => desk.locator(".bst-talk-box").inputValue(), (v) => v === say, 4000);
-      const t = Date.now();
-      await d("key 13");
+      const t = await typeDesk(say);
       const { last } = await until(`its answer to "${say}"`, says, (l) => want.test(l), 12000, 20);
       note(`${Date.now() - t} ms  "${say}": ${last}`);
       return t;
@@ -1184,10 +1191,8 @@ try {
       await studio.locator('.bst-plan[data-step="ready"]').waitFor({ timeout: 30000 });
       /** The stand-in for Claude shows a control, with these words. */
       const claude = async (on, words) => {
-        if (!(await desk.locator(".bst-talk-box").count())) await openTalk();
-        await desk.locator(".bst-talk-box").fill(`would you use lens_pc_show ${JSON.stringify({ window: "Notepad", on, say: words })} for me`);
-        const t = Date.now();
-        await d("key 13");
+        await inTalk();
+        const t = await typeDesk(`would you use lens_pc_show ${JSON.stringify({ window: "Notepad", on, say: words })} for me`);
         await until("the step is in its bubble", says, (l) => l.includes(words), 40000);
         const menu = await rings(on);
         note(`${Date.now() - t} ms after Enter it shows ${on}: ${await says()}`);

@@ -249,7 +249,7 @@ fn notepad() -> Vec<Elem> {
 fn notepad_menus() -> Vec<MenuLine> {
     let line = |menu: &str, text: &str| MenuLine { path: vec![menu.into()], text: text.into() };
     vec![
-        line("&File", "&New\tCtrl+N"), line("&File", "&Save\tCtrl+S"), line("&File", "Save &As...\tCtrl+Shift+S"), line("&File", "&Print...\tCtrl+P"), line("F&ormat", "&Word Wrap"), line("F&ormat", "&Font..."), line("&View", "&Status Bar"),
+        line("&File", "&New\tCtrl+N"), line("&File", "&Save\tCtrl+S"), line("&File", "Save &As...\tCtrl+Shift+S"), line("&File", "&Print...\tCtrl+P"), line("&Edit", "De&lete\tDel"), line("&Edit", "Time/&Date\tF5"), line("F&ormat", "&Word Wrap"), line("F&ormat", "&Font..."), line("&View", "&Status Bar"),
         MenuLine { path: vec!["&View".into(), "&Zoom".into()], text: "Zoom &In\tCtrl+Plus".into() },
     ]
 }
@@ -302,6 +302,9 @@ fn what_is_in_a_closed_menu_is_found_there() {
     assert_eq!(inside(seek(&n, &m, "notepad.exe", &of(&["save"]))), ("File", vec!["Save".into()], Some("Ctrl+S".into()), true));
     assert_eq!(inside(seek(&n, &m, "notepad.exe", &of(&["Save as"]))), ("File", vec!["Save As...".into()], Some("Ctrl+Shift+S".into()), true));
     assert_eq!(inside(seek(&n, &m, "notepad.exe", &Thing { loose: true, ..of(&["turn on word wrap", "word wrap"]) })), ("Format", vec!["Word Wrap".into()], None, true));
+    // One key alone in the column beside it.
+    assert_eq!(inside(seek(&n, &m, "notepad.exe", &of(&["Time/Date"]))), ("Edit", vec!["Time/Date".into()], Some("F5".into()), true));
+    assert_eq!(inside(seek(&n, &m, "notepad.exe", &of(&["delete"]))), ("Edit", vec!["Delete".into()], Some("Del".into()), true));
     let find = [MenuLine { path: vec!["&Edit".into()], text: "Find && &Replace...\tCtrl+H".into() }];
     assert_eq!(inside(seek(&n, &find, "notepad.exe", &of(&["find and replace"]))), ("Edit", vec!["Find & Replace...".into()], Some("Ctrl+H".into()), true));
     // One in a menu of its own: both have to be opened.
@@ -344,6 +347,8 @@ fn keys_are_read_wherever_an_app_puts_them() {
     for (name, plain, keys) in [
         ("Bold (Ctrl+B)", "Bold", Some("Ctrl+B")), ("Save\tCtrl+S", "Save", Some("Ctrl+S")), ("Find Ctrl+F", "Find", Some("Ctrl+F")), ("Redo (ctrl + y)", "Redo", Some("Ctrl+Y")), ("Full screen (F11)", "Full screen", Some("F11")),
         ("Zoom In\tCtrl++", "Zoom In", Some("Ctrl++")), ("Fett (Strg+F)", "Fett", Some("Strg+F")), ("Save as (Ctrl+Shift+S)", "Save as", Some("Ctrl+Shift+S")), ("Close window [Alt+F4]", "Close window [Alt+F4]", None),
+        // A menu has a column for them, whatever stands there.
+        ("Time/&Date\tF5", "Time/&Date", Some("F5")), ("De&lete\tDel", "De&lete", Some("Del")), ("Copy to\tClipboard now", "Copy to", None),
         ("Version 2 (beta)", "Version 2 (beta)", None), ("C++", "C++", None), ("Inbox (3)", "Inbox (3)", None), ("Exit F5", "Exit F5", None), ("", "", None),
     ] {
         assert_eq!(split_keys(name), (plain.to_string(), keys.map(String::from)), "{name}");
