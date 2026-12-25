@@ -32,7 +32,7 @@ import {
   type SetupStatus,
 } from "../setup/flow";
 import { sceneById } from "../playground/registry";
-import { packById } from "../themes/packs";
+import { applyThemePack, packById } from "../themes/packs";
 import { FEATURED_LOOKS } from "../themes/featured";
 import { sampleConfig } from "./fixtures";
 import { parseChangelog, render } from "../../tools/setup/whats-new.mjs";
@@ -88,6 +88,20 @@ describe("Skip and Finish", () => {
     expect(describeWindows(out, NO_CHOICES)).toEqual([]);
   });
 
+  test("Skip keeps what was picked in Settings already, and nothing a theme brought", () => {
+    // Settings can be open while the first setup isn't done (setup closed, then the next start).
+    const fresh = { ...sampleConfig(), onboardingCompleted: false, setupSeenVersion: "" };
+    const after = (config: typeof fresh) => {
+      const { enabled, frameStyle, style, order } = skipped(config, "0.3.0").windowControls;
+      return { enabled, frameStyle, style, order };
+    };
+    const own = (windowControls: Partial<typeof fresh.windowControls>) => ({ ...fresh, windowControls: { ...fresh.windowControls, ...windowControls } });
+    expect(after(own({ order: "red-yellow-green" }))).toMatchObject({ enabled: true, order: "red-yellow-green", frameStyle: "windows" });
+    expect(after(own({ frameStyle: "neon" }))).toMatchObject({ enabled: false, frameStyle: "neon" });
+    expect(after(own({ enabled: false }))).toMatchObject({ enabled: false, frameStyle: "windows" });
+    for (const id of ["hyprland-neon", "alabaster-daylight", "obsidian"]) expect(after(applyThemePack(fresh, id))).toMatchObject({ enabled: false, frameStyle: "windows" });
+  });
+
   test("the Done page of a first setup says what other apps' windows get without a pick", () => {
     const fresh = { ...sampleConfig(), onboardingCompleted: false, setupSeenVersion: "" };
     const lines = (choices: typeof NO_CHOICES) => describeWindows(applyChoices(fresh, choices, "0.3.0"), choices);
@@ -95,6 +109,10 @@ describe("Skip and Finish", () => {
     // A pick has a line of its own already (describeChoices).
     expect(lines({ extras: {}, windowButtons: "ryg" })).toEqual(["Window frames on your other apps: Lens's colours"]);
     expect(lines({ extras: {}, windowButtons: "native" })).toEqual(["Window frames on your other apps: Lens's colours"]);
+    // Windows 10 can only make a title bar dark or light.
+    const ten = describeWindows(applyChoices(fresh, NO_CHOICES, "0.3.0"), NO_CHOICES, false);
+    expect(ten.at(-1)).toBe("Title bars on your other apps: dark or light, like your theme");
+    expect(ten.join()).not.toContain("colours");
   });
 
   test("a first setup leaves Settings on Simple unless the person picked a mode", () => {

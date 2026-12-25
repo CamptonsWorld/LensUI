@@ -257,15 +257,31 @@ export function markSeen(config: LensConfig, version: string): LensConfig {
   return { ...config, onboardingCompleted: true, setupSeenVersion: version, settingsMode };
 }
 
+/** What the person picked for other apps' windows in Settings, which can be open before a first setup is
+ *  done. A theme brings a button style and a frame of its own; those aren't a pick. */
+function pickedWindows(config: LensConfig): { buttons: boolean; frame: boolean } {
+  const wc = config.windowControls;
+  const pack = packById(config.theme.preset);
+  return {
+    buttons: wc.order !== "yellow-green-red" || wc.position !== "top-right" || wc.style !== (pack?.controlStyle ?? "traffic-classic"),
+    frame: (wc.frameStyle ?? "obsidian-hairline") !== (pack?.frameStyle ?? "obsidian-hairline"),
+  };
+}
+
 /**
  * The config Skip writes. Nobody picked anything on a first setup, so nothing outside Lens changes:
  * other apps' windows keep Windows' own frames and buttons (docs/SAFETY_STANDARDS.md S4), and
- * Settings › Appearance › Other apps' windows turns Lens's on. After an update everything stays.
+ * Settings › Appearance › Other apps' windows turns Lens's on. What was picked there already stays.
+ * After an update everything stays.
  */
 export function skipped(config: LensConfig, version: string): LensConfig {
   const seen = markSeen(config, version);
   if (config.onboardingCompleted) return seen;
-  return { ...seen, windowControls: { ...seen.windowControls, enabled: false, frameStyle: "windows" } };
+  const picked = pickedWindows(config);
+  return {
+    ...seen,
+    windowControls: { ...seen.windowControls, ...(picked.buttons ? {} : { enabled: false }), ...(picked.frame ? {} : { frameStyle: "windows" }) },
+  };
 }
 
 /**
@@ -343,12 +359,13 @@ export function applyChoices(base: LensConfig, choices: SetupChoices, version: s
 }
 
 /** What a first Finish starts on other apps' windows without a pick, for the Done page: Lens has its
- *  frames and buttons on by default. `after`: the config Finish writes. */
-export function describeWindows(after: LensConfig, choices: SetupChoices): string[] {
+ *  frames and buttons on by default. `after`: the config Finish writes. `frameColours`: this Windows has
+ *  them (Windows 11); Windows 10 has only dark or light title bars. */
+export function describeWindows(after: LensConfig, choices: SetupChoices, frameColours = true): string[] {
   const buttons = windowButtonsOf(after);
   return [
     ...(choices.windowButtons || buttons === "native" ? [] : [`Window buttons on your other apps: ${WINDOW_BUTTONS.find((b) => b.id === buttons)?.label}`]),
-    ...(after.windowControls?.frameStyle === "windows" ? [] : ["Window frames on your other apps: Lens's colours"]),
+    ...(after.windowControls?.frameStyle === "windows" ? [] : [frameColours ? "Window frames on your other apps: Lens's colours" : "Title bars on your other apps: dark or light, like your theme"]),
   ];
 }
 

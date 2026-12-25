@@ -940,13 +940,16 @@ pub(crate) fn start_live(
     }
 
 
-    // Refresh the Windhawk mod only if the person installed it earlier (never installs it).
-    let _ = sync_lens_windhawk_mod(
-        "#0C0C0F",
-        "#27272C",
-        initial_config.theme.border_radius,
-        false,
-    );
+    // Refresh the Windhawk mod only if the person installed it earlier (never installs it), and not
+    // when their windows have Windows' own frames: the mod draws Lens's.
+    if crate::commands::theme::frames_of(&initial_config) == crate::win_dwm_engine::Frames::Lens {
+        let _ = sync_lens_windhawk_mod(
+            "#0C0C0F",
+            "#27272C",
+            initial_config.theme.border_radius,
+            false,
+        );
+    }
 
     // Desktop icons clear of the bars: its own thread, which waits for the Dock and Top Bar.
     crate::icon_room::start(&handle);

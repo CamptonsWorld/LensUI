@@ -593,7 +593,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
       (id) => packById(id)?.label ?? id,
       (id) => dockStyleLabel(id),
     ),
-    ...(firstEver ? describeWindows(preview, choices) : []),
+    ...(firstEver ? describeWindows(preview, choices, winTheme.osFeatures?.frameColors !== false) : []),
     ...(desktopIcon && !iconAlreadyOn ? ["Lens Apps icon on the desktop: on"] : []),
     ...(tabsTouched ? [`Lens Browser: sidebar on the ${sideAt}, tabs ${rowAt} the address bar`] : []),
     ...(searchUrl && searchUrl !== currentSearch ? [`Search with: ${SEARCH_ENGINES.find((e) => e.url === searchUrl)?.name ?? searchUrl}`] : []),

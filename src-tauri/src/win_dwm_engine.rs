@@ -43,17 +43,21 @@ pub enum Frames {
     Lens = 1,
     /// Lens is leaving: every window goes back to Windows' defaults.
     GivenBack = 2,
+    /// Not known yet. Every window stays as it is, window rules or not: after an update in place the
+    /// Lens before this one may still be dressing them.
+    NotRead = 3,
 }
 
 /// Until Lens has read the settings, and on a first run until setup is done, every window is left
 /// as it is (docs/SAFETY_STANDARDS.md S4).
-const AT_START: Frames = Frames::Windows;
+const AT_START: Frames = Frames::NotRead;
 
 fn current_frames() -> Frames {
     match CURRENT_FRAMES.load(Ordering::Relaxed) {
+        0 => Frames::Windows,
         1 => Frames::Lens,
         2 => Frames::GivenBack,
-        _ => Frames::Windows,
+        _ => Frames::NotRead,
     }
 }
 
@@ -71,6 +75,7 @@ enum Does {
 fn does(frames: Frames, rule: &crate::win_rules::ResolvedRule, bordered: bool) -> Does {
     match frames {
         Frames::GivenBack => Does::GivesBack,
+        Frames::NotRead => Does::Leaves,
         _ if rule.exclude => Does::Leaves,
         Frames::Windows if !bordered && *rule == crate::win_rules::ResolvedRule::default() => Does::Leaves,
         _ => Does::Dresses,
@@ -542,7 +547,7 @@ fn style_hwnd(hwnd: windows::Win32::Foundation::HWND) -> bool {
         // every window. Native active border (Windows 11): the focused window's DWM border takes
         // the border colour; every other window keeps its theme / rule border, so losing focus
         // restores it the next time the window is styled.
-        let (rule, active) = if frames == Frames::GivenBack {
+        let (rule, active) = if matches!(frames, Frames::GivenBack | Frames::NotRead) {
             Default::default()
         } else {
             (crate::win_rules::resolve_for_path(&process_path), native_active_border(hwnd, &process_path))
@@ -1154,7 +1159,9 @@ mod frames_tests {
         assert_eq!(does(Frames::Lens, &none, false), Does::Dresses);
         assert_eq!(does(Frames::Lens, &out, true), Does::Leaves);
         assert_eq!(does(Frames::GivenBack, &none, false), Does::GivesBack);
-        assert_eq!(does(AT_START, &none, false), Does::Leaves, "before the settings are read, and until setup is done");
+        for (rule, bordered) in [(&none, false), (&see_through, false), (&none, true)] {
+            assert_eq!(does(AT_START, rule, bordered), Does::Leaves, "before the settings are read, and until setup is done");
+        }
     }
 
     #[test]

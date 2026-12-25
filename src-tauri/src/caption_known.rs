@@ -85,12 +85,13 @@ pub fn title_bar_kind_for(class: &str, frame_top: i32, client_top: i32, dpi: u32
 }
 
 /// The one decision per window. `known` is the colour Lens set on the window's title bar, or
-/// `None` where it can't (Windows 10, frame styling off). `custom_opt_in` is
-/// `windowControls.customTitleBars`. `gave_up`: the screen kept disagreeing with `known` for this
-/// window (see [`Check`]).
+/// `None` where it doesn't (Windows 10, Windows' own frames): that one is read from the screen.
+/// `custom_opt_in` is `windowControls.customTitleBars`, which is about the title bars apps draw
+/// themselves. `gave_up`: the screen kept disagreeing with `known` for this window (see [`Check`]).
 pub fn source(kind: TitleBar, known: Option<u32>, custom_opt_in: bool, gave_up: bool) -> Source {
     match (kind, known) {
         (TitleBar::Native, Some(c)) if !gave_up => Source::Known(c),
+        (TitleBar::Native, None) => Source::Sampled,
         _ if custom_opt_in => Source::Sampled,
         _ => Source::Leave,
     }
@@ -208,9 +209,11 @@ mod tests {
         assert_eq!(source(TitleBar::Native, Some(c), true, false), Source::Known(c), "opt-in never overrides a known colour");
         assert_eq!(source(TitleBar::Custom, Some(c), false, false), Source::Leave);
         assert_eq!(source(TitleBar::Custom, Some(c), true, false), Source::Sampled);
-        // Windows 10 / styling off: no known colour.
-        assert_eq!(source(TitleBar::Native, None, false, false), Source::Leave);
+        // Windows 10 and Windows' own frames: no known colour. The switch is about apps' own title
+        // bars, so off doesn't take the buttons away here.
+        assert_eq!(source(TitleBar::Native, None, false, false), Source::Sampled);
         assert_eq!(source(TitleBar::Native, None, true, false), Source::Sampled);
+        assert_eq!(source(TitleBar::Custom, None, false, false), Source::Leave);
         // The screen disagreed: Windows' own buttons, or the opt-in guess.
         assert_eq!(source(TitleBar::Native, Some(c), false, true), Source::Leave);
         assert_eq!(source(TitleBar::Native, Some(c), true, true), Source::Sampled);

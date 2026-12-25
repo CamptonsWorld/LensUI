@@ -246,6 +246,18 @@ pub fn scale_for(w: i32) -> f32 {
     (w as f32) / (BASE_W as f32)
 }
 
+/// The window's own corner in pixels, which the overlay has to stay inside. With Windows' own frames
+/// it is Windows' 8 px, otherwise what Lens gives windows for a theme's roundness: 0 (square), 4 (small)
+/// or 8 (`win_dwm_engine::update_dwm_theme`).
+pub fn window_corner(frame_style: &str, border_radius: u32) -> i32 {
+    match border_radius {
+        _ if frame_style == "windows" => 8,
+        0..=2 => 0,
+        3..=6 => 4,
+        _ => 8,
+    }
+}
+
 /// Button centres (x) for an overlay `w` wide, left to right.
 pub fn button_centres(w: i32) -> [f32; 3] {
     let s = scale_for(w);
@@ -805,6 +817,13 @@ mod tests {
     use super::*;
 
     const DPIS: [u32; 6] = [96, 120, 144, 168, 192, 240];
+
+    #[test]
+    fn the_overlay_stays_inside_the_windows_own_corner() {
+        assert_eq!([0, 2, 3, 6, 7, 24].map(|r| window_corner("obsidian-hairline", r)), [0, 0, 4, 4, 8, 8]);
+        // A square theme gives other apps no square corners while they have Windows' own frames.
+        assert_eq!([0, 6, 24].map(|r| window_corner("windows", r)), [8, 8, 8]);
+    }
 
     #[test]
     fn the_overlay_never_grows_past_narrow_buttons() {

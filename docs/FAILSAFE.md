@@ -191,7 +191,8 @@ time"), or through the crash-loop guard (§6).
 Both work by holding config values off **in memory only**. `config.json` keeps what the person
 chose: every save puts the stored value back for a switch that is still held off, and a switch the
 person turns on during the run keeps the new choice. "Remove all Lens changes" releases the hold
-first, so what it switches off is written as off.
+first, so what it switches off is written as off. A first setup done in Safe Mode is written as it
+is for the window buttons: until then `config.json` only holds Lens's default, and Skip means none.
 
 Limits: features with their own settings file (living wallpapers, the Magic menu, voice) are not
 in the table. In Safe Mode the ones that need a hook stay off because no hook is installed; the
