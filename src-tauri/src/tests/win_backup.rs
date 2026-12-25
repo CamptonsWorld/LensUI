@@ -392,7 +392,7 @@ fn a_restore_keeps_what_belongs_to_this_pc_and_copies_the_old_files_first() {
 
 #[test]
 fn a_backup_never_holds_a_key_a_token_or_a_password() {
-    const KEY: &str = "sk-ant-notreal0123456789";
+    const KEY: &str = "sk-ant-notreal01234";
     const PASSWORD: &str = "notmypassword1";
     let dir = scratch("secrets");
     // As a field, deeper down, inside a sentence and inside a web address.
@@ -452,7 +452,7 @@ fn only_secrets_are_taken_out_of_a_text() {
         ("https://example.com/feed?key=abc&x=1", format!("https://example.com/feed?key={red}&x=1")),
         ("Use API key: abc12345 for this", format!("Use API key: {red} for this")),
         ("Bearer abcdefgh12345678", format!("Bearer {red}")),
-        ("my key is sk-ant-notreal0123456789", format!("my key is {red}")),
+        ("my key is sk-ant-notreal01234", format!("my key is {red}")),
         ("{\"apiKey\": \"abc123def\"}", format!("{{\"apiKey\": \"{red}\"}}")),
     ] {
         assert_eq!(clean_text(text), Some(clean.clone()), "{text}");
@@ -461,7 +461,7 @@ fn only_secrets_are_taken_out_of_a_text() {
     for plain in [
         "Token: ask me first", "Password managers stay closed.", "cookie clicker: level 9", "max_tokens=4096",
         "{selection | trim | first:4000}", "https://example.com/feed.xml", "https://social.example.com/@name",
-        "http://192.168.1.4:8080/x", "C:\\Users\\me\\token.txt", "mailto:a@example.com", "Größe: 12, ganz normal",
+        "http://192.168.1.4:8080/x", "C:\\Users\\you\\token.txt", "mailto:a@example.com", "Größe: 12, ganz normal",
     ] {
         assert_eq!(clean_text(plain), None, "{plain}");
     }
