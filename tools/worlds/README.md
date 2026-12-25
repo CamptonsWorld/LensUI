@@ -28,7 +28,7 @@ What the files here hold:
 | `paper.ts` | Folded paper: cranes, mountains, pines, fans |
 | `skies.ts` | The look a world belongs in front of |
 | `line.ts` | What all lines that run across several screens share: how long a place is, where it is seen from, and its land |
-| `railway.ts`, `sea-floor.ts`, `shelf.ts`, `street.ts`, `river.ts` | One file for each line, with the two things that pass through every place on it |
+| `railway.ts`, `sea-floor.ts`, `shelf.ts`, `street.ts`, `river.ts`, `star-lane.ts` | One file for each line, with the two things that pass through every place on it |
 | `leads.ts` | Whoever comes to the pointer along a line. The river has its canoe in `river.ts` |
 
 Rules a world keeps:
@@ -70,7 +70,7 @@ Good to know:
 - Water that rises: a sheet of loose discs waits under the ground and comes up through the slope, so the shore moves by itself. Give the discs `light: [1, 1, 0, 0]`, or the ground above them leaves them dark. See the tide in `sandcastle.ts`.
 - There and back, facing the way it goes: `roundTrip` in `extras.ts`. A leap out of the water: `leaper` in `animals.ts`.
 - A thing that stands on the ground and drives off leaves its shadow behind. Add it with `{ shadow: false }`.
-- **A head that turns to the pointer**: a part with `watch`, which says where it looks by itself and how far it can turn. For eyes that go a little ahead of the head, give the pupils a second part with the same pivot that turns further, as in `kitten-city.ts`. `watching` in `animals.ts` puts a cat from `catOf` in a scene this way.
+- **A head that turns to the pointer**: a part with `watch`, which says where it looks by itself and how far it can turn. For eyes that go a little ahead of the head, give the pupils a second part with the same pivot that turns further, as in `kitten-city.ts`. `watching` in `animals.ts` puts a cat from `catOf` in a scene this way. The same `watch` turns the beam of a lighthouse to the pointer, as in `star-harbour.ts`.
 - A lift, or a dial with four positions: `act.flip` with `steps`. Every touch goes one further, and after the last one it goes back to the start.
 - **A flip book**: `act.show([first, second, third])` puts one of its parts in the place of the one before, and after the last the first is back. Make them all in the same place, two to twelve. In the middle of a small `act.spin` nobody sees the change. See the scroll in `ink-mountains.ts` and the crane in `folded-paper.ts`.
 - **A flat drawing**: `new Drawing()` has a `line`, a `curve`, an `area` and a `fill`, and `put` hangs it up. It stays sharp where paint on a solid gets ragged edges. See `blueprint.ts` and `star-pictures.ts`.
@@ -112,6 +112,7 @@ A place on a line is a world of its own that fits next to any other place on it 
 | `shelf` | `longShelf(scene, kit)` | `rock`, `grass`, `pine`, `water`, `bloom` | 18 materials, 38 parts |
 | `street` | `neonStreet(scene, kit, …)`, `block`, `openRoom` and `skyline` | `grass`, `roof`, `wood`, `pine` | 14 materials, 42 parts |
 | `river` | `river(scene, kit, …)` and `shoal` | `rock`, `roof`, `pine`, `metal` | 13 materials, 38 parts |
+| `star-lane` | `starLane(scene, kit, …)`, `hover` and `arch` | `grass`, `roof`, `wood`, `bloom` | 17 materials, 38 parts |
 
 - Make the scene with the line's `COLOURS`. Only the colours in the table may change, because nothing that passes wears those.
 - The line's own function sets the camera and the sky, and brings the two that pass and the one who comes to the pointer. Call `line.calls(…)` last: it adds their touches, with what else happens when each of the two comes by. `steamAt`, `whaleAt`, `catAt` and the like say when that is.

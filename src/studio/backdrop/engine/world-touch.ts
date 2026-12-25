@@ -466,7 +466,7 @@ export class WorldTouch {
     this.moved = this.stirred = false;
 
     this.felt += ((this.at ? 1 : 0) - this.felt) * eased(EASE.felt, dt);
-    const wanted: [number, number] = this.at ? [this.last[0] * LEAN[0], this.last[1] * LEAN[1]] : [0, 0];
+    const wanted = this.at ? this.last.map((v, k) => clamp(v, -1, 1) * LEAN[k]) : [0, 0];
     for (const k of [0, 1] as const) this.lean[k] += (wanted[k] - this.lean[k]) * eased(EASE.lean, dt);
     const seen = this.at ? this.last : this.beyond;
     if (seen) for (const k of [0, 1] as const) this.gaze[k] += (seen[k] - this.gaze[k]) * (this.gaze[2] < 0.02 ? 1 : eased(EASE.gaze, dt));

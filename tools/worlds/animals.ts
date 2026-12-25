@@ -369,3 +369,45 @@ export function dogOf(kit: Kit, o: DogOptions): Runner {
   };
   return { body, head, neck: [0, back + 0.17, chest + 0.09], front: leg(chest, 0.046), hind: leg(rump, 0.062), hips: { front: [0, back - 0.02, chest], hind: [0, back - 0.02, rump] }, shade: [0.14, 0.3 * long] };
 }
+
+export interface CowOptions {
+  coat: Colour;
+  patches: Colour;
+  /** Its nose, its udder and the inside of its ears. */
+  pink: Colour;
+  /** A calf has none. */
+  horns?: Colour;
+  bell?: Colour;
+  /** Another number gives it other patches. */
+  seed?: number;
+}
+
+/** A cow, 0.62 tall and 0.62 long, in separate pieces so that it can run. For a cow that stays put, pass it to `stands`. */
+export function cowOf(kit: Kit, o: CowOptions): Runner {
+  const { seed = 0 } = o;
+  const [fur, patch, pink, black] = [kit.mat(o.coat), kit.mat(o.patches), kit.mat(o.pink), kit.mat("black")];
+  const back = 0.31;
+  const skin = (x: number, y: number, z: number, _nx = 0, up = 0) => ({ mat: noise(x * 6.4 + seed * 3.7, y * 6.4, z * 6.4 + seed) > 0.17 ? patch : fur, tone: 1 + 0.08 * up });
+  const body = new Thing()
+    .add(melted(0.08, ellipsoid(0, back, -0.05, 0.158, 0.138, 0.23), ellipsoid(0, back + 0.02, 0.15, 0.132, 0.135, 0.115), pole([0, back + 0.05, 0.18], [0, back + 0.13, 0.26], 0.085, 0.072)), skin)
+    .add(melted(0.02, ellipsoid(0, back - 0.14, -0.1, 0.072, 0.045, 0.075), ...[-1, 1].map((s) => pole([s * 0.035, back - 0.16, -0.08], [s * 0.037, back - 0.205, -0.08], 0.016))), pink)
+    .add(together(pole([0, back + 0.09, -0.27], [0.03, back - 0.03, -0.32], 0.015), pole([0.03, back - 0.03, -0.32], [0.045, back - 0.13, -0.31], 0.014)), fur)
+    .add(ellipsoid(0.048, back - 0.17, -0.31, 0.028, 0.045, 0.028), patch);
+  if (o.bell !== undefined) body.add(cone(0, back - 0.02, 0.29, 0.042, 0.024, 0.032), kit.mat(o.bell), { shadow: false });
+  // Its head, 0.07 above the neck, with a wide pink nose.
+  const head = new Thing()
+    .add(melted(0.03, ellipsoid(0, 0.075, 0.04, 0.1, 0.105, 0.105), ellipsoid(0, 0.02, 0.135, 0.082, 0.062, 0.065)), (x, y, z) => (z > 0.125 && y < 0.07 ? { mat: pink, tone: 1 } : { mat: x * (seed % 2 ? -1 : 1) > 0.022 && y > 0.05 ? patch : fur, tone: 1.03 }));
+  for (const s of [-1, 1]) {
+    head.add(tipped(ellipsoid(s * 0.15, 0.115, 0.0, 0.058, 0.03, 0.02), [s * 0.1, 0.12, 0], [0, 0, 1], -s * 0.2), (_x, y, z) => ({ mat: z > 0.008 && y < 0.125 ? pink : fur, tone: 0.95 }));
+    if (o.horns !== undefined) head.add(melted(0.01, pole([s * 0.05, 0.16, 0.01], [s * 0.095, 0.19, 0.01], 0.021, 0.018), pole([s * 0.095, 0.19, 0.01], [s * 0.098, 0.235, 0.02], 0.018, 0.01)), { mat: kit.mat(o.horns), tone: 1.05 });
+    // Its eyes are light around the dark, so that they show on a patch too.
+    for (const [dx, dy, r, mat, z] of [[0, 0, 0.026, fur, 0.142], [0.002, -0.006, 0.0155, black, 0.15], [0.002, 0.006, 0.0155, black, 0.15]]) head.disc({ at: [s * (0.056 - dx), 0.1 + dy, z], faces: [s * 0.3, 0.1, 1], r, mat, light: [1, 0.9, 0, 0] });
+    head.disc({ at: [s * 0.032, 0.036, 0.2], faces: [s * 0.2, 0.1, 1], r: 0.0135, mat: black, light: [1, 0.9, 0, 0] });
+  }
+  const leg = (z: number, thigh: number) =>
+    new Thing().add(together(...[-1, 1].map((s) => pole([s * 0.088, back - 0.05, z], [s * 0.088, 0.035, z], thigh, 0.038))), (x, y, Z) => (y < 0.052 ? { mat: black, tone: 1.3 } : skin(x + 0.3, y, Z)));
+  return { body, head, neck: [0, back + 0.13, 0.25], front: leg(0.14, 0.05), hind: leg(-0.17, 0.058), hips: { front: [0, back - 0.05, 0.14], hind: [0, back - 0.05, -0.17] }, shade: [0.17, 0.32] };
+}
+
+/** Turns a runner into a standing animal: its front and hind legs become part of its body. */
+export const stands = ({ body, head, neck, front, hind }: Runner): Animal => ({ body: new Thing().with(body).with(front).with(hind), head, neck });

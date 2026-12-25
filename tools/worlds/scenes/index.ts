@@ -47,6 +47,7 @@ import { desertDiner } from "./desert-diner";
 import { dinoValley } from "./dino-valley";
 import { dogPark } from "./dog-park";
 import { dollsHouse } from "./dolls-house";
+import { doughnutStation } from "./doughnut-station";
 import { dragonDance } from "./dragon-dance";
 import { dragonKeep } from "./dragon-keep";
 import { driveIn } from "./drive-in";
@@ -97,6 +98,7 @@ import { meerkatTown } from "./meerkat-town";
 import { metroStation } from "./metro-station";
 import { midnightKitchen } from "./midnight-kitchen";
 import { midnightSwamp } from "./midnight-swamp";
+import { milkyFarm } from "./milky-farm";
 import { miniGolf } from "./mini-golf";
 import { moonBase } from "./moon-base";
 import { mountainForge } from "./mountain-forge";
@@ -159,6 +161,7 @@ import { spaceStation } from "./space-station";
 import { stainedGlass } from "./stained-glass";
 import { starDefender } from "./star-defender";
 import { starFactory } from "./star-factory";
+import { starHarbour } from "./star-harbour";
 import { starListeners } from "./star-listeners";
 import { starPictures } from "./star-pictures";
 import { stormShip } from "./storm-ship";
@@ -370,4 +373,7 @@ export const SCENES: Record<string, { scene: () => Scene; cell: number }> = {
   "stained-glass": { scene: stainedGlass, cell: 0.0255 },
   "comic-page": { scene: comicPage, cell: 0.0255 },
   "knight-and-snail": { scene: knightAndSnail, cell: 0.0265 },
+  "doughnut-station": { scene: doughnutStation, cell: 0.03 },
+  "milky-farm": { scene: milkyFarm, cell: 0.03 },
+  "star-harbour": { scene: starHarbour, cell: 0.03 },
 };

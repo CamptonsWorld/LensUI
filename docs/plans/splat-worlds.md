@@ -74,7 +74,7 @@ Every world has at least three things that answer: a lamp goes on, a train leave
 
 With several screens, every screen is a window onto the same place. There is nothing to set up.
 
-- **Some places run through all of them.** Worlds of the kind **Across screens** are places along one line (`row` in the list of worlds). With one of them on the main screen, the screens beside it show the places before and after it, under one sky. What leaves a screen on the right comes in on the next one from the left. With one screen, it passes through that one. There are five lines:
+- **Some places run through all of them.** Worlds of the kind **Across screens** are places along one line (`row` in the list of worlds). With one of them on the main screen, the screens beside it show the places before and after it, under one sky. What leaves a screen on the right comes in on the next one from the left. With one screen, it passes through that one. There are six lines:
 
   | Line | Places | What passes | Who comes to the pointer |
   |---|---|---|---|
@@ -83,8 +83,9 @@ With several screens, every screen is a window onto the same place. There is not
   | The long shelf | Book town, Potted jungle, Toy shelf | A cat after a wind-up mouse, and a toy plane with a banner | A mouse in a car made of a sardine tin |
   | The neon street | Noodle alley, Arcade corner, Capsule hotel, Robot garage | A hanging train, and a parade of lanterns | A cat on a scooter |
   | The river | Beaver dam, Frog opera, Owl post office | A paddle steamer, and wild geese | Three animals in a canoe |
+  | The lane through space | Doughnut station, Milky farm, Star harbour | A caravan of odd wagons, and a comet | A rabbit on a rocket |
 
-- **Somebody comes along the whole line.** Point at any screen, and the plane, the dolphin, the car, the scooter or the canoe comes there, from one screen to the next. While nobody points, it is on one of them.
+- **Somebody comes along the whole line.** Point at any screen, and the plane, the dolphin, the car, the scooter, the canoe or the rocket comes there, from one screen to the next. While nobody points, it is on one of them.
 
 - **Any other world is seen from its own side on each screen**: from the left on the left screen, from the right on the right one, at the same moment. What is touched on one happens on all.
 - **A different world on each screen** stays a choice of its own.
@@ -120,7 +121,7 @@ With reduced motion it is one still picture. While the wallpaper is paused (cove
 
 ### Light, weather and seasons
 
-Every world can be shown by night, at dusk and by day. A world that is open to the sky also has a **Weather**: its own, rain, snow, mist, blossom, autumn or fireflies. So 184 scenes become more than a thousand, and no file grows: the weather is made on the PC, from the discs that are there.
+Every world can be shown by night, at dusk and by day. A world that is open to the sky also has a **Weather**: its own, rain, snow, mist, blossom, autumn or fireflies. So 187 scenes become more than a thousand, and no file grows: the weather is made on the PC, from the discs that are there.
 
 - **The sky goes with the light.** Its colours turn to night, dusk or day (`skyColours` in `engine/world-colours.ts`), and rain, snow and mist take colour out of it. In the light it was made for, a world has the sky it was made for. **From the sky** does it the other way round: the look behind the world decides its light.
 
@@ -136,13 +137,13 @@ Every world can be shown by night, at dusk and by day. A world that is open to t
 
 `src/__tests__/backdropWorlds.test.ts` and `tools/parity/backdrop/` hold them:
 
-| Limit | Value | The 184 worlds today |
+| Limit | Value | The 187 worlds today |
 |---|---|---|
 | Discs | 110,000 (a file may hold 150,000) | 19,755 to 109,782 |
 | File | 2 MB, about 400 KB packed | at most 1.8 MB, 395 KB packed |
 | Changes in one step | 6% of the picture, in every weather | at most 5.5% (Beaver dam in the rain) |
 | Loop | the last frame meets the first | no difference |
-| Things to touch | at least 3 | 6 to 13, 1,814 in all |
+| Things to touch | at least 3 | 6 to 13, 1,847 in all |
 
 ### Where it is
 
@@ -154,7 +155,7 @@ Every world can be shown by night, at dusk and by day. A world that is open to t
 
 | Kind | Worlds |
 |---|---|
-| Across screens | Snow pass, Stone viaduct, Grand station, Kelp forest, Sunken galleon, Sea floor station, Book town, Potted jungle, Toy shelf, Noodle alley, Arcade corner, Capsule hotel, Robot garage, Beaver dam, Frog opera, Owl post office |
+| Across screens | Snow pass, Stone viaduct, Grand station, Kelp forest, Sunken galleon, Sea floor station, Book town, Potted jungle, Toy shelf, Noodle alley, Arcade corner, Capsule hotel, Robot garage, Beaver dam, Frog opera, Owl post office, Doughnut station, Milky farm, Star harbour |
 | Sea | Lighthouse, Coral reef, Ship in a storm, Penguin bay, Volcano, Fishing harbour, Deep sea, Pirate cove, Longship fjord, Sandcastle, Big wave, Inside the submarine, Sunken city, Castaway, Icebreaker, Old sea map |
 | Country | Windmill, Snowed-in cabin, Blossom shrine, Night train, Oasis, Zen garden, Hot-air balloons, Treehouse, Ski slope, Desert diner, Hot spring, Christmas Eve, Mini golf, Savanna waterhole, Rice terraces, Bee garden, Pyramid, Camp by the lake, Bamboo grove, Pumpkin farm, Ant hill, Garden pond, Peacock palace, Loch monster, Hedge maze, Midnight swamp, Meerkat town, Dog park, Koi pond, Farmyard, Sheepdog, Sunflower field, Painted cave, Ink mountains, Owl wood, Wild geese |
 | Town | Food stall, Clock tower, Corner café, Neon block, Fairground, Holiday market, Rooftop court, Pool day, On stage, Old arcade, Circus, Roller coaster, Sushi bar, Bowling night, Penalty kick, Building site, Fire station, Western town, Metro station, Bookshop in the rain, Puppet theatre, Little airport, Drive-in cinema, Skate park, Canal city, Claw machine, Ice rink, Tailor's shop, Clockmaker's shop, Jazz club, Dragon dance, Orchestra, Hill tram, Museum after hours, Grand hotel, Night of the marigolds, Kitten in the city, Blueprint, Neon sign yard, Stained glass |
@@ -164,9 +165,9 @@ Every world can be shown by night, at dusk and by day. A world that is open to t
 
 **Not every world looks like a model on a table.** Some are made like the thing they show: an old sea map, a plate of blue china, paintings on a cave wall, star pictures, a blueprint, a knitted village, folded paper, mountains in black ink, a stained-glass window, a page of a comic, and the margins of a painted old book. Keep looking for others: a tapestry, a Roman mosaic, a paper-cut light box.
 
-Ideas for more: a birthday party, a skyscraper, a wedding, a fossil dig, a carnival parade, a rock pool, a café in space, a mammoth camp, a chocolate works, a lantern bazaar with a flying carpet, a port with a crane you steer. More lines that run across the screens: a race track, a city on stilts, a dinosaur valley, a lane through space.
+Ideas for more: a birthday party, a skyscraper, a wedding, a fossil dig, a carnival parade, a rock pool, a mammoth camp, a chocolate works, a lantern bazaar with a flying carpet, a port with a crane you steer. More lines that run across the screens: a race track, a city on stilts, a dinosaur valley.
 
-**What they weigh.** All 184 are 199 MB on disk and 40 MB packed, next to an installer of 34 MB. Before the switch comes off, decide which ones come with Lens and which are fetched when someone picks them, and build those once more. The sculpting tool has since learned to close small gaps along edges and in flat floors, and to give lawns and hills their full light. The older files have neither.
+**What they weigh.** All 187 are 202 MB on disk and 41 MB packed, next to an installer of 34 MB. Before the switch comes off, decide which ones come with Lens and which are fetched when someone picks them, and build those once more. The sculpting tool has since learned to close small gaps along edges and in flat floors, and to give lawns and hills their full light. The older files have neither.
 
 ## Release gate
 
@@ -184,7 +185,7 @@ On that day: a section in `docs/BACKDROP_LAB.md`, a line in `docs/network.md` an
 
 ## Steps
 
-- [x] **Step 1: the engine and the first worlds, hidden.** Drawing, placing, the calm sky, both sets of colours, the still picture, touch in the Lab and on the desktop, 184 worlds.
+- [x] **Step 1: the engine and the first worlds, hidden.** Drawing, placing, the calm sky, both sets of colours, the still picture, touch in the Lab and on the desktop, 187 worlds.
 - [x] **Step 2: at home in the Lab.** Search by what is in a scene, worlds from the prompt box, "Surprise me", a new world every day or hour, light from the real Sun, weather and seasons.
 - [ ] **Step 3: shared.** A world for each screen and one place across all of them (both done), a full turn and a sprite sheet as exports, a line that says so when a shared look needs a world this Lens doesn't have.
 - [ ] **Step 4: alive.** Growth over weeks, music, notices (the lamps brighten once), worlds on the new tab page.

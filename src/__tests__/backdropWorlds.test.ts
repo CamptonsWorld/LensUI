@@ -564,6 +564,19 @@ describe("touching a world", () => {
     expect(seen.some((s) => s.busy)).toBe(false);
   });
 
+  test("it leans a little to the pointer, and no further for a pointer that is off the picture", () => {
+    const leaning = (at: [number, number]) => {
+      const { touch, pose } = start();
+      pose(0);
+      touch.point(at);
+      for (let t = 0.05; t < 4; t += 0.05) pose(t);
+      return pose(4).lean.map((v) => Math.round(v * 1000));
+    };
+    expect(leaning([0.5, 0.5])).toEqual([0, 0]);
+    expect(leaning([1, 0])).toEqual([100, 50]);
+    expect(leaning([40, -30])).toEqual([100, 50]);
+  });
+
   test("a click beside the world does nothing", () => {
     const { touch, pose } = start();
     touch.point([0.01, 0.02]);
@@ -582,7 +595,7 @@ describe("a line that runs across several screens", () => {
   });
 
   test("each line has three places or more, all of them in the kind that says so", () => {
-    expect(lines.map((l) => l.row)).toEqual(["railway", "sea-floor", "shelf", "street", "river"]);
+    expect(lines.map((l) => l.row)).toEqual(["railway", "sea-floor", "shelf", "street", "river", "star-lane"]);
     for (const { ids } of lines) expect(ids.length).toBeGreaterThanOrEqual(3);
     for (const w of WORLDS) expect([w.id, w.kind === "Across screens"]).toEqual([w.id, !!w.row]);
   });

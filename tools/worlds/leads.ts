@@ -1,8 +1,9 @@
 /**
  * Somebody to lead along each line that has no boat on it: a fox in a red plane over the railway, a dolphin
- * with a ball at the bottom of the sea, a mouse in a sardine tin on the long shelf, and a cat on a scooter in
- * the neon street. They come to the pointer from one screen to the next, so every place on a line has the same
- * one with the same touch. Each is made heading for +x, and turns round when it goes the other way.
+ * with a ball at the bottom of the sea, a mouse in a sardine tin on the long shelf, a cat on a scooter in the
+ * neon street, and a rabbit on a rocket in the lane through space. They come to the pointer from one screen to
+ * the next, so every place on a line has the same one with the same touch. Each is made heading for +x, and
+ * turns round when it goes the other way.
  */
 import { catOf } from "./animals";
 import { critterOf } from "./critters";
@@ -253,4 +254,78 @@ export function scooterCat(scene: Scene, kit: Kit, { red, pale, black, iron, amb
   scene.put(head, NECK, { yaw: Math.PI / 2, size: 0.76, part: looks });
   const BACK_WHEEL: Vec3 = [HOME[0] - 0.27, R, HOME[2]];
   return () => scene.spot("Let the cat pull a wheelie", { who, at: [HOME[0] - 0.05, 0.42, HOME[2]] }, 0.4, act.go({ who, through: BACK_WHEEL, along: [0, 0, 1] }, 1.6, { turn: 0.75 }), act.hop({ who }, 0.4, 0.05, { after: 1.25 }));
+}
+
+/** What the lane through space has already. */
+type RocketMats = Record<"rose" | "red" | "cream" | "steel" | "white" | "gold" | "blue" | "glass" | "black", number>;
+
+/** A rabbit on a rocket, for the lane through space. Gives back who it is, for what answers when it flies past. */
+export function rocketRabbit(scene: Scene, kit: Kit, { rose, red, cream, steel, white, gold, blue, glass, black }: RocketMats): { who: number; calls: Lead } {
+  const HOME: Vec3 = [-1.7, 1.95, 1.1];
+  const who = scene.follower({ home: HOME, front: AHEAD, from: [-REACH, 0.55, HOME[2]], to: [REACH, 2.15, HOME[2]], beside: [-0.6, 0.3, 0], speed: 2.4, strolls: 48, line: true });
+  const rocks = { pivot: HOME, axis: [0, 0, 1] as Vec3, swing: 0.05, beats: 6, move: [0, 0.02, 0] as Vec3, with: { who } };
+  const flies = scene.part(rocks);
+
+  // The rocket: a round body with a red nose, a ring around it, fins and the engine.
+  const thick = (x: number) => 0.112 * Math.sqrt(Math.max(0, 1 - Math.abs((x - 0.02) / 0.44) ** 2.3));
+  const hull = shape((x, y, z) => Math.max(flat(y, z) - thick(x), -0.3 - x, x - 0.45) * 0.72, [0.05, 0, 0], 0.46);
+  const fin = (dy: number, dz: number) =>
+    shape((x, y, z) => {
+      const out = y * dy + z * dz;
+      return Math.max(Math.abs(y * dz - z * dy) - 0.017, out - 0.08 - 0.62 * clamp(-0.06 - x, 0, 0.24), 0.04 - out, -0.37 - x, x + 0.06) * 0.85;
+    }, [-0.2, dy * 0.13, dz * 0.13], 0.26);
+  const rocket = new Thing()
+    .add(hull, (x) => (x > 0.22 ? { mat: red, tone: 1.08 } : Math.abs(x + 0.17) < 0.026 ? { mat: gold, tone: 1 } : { mat: cream, tone: 1.02 }))
+    .add(together(fin(-1, 0), fin(0.45, 0.89), fin(0.45, -0.89)), { mat: red, tone: 1 })
+    .add(shape((x, y, z) => Math.max(flat(y, z) - 0.062 - 0.3 * clamp(-0.3 - x, 0, 0.1), Math.abs(x + 0.345) - 0.045), [-0.345, 0, 0], 0.13), { mat: steel, tone: 0.8 });
+  for (const s of [-1, 1]) for (let i = 0; i < 30; i++) {
+    const r = 0.043 * Math.sqrt((i + 0.5) / 30);
+    rocket.disc({ at: [0.1 + r * Math.cos(i * 2.4), 0.004 + r * Math.sin(i * 2.4), s * 0.113], faces: [0, 0, s], r: 0.0125, mat: r > 0.031 ? gold : blue, tone: r > 0.031 ? 1 : 1.3, light: EVEN });
+  }
+  // The rabbit sits astride it, with a boot on each side.
+  const rabbit = critterOf(kit, "rabbit", { fur: white, pale: white, coat: blue, legs: blue, left: "front", right: "front" });
+  const SEAT = 0.045;
+  rocket.with(rabbit.body, [-0.09, SEAT, 0], Math.PI / 2, 0.86);
+  for (const s of [-1, 1]) rocket.add(capsule([-0.07, 0.13, 0.07 * s], [0.0, -0.02, 0.125 * s], 0.032), { mat: blue, tone: 1.1 }).add(ellipsoid(0.03, -0.045, 0.13 * s, 0.05, 0.028, 0.03), { mat: gold, tone: 0.95 });
+  // Its scarf blows behind it.
+  for (let u = 0; u <= 1; u += 0.05) for (const k of [-1, 0, 1]) for (const s of [-1, 1]) rocket.disc({ at: [-0.13 - 0.3 * u, SEAT + 0.23 + 0.028 * Math.sin(u * 7) + k * 0.013, 0.05 * s * (1 - u)], faces: [0, 0.2, s], r: 0.0118, mat: red, tone: 1.2 - 0.25 * (Math.round(u * 6) % 2), light: EVEN });
+  scene.put(rocket, HOME, { part: flies, size: 1.12 });
+
+  // Its head in a glass helmet, with room for the ears.
+  const S = 0.96;
+  const NECK: Vec3 = [HOME[0] - 0.1, HOME[1] + (SEAT + rabbit.neck[1] * 0.86) * 1.12, HOME[2]];
+  // The head is drawn for the side it is seen from, with one ear behind the other.
+  const ear = (z: number, lean: number) => tipped(ellipsoid(-0.03, 0.25, z, 0.03, 0.105, 0.02), [-0.03, 0.15, z], [0, 0, 1], lean);
+  const head = new Thing()
+    .add(melted(0.03, ellipsoid(0, 0.085, 0, 0.1, 0.088, 0.086), ellipsoid(0.086, 0.062, 0, 0.046, 0.04, 0.046)), { mat: white, tone: 1 })
+    .add(ear(0.04, 0.12), { mat: white, tone: 1.04 })
+    .add(ear(-0.04, 0.62), { mat: white, tone: 0.84 })
+    .add(sphere(0.133, 0.075, 0, 0.0185), rose, { shadow: false });
+  for (const s of [-1, 1]) {
+    for (const dy of [0, 0.014]) head.disc({ at: [0.05, 0.098 + dy, s * 0.084], faces: [0.3, 0, s], r: 0.0145, mat: black, light: EVEN });
+    for (const [x, y] of [[0.076, 0.052], [0.09, 0.05], [0.083, 0.062]]) head.disc({ at: [x, y, s * 0.058], faces: [0.3, 0, s], r: 0.0125, mat: rose, light: EVEN });
+    for (let y = 0.2; y < 0.33; y += 0.013) head.disc({ at: [-0.03 - 0.12 * (y - 0.15), y, s * 0.062], faces: [0, 0, s], r: 0.0125, mat: rose, light: EVEN });
+  }
+  // Its helmet: a ring of glass, and the light that falls on it.
+  for (let i = 0; i < 100; i++) {
+    const a = (i / 100) * Math.PI * 2;
+    if (Math.sin(a) < -0.84) continue;
+    for (const s of [-1, 1]) {
+      head.disc({ at: [0.21 * Math.cos(a), 0.17 + 0.215 * Math.sin(a), s * 0.004], faces: [0, 0.1, s], r: 0.0112, mat: glass, tone: 1.05, light: EVEN });
+      if (a > 0.5 && a < 1.1) head.disc({ at: [0.17 * Math.cos(a), 0.17 + 0.175 * Math.sin(a), s * 0.1], faces: [0, 0.1, s], r: 0.0135, mat: white, tone: 1.2, light: EVEN });
+    }
+  }
+  scene.put(head, NECK, { size: S, part: scene.part({ ...rocks, pivot: NECK, axis: AHEAD, swing: 0, watch: { front: AHEAD, most: 0.62 } }) });
+
+  // The flame, and a trail of stars, while it is on its way.
+  const [flame, trail] = [scene.part({ ...rocks, swing: 0, beats: 40, move: [0.035, 0, 0], with: { who, when: "goes" } }), scene.part({ with: { who, when: "goes" } })];
+  const fire = new Thing();
+  for (let i = 0; i < 150; i++) {
+    const u = (i + 0.5) / 150;
+    const [a, wide] = [i * 2.4, 0.07 * (1 - u) ** 0.7 * Math.sqrt(fract(i * 0.618))];
+    fire.disc({ at: [-0.4 - 0.36 * u, wide * Math.sin(a), wide * Math.cos(a)], faces: [0, 0.2, Math.cos(a) < 0 ? -1 : 1], r: mix(0.03, 0.014, u), mat: wide < 0.032 * (1 - u) ? gold : red, tone: 1.45, light: [1, 0.9, 0.4, 0] });
+  }
+  scene.put(fire, HOME, { part: flame, size: 1.12 });
+  for (let k = 0; k < 6; k++) for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) for (const s of [-1, 1]) scene.disc({ at: [HOME[0] - 0.95 - 0.17 * k + dx * 0.0165, HOME[1] + 0.07 * Math.sin(k * 2.3) + dy * 0.0165, HOME[2]], faces: [0, 0.2, s], r: 0.0125 - 0.0008 * k, mat: gold, tone: 1.3 - 0.1 * k, part: trail, light: EVEN });
+  return { who, calls: () => scene.spot("Let the rabbit roll its rocket", { who, at: [HOME[0], HOME[1] + 0.1, HOME[2]] }, 0.44, act.spin({ who, through: [HOME[0], HOME[1] + 0.05, HOME[2]], along: AHEAD }, 1.5, 2)) };
 }
