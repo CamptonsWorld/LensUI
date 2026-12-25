@@ -156,7 +156,7 @@ export function neonBlock(): Scene {
     .add(box(0, 0.14, -0.03, 0.045, 0.02, 0.02, 0.005), pink, { shadow: false });
   scene.put(cab, [0.2 + Math.sin(0.35) * 1.55, 1.72, -0.1 + Math.cos(0.35) * 1.55], { yaw: 0.35 + Math.PI / 2, part: taxi, size: 1.1 });
   const machine: Vec3 = [-0.55, 0.02, -0.28];
-  const shakes = scene.part({ pivot: machine, axis: [0, 0, 1] });
+  const shakes = scene.part({ pivot: machine, axis: [0, 0, 1], near: { reach: 0.34, at: [machine[0], 0.3, machine[2]], turn: 0.05 } });
   scene.put(new Thing().add(box(0, 0.27, 0, 0.14, 0.27, 0.1, 0.015), (x, y, z) => (z > 0.08 && y > 0.22 && y < 0.5 && Math.abs(x) < 0.11 ? { mat: fract(x / 0.055) > 0.3 && fract(y / 0.09) > 0.35 ? [pink, cyan, amber][Math.floor(shadeOf(Math.floor(x / 0.055), Math.floor(y / 0.09)) * 3)] : white, tone: 1 } : kit.mat("cloth"))).lamp([0, 0.35, 0.3], { reach: 0.6, power: 0.8 }), machine, { part: shakes });
   const walk = scene.part({ pivot: [0.4, 0, 0.3], move: [0.45, 0, 0], beats: 1 });
   const umbrella = (coat: "metal" | "bloom", top: number) => person(kit, { coat, legs: "dark", hat: "none" }).add(pole([0.09, 0.2, 0.05], [0.07, 0.62, 0.03], 0.009), iron).add(shape((x, y, z) => Math.max(Math.abs(Math.hypot(x - 0.05, (y - 0.5) * 1.1, z) - 0.24) - 0.012, 0.58 - y), [0.05, 0.65, 0], 0.26), (x, _y, z) => ({ mat: top, tone: fract((Math.atan2(z, x - 0.05) / 6.2832) * 8) < 0.12 ? 0.75 : 1 }));
@@ -168,11 +168,13 @@ export function neonBlock(): Scene {
 
   scene.put(kit.bench(0.3), [-1.6, 0.02, 1.7], { yaw: Math.PI });
   const cat = scene.part({ pivot: [-1.42, 0.24, 1.68] });
-  scene.put(kit.cat("black"), [-1.42, 0.24, 1.68], { yaw: 2.6, size: 0.9, part: cat });
+  scene.put(kit.cat("black"), [-1.42, 0.24, 1.68], { yaw: 2.6, size: 0.9, part: cat, looks: 0.5 });
 
   // ── a drone with a parcel, a motorbike, a robot ──
   const pad: Vec3 = [-0.18, 2.2, -0.66];
-  const drone = scene.part({ pivot: pad, axis: [0, 0, 1], move: [0, 0.03, 0], beats: 6 });
+  // It leaves its pad when somebody points.
+  const hovers = scene.follower({ home: pad, from: [-2.0, 0.65, 2.0], to: [2.2, 3.1, 2.05], speed: 1.7, strolls: 14 });
+  const drone = scene.part({ pivot: pad, axis: [0, 0, 1], move: [0, 0.03, 0], beats: 6, with: { who: hovers } });
   const arms = [0.785, 2.356, 3.927, 5.498].map((a): Vec3 => [Math.sin(a) * 0.17, 0.12, Math.cos(a) * 0.17]);
   scene.put(
     new Thing()
@@ -205,10 +207,10 @@ export function neonBlock(): Scene {
       .add(together(box(-0.035, 0.45, 0.066, 0.018, 0.02, 0.012), box(0.035, 0.45, 0.066, 0.018, 0.02, 0.012), sphere(0, 0.61, 0, 0.024)), cyan, { shadow: false })
       .add(box(0, 0.22, 0.066, 0.045, 0.03, 0.012), pink, { shadow: false }),
     R,
-    { yaw: 0.2, size: 1.05, part: robot }
+    { yaw: 0.2, size: 1.05, part: robot, looks: 1.2 }
   );
   scene.put(kit.lampPost(0.95, { lit: "lit2" }), [-0.55, 0.02, 1.62]);
-  scene.put(person(kit, { coat: "roof", legs: "dark", hat: "hood", hatMat: "roof" }), [0.25, 0.02, 1.66], { yaw: 2.9 });
+  scene.put(person(kit, { coat: "roof", legs: "dark", hat: "hood", hatMat: "roof" }), [0.25, 0.02, 1.66], { yaw: 2.9, looks: 1 });
 
   // ── rain, and where it lands ──
   for (let i = 0; i < 520; i++) {
@@ -219,7 +221,7 @@ export function neonBlock(): Scene {
   }
 
   const cans = scene.burst({ at: [machine[0], 0.12, machine[2] + 0.12], count: 16, mat: [pink, cyan, kit.mat("cloth")], r: 0.034, speed: 1.3, gravity: 3.6, seconds: 1.1, spread: 0.6, way: [0, 0.7, 1], light: [1, 1, 0, 0] });
-  scene.spot("Fly the drone down", [pad[0], pad[1] + 0.12, pad[2]], 0.3, act.go(drone, 7, { move: [0.42, -1.62, 2.2] }), act.swing(drone, 7, { turn: 0.12 }));
+  scene.spot("Fly the drone down", { who: hovers, at: [pad[0], pad[1] + 0.12, pad[2]] }, 0.3, act.send(hovers, [0.24, 0.65, 2.02], 3.5), act.swing(drone, 5, { turn: 0.3 }));
   scene.spot("Race the motorbike", [lane[0], 0.18, lane[2]], 0.34, ...roundTrip(racer, 5.5, [4.4, 0, 0]));
   scene.spot("Make the robot dance", [R[0], 0.28, R[2]], 0.32, act.hop(robot, 0.45, 0.12, { turn: 0.6 }), act.hop(robot, 0.45, 0.12, { turn: -0.6, after: 0.5 }), act.spin(robot, 1.1, 2, { after: 1 }), act.hop(robot, 0.45, 0.2, { after: 2.1 }));
   scene.spot("Pet the cat", [-1.42, 0.4, 1.68], 0.24, act.hop(cat, 0.6, 0.12, { turn: 0.4 }));

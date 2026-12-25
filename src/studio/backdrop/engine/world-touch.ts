@@ -32,6 +32,8 @@ const EASE = { light: 11, felt: 7, lean: 4.5, lamps: 9, gaze: 5, near: 14, gone:
 const IN_FRONT = 0.6;
 /** A head follows the pointer up to about this angle. What turns less far goes in proportion, as eyes do. */
 const HEAD = 0.9;
+/** Somebody on their feet sees the pointer less and less from this angle on, until it is right behind them. */
+const BEHIND = 2;
 /** After the pointer rests, the light and the lean take this long to settle, in seconds. */
 const SETTLE_S = 1.2;
 /** Rings run this long, in seconds. */
@@ -223,6 +225,7 @@ function touchedBy(by: Carrier, home: Vec3, { act, turn, by: far }: Doing): Carr
   const turned = (v: Vec3) => around(v, along, act.turn * turn);
   return {
     ...by,
+    away: true,
     place: (p) => by.place(add(add(through, turned(add(p, through, -1))), act.move, far)),
     turn: (v) => by.turn(turned(v)),
     back: (v) => around(by.back(v), along, -act.turn * turn),
@@ -462,16 +465,19 @@ export class WorldTouch {
   }
 
   /** The turn that makes something at `pivot` look at the pointer, wherever it was carried. */
-  private look({ front, most }: NonNullable<WorldPart["watch"]>, pivot: Vec3, eye: Eye, by?: Carrier): Turn | null {
+  private look({ front, most, upright }: NonNullable<WorldPart["watch"]>, pivot: Vec3, eye: Eye, by?: Carrier): Turn | null {
     const [x, y, much] = this.gaze;
     const from = by ? by.place(pivot) : pivot;
     const deep = dot(add(from, eye.at, -1), unit(cross(eye.up, eye.across)));
     const there = add(add(eye.at, this.ray(eye, [x, y]), deep * (1 - IN_FRONT * Math.hypot(...eye.up))), from, -1);
     const to = by ? by.back(there) : there;
+    if (upright) to[1] = 0;
     const axis = cross(front, to);
     const wide = Math.atan2(Math.hypot(...axis), dot(front, to));
     if (much < 0.004 || Math.hypot(...axis) < 1e-6) return null;
-    return { axis: unit(axis), angle: much * Math.min(most, wide * Math.min(1, most / HEAD)) };
+    // Who stands with their back to the pointer doesn't see it.
+    const sees = upright ? clamp((Math.PI - wide) / (Math.PI - BEHIND), 0, 1) : 1;
+    return { axis: unit(axis), angle: much * sees * Math.min(most, wide * Math.min(1, most / HEAD)) };
   }
 
   /** How much a part answers what is near it now, `since` seconds after the last time. */
@@ -563,7 +569,9 @@ export class WorldTouch {
       const awake = p.near?.wakes ? near : 1;
       if (p.near?.wakes) this.wound[i] = (this.wound[i] + (p.turns * TAU * near * dt) / 20) % TAU;
       const beat = awake * (by && p.with?.pace ? Math.sin(by.gone * by.fits(p.with.pace) + p.start) * by.effort : p.beats ? Math.sin(o.phase * repeats(p.beats, o.loop) + p.start) : 0);
-      let angle = p.swing * beat + (p.near?.wakes ? this.wound[i] : repeats(p.turns, o.loop) * o.phase) + (by && p.with?.rolls ? by.gone * by.fits(p.with.rolls) : 0);
+      const turned = p.near?.wakes ? this.wound[i] : repeats(p.turns, o.loop) * o.phase;
+      // What goes round by itself and also looks, as the beam of a lighthouse, stops going round meanwhile.
+      let angle = p.swing * beat + (p.watch ? Math.atan2(Math.sin(turned), Math.cos(turned)) * (1 - this.gaze[2]) : turned) + (by && p.with?.rolls ? by.gone * by.fits(p.with.rolls) : 0);
       if (p.hand) angle -= Math.PI * 2 * (p.hand === "hour" ? ((date.getHours() % 12) + date.getMinutes() / 60) / 12 : date.getMinutes() / 60);
       let move: Vec3 = [p.move[0] * beat, p.move[1] * beat, p.move[2] * beat];
       if (p.near) {
@@ -575,8 +583,8 @@ export class WorldTouch {
         angle += act.turn * turn;
         move = add(move, act.move, far);
       }
-      const when = p.with?.when;
-      const gone = hidden.has(i) || (p.near?.when && near > 0.5 !== (p.near.when === "near")) || (when === "called" ? !this.followers.called : when && by!.goes !== (when === "goes"));
+      const there = by && { goes: by.goes, stays: !by.goes, home: !by.away, away: by.away, called: this.followers.called };
+      const gone = hidden.has(i) || (p.near?.when && near > 0.5 !== (p.near.when === "near")) || (there && p.with?.when && !there[p.with.when]);
       if (gone || (p.away && !touched.length)) move = AWAY;
       turnAndMove(parts, i * 16, p.pivot, { axis: p.axis, angle }, move, p.watch ? this.look(p.watch, add(p.pivot, move), eye, by) : null, gone ? undefined : by);
     });

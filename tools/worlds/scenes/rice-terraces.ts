@@ -4,6 +4,7 @@ import { Kit } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
 import { skyLike } from "../skies";
 import { box, capsule, cylinder, ellipsoid, flat, fract, melted, noise, pole, ring, shape, sphere, tipped, together, unit, type Vec3 } from "../shapes";
+import { birdOf, flies } from "../wings";
 
 export function riceTerraces(): Scene {
   const scene = new Scene("rice-terraces", "Rice terraces", { rock: "#7D8C7A", grass: "#7DBB4A", wall: "#F1E0B8", roof: "#C9A25A", wood: "#8E6240", water: "#7CC6CF", light: "#FFD98A", pine: "#2F7A58", cloth: "#DE4B3C", bloom: "#FFC04A", metal: "#8A8FA0", snow: "#FBF7EA" });
@@ -66,7 +67,7 @@ export function riceTerraces(): Scene {
   scene.put(kit.steps(3, 0.12, 0.07, 0.08, "dark"), [H[0] + 0.12, H[1] - 0.02, H[2] + 0.66], { yaw: 0.22 });
   const G: Vec3 = [H[0] + 0.82, H[1] + 0.56, H[2] + 0.28];
   scene.add(together(pole([G[0] - 0.2, G[1] - 0.58, G[2]], [G[0] - 0.2, G[1] + 0.06, G[2]], 0.024), pole([G[0] + 0.2, G[1] - 0.58, G[2]], [G[0] + 0.2, G[1] + 0.06, G[2]], 0.024), pole([G[0] - 0.28, G[1] + 0.06, G[2]], [G[0] + 0.28, G[1] + 0.06, G[2]], 0.028)), red);
-  const gong = scene.part({ pivot: [G[0], G[1] + 0.05, G[2]], axis: [1, 0, 0] });
+  const gong = scene.part({ pivot: [G[0], G[1] + 0.05, G[2]], axis: [1, 0, 0], near: { reach: 0.32, turn: 0.2 } });
   scene.add(tipped(cylinder(G[0], G[1] - 0.18, G[2], 0.16, 0.02, 0.01), [G[0], G[1] - 0.18, G[2]], [1, 0, 0], Math.PI / 2), (x, y) => ({ mat: kit.mat("gong", { surface: "light", gain: 0.72, glow: 0.2 }), tone: flat(x - G[0], y - G[1] + 0.18) < 0.055 ? 1.4 : flat(x - G[0], y - G[1] + 0.18) > 0.13 ? 0.7 : 1 }), { part: gong });
 
   // ── the gate and the falls: bamboo gutters from field to field ──
@@ -96,11 +97,11 @@ export function riceTerraces(): Scene {
   // ── someone who plants, ducks, a frog, a scarecrow ──
   const F: Vec3 = [-1.42, 2 * UP + 0.02, 0.32];
   const planter = scene.part({ pivot: [F[0], F[1] + 0.12, F[2]], axis: [0, 0, 1], swing: 0.05, beats: 3 });
-  scene.put(person(kit, { coat: "bloom", legs: "pine", hat: "straw", hatMat: "wall" }), F, { yaw: Math.PI / 2, part: planter });
+  scene.put(person(kit, { coat: "bloom", legs: "pine", hat: "straw", hatMat: "wall" }), F, { yaw: Math.PI / 2, part: planter, looks: 0.6 });
   const sprouts = scene.part({ pivot: [F[0] + 0.3, F[1], F[2]], axis: [0, 1, 0], shown: [0, 0.18, 0] });
   for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) for (let n = 0; n < 5; n++) for (const s of [-1, 1]) scene.disc({ at: [F[0] + 0.17 + i * 0.1 + s * 0.011 * n, F[1] - 0.17 + n * 0.034, F[2] - 0.1 + j * 0.1], faces: [s * 0.5, 0.6, 0.6], r: 0.024, mat: young, part: sprouts, tone: 0.8 + n * 0.1, light: [1, 0.9, 0, 0] });
   const U: Vec3 = [-1.3, UP + 0.02, 1.16];
-  const ducks = scene.part({ pivot: U, axis: [0, 1, 0], move: [0, 0.008, 0], beats: 4 });
+  const ducks = scene.part({ pivot: U, axis: [0, 1, 0], move: [0, 0.008, 0], beats: 4, near: { reach: 0.5, move: [0.22, 0, -0.04], stays: 0.8 } });
   for (let i = 0; i < 4; i++)
     scene.put(
       new Thing()
@@ -111,7 +112,7 @@ export function riceTerraces(): Scene {
       { yaw: Math.PI / 2, size: i ? 0.8 : 1.2, part: ducks }
     );
   const Q: Vec3 = [1.5, 0.06, 1.65];
-  const frog = scene.part({ pivot: Q, axis: [0, 0, 1] });
+  const frog = scene.part({ pivot: Q, axis: [0, 0, 1], near: { reach: 0.3, move: [-0.1, 0.07, -0.08], stays: 0.4 } });
   const green = kit.mat("bamboo", { surface: "pine", gain: 1.35 });
   const golden = kit.mat("frog", { surface: "bloom", gain: 1.1, grain: 0.06 });
   scene.put(new Thing().add(melted(0.03, ellipsoid(0, 0.055, 0, 0.07, 0.05, 0.085), sphere(-0.035, 0.105, 0.045, 0.028), sphere(0.035, 0.105, 0.045, 0.028)), golden).add(together(...[-1, 1].map((s) => ellipsoid(s * 0.075, 0.03, -0.03, 0.03, 0.03, 0.06))), { mat: golden, tone: 0.8 }).add(together(sphere(-0.037, 0.115, 0.068, 0.014), sphere(0.037, 0.115, 0.068, 0.014)), black), Q, { yaw: -1.1, size: 1.6, part: frog });
@@ -119,17 +120,17 @@ export function riceTerraces(): Scene {
   let kz = -D + 0.3;
   while (inField(3, K[0], kz) > -0.14) kz += 0.02;
   K[2] = kz + 0.1;
-  const scare = scene.part({ pivot: [K[0], K[1], K[2]], axis: [0, 1, 0], swing: 0.12, beats: 2 });
+  const scare = scene.part({ pivot: [K[0], K[1], K[2]], axis: [0, 1, 0], swing: 0.12, beats: 2, near: { reach: 0.4, at: [K[0], K[1] + 0.32, K[2]], turn: 0.55 } });
   scene.put(new Thing().add(together(pole([0, 0, 0], [0, 0.5, 0], 0.018), pole([-0.24, 0.34, 0], [0.24, 0.34, 0], 0.016)), dark).add(melted(0.03, box(0, 0.3, 0, 0.08, 0.1, 0.045, 0.02), capsule([-0.2, 0.34, 0], [0.2, 0.34, 0], 0.036)), red).add(sphere(0, 0.47, 0, 0.056), kit.mat("wall")).add(together(cylinder(0, 0.505, 0, 0.115, 0.01, 0.006), ellipsoid(0, 0.52, 0, 0.06, 0.05, 0.06)), straw), K, { yaw: 0.35, size: 1.1, part: scare });
   const sparrows = scene.part({ pivot: [K[0] - 0.2, K[1] + 0.4, K[2]], axis: [0, 1, 0] });
   for (const [x, y, z, yaw] of [[-0.24, 0.39, 0, 1], [0.22, 0.39, 0, -0.8], [0.38, 0.1, 0.12, 0.4]] as const) scene.put(kit.bird("dark", "wood", "brass"), [K[0] + x, K[1] + y, K[2] + z], { yaw, size: 0.62, part: sparrows });
 
   // ── a child on the top step with a kite ──
   const C: Vec3 = [1.78, 4 * UP + 0.05, -1.5];
-  scene.put(person(kit, { coat: "cloth", legs: "dark", hat: "none", wave: true }).add(ellipsoid(0, 0.405, -0.008, 0.06, 0.036, 0.06), black), C, { yaw: 0.2, size: 0.9 });
+  scene.put(person(kit, { coat: "cloth", legs: "dark", hat: "none", wave: true }).add(ellipsoid(0, 0.405, -0.008, 0.06, 0.036, 0.06), black), C, { yaw: 0.2, size: 0.9, looks: 0.5 });
   const HAND: Vec3 = [C[0] + 0.12, C[1] + 0.36, C[2] + 0.02];
   const SKY: Vec3 = [-0.86, 0.82, -0.05];
-  const kite = scene.part({ pivot: HAND, axis: unit([SKY[0] + 0.32, SKY[1], SKY[2] + 0.2]), swing: 0.16, beats: 2 });
+  const kite = scene.part({ pivot: HAND, axis: unit([SKY[0] + 0.32, SKY[1], SKY[2] + 0.2]), swing: 0.16, beats: 2, watch: { front: SKY, most: 0.4 } });
   for (let i = 1; i < 34; i++) scene.disc({ at: [HAND[0] + (SKY[0] * i) / 34, HAND[1] + (SKY[1] * i) / 34 - 0.12 * Math.sin((Math.PI * i) / 34), HAND[2] + (SKY[2] * i) / 34], faces: [0.3, 0.3, 0.9], r: 0.013, mat: white, part: kite, light: [1, 1, 0, 0] });
   const at: Vec3 = [HAND[0] + SKY[0], HAND[1] + SKY[1], HAND[2] + SKY[2]];
   scene.add(tipped(shape((x, y, z) => { const [u, v] = [Math.abs(x - at[0]), y - at[1]]; return Math.max(Math.abs(z - at[2]) - 0.014, u * 0.86 + (v > 0.06 ? (v - 0.06) * 1.35 : (0.06 - v) * 0.62) - 0.2) * 0.6; }, at, 0.36), at, [0, 0, 1], -0.35), (x, y) => {
@@ -137,6 +138,9 @@ export function riceTerraces(): Scene {
     return Math.abs(u) < 0.012 || Math.abs(v - 0.06) < 0.012 ? dark : u * (v - 0.06) > 0 ? red : { mat: gold, tone: 1.5 };
   }, { part: kite });
   for (let i = 0; i < 16; i++) for (const f of [-1, 1]) scene.disc({ at: [at[0] - 0.08 - i * 0.022 + 0.03 * Math.sin(i * 0.8), at[1] - 0.27 - i * 0.03, at[2]], faces: [0.1, 0.2, f], r: i % 4 === 0 ? 0.034 : 0.015, mat: i % 4 === 0 ? red : white, part: kite });
+
+  // ── an egret over the fields ──
+  flies(scene, birdOf(kit, { coat: white, beak: "brass", bill: "long", neck: 1, legs: "dark", span: 1.2 }), [0.55, 2.0, 1.3], { yaw: -1.2, size: 0.95, flaps: 0.4, beats: 17, from: [-2.2, 0.95, 1.8], to: [2.2, 2.7, 1.85], speed: 1.25, strolls: 13 });
 
   for (const [x, z, h] of [[2.2, -1.2, 0.95], [2.12, -1.36, 1.2], [2.22, -1.52, 0.8], [-2.16, -1.45, 1.05], [-2.1, -1.58, 0.85]] as const) {
     const y = top(x, z);

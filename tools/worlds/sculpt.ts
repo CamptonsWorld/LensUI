@@ -272,7 +272,7 @@ export class Scene {
   part(p: Partial<WorldPart> & { shown?: Vec3 } = {}): number {
     this.shown.push(p.shown ?? null);
     const beats = p.beats ?? (p.swing || p.move ? 1 : 0);
-    return this.parts.push({ pivot: p.pivot ?? [0, 0, 0], axis: unit(p.axis ?? [0, 1, 0]), turns: p.turns ?? 0, swing: p.swing ?? 0, move: p.move ?? [0, 0, 0], beats, start: p.start ?? 0, hand: p.hand ?? null, ...(p.away && { away: true }), ...(p.watch && { watch: { front: unit(p.watch.front), most: p.watch.most } }), ...(p.with && { with: p.with }), ...(p.near && { near: p.near }) }) - 1;
+    return this.parts.push({ pivot: p.pivot ?? [0, 0, 0], axis: unit(p.axis ?? [0, 1, 0]), turns: p.turns ?? 0, swing: p.swing ?? 0, move: p.move ?? [0, 0, 0], beats, start: p.start ?? 0, hand: p.hand ?? null, ...(p.away && { away: true }), ...(p.watch && { watch: { ...p.watch, front: unit(p.watch.front) } }), ...(p.with && { with: p.with }), ...(p.near && { near: p.near }) }) - 1;
   }
 
   /**
@@ -325,10 +325,20 @@ export class Scene {
     }
   }
 
-  /** Sets a thing down; with `part` the whole of it moves with that part. */
-  put(t: Thing, at: Vec3 = [0, 0, 0], o: { yaw?: number; size?: number; part?: number } = {}): void {
-    const there = move(t, at, o.yaw ?? 0, o.size ?? 1);
-    const part = o.part;
+  /** Lets what stands at `at` and looks along `yaw` turn round on its feet to the pointer, up to `most` radians. */
+  watches(part: number, [x, , z]: Vec3, yaw: number, most: number): void {
+    const p = this.parts[part];
+    if (length(p.pivot[0] - x, 0, p.pivot[2] - z) > 0.03) throw new Error(`Part ${part} doesn't turn round where somebody stands: ${p.pivot} and ${[x, z]}`);
+    p.watch = { front: [Math.sin(yaw), 0, Math.cos(yaw)], most, upright: true };
+  }
+
+  /** Sets a thing down, turned by `yaw`; with `part` the whole of it moves with that part. With `looks` it is
+   *  somebody who turns round to the pointer, as far as that (radians). */
+  put(t: Thing, at: Vec3 = [0, 0, 0], o: { yaw?: number; size?: number; part?: number; looks?: number } = {}): void {
+    const { yaw = 0, looks } = o;
+    const there = move(t, at, yaw, o.size ?? 1);
+    const part = o.part ?? (looks ? this.part({ pivot: at }) : undefined);
+    if (looks && part !== undefined) this.watches(part, at, yaw, looks);
     for (const s of there.solids) this.add(s.shape, s.paint, part === undefined ? s.how : { ...s.how, part });
     for (const d of there.discs) this.disc(part === undefined ? d : { ...d, part });
     for (const [p, l] of there.lamps) this.lamp(p, part === undefined ? l : { ...l, part });
@@ -385,7 +395,7 @@ function stances(scene: Scene, part: number): Stance[] {
     const [x, y, z] = watch.front;
     const side = unit(Math.abs(y) < 0.9 ? [z, 0, -x] : [1, 0, 0]);
     const over: Vec3 = [y * side[2] - z * side[1], z * side[0] - x * side[2], x * side[1] - y * side[0]];
-    for (const axis of [side, over]) for (const k of [1, -1]) reach(watch.most * k, [0, 0, 0], axis);
+    for (const axis of watch.upright ? [[0, 1, 0] as Vec3] : [side, over]) for (const k of [1, -1]) reach(watch.most * k, [0, 0, 0], axis);
   }
   if (by?.rolls) reach(Math.PI * 2, [0, 0, 0]);
   const carrier = by && scene.followers[by.who];

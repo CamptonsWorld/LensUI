@@ -1,5 +1,5 @@
 import { dolphin, leaper } from "../animals";
-import { person } from "../extras";
+import { comes, person, ringOf } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { box, cone, cylinder, ellipsoid, flat, fract, noise, pole, ring, shape, sphere, step, together, uneven, type Vec3 } from "../shapes";
@@ -53,15 +53,16 @@ export function lighthouse(): Scene {
   const bell: Vec3 = [mouth[0] + out[0] * 0.44, mouth[1] + out[1] * 0.44, mouth[2] + out[2] * 0.44];
   scene.add(together(pole([mouth[0] - out[0] * 0.05, mouth[1], mouth[2] - out[2] * 0.05], [mouth[0] + out[0] * 0.22, mouth[1] + out[1] * 0.22, mouth[2] + out[2] * 0.22], 0.05), pole([mouth[0] + out[0] * 0.2, mouth[1] + out[1] * 0.2, mouth[2] + out[2] * 0.2], bell, 0.05, 0.14)), kit.mat("horn", { surface: "light", gain: 0.8, glow: 0.22, grain: 0.08 }), { part: horn });
 
-  const beam = scene.part({ pivot: at, turns: 1 });
+  // The beam goes round until somebody points: then it shows the way there.
+  const beam = scene.part({ pivot: at, turns: 1, watch: { front: [1, 0, 0], most: Math.PI } });
   for (const yaw of [Math.PI / 2, -Math.PI / 2]) scene.put(kit.beam(3.3, 0.07, 0.46, { count: 900 }), at, { yaw, part: beam });
 
   // ── the cottage, its path and the jetty ──
   scene.put(kit.house({ w: 0.52, d: 0.36, h: 0.56, roof: 0.36, eave: 0.1, wallMat: white, beamMat: kit.mat("wood"), door: -0.24, windows: [["front", 0.2, 0.32, 0.13, 0.11], ["right", 0, 0.32, 0.1, 0.1]], chimney: { x: 0.3, z: -0.08 } }), [0.98, hill(0.98, -0.05) - 0.04, -0.12], { yaw: 0.16 });
   // The keeper, who waits inside.
   const [HOME, YARD]: Vec3[] = [[0.76, hill(0.98, -0.05) - 0.02, 0.06], [0.7, hill(0.7, 0.56) + 0.02, 0.56]];
-  const keeper = scene.part({ pivot: HOME, axis: [0, 0, 1], shown: [0, 0, 0.5] });
-  scene.put(person(kit, { coat: kit.mat("oilskin", { surface: "light", gain: 0.95, glow: 0.2 }), legs: "dark", hat: "cap", wave: true }), HOME, { yaw: 0.2, size: 0.9, part: keeper });
+  const keeper = scene.part({ pivot: HOME, axis: [0, 0, 1], shown: [0, 0, 0.5], near: { reach: 0.44, at: [0.76, HOME[1] + 0.2, 0.3], move: [0, 0, 0.18], stays: 1.5 } });
+  scene.put(person(kit, { coat: kit.mat("oilskin", { surface: "light", gain: 0.95, glow: 0.2 }), legs: "dark", hat: "cap", wave: true }), HOME, { yaw: 0.2, size: 0.9, part: keeper, looks: 0.9 });
   for (const [x, z, r] of [[0.66, 0.48, 0.14], [0.78, 0.76, 0.13], [0.98, 1, 0.14], [0.35, 0.3, 0.13], [0.05, 0.12, 0.14]]) scene.add(cylinder(x, hill(x, z) + 0.01, z, r, 0.04, 0.02), stone);
   const deck = new Thing();
   deck.add(box(0, 0.2, 0.55, 0.2, 0.025, 0.62, 0.01), (_x, _y, z) => ({ mat: kit.mat("wood"), tone: fract(z / 0.11) < 0.14 ? 0.6 : 1.08 }));
@@ -80,12 +81,16 @@ export function lighthouse(): Scene {
   }
   const gulls = scene.part({ pivot: at, turns: 1 });
   for (const [a, r, y] of [[0.4, 1.35, 0.35], [0.8, 1.6, 0.75], [2.9, 1.5, -0.1], [3.3, 1.75, 0.5], [5.2, 1.4, 0.95]]) scene.put(kit.bird("white", "white", "brass", { flying: true }), [at[0] + Math.sin(a) * r, at[1] + y, at[2] + Math.cos(a) * r], { yaw: a + Math.PI / 2, part: gulls, size: 1.25 });
+  // One of them comes to the pointer and goes round it.
+  const low = ringOf([at[0], at[1] - 0.5, at[2]], 1.6, 0.18);
+  comes(scene, kit.bird("white", "white", "brass", { flying: true }), low[0], { yaw: Math.PI / 2, size: 1.3, rocks: 0.24, from: [-2.6, 0.9, 1.5], to: [2.6, 3.5, 1.7], speed: 1.6, circles: 0.42, round: { through: low, laps: 2 } });
 
   const splash = scene.burst({ at: [2.02, 0.05, 1.7], count: 46, mat: [kit.mat("splash"), kit.mat("foam")], r: 0.034, speed: 1.5, gravity: 4.4, seconds: 1.3, spread: 0.9, wide: 0.3 });
   // ── two dolphins, and the sea on the rocks ──
   const grey = kit.mat("dolphin", { surface: "metal", gain: 0.92, grain: 0.05 });
   const [R, FIRST, SECOND]: [number, Vec3, Vec3] = [0.56, [-0.78, -0.12, 1.42], [-0.36, -0.12, 2.02]];
   const dolphins = [FIRST, SECOND].map((p) => leaper(scene, dolphin(kit, grey), p, R, { size: 1.4 }));
+  scene.parts[dolphins[0]].near = { reach: 0.8, at: [FIRST[0], 0.05, FIRST[2]], turn: 0.62, stays: 0.8 };
   const spray = (p: Vec3, count: number, speed: number, wide = 0.08, gravity = 2.9) => scene.burst({ at: p, count, mat: [kit.mat("splash"), kit.mat("foam")], r: 0.036, speed, gravity, seconds: 1.2, spread: 0.55, wide, light: [1, 0.9, 0, 0] });
   const [up, down] = [-1, 1].map((s) => spray([(FIRST[0] + SECOND[0]) / 2 + s * R * 0.94, 0.06, (FIRST[2] + SECOND[2]) / 2], 90, 1.1, 0.26));
   const rocks = spray([-2.35, 0.12, -0.32], 190, 1.9, 0.26, 3.2);

@@ -1,5 +1,5 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { beast, person } from "../extras";
+import { beast, comes, person } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -59,7 +59,7 @@ export function skiSlope(): Scene {
   scene.add(together(pole([pylon[0], hill(pylon[0], pylon[2]) - 0.1, pylon[2]], [pylon[0], pylon[1] + 0.06, pylon[2]], 0.055, 0.035), box(pylon[0], pylon[1] + 0.02, pylon[2], 0.03, 0.02, 0.2)), metal);
   const cabins = [0.66, 0.34].map((u, i) => {
     const hook = at(u, i ? 0.13 : -0.13);
-    const part = scene.part({ pivot: hook, axis: [0, 0, 1], swing: 0.07, beats: 2, start: i * 2 });
+    const part = scene.part({ pivot: hook, axis: [0, 0, 1], swing: 0.07, beats: 2, start: i * 2, near: { reach: 0.42, at: [hook[0], hook[1] - 0.3, hook[2]], turn: i ? 0.24 : -0.24 } });
     scene.put(
       new Thing()
         .add(together(pole([0, 0, 0], [0, -0.14, 0], 0.013), box(0, 0.01, 0, 0.05, 0.016, 0.02, 0.006)), iron)
@@ -78,7 +78,7 @@ export function skiSlope(): Scene {
   scene.put(kit.house({ w: 0.68, d: 0.42, h: 0.62, roof: 0.52, walls: "logs", door: -0.3, snow: 0.85, windows: [["front", 0.12, 0.36, 0.11, 0.1], ["front", 0.46, 0.36, 0.11, 0.1], ["right", 0, 0.36, 0.12, 0.1]], chimney: { x: 0.36, z: -0.12 } }), L, { yaw: 0.1 });
   scene.add(box(L[0] - 0.02, L[1] + 0.02, L[2] + 0.72, 0.72, 0.035, 0.24, 0.008), (x, _y, _z, _nx, ny) => ({ mat: wood, tone: ny > 0.5 && fract((x + 9) / 0.09) < 0.15 ? 0.65 : 1.05 }));
   for (const x of [-0.34, 0.32]) scene.put(new Thing().add(together(cylinder(0, 0.17, 0, 0.1, 0.012), pole([0, 0, 0], [0, 0.17, 0], 0.014)), wood).add(pole([0, 0.17, 0], [0, 0.5, 0], 0.011), wood).add(cone(0, 0.5, 0, 0.21, 0.01, 0.055), (X, _y, Z) => (fract((Math.atan2(Z, X) / 6.2832) * 5) < 0.5 ? (x < 0 ? red : blue) : kit.mat("white"))), [L[0] + x, L[1] + 0.05, L[2] + 0.78]);
-  scene.put(person(kit, { coat: "bloom", legs: "iron", hat: "hood", hatMat: "white", wave: true }), [L[0] - 0.6, L[1] + 0.05, L[2] + 0.72], { yaw: 0.1 });
+  scene.put(person(kit, { coat: "bloom", legs: "iron", hat: "hood", hatMat: "white", wave: true }), [L[0] - 0.6, L[1] + 0.05, L[2] + 0.72], { yaw: 0.1, looks: 0.7 });
   // Skis that stand in the snow.
   for (let i = 0; i < 6; i++) { const p = on(0.86 + i * 0.075, 0.95 + 0.02 * (i % 2)); scene.add(tipped(box(p[0], p[1] + 0.2, p[2], 0.016, 0.24, 0.009, 0.004), p, [0, 0, 1], 0.12 * (i % 2 ? 1 : -1)), [red, red, blue, blue, kit.mat("brass"), kit.mat("brass")][i]); }
   scene.put(kit.lampPost(0.52, { reach: 0.9 }), on(2.55, 1.2));
@@ -87,18 +87,25 @@ export function skiSlope(): Scene {
   // ── the snowman, two children, a dog with a barrel ──
   const M: Vec3 = on(-0.35, 1.52, -0.03);
   scene.put(new Thing().add(melted(0.03, sphere(0, 0.14, 0, 0.17), sphere(0, 0.36, 0, 0.125), sphere(0, 0.53, 0, 0.09)), snow).add(together(sphere(-0.03, 0.55, 0.083, 0.014), sphere(0.03, 0.55, 0.083, 0.014), sphere(0, 0.4, 0.122, 0.014), sphere(0, 0.33, 0.124, 0.014)), kit.mat("black"), { shadow: false }).add(pole([0, 0.525, 0.08], [0.01, 0.52, 0.18], 0.018, 0.005), kit.mat("roof")).add(ring(0, 0.455, 0, 0.09, 0.024), red).add(together(pole([0.1, 0.38, 0], [0.3, 0.5, 0.02], 0.012), pole([-0.1, 0.38, 0], [-0.29, 0.44, 0.02], 0.012)), kit.mat("dark")), M, { yaw: 0.65 });
-  const hat = scene.part({ pivot: [M[0], M[1] + 0.62, M[2]], axis: [0, 0, 1] });
+  const hat = scene.part({ pivot: [M[0], M[1] + 0.62, M[2]], axis: [0, 0, 1], near: { reach: 0.34, at: [M[0], M[1] + 0.5, M[2]], move: [0, 0.075, 0], turn: 0.3, stays: 0.8 } });
   scene.add(together(cylinder(M[0], M[1] + 0.61, M[2], 0.115, 0.012, 0.006), cylinder(M[0], M[1] + 0.69, M[2], 0.072, 0.075, 0.01)), (_x, y) => (Math.abs(y - M[1] - 0.64) < 0.02 ? red : kit.mat("black")), { part: hat });
   const K: Vec3 = on(0.62, 1.68);
   const kid = scene.part({ pivot: K, axis: [0, 0, 1] });
-  scene.put(person(kit, { coat: "water", legs: "dark", hat: "hood", hatMat: "cloth", wave: true }), K, { yaw: -1.7, size: 0.9, part: kid });
+  scene.put(person(kit, { coat: "water", legs: "dark", hat: "hood", hatMat: "cloth", wave: true }), K, { yaw: -1.7, size: 0.9, part: kid, looks: 0.9 });
   const throwFrom: Vec3 = [K[0] - 0.04, K[1] + 0.4, K[2] + 0.1];
   const ball = scene.part({ pivot: throwFrom });
   scene.add(sphere(...throwFrom, 0.042), snow, { part: ball });
   scene.put(kit.boulder(0.1, 2, { mat: "snow" }), on(0.82, 1.82, -0.02));
   const dogAt: Vec3 = on(1.28, 1.72);
   const dog = scene.part({ pivot: dogAt });
-  scene.put(new Thing().with(beast(kit, { coat: "ginger", long: 0.16, wide: 0.07, deep: 0.075, legs: 0.1, neck: [0.02, 0.06], head: 0.07, snout: "white", tail: "bushy", ears: "side", thick: 0.024, paint: (x, y, z) => (y < 0.12 || Math.abs(x) < 0.018 || noise(x * 9, y * 9, z * 9) > 0.35 ? kit.mat("white") : kit.mat("ginger")) })).add(tipped(cylinder(0, 0.13, 0.235, 0.03, 0.034, 0.008), [0, 0.13, 0.235], [0, 0, 1], Math.PI / 2), { mat: wood, tone: 1.1 }), dogAt, { yaw: -0.7, size: 1.15, part: dog });
+  scene.put(new Thing().with(beast(kit, { coat: "ginger", long: 0.16, wide: 0.07, deep: 0.075, legs: 0.1, neck: [0.02, 0.06], head: 0.07, snout: "white", tail: "bushy", ears: "side", thick: 0.024, paint: (x, y, z) => (y < 0.12 || Math.abs(x) < 0.018 || noise(x * 9, y * 9, z * 9) > 0.35 ? kit.mat("white") : kit.mat("ginger")) })).add(tipped(cylinder(0, 0.13, 0.235, 0.03, 0.034, 0.008), [0, 0.13, 0.235], [0, 0, 1], Math.PI / 2), { mat: wood, tone: 1.1 }), dogAt, { yaw: -0.7, size: 1.15, part: dog, looks: 1 });
+
+  // ── a glider that comes over the ridge ──
+  const pilot = person(kit, { coat: "bloom", legs: "dark", hat: "cap", hatMat: "white", sits: true });
+  const arch = (x: number) => 0.78 - 0.9 * x * x;
+  pilot.add(shape((x, y, z) => Math.max(Math.abs(y - arch(x)) - 0.024, Math.abs(x) - 0.52, Math.abs(z + 0.02) - 0.15 * Math.sqrt(Math.max(0, 1 - 2.6 * x * x))) * 0.6, [0, 0.68, 0], 0.62), (x) => ({ mat: [blue, kit.mat("white"), red, kit.mat("white"), red, kit.mat("white"), blue][Math.max(0, Math.min(6, Math.floor((x + 0.52) / 0.1486)))], tone: 1.05 }), { shadow: false });
+  for (const s of [-1, 1]) for (const x of [0.2, 0.46]) for (let u = 0; u <= 1; u += 0.045) pilot.disc({ at: [s * mix(0.05, x, u), mix(0.27, arch(x), u), 0.02], faces: [0, 0.2, 1], r: 0.0105, mat: iron });
+  comes(scene, pilot, [0.2, 2.35, 1.0], { yaw: 0.3, size: 1.15, rocks: 0.12, bobs: 0.04, turns: false, from: [-2.3, 1.55, 1.25], to: [2.3, 2.9, 1.3], speed: 1.05, strolls: 12 });
 
   // ── the skier: from the top, in three turns, to the lodge ──
   const [top, end]: [Vec3, Vec3] = [on(-1.35, -1.12, 0.01), on(0.42, 0.98, 0.01)];

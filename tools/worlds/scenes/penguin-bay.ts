@@ -68,9 +68,9 @@ export function penguinBay(): Scene {
   const homes: [number, Vec3, number][] = [[first, at(-1.45, 0.95), 0.5], [second, at(-0.72, 1.4), 0.9], [third, at(1.35, 0.95), -0.3]];
   for (const [part, p, yaw] of homes) {
     scene.parts[part].pivot = p;
-    scene.put(penguin({ scarf: part === first ? "cloth" : undefined }), p, { yaw, part, size: 1.15 });
+    scene.put(penguin({ scarf: part === first ? "cloth" : undefined }), p, { yaw, part, size: 1.15, looks: 1 });
   }
-  for (const [x, z, yaw, small] of [[-1.72, 0.5, 0.9, 0], [-1.22, 1.22, 0.6, 1], [-1.72, 1.12, 0.2, 1], [1.8, 0.45, 0.2, 0], [1.62, 1.18, 0.6, 1]]) scene.put(penguin({ small: !!small }), at(x, z), { yaw, size: small ? 0.72 : 1.1 });
+  for (const [x, z, yaw, small] of [[-1.72, 0.5, 0.9, 0], [-1.22, 1.22, 0.6, 1], [-1.72, 1.12, 0.2, 1], [1.8, 0.45, 0.2, 0], [1.62, 1.18, 0.6, 1]]) scene.put(penguin({ small: !!small }), at(x, z), { yaw, size: small ? 0.72 : 1.1, looks: 1 });
 
   // One waits at the top of the slide, one is on its belly half way.
   const rider = scene.part({ pivot: [run(-1.15), 1.45, -1.15], axis: [1, 0, 0] });
@@ -97,7 +97,7 @@ export function penguinBay(): Scene {
 
   // ── fishing from the edge of the ice ──
   const [fx, fy, fz] = at(-1.0, 1.62);
-  scene.put(penguin(), [fx, fy, fz], { yaw: -0.6, size: 1.12 });
+  scene.put(penguin(), [fx, fy, fz], { yaw: -0.6, size: 1.12, looks: 0.8 });
   const [grip, tip]: Vec3[] = [[fx - 0.1, fy + 0.2, fz + 0.12], [-1.62, 0.92, 2.22]];
   const rod = scene.part({ pivot: grip, axis: [1, 0, 1], swing: 0.03, beats: 6 });
   scene.add(pole(grip, tip, 0.015), kit.mat("wood"), { part: rod, shadow: false });
@@ -111,14 +111,14 @@ export function penguinBay(): Scene {
   scene.add(shape((x, y, z) => Math.max(flat(x - pond[0], z - pond[2]) - 0.19 - 0.02 * noise(x * 8, 1, z * 8), Math.abs(y - floor(x, z)) - 0.012), pond, 0.28), blue, { shadow: false });
   for (let i = 0; i < 30; i++) scene.disc({ at: [pond[0] + Math.cos(i * 0.2095) * 0.21, floor(pond[0], pond[2]) + 0.012, pond[2] + Math.sin(i * 0.2095) * 0.21], faces: [0, 1, 0], r: 0.03, mat: white });
   const fur = kit.mat("seal", { surface: "wall", gain: 0.62, grain: 0.1 });
-  const seal = scene.part({ pivot: pond, axis: [1, 0, 0], swing: 0.06, move: [0, 0.022, 0], beats: 3, shown: [0, 0.3, 0] });
+  const seal = scene.part({ pivot: pond, axis: [1, 0, 0], swing: 0.06, move: [0, 0.022, 0], beats: 3, shown: [0, 0.3, 0], near: { reach: 0.5, at: [pond[0], pond[1] + 0.12, pond[2]], move: [0, 0.13, 0], stays: 1 } });
   scene.put(
     new Thing()
       .add(melted(0.05, sphere(0, 0.13, 0, 0.115), ellipsoid(0, -0.06, -0.02, 0.13, 0.16, 0.12)), (x, y, z) => ({ mat: fur, tone: 1 + 0.12 * noise(x * 14, y * 14, z * 14) }))
       .add(together(sphere(-0.03, 0.105, 0.095, 0.04), sphere(0.03, 0.105, 0.095, 0.04)), white)
       .add(together(sphere(-0.055, 0.165, 0.085, 0.02), sphere(0.055, 0.165, 0.085, 0.02), sphere(0, 0.135, 0.128, 0.018)), kit.mat("black"), { shadow: false }),
     [pond[0], pond[1] + 0.03, pond[2]],
-    { yaw: 0.3, part: seal, size: 1.15 }
+    { yaw: 0.3, part: seal, size: 1.15, looks: 1 }
   );
 
   // ── the whale ──
@@ -134,7 +134,7 @@ export function penguinBay(): Scene {
 
   // ── an egg between the seal and the slide, a snowball, a cloud over the berg ──
   const EGG = at(0.06, 0.56);
-  const [egg, hatched] = [scene.part({ pivot: [EGG[0], EGG[1] + 0.16, EGG[2]], axis: [0, 0, 1] }), scene.part({ pivot: EGG, axis: [0, 1, 0], shown: [0, 0.2, 0] })];
+  const [egg, hatched] = [scene.part({ pivot: [EGG[0], EGG[1] + 0.16, EGG[2]], axis: [0, 0, 1], swing: 0.1, beats: 34, near: { reach: 0.4, wakes: true } }), scene.part({ pivot: EGG, axis: [0, 1, 0], shown: [0, 0.2, 0] })];
   const speckled = kit.mat("egg", { surface: "light", gain: 1.2, glow: 0.2, grain: 0.04 });
   /** Where the shell breaks: up and down all around. */
   const crack = (x: number, z: number) => 0.16 + 0.022 * Math.sin(Math.atan2(z, x) * 7);
@@ -165,6 +165,8 @@ export function penguinBay(): Scene {
   const flakes = scene.burst({ at: [SKY[0], SKY[1] + 0.02, SKY[2]], count: 240, mat: white, r: 0.027, speed: 0.55, gravity: 0.42, seconds: 2.2, spread: 0.24, wide: 0.42, way: [0, -1, 0], light: [1, 1, 0, 0] });
   // Down the slide on its belly: straight to the sea, but bent to the right and down as the slide is. Then back up the same way.
   const bends = [0, 3.25].map((after) => act.bow(rider, 1.75, [0.36, 0, 0], after)).concat([0.3, 3.63].map((after) => act.bow(rider, 1.07, [0, -0.35, 0], after)));
+  // The whale blows when somebody points at it.
+  scene.parts[whale].near = { reach: 0.9, at: [1.0, 0.2, 2.4], throws: { bursts: [spout], by: [0, 0, 0] }, move: [0, 0.05, 0] };
   scene.spot("Slide down the ice", [top[0], top[1] + 0.2, top[2]], 0.45, act.go(rider, 5, { move: [run(2.0) - top[0], -1.52, 3.25], turn: 1.35 }), ...bends, act.burst(splash, 1.55));
   scene.spot("Make the whale jump", [1.0, 0.15, 2.4], 0.6, act.burst(spout), act.hop(whale, 1.7, 0.85, { turn: 0.55, after: 0.7 }), act.burst(crash, 0.75), act.burst(crash, 2.2));
   scene.spot("Catch a fish", [tip[0], 0.3, tip[2]], 0.4, act.swing(rod, 1.4, { turn: -0.55 }), act.burst(plop), act.hop(catches, 1.2, 1.35, { turn: 2.6 }), act.burst(plop, 1.1));

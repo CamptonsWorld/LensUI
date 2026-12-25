@@ -84,7 +84,7 @@ export function nightTrain(): Scene {
   }
   scene.put(kit.bench(0.24), [-0.65, 0.2, -0.45]);
   const waits = scene.part({ pivot: [-2.2, 0.2, -0.2], axis: [0, 1, 0] });
-  scene.put(person(kit, { coat: "metal", legs: "dark", hat: "cap", hatMat: "cloth", wave: true }), [-2.2, 0.21, -0.2], { yaw: 0.35, part: waits });
+  scene.put(person(kit, { coat: "metal", legs: "dark", hat: "cap", hatMat: "cloth", wave: true }), [-2.2, 0.21, -0.2], { yaw: 0.35, part: waits, looks: 0.9 });
   scene.put(new Thing().add(box(0, 0.075, 0, 0.1, 0.075, 0.05, 0.015), kit.mat("brass")).add(box(0, 0.17, 0, 0.03, 0.02, 0.012), dark), [-1.98, 0.21, -0.16], { yaw: 0.2 });
   scene.put(kit.lampPost(0.62, { post: "iron" }), [-2.42, 0.2, -0.32]);
   scene.put(kit.lampPost(0.62, { post: "iron" }), [0.3, 0.2, -0.32]);
@@ -114,7 +114,7 @@ export function nightTrain(): Scene {
       kit.mat("wall")
     ),
     deerAt,
-    { yaw: -Math.PI / 2, part: deer }
+    { yaw: -Math.PI / 2, part: deer, looks: 0.8 }
   );
 
   const embers = scene.burst({ at: [0.57, 0.8, RAIL], count: 90, mat: [kit.mat("ember"), kit.mat("fire")], r: 0.026, speed: 2, gravity: 0.7, seconds: 2.1, spread: 0.42, wide: 0.04, light: [1, 1, 0, 0] });
@@ -122,6 +122,8 @@ export function nightTrain(): Scene {
   const lights = scene.burst({ at: [0.1, 0.2, 1.62], count: 60, mat: kit.mat("glow"), r: 0.02, speed: 0.62, gravity: -0.12, seconds: 4, spread: 1.3, wide: 0.75, light: [1, 1, 0, 0] });
   const puff = scene.burst({ at: [0.57, 0.82, RAIL], count: 60, mat: steam, r: 0.075, speed: 1.2, gravity: -0.5, seconds: 2.2, spread: 0.45 });
   const side = scene.burst({ at: [0.4, 0.16, RAIL + 0.2], count: 50, mat: steam, r: 0.055, speed: 0.95, gravity: -0.35, seconds: 1.8, spread: 0.7, way: [0, 0.2, 1] });
+  // The engine lets off steam when somebody comes near.
+  scene.parts[train].near = { reach: 0.62, at: [0.45, 0.4, RAIL], throws: { bursts: [side], by: [0, 0, 0] }, move: [0.012, 0, 0] };
   scene.spot("Send the train off", [-0.4, 0.42, RAIL], 0.9, act.burst(puff), act.burst(side), act.go(train, 13, { move: [5.4, 0, 0], after: 0.7 }), act.burst(puff, 13.4));
   scene.spot("Blow the train's whistle", [-0.05, 0.72, RAIL + 0.1], 0.26, act.burst(whistle), act.burst(whistle, 0.85), act.swing(train, 1.6, { move: [0.012, 0.006, 0] }));
   scene.spot("Stoke the engine's fire", [0.57, 0.68, RAIL], 0.26, act.burst(embers), act.burst(puff, 0.2), act.lamps(1), act.lamps(1, 0.5));

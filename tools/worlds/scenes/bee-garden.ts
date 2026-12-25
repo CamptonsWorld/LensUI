@@ -49,7 +49,7 @@ export function beeGarden(): Scene {
   hive(A, honey, 0.35);
   hive(B, blue, 0.2);
   scene.put(new Thing().add(box(0, 0.52, 0, 0.26, 0.022, 0.22, 0.006), tin), B, { yaw: 0.2 });
-  const lid = scene.part({ pivot: [A[0] - 0.2, A[1] + 0.5, A[2] - 0.05], axis: [0, 0, 1] });
+  const lid = scene.part({ pivot: [A[0] - 0.2, A[1] + 0.5, A[2] - 0.05], axis: [0, 0, 1], near: { reach: 0.36, at: [A[0], A[1] + 0.42, A[2]], turn: 0.18, stays: 0.6 } });
   scene.put(new Thing().add(box(0, 0.52, 0, 0.26, 0.022, 0.22, 0.006), tin), A, { yaw: 0.35, part: lid });
   const S = on(-0.12, -1.08);
   scene.put(new Thing().add(box(0, 0.12, 0, 0.27, 0.12, 0.22, 0.01), (x) => ({ mat: wood, tone: fract(x / 0.11) < 0.12 ? 0.65 : 1 })).add(lathe([0, 0.24, 0], [[0, 0.21], [0.14, 0.225], [0.28, 0.18], [0.38, 0.09], [0.43, 0.02]]), (x, y, z) => (z > 0.1 && flat(x, y - 0.32) < 0.055 ? black : { mat: straw, tone: 0.78 + 0.34 * Math.abs(Math.sin(y * 62 + 0.3 * Math.sin(Math.atan2(z, x) * 14))) })), S, { yaw: 0.1 });
@@ -92,7 +92,7 @@ export function beeGarden(): Scene {
   scene.put(kit.tree(2.0, 0.74, { mat: "leaf", with: "grass", lean: 0.05 }), W);
   const N = on(1.16, -0.98);
   const fur = kit.mat("fur", { surface: "wood", gain: 0.92, grain: 0.14, glow: 0.12 });
-  const bear = scene.part({ pivot: N, axis: [0, 0, 1], shown: [-0.5, 0, 0.35] });
+  const bear = scene.part({ pivot: N, axis: [0, 0, 1], shown: [-0.5, 0, 0.35], near: { reach: 0.5, at: [N[0] - 0.14, N[1] + 0.5, N[2] + 0.1], move: [-0.15, 0, 0.11], stays: 1.2 } });
   scene.put(
     new Thing()
       .add(melted(0.06, ellipsoid(0, 0.32, 0, 0.21, 0.26, 0.17), sphere(0, 0.66, 0.03, 0.155), capsule([-0.09, 0.06, 0.02], [-0.1, 0.16, 0], 0.075), capsule([0.09, 0.06, 0.02], [0.1, 0.16, 0], 0.075)), (x, y, z) => ({ mat: fur, tone: z > 0.13 && y < 0.46 && Math.abs(x) < 0.12 ? 1.35 : 0.95 }))
@@ -102,7 +102,7 @@ export function beeGarden(): Scene {
       .add(together(sphere(-0.06, 0.7, 0.16, 0.018), sphere(0.06, 0.7, 0.16, 0.018)), black)
       .add(together(capsule([-0.18, 0.46, 0.05], [-0.24, 0.36, 0.24], 0.055), capsule([0.18, 0.46, 0.05], [0.2, 0.3, 0.2], 0.055)), { mat: fur, tone: 0.85 }),
     N,
-    { yaw: -0.25, size: 1.02, part: bear }
+    { yaw: -0.25, size: 1.02, part: bear, looks: 0.5 }
   );
 
   // ── tulips in a bed, and one that somebody sleeps in ──
@@ -116,7 +116,7 @@ export function beeGarden(): Scene {
   const M = on(0.12, 1.24);
   const stalk = scene.part({ pivot: M, axis: [0, 0, 1], swing: 0.03, beats: 2 });
   scene.put(new Thing().add(pole([0, -0.05, 0], [0, 0.3, 0], 0.028), leaf).add(together(ellipsoid(0.09, 0.18, 0.01, 0.04, 0.2, 0.018), ellipsoid(-0.09, 0.14, 0.02, 0.036, 0.16, 0.018)), { mat: leaf, tone: 1.1 }).with(new Thing().add(petal(0.135), (x, y, z) => ({ mat: pink, tone: 0.86 + 0.5 * y + 0.12 * Math.cos(Math.atan2(z, x) * 6) })), [0, 0.28, 0]), M, { part: stalk });
-  const mouse = scene.part({ pivot: [M[0], M[1] + 0.42, M[2]], axis: [0, 1, 0], shown: [0, 0.24, 0] });
+  const mouse = scene.part({ pivot: [M[0], M[1] + 0.42, M[2]], axis: [0, 1, 0], shown: [0, 0.24, 0], near: { reach: 0.32, move: [0, 0.1, 0], stays: 1 } });
   const mousey = kit.mat("mouse", { surface: "wood", gain: 1.45, glow: 0.35 });
   scene.put(new Thing().add(melted(0.03, ellipsoid(0, 0, 0, 0.066, 0.075, 0.06), sphere(0, 0.095, 0.02, 0.055)), mousey).add(together(sphere(-0.052, 0.15, 0.005, 0.034), sphere(0.052, 0.15, 0.005, 0.034)), { mat: pink, tone: 1 }).add(together(sphere(-0.024, 0.11, 0.068, 0.013), sphere(0.024, 0.11, 0.068, 0.013), sphere(0, 0.085, 0.078, 0.012)), black), [M[0], M[1] + 0.37, M[2]], { yaw: 0.3, size: 1.2, part: mouse });
 
@@ -126,7 +126,7 @@ export function beeGarden(): Scene {
     const part = scene.part({ pivot: at, axis: [0, 0, 1], swing: 0.03, beats: 2 + i, start: i * 0.3 });
     const head = new Thing().add(tipped(cylinder(0, 0, 0, 0.1, 0.028, 0.01), [0, 0, 0], [1, 0, 0], Math.PI / 2), (px, py) => ({ mat: dark, tone: fract(flat(px, py) / 0.034) < 0.5 ? 0.8 : 1.2 }));
     for (let k = 0; k < 14; k++) head.add(ellipsoid(Math.cos(k * 0.449) * 0.145, Math.sin(k * 0.449) * 0.145, -0.005, 0.03 + 0.032 * Math.abs(Math.cos(k * 0.449)), 0.03 + 0.032 * Math.abs(Math.sin(k * 0.449)), 0.013), { mat: honey, tone: k & 1 ? 0.95 : 1.12 });
-    scene.put(new Thing().add(pole([0, -0.05, 0], [0, h, 0], 0.026), leaf).add(together(ellipsoid(0.1, h * 0.42, 0.02, 0.1, 0.02, 0.05), ellipsoid(-0.1, h * 0.6, 0.02, 0.1, 0.02, 0.05)), { mat: leaf, tone: 1.12 }).with(head, [0, h, 0.05]), at, { yaw, size: 1, part });
+    scene.put(new Thing().add(pole([0, -0.05, 0], [0, h, 0], 0.026), leaf).add(together(ellipsoid(0.1, h * 0.42, 0.02, 0.1, 0.02, 0.05), ellipsoid(-0.1, h * 0.6, 0.02, 0.1, 0.02, 0.05)), { mat: leaf, tone: 1.12 }).with(head, [0, h, 0.05]), at, { yaw, size: 1, part, looks: 1.1 });
     return part;
   });
   for (let i = 0; i < 260; i++) { const [x, z] = [0.35 + 1.5 * shadeOf(i, 1), -0.22 + 0.13 * Math.floor(shadeOf(i, 2) * 3) + 0.05 * (shadeOf(i, 3) - 0.5)]; const y = ground(x, z); for (let k = 0; k < 5; k++) scene.disc({ at: [x + 0.012 * k * (shadeOf(i, 4) - 0.5), y + 0.03 + k * 0.045, z], faces: [0.2, 0.6, 0.7], r: k > 2 ? 0.028 : 0.02, mat: k > 2 ? violet : leaf, moves: DISC.sway, start: Math.min(1, k / 7), tone: 0.9 + k * 0.07 }); }
@@ -135,11 +135,13 @@ export function beeGarden(): Scene {
   const pot = scene.part({ pivot: [C[0] - 0.1, C[1] + 0.06, C[2]], axis: [0, 0, 1] });
   scene.put(new Thing().add(without(cylinder(0, 0.1, 0, 0.1, 0.1, 0.012), cylinder(0, 0.16, 0, 0.075, 0.1)), blue).add(capsule([-0.08, 0.05, 0], [-0.25, 0.22, 0], 0.022), blue).add(tipped(cone(-0.27, 0.24, 0, 0.02, 0.05, 0.022), [-0.27, 0.24, 0], [0, 0, 1], 0.8), tin).add(tipped(ring(0.08, 0.17, 0, 0.085, 0.015), [0.08, 0.17, 0], [1, 0, 0], Math.PI / 2), blue), C, { part: pot });
   const H = on(1.72, 1.3);
-  const hog = scene.part({ pivot: [H[0], H[1] + 0.095, H[2]], axis: [0, 0, 1] });
+  const hog = scene.part({ pivot: [H[0], H[1] + 0.095, H[2]], axis: [0, 0, 1], near: { reach: 0.26, turn: 0.55, move: [-0.05, 0, 0], stays: 0.6 } });
   const spines = shape((x, y, z) => ellipsoid(0, 0.1, 0, 0.13, 0.105, 0.1).dist(x, y, z) + 0.02 * Math.sin(x * 70) * Math.sin(y * 70 + 1) * Math.sin(z * 70), [0, 0.1, 0], 0.16);
   scene.put(new Thing().add(spines, (x, y, z) => ({ mat: dark, tone: 0.9 + 0.5 * noise(x * 24, y * 24, z * 24) })).add(ellipsoid(-0.13, 0.075, 0, 0.055, 0.042, 0.05), kit.mat("wall")).add(together(sphere(-0.185, 0.08, 0, 0.018), sphere(-0.15, 0.1, 0.04, 0.012), sphere(-0.15, 0.1, -0.04, 0.012)), black), H, { part: hog });
   const Q: Vec3 = [0.42, 1.16, 0.55];
-  const big = scene.part({ pivot: Q, axis: [0, 1, 0], turns: 1, move: [0, 0.07, 0], beats: 4 });
+  // It goes round the pointer when somebody points.
+  const buzz = scene.follower({ home: Q, from: [-2.0, 0.7, 1.15], to: [2.0, 1.7, 1.2], speed: 1.6, strolls: 9 });
+  const big = scene.part({ pivot: Q, axis: [0, 1, 0], turns: 3, move: [0, 0.07, 0], beats: 7, with: { who: buzz } });
   scene.put(bee({ fat: 1.15 }), [Q[0], Q[1], Q[2] + 0.34], { yaw: Math.PI / 2, size: 1.5, part: big });
   kit.butterflies(5, [0.6, 0.55, 0.2], 0.9, ["bloom", "white", "water"]);
 
@@ -157,6 +159,6 @@ export function beeGarden(): Scene {
   scene.spot("Wake the mouse", [M[0], M[1] + 0.42, M[2]], 0.24, act.go(mouse, 4, { move: [0, 0.25, 0] }), act.swing(mouse, 2.2, { turn: 0.8, after: 1 }), act.burst(pollen, 0.6), act.swing(stalk, 2.4, { turn: 0.12 }));
   scene.spot("Make the sunflowers dance", [-2.04, 0.95, -0.06], 0.36, ...suns.map((p, i) => act.swing(p, 3.2, { turn: i & 1 ? -0.34 : 0.34, after: i * 0.12 })));
   scene.spot("Roll the hedgehog", [H[0], H[1] + 0.1, H[2]], 0.2, act.go(hog, 6, { move: [-1.06, 0, 0.1] }), act.spin(hog, 6 * 0.38, 2), act.spin(hog, 6 * 0.38, -2, { after: 6 * 0.62 }));
-  scene.spot("Send the bee looping", [Q[0], Q[1], Q[2]], 0.4, act.bow(big, 2.6, [0, 0.62, 0]), act.spin(big, 2.6, 2));
+  scene.spot("Send the bee looping", { who: buzz, at: Q }, 0.4, act.bow(big, 2.6, [0, 0.62, 0]), act.spin(big, 2.6, 2));
   return scene;
 }

@@ -3,6 +3,8 @@ import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing, type Paint, type Painter } from "../sculpt";
 import { skyLike } from "../skies";
 import { box, capsule, clamp, cylinder, ellipsoid, flat, fract, melted, pole, shape, sphere, tipped, together, without, type Shape, type Vec3 } from "../shapes";
+import { picture } from "../street";
+import { flies } from "../wings";
 
 export function oldArcade(): Scene {
   const scene = new Scene("old-arcade", "Old arcade", { rock: "#4E4670", grass: "#52E07C", wall: "#F2E6FA", roof: "#FF8A3C", wood: "#74476A", water: "#3CD8FF", light: "#FFE066", pine: "#2A2460", cloth: "#F5345E", bloom: "#FF5CCB", metal: "#8C86B8", snow: "#FFFFFF" });
@@ -111,13 +113,25 @@ export function oldArcade(): Scene {
     const [x, z] = [C[0] + 0.27 * (shadeOf(i, 1) * 2 - 1), C[2] + 0.29 * (shadeOf(i, 2) * 2 - 1)];
     if (flat(x - G[0], z - G[2]) > 0.17) scene.put(toy(colours[i % 6], i % 2 === 0), [x, 0.56 + 0.09 * shadeOf(i, 3), z], { yaw: 1.2 + 1.2 * (shadeOf(i, 5) - 0.5), size: 0.95 });
   }
-  const claw = scene.part({ pivot: G, swing: 0.06, beats: 1 });
+  const claw = scene.part({ pivot: G, swing: 0.06, beats: 1, near: { reach: 0.42, at: [C[0] + 0.1, 0.98, C[2]], move: [0, -0.16, 0], stays: 0.4 } });
   const steel = kit.mat("steel", { surface: "snow", gain: 1.1, glow: 0.25, grain: 0 });
   const finger = (a: number): Shape => melted(0.01, capsule([Math.cos(a) * 0.035, -0.02, Math.sin(a) * 0.035], [Math.cos(a) * 0.12, -0.09, Math.sin(a) * 0.12], 0.018), capsule([Math.cos(a) * 0.12, -0.09, Math.sin(a) * 0.12], [Math.cos(a) * 0.07, -0.18, Math.sin(a) * 0.07], 0.016));
   scene.put(new Thing().add(pole([0, 0.02, 0], [0, 0.29, 0], 0.014), steel).add(cylinder(0, 0, 0, 0.058, 0.03, 0.01), paints.yellow).add(together(...[0.5, 2.594, 4.689].map(finger)), steel), G, { part: claw });
   scene.add(pole([G[0], G[1] - 0.02, G[2]], [G[0], 1.36, G[2]], 0.012), steel);
   scene.add(together(pole([C[0] + cw + 0.05, 0.56, C[2] + 0.12], [C[0] + cw + 0.05, 0.65, C[2] + 0.12], 0.012)), metal);
   scene.add(sphere(C[0] + cw + 0.05, 0.67, C[2] + 0.12, 0.03), paints.red);
+
+  // ── an extra life that got out of its game ──
+  const life = { r: kit.mat("life", { surface: "cloth", gain: 0.95, glow: 0.7, grain: 0 }), w: kit.mat("life white", { surface: "snow", gain: 0.95, glow: 0.68, grain: 0 }), d: kit.mat("life dark", { surface: "cloth", gain: 0.6, glow: 0.6, grain: 0 }) };
+  const heart = new Thing();
+  picture(heart, [" rr rr ", "rwwrrrr", "rwrrrrd", "rrrrrrd", " rrrrd ", "  rrd  ", "   d   "], [0, 0, 0.02], life, { size: 0.058, n: 3 });
+  const feathers = ["  www", " wwww", "wwwww", "wwww ", " ww  "];
+  const wingOf = (side: number): Thing => {
+    const wing = new Thing();
+    picture(wing, side > 0 ? feathers : feathers.map((row) => [...row].reverse().join("")), [side * 0.145, 0.06, 0], life, { size: 0.058, n: 3 });
+    return wing;
+  };
+  flies(scene, { body: heart, wing: wingOf, shoulder: [0.16, 0.05, 0] }, [-0.95, 0.62, 1.7], { yaw: 0.56, turns: false, flaps: 0.42, beats: 18, from: [-1.9, 0.75, 1.75], to: [1.75, 2.3, 1.8], speed: 1.25, strolls: 9 });
 
   // ── air hockey ──
   const T: Vec3 = [1.12, 0.5, 0.72];
@@ -127,7 +141,7 @@ export function oldArcade(): Scene {
   scene.add(box(T[0], 0.505, T[2], 0.43, 0.008, 0.73), (x, _y, z) => { const [u, v] = [x - T[0], z - T[2]]; if (Math.abs(v) < 0.018 || Math.abs(flat(u, v) - 0.16) < 0.018) return paints.red; if (Math.abs(flat(u, Math.abs(v) - 0.72) - 0.2) < 0.018) return paints.red; if (Math.abs(Math.abs(v) - 0.4) < 0.014) return paints.blue; return { mat: white, tone: 1 }; }, { shadow: false });
   scene.add(tipped(box(T[0] - 0.62, 1.06, T[2], 0.02, 0.12, 0.3, 0.015), [T[0] - 0.62, 1.06, T[2]], [0, 0, 1], 0), (_x, y, z, nx) => { const v = z - T[2]; const digit = Math.max(Math.abs(Math.abs(v) - 0.13) - 0.06, Math.abs(y - 1.06) - 0.07); return nx > 0.5 && digit < 0 ? (digit > -0.022 || Math.abs(y - 1.06) < 0.012 ? (v < 0 ? lit.red : lit.blue) : black) : black; });
   scene.add(pole([T[0] - 0.62, 0, T[2]], [T[0] - 0.62, 0.95, T[2]], 0.022), metal);
-  const puck = scene.part({ pivot: [T[0] - 0.12, 0.53, T[2] + 0.3] });
+  const puck = scene.part({ pivot: [T[0] - 0.12, 0.53, T[2] + 0.3], near: { reach: 0.4, at: [T[0], 0.58, T[2]], move: [0.12, 0, -0.3] } });
   scene.add(cylinder(T[0] - 0.12, 0.53, T[2] + 0.3, 0.055, 0.014, 0.005), paints.red, { part: puck });
   const bats = [[0.05, 0.56], [-0.04, -0.52]].map(([x, z], i) => {
     const at: Vec3 = [T[0] + x, 0.54, T[2] + z];
@@ -139,7 +153,7 @@ export function oldArcade(): Scene {
 
   // ── a machine that pays out, a rack of prizes, a bin, a cat on the warm top of a cabinet ──
   const J: Vec3 = [-1.62, 0, 1.12];
-  const slot = scene.part({ pivot: J, axis: [0, 0, 1] });
+  const slot = scene.part({ pivot: J, axis: [0, 0, 1], near: { reach: 0.36, at: [J[0], 0.5, J[2]], wakes: true }, swing: 0.035, beats: 40 });
   scene.put(new Thing().add(box(0, 0.42, 0, 0.24, 0.42, 0.18, 0.05), (x, y, z) => { if (z > 0.16 && Math.abs(y - 0.52) < 0.09 && Math.abs(x) < 0.17) return Math.abs(fract((x + 0.17) / 0.1134) - 0.5) > 0.42 ? black : flat(fract((x + 0.17) / 0.1134) - 0.5, (y - 0.52) / 0.1134) < 0.3 ? [lit.red, lit.yellow, lit.green][Math.floor((x + 0.17) / 0.1134)] : lit.white; if (z > 0.16 && y > 0.68) return fract((x + 0.5) / 0.08) < 0.5 ? lit.yellow : lit.red; if (z > 0.16 && y < 0.22 && y > 0.1 && Math.abs(x) < 0.14) return black; return { mat: paints.yellow, tone: 0.95 }; }).add(together(capsule([0.25, 0.4, 0], [0.33, 0.62, 0], 0.018)), metal).add(sphere(0.335, 0.645, 0, 0.036), paints.red).add(sphere(0, 0.88, 0, 0.06), lit.red, { shadow: false }), J, { yaw: 1.0, size: 1.1, part: slot });
   scene.put(kit.cat("black", { curled: true }), [0.26, 1.26, -D + 0.36], { yaw: 0.2 });
   scene.put(new Thing().add(without(cylinder(0, 0.16, 0, 0.12, 0.16, 0.01), cylinder(0, 0.26, 0, 0.1, 0.12)), { mat: metal, tone: 0.9 }), [2.2, 0, -1.55]);

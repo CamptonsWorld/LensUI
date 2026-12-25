@@ -90,7 +90,7 @@ export function fishingHarbour(): Scene {
       .with(kit.fish(0.24, metal, metal), [0.02, 0.63, 0.92], 1.2)
       .with(kit.fish(0.22, metal, metal), [-0.05, 0.62, 0.95], -0.6),
     K,
-    { yaw: 0.15, size: 1.1, part: crane }
+    { yaw: 0.15, size: 1.1, part: crane, looks: 1.5 }
   );
 
   // ── boats: a red trawler, a small sailing boat and a rowing boat ──
@@ -146,17 +146,17 @@ export function fishingHarbour(): Scene {
   scene.add(melted(0.02, cone(B[0], B[1] - 0.09, B[2], 0.09, 0.045, 0.075), sphere(B[0], B[1] - 0.02, B[2], 0.046)), { mat: yellow, tone: 0.85 }, { part: bell });
   scene.add(sphere(B[0], B[1] - 0.18, B[2], 0.024), iron, { part: bell });
   const rod = [PX - 0.14, Q, 1.34] as Vec3;
-  scene.put(person(kit, { coat: "pine", legs: "dark", hat: "straw", sits: true }), [rod[0], rod[1] - 0.02, rod[2]], { yaw: -0.55, size: 1.1 });
+  scene.put(person(kit, { coat: "pine", legs: "dark", hat: "straw", sits: true }), [rod[0], rod[1] - 0.02, rod[2]], { yaw: -0.55, size: 1.1, looks: 0.4 });
   scene.add(pole([rod[0] - 0.06, Q + 0.2, rod[2] + 0.1], [rod[0] - 0.52, Q + 0.62, rod[2] + 0.36], 0.013, 0.007), wood);
   const hook: Vec3 = [rod[0] - 0.52, 0, rod[2] + 0.36];
   scene.add(pole([hook[0], Q + 0.6, hook[2]], [hook[0], 0, hook[2]], 0.006), white);
-  scene.put(kit.cat("ginger", {}), [PX + 0.14, Q, 1.42], { yaw: -0.5, size: 0.95 });
+  scene.put(kit.cat("ginger", {}), [PX + 0.14, Q, 1.42], { yaw: -0.5, size: 0.95, looks: 0.9 });
   scene.put(new Thing().add(cone(0, 0.075, 0, 0.055, 0.075, 0.075), { mat: metal, tone: 1.1 }), [PX + 0.02, Q, 1.12]);
 
   // ── what lives here: gulls, a fish for the rod, a seal ──
   const gulls = [[PX - 0.24, Q + 0.17, 1.0, -0.9], [-1.42, Q + 1.72, -0.98, 0.2], [0.8, Q + 1.5, -1.0, -0.3]].map(([x, y, z, yaw]) => {
-    const part = scene.part({ pivot: [x, y, z] });
-    scene.put(kit.bird("white", "metal", "brass"), [x, y, z], { yaw, size: 1.15, part });
+    const part = scene.part({ pivot: [x, y, z], near: { reach: 0.34, move: [0.05, 0.2, 0.05], stays: 0.4 } });
+    scene.put(kit.bird("white", "metal", "brass"), [x, y, z], { yaw, size: 1.15, part, looks: 1.1 });
     return part;
   });
   const round = scene.part({ pivot: [0.1, 1.95, 0.25], turns: -1 });
@@ -165,8 +165,8 @@ export function fishingHarbour(): Scene {
   const fish = scene.part({ pivot: F, axis: [0, 0, 1] });
   scene.put(kit.fish(0.36, "bloom", "roof"), F, { yaw: 1.2, part: fish });
   const Y: Vec3 = [0.12, -0.42, 1.52];
-  const seal = scene.part({ pivot: Y });
-  scene.put(new Thing().add(melted(0.05, capsule([0, 0, 0], [0, 0.26, 0.02], 0.12), sphere(0, 0.36, 0.05, 0.095), ellipsoid(0, 0.33, 0.13, 0.05, 0.036, 0.045)), (_x, y, z) => (y > 0.345 && z > 0.16 ? black : { mat: metal, tone: z > 0.06 && y < 0.24 ? 1.25 : 0.82 })).add(together(sphere(-0.042, 0.39, 0.125, 0.017), sphere(0.042, 0.39, 0.125, 0.017)), black, { shadow: false }).add(together(ellipsoid(-0.13, 0.1, 0.04, 0.03, 0.11, 0.05), ellipsoid(0.13, 0.1, 0.04, 0.03, 0.11, 0.05)), { mat: metal, tone: 0.7 }), Y, { yaw: 0.35, part: seal });
+  const seal = scene.part({ pivot: Y, near: { reach: 0.6, at: [Y[0], 0.05, Y[2]], move: [0, 0.3, 0], stays: 1.2 } });
+  scene.put(new Thing().add(melted(0.05, capsule([0, 0, 0], [0, 0.26, 0.02], 0.12), sphere(0, 0.36, 0.05, 0.095), ellipsoid(0, 0.33, 0.13, 0.05, 0.036, 0.045)), (_x, y, z) => (y > 0.345 && z > 0.16 ? black : { mat: metal, tone: z > 0.06 && y < 0.24 ? 1.25 : 0.82 })).add(together(sphere(-0.042, 0.39, 0.125, 0.017), sphere(0.042, 0.39, 0.125, 0.017)), black, { shadow: false }).add(together(ellipsoid(-0.13, 0.1, 0.04, 0.03, 0.11, 0.05), ellipsoid(0.13, 0.1, 0.04, 0.03, 0.11, 0.05)), { mat: metal, tone: 0.7 }), Y, { yaw: 0.35, part: seal, looks: 1.1 });
 
   const drops = [kit.mat("splash"), white, kit.mat("splash")];
   const up = (x: number, z: number, count: number) => scene.burst({ at: [x, 0.02, z], count, mat: drops, r: 0.032, speed: 1.35, gravity: 3.4, seconds: 1.0, spread: 0.8, wide: 0.08 });

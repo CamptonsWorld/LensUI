@@ -1,4 +1,4 @@
-import { leaning, person, ship } from "../extras";
+import { leaning, person, ringOf, ship } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -91,9 +91,9 @@ export function pirateCove(): Scene {
   const HIT: Vec3 = [1.72, -0.42, 1.42];
 
   // ── on the beach: a chest under a cross, a digger, a barrel somebody lives in, a crab ──
-  const chest = scene.part({ pivot: CHEST, axis: [0, 1, 0], shown: [0, 0.32, 0] });
+  const chest = scene.part({ pivot: CHEST, axis: [0, 1, 0], shown: [0, 0.32, 0], near: { reach: 0.4, at: [CHEST[0], CHEST[1], CHEST[2]], move: [0, 0.09, 0], stays: 0.8 } });
   const LID: Vec3 = [CHEST[0], CHEST[1] - 0.14, CHEST[2] - 0.1];
-  const lid = scene.part({ pivot: LID, axis: [1, 0, 0], shown: [0, 0.32, 0] });
+  const lid = scene.part({ pivot: LID, axis: [1, 0, 0], shown: [0, 0.32, 0], near: { reach: 0.4, at: [CHEST[0], CHEST[1], CHEST[2]], move: [0, 0.09, 0], stays: 0.8 } });
   const strap = (x: number) => Math.abs(Math.abs(x - CHEST[0]) - 0.1) < 0.02 || Math.abs(x - CHEST[0]) > 0.152;
   scene.add(without(box(CHEST[0], CHEST[1] - 0.23, CHEST[2], 0.17, 0.09, 0.105, 0.012), box(CHEST[0], CHEST[1] - 0.17, CHEST[2], 0.14, 0.06, 0.075)), (x, y) => (strap(x) || y > CHEST[1] - 0.16 ? brass : { mat: wood, tone: 0.95 }), { part: chest });
   scene.add(uneven(ellipsoid(CHEST[0], CHEST[1] - 0.19, CHEST[2], 0.14, 0.07, 0.075), 0.03, 16, 4), gold, { part: chest });
@@ -107,11 +107,11 @@ export function pirateCove(): Scene {
       .add(pole([0.02, 0.34, 0.06], [0.03, 0.02, 0.24], 0.013), wood)
       .add(ellipsoid(0.03, -0.01, 0.26, 0.05, 0.07, 0.02), iron),
     D,
-    { yaw: 1.45, size: 1.2, part: digger }
+    { yaw: 1.45, size: 1.2, part: digger, looks: 0.8 }
   );
   const B = on(-1.78, 0.72);
   scene.put(new Thing().add(without(cylinder(0, 0.17, 0, 0.14, 0.17, 0.02), cylinder(0, 0.25, 0, 0.11, 0.14)), (x, y, z) => (Math.abs(y - 0.08) < 0.018 || Math.abs(y - 0.27) < 0.018 ? iron : { mat: wood, tone: fract((Math.atan2(z, x) / 6.2832) * 11) < 0.16 ? 0.7 : 1.05 })), B);
-  const monkey = scene.part({ pivot: [B[0], B[1] + 0.3, B[2]], axis: [0, 1, 0], shown: [0, 0.34, 0] });
+  const monkey = scene.part({ pivot: [B[0], B[1] + 0.3, B[2]], axis: [0, 1, 0], shown: [0, 0.34, 0], near: { reach: 0.36, at: [B[0], B[1] + 0.3, B[2]], move: [0, 0.13, 0], stays: 0.8 } });
   const fur = kit.mat("fur", { surface: "wood", gain: 1.15, glow: 0.35 });
   scene.put(
     person(kit, { coat: fur, legs: fur, skin: fur, hat: "none", wave: true })
@@ -119,12 +119,12 @@ export function pirateCove(): Scene {
       .add(together(sphere(-0.062, 0.375, 0, 0.026), sphere(0.062, 0.375, 0, 0.026)), sand)
       .add(together(sphere(-0.02, 0.375, 0.068, 0.012), sphere(0.02, 0.375, 0.068, 0.012)), black),
     [B[0], B[1] - 0.24, B[2]],
-    { yaw: 0.4, size: 1.3, part: monkey }
+    { yaw: 0.4, size: 1.3, part: monkey, looks: 1 }
   );
-  const cover = scene.part({ pivot: [B[0], B[1] + 0.35, B[2]], axis: [0, 0, 1] });
+  const cover = scene.part({ pivot: [B[0], B[1] + 0.35, B[2]], axis: [0, 0, 1], near: { reach: 0.36, at: [B[0], B[1] + 0.3, B[2]], move: [0, 0.13, 0], stays: 0.8 } });
   scene.add(cylinder(B[0], B[1] + 0.35, B[2], 0.145, 0.016, 0.008), { mat: wood, tone: 1.2 }, { part: cover });
   const C = on(-0.22, 0.98);
-  const crab = scene.part({ pivot: C, axis: [0, 1, 0] });
+  const crab = scene.part({ pivot: C, axis: [0, 1, 0], near: { reach: 0.32, move: [0.13, -0.02, -0.05], stays: 0.5 } });
   const shell = kit.mat("shell", { surface: "bloom", gain: 1, grain: 0.08 });
   scene.put(
     new Thing()
@@ -147,10 +147,10 @@ export function pirateCove(): Scene {
   const FAR = 0.42;
   const grey = kit.mat("shark", { surface: "metal", gain: 1, grain: 0.05 });
   const fin = (x: number, y: number, z: number, h: number, w: number) => shape((px, py, pz) => { const [u, v] = [pz - z, (py - y) / h]; return Math.max(Math.abs(px - x) - 0.017, -v * h, (v - 1) * h, u - w * (0.5 - 0.9 * v), -w * (0.5 + 0.62 * v * v) - u) * 0.7; }, [x, y + h / 2, z - w * 0.3], Math.max(h, w));
-  const circling = scene.part({ pivot: F, axis: [0, 1, 0], turns: 1 });
-  scene.put(new Thing().add(together(fin(0, 0, 0, 0.24, 0.24), fin(0, 0, -0.42, 0.12, 0.12)), { mat: grey, tone: 1 }), [F[0] + FAR, 0.02, F[2]], { yaw: Math.PI, part: circling });
+  const hunts = scene.follower({ home: F, front: [1, 0, 0], from: [0.55, 0, 0.95], to: [2.1, 0, 1.5], speed: 1.15, circles: 0.36, round: { through: ringOf(F, FAR), laps: 1 } });
+  scene.put(new Thing().add(together(fin(0, 0, 0, 0.24, 0.24), fin(0, 0, -0.42, 0.12, 0.12)), { mat: grey, tone: 1 }), [F[0], 0.02, F[2]], { yaw: Math.PI / 2, part: scene.part({ pivot: F, with: { who: hunts } }) });
   const R = 0.5;
-  const shark = scene.part({ pivot: [F[0], -0.1, F[2]], axis: [0, 0, 1], shown: [0, 1, 0] });
+  const shark = scene.part({ pivot: [F[0], -0.1, F[2]], axis: [0, 0, 1], shown: [0, 1, 0], away: true, with: { who: hunts } });
   const body = new Thing()
     .add(melted(0.05, ellipsoid(0, 0, 0.02, 0.085, 0.09, 0.24), ellipsoid(0, 0.01, -0.2, 0.035, 0.045, 0.14)), (_x, y) => ({ mat: y < -0.025 ? white : grey, tone: 1 }))
     .add(together(fin(0, 0.06, 0.02, 0.12, 0.13), fin(0, -0.01, -0.32, 0.14, 0.09)), grey)
@@ -161,8 +161,8 @@ export function pirateCove(): Scene {
 
   const spray = kit.mat("splash");
   const flash = [kit.mat("flash", { surface: "light", gain: 1.15, glow: 1, soft: true }), kit.mat("smoke")];
-  const splash = (at: Vec3, count = 150, speed = 1.5) => scene.burst({ at: [at[0], 0.06, at[2]], count, mat: spray, r: 0.036, speed, gravity: 2.7, seconds: 1.2, spread: 0.45, wide: 0.08, light: [1, 0.9, 0, 0] });
-  const [atHit, atSailor, up, down] = [splash([HIT[0], 0, HIT[2]], 200, 1.9), splash([end[0], 0, end[2] + 0.12], 130), splash([F[0] + R * 0.94, 0, F[2]], 130), splash([F[0] - R * 0.94, 0, F[2]], 130)];
+  const splash = (at: Vec3, count = 150, speed = 1.5, who?: number) => scene.burst({ at: [at[0], 0.06, at[2]], who, count, mat: spray, r: 0.036, speed, gravity: 2.7, seconds: 1.2, spread: 0.45, wide: 0.08, light: [1, 0.9, 0, 0] });
+  const [atHit, atSailor, up, down] = [splash([HIT[0], 0, HIT[2]], 200, 1.9), splash([end[0], 0, end[2] + 0.12], 130), splash([F[0] + R * 0.94, 0, F[2]], 130, 1.5, hunts), splash([F[0] - R * 0.94, 0, F[2]], 130, 1.5, hunts)];
   const digs = scene.burst({ at: [CHEST[0] - 0.05, CHEST[1] + 0.03, CHEST[2]], count: 90, mat: sand, r: 0.03, speed: 1.1, gravity: 2.4, seconds: 1, spread: 0.7, wide: 0.12, light: [1, 1, 0.2, 0] });
   const coins = scene.burst({ at: [CHEST[0], CHEST[1] + 0.16, CHEST[2]], count: 90, mat: gold, r: 0.028, speed: 1.5, gravity: 2.2, seconds: 1.5, spread: 0.55, wide: 0.08, light: [1, 1, 0, 0] });
   const bang = scene.burst({ at: aboard(side(-0.12) + 0.22, 0.26, -0.12), count: 90, mat: flash, r: 0.055, speed: 0.9, gravity: -0.25, seconds: 1.3, spread: 0.35, wide: 0.03, way: [0.32, 0.16, 1], light: [1, 1, 0, 0] });
@@ -173,7 +173,7 @@ export function pirateCove(): Scene {
   scene.spot("Fire the ship's cannon", GUN, 0.32, act.burst(bang), act.go(ball, SHOT, { move: [HIT[0] - GUN[0], HIT[1] - GUN[1], HIT[2] - GUN[2]] }), act.bow(ball, SHOT * 0.38, [0, 0.6, 0]), act.bow(ball, SHOT * 0.38, [0, -0.3, 0], SHOT * 0.62), act.burst(atHit, SHOT * 0.32), act.swing(vessel, 1.6, { turn: -0.07 }), act.swing(flag, 1.6, { turn: -0.07 }), act.swing(sailor, 1.6, { turn: -0.07 }));
   scene.spot("Raise or lower the pirate flag", [MAST[0] + 0.3, MAST[1] - 0.6, MAST[2]], 0.36, act.flip(flag, 1.4, { move: [0, 0.68, 0] }));
   scene.spot("Make the sailor walk the plank", [end[0], end[1] + 0.2, end[2]], 0.24, act.hop(sailor, 0.4, 0.08), act.hop(sailor, 0.45, 0.14, { after: 0.42 }), act.go(sailor, drop, { move: [0.04, -0.82, 0.12], after: 0.88 }), act.bow(sailor, drop * 0.38, [0, 0.4, 0], 0.88), act.burst(atSailor, 0.88 + drop * 0.27));
-  scene.spot("Feed the shark", [F[0], 0.1, F[2]], 0.42, act.spin(shark, 2.2, 1), act.burst(up, 0.62), act.burst(down, 1.5));
+  scene.spot("Feed the shark", { who: hunts, at: [F[0], 0.1, F[2]] }, 0.42, act.spin(shark, 2.2, 1), act.burst(up, 0.62), act.burst(down, 1.5));
   scene.spot("Look inside the barrel", [B[0], B[1] + 0.2, B[2]], 0.24, act.go(monkey, 3.2, { move: [0, 0.4, 0] }), act.swing(monkey, 2, { turn: 0.7, after: 0.9 }), act.go(cover, 3.2, { move: [0, 0.4, 0] }), act.swing(cover, 2, { turn: 0.25, after: 0.6 }));
   scene.spot("Set the parrot flying", [P[0], P[1] + 0.16, P[2]], 0.24, act.spin(parrot, 3.4, 1, { move: [0, 0.5, 0] }));
   scene.spot("Poke the crab", [C[0], C[1] + 0.08, C[2]], 0.18, act.go(crab, 3.4, { move: [0.26, -0.06, -0.12], turn: 0.3 }), ...[0, 0.3, 0.6, 0.9, 2.2, 2.5, 2.8].map((t) => act.hop(crab, 0.28, 0.035, { after: t })));

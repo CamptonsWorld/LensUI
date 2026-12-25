@@ -4,6 +4,7 @@ import { act, Scene, Thing, type Paint } from "../sculpt";
 import { skyLike } from "../skies";
 import type { WorldAct } from "../../../src/studio/backdrop/engine/world-file";
 import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, noise, pole, shape, sphere, tipped, together, without, type Vec3 } from "../shapes";
+import { birdOf, flies } from "../wings";
 
 export function miniGolf(): Scene {
   const scene = new Scene("mini-golf", "Mini golf", { rock: "#8B8796", grass: "#5CC25F", wall: "#FBE8C6", roof: "#F0563C", wood: "#B47A4A", water: "#38B6D8", light: "#FFD35C", pine: "#2F7D55", cloth: "#E5405A", bloom: "#FF93B8", metal: "#B4B8C8", snow: "#FFFDF6" });
@@ -67,7 +68,7 @@ export function miniGolf(): Scene {
   scene.add(melted(0.05, ellipsoid(C[0] - 0.34, C[1] + 0.05, C[2] - 0.02, 0.36, 0.13, 0.17), capsule([C[0] - 0.6, C[1] + 0.04, C[2]], [C[0] - 0.74, C[1] + 0.02, C[2] - 0.2], 0.05), box(C[0] + 0.2, C[1] + 0.05, C[2], 0.26, 0.045, 0.115, 0.03)), scales);
   for (let i = 0; i < 6; i++) scene.add(cone(C[0] - 0.62 + i * 0.12, C[1] + 0.19 - 0.04 * Math.abs(i - 3) * 0.5, C[2] - 0.02, 0.045, 0.006, 0.05), { mat: green, tone: 0.75 });
   const hinge: Vec3 = [C[0] - 0.05, C[1] + 0.12, C[2]];
-  const jaw = scene.part({ pivot: hinge, axis: [0, 0, 1], swing: 0.05, beats: 2 });
+  const jaw = scene.part({ pivot: hinge, axis: [0, 0, 1], swing: 0.05, beats: 2, near: { reach: 0.5, at: [C[0] + 0.16, 0.14, C[2]], turn: 0.3, stays: 0.5 } });
   const gape = (s: ReturnType<typeof box>) => tipped(s, hinge, [0, 0, 1], 0.34);
   scene.add(gape(melted(0.03, box(C[0] + 0.21, C[1] + 0.17, C[2], 0.27, 0.045, 0.11, 0.03), sphere(C[0] + 0.44, C[1] + 0.21, C[2] - 0.05, 0.036), sphere(C[0] + 0.44, C[1] + 0.21, C[2] + 0.05, 0.036))), (x, y, z, _nx, ny) => (ny < -0.5 ? { mat: pink, tone: 0.95 } : scales(x, y, z)), { part: jaw });
   scene.add(gape(together(...[-1, 1].map((s) => sphere(C[0] - 0.0, C[1] + 0.25, C[2] + s * 0.075, 0.056)))), (x, y) => (x > C[0] + 0.02 && y > C[1] + 0.2 && y < C[1] + 0.36 ? black : white), { part: jaw });
@@ -75,26 +76,33 @@ export function miniGolf(): Scene {
 
   // ── who plays: one takes aim, one waits, and a second ball that will not go well ──
   const golfer = scene.part({ pivot: [S[0] - 0.34, 0, S[2]], axis: [0, 1, 0] });
+  scene.watches(golfer, [S[0] - 0.34, 0, S[2]], 1.5, 0.5);
   scene.put(person(kit, { coat: "brass", legs: "water", hat: "cap", hatMat: "white" }), [S[0] - 0.34, 0, S[2]], { yaw: 1.5, size: 1.4, part: golfer });
   scene.add(together(pole([S[0] - 0.2, 0.36, S[2] + 0.04], [S[0] - 0.09, 0.05, S[2] + 0.09], 0.017), box(S[0] - 0.08, 0.05, S[2] + 0.06, 0.02, 0.026, 0.06)), steel, { part: golfer });
   const S2: Vec3 = [-0.56, 0.09, 1.68];
-  scene.put(person(kit, { coat: "bloom", legs: "white", hat: "straw", hatMat: "wall" }), [S2[0] - 0.24, 0, S2[2] + 0.02], { yaw: 1.2, size: 1.35 });
+  scene.put(person(kit, { coat: "bloom", legs: "white", hat: "straw", hatMat: "wall" }), [S2[0] - 0.24, 0, S2[2] + 0.02], { yaw: 1.2, size: 1.35, looks: 0.6 });
   const stray = scene.part({ pivot: S2 });
   scene.add(sphere(...S2, R * 0.95), { mat: kit.mat("blue ball", { surface: "water", gain: 1.15, glow: 0.25 }), tone: 1 }, { part: stray });
 
   // ── the flag, a mole, two flamingos, a fountain, trees and lights ──
-  const flagPart = scene.part({ pivot: E, axis: [0, 1, 0] });
+  const flagPart = scene.part({ pivot: E, axis: [0, 1, 0], near: { reach: 0.36, at: [E[0] + 0.08, 0.7, E[2]], move: [0, 0.08, 0], turn: 0.6 } });
   scene.add(pole([E[0], -0.2, E[2]], [E[0], 0.86, E[2]], 0.018), white, { part: flagPart });
   scene.add(shape((x, y, z) => Math.max(Math.abs(y - 0.72) - 0.13 * (1 - (x - E[0]) / 0.34), E[0] - x, Math.abs(z - E[2]) - 0.014) * 0.85, [E[0] + 0.15, 0.72, E[2]], 0.22), red, { part: flagPart });
   const H: Vec3 = [1.72, 0.02, -1.2];
   scene.add(without(ellipsoid(H[0], H[1], H[2], 0.26, 0.09, 0.24), cylinder(H[0], H[1] + 0.1, H[2], 0.12, 0.12)), { mat: kit.mat("soil"), tone: 1.15 });
-  const mole = scene.part({ pivot: [H[0], -0.12, H[2]], shown: [0, 0.27, 0] });
+  const mole = scene.part({ pivot: [H[0], -0.12, H[2]], shown: [0, 0.27, 0], near: { reach: 0.4, at: [H[0], 0.1, H[2]], move: [0, 0.14, 0], stays: 1 } });
   scene.put(new Thing().add(melted(0.03, sphere(0, 0.03, 0, 0.1), cylinder(0, -0.08, 0, 0.095, 0.09, 0.02)), { mat: kit.mat("dark"), tone: 1.3 }).add(sphere(0, 0.03, 0.105, 0.03), pink).add(together(sphere(-0.045, 0.07, 0.082, 0.014), sphere(0.045, 0.07, 0.082, 0.014)), white, { shadow: false }).add(together(ellipsoid(-0.1, -0.02, 0.06, 0.03, 0.022, 0.04), ellipsoid(0.1, -0.02, 0.06, 0.03, 0.022, 0.04)), pink), [H[0], -0.13, H[2]], { yaw: 0.3, part: mole });
   const birds = [[-0.62, 0.36, 0.5], [-0.52, 0.86, 0.9]].map(([x, z, yaw], i) => {
     const part = scene.part({ pivot: [x, 0.0, z], axis: [0, 1, 0], swing: 0.12, beats: 1 + i });
-    scene.put(new Thing().add(pole([0, -0.08, 0], [0, 0.3, 0], 0.013), { mat: pink, tone: 0.8 }).add(melted(0.03, ellipsoid(0, 0.36, 0, 0.065, 0.07, 0.12), capsule([0, 0.38, 0.09], [0, 0.5, 0.13], 0.022), capsule([0, 0.5, 0.13], [0, 0.62, 0.09], 0.021), sphere(0, 0.63, 0.12, 0.036)), { mat: kit.mat("flamingo", { surface: "bloom", gain: 1.05, glow: 0.12 }), tone: 1 }).add(capsule([0, 0.625, 0.15], [0, 0.59, 0.19], 0.016), black), [x, 0, z], { yaw, size: 1.1, part });
+    scene.put(new Thing().add(pole([0, -0.08, 0], [0, 0.3, 0], 0.013), { mat: pink, tone: 0.8 }).add(melted(0.03, ellipsoid(0, 0.36, 0, 0.065, 0.07, 0.12), capsule([0, 0.38, 0.09], [0, 0.5, 0.13], 0.022), capsule([0, 0.5, 0.13], [0, 0.62, 0.09], 0.021), sphere(0, 0.63, 0.12, 0.036)), { mat: kit.mat("flamingo", { surface: "bloom", gain: 1.05, glow: 0.12 }), tone: 1 }).add(capsule([0, 0.625, 0.15], [0, 0.59, 0.19], 0.016), black), [x, 0, z], { yaw, size: 1.1, part, looks: 1.1 });
     return part;
   });
+  // ── a magpie that has found a ball ──
+  const [pied, shine] = [kit.mat("pied", { surface: "snow", gain: 1, glow: 0.5, grain: 0.03 }), kit.mat("shine", { surface: "water", gain: 0.62, glow: 0.12 })];
+  const thief = birdOf(kit, { coat: "black", belly: pied, wing: pied, tips: shine, beak: "black", tail: "long" });
+  thief.body.add(sphere(0, 0.035, 0.29, 0.042), white, { shadow: false });
+  flies(scene, thief, [-0.9, 1.5, 0.9], { yaw: 1.2, size: 1.1, from: [-2.3, 0.6, 1.75], to: [2.3, 1.9, 1.8], speed: 1.8, strolls: 9 });
+
   const F: Vec3 = [0.3, 0, 1.6];
   scene.add(without(cylinder(F[0], 0.06, F[2], 0.26, 0.08, 0.03), cylinder(F[0], 0.13, F[2], 0.21, 0.06)), stone);
   scene.add(cylinder(F[0], 0.09, F[2], 0.21, 0.012), blue);

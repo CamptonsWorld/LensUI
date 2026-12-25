@@ -1,4 +1,5 @@
-import { beast, person, wheel } from "../extras";
+import { dogOf, running } from "../animals";
+import { person, wheel } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -70,9 +71,10 @@ export function fireStation(): Scene {
   const slider = scene.part({ pivot: [T[0] + 0.06, 0.82, T[2] + 0.16], axis: [0, 1, 0] });
   const crew = (wave = false) => person(kit, { coat: orange, legs: "dark", hat: "cap", hatMat: "cloth", wave }).add(together(cylinder(0, 0.225, 0, 0.072, 0.012), cylinder(0, 0.17, 0, 0.082, 0.012)), { mat: gold, tone: 1.2 });
   scene.put(crew(true), [T[0] - 0.02, 0.82, T[2] + 0.2], { yaw: 0.5, size: 0.95, part: slider });
+  scene.watches(slider, [T[0] + 0.06, 0, T[2] + 0.16], 0.5, 1.1);
   for (const x of [-0.26, 0.26]) for (const z of [-0.26, 0.26]) scene.add(pole([T[0] + x, TOP, T[2] + z], [T[0] + x, TOP + 0.58, T[2] + z], 0.028), cream);
   scene.add(box(T[0], TOP + 0.6, T[2], 0.32, 0.03, 0.32, 0.01), red);
-  const bell = scene.part({ pivot: [T[0], TOP + 0.52, T[2] + 0.06], axis: [0, 0, 1] });
+  const bell = scene.part({ pivot: [T[0], TOP + 0.52, T[2] + 0.06], axis: [0, 0, 1], near: { reach: 0.4, turn: 0.16 } });
   scene.add(together(melted(0.03, sphere(T[0], TOP + 0.32, T[2] + 0.06, 0.1), cylinder(T[0], TOP + 0.21, T[2] + 0.06, 0.15, 0.03, 0.01)), sphere(T[0], TOP + 0.14, T[2] + 0.06, 0.04), pole([T[0], TOP + 0.4, T[2] + 0.06], [T[0], TOP + 0.56, T[2] + 0.06], 0.02)), kit.mat("bell", { surface: "light", gain: 0.8, glow: 0.4 }), { part: bell });
 
   // ── the shop that burns ──
@@ -101,7 +103,7 @@ export function fireStation(): Scene {
   for (const s of [-1, 1]) scene.put(crew(), [net[0] + s * 0.31, 0, net[2]], { yaw: -s * 1.4, size: 1.0 });
   scene.add(cylinder(net[0], net[1], net[2], 0.23, 0.016, 0.01), (x, _y, z) => { const r = flat(x - net[0], z - net[2]); return r > 0.19 ? white : r < 0.07 ? white : red; });
   const cat = scene.part({ pivot: [1.84, 1.0, 0.38], axis: [0, 0, 1] });
-  scene.put(kit.cat(kit.mat("tabby", { surface: "bloom", gain: 1.05, glow: 0.3 })), [1.84, 0.98, 0.38], { yaw: -0.5, size: 0.72, part: cat });
+  scene.put(kit.cat(kit.mat("tabby", { surface: "bloom", gain: 1.05, glow: 0.3 })), [1.84, 0.98, 0.38], { yaw: -0.5, size: 0.72, part: cat, looks: 0.7 });
   scene.add(capsule([1.98, 0.86, 0.24], [1.72, 0.96, 0.44], 0.03), kit.mat("wood"));
 
   // ── the engine, with its ladder on top ──
@@ -138,9 +140,8 @@ export function fireStation(): Scene {
   scene.add(cylinder(hinge[0], hinge[1] - 0.05, hinge[2], 0.12, 0.05, 0.01), dark, { part: engine });
 
   // ── a dog with spots, and lamps along the road ──
-  const P: Vec3 = [-0.28, 0, 0.36];
-  const dog = scene.part({ pivot: P, axis: [0, 1, 0] });
-  scene.put(beast(kit, { coat: "white", long: 0.15, legs: 0.13, thick: 0.026, neck: [0.05, 0.1], head: 0.066, tail: "long", ears: "side", paint: (x, y, z) => (noise(x * 17 + 3, y * 17, z * 17) > 0.16 ? black : white) }).add(capsule([-0.04, 0.23, 0.13], [0.04, 0.23, 0.13], 0.02), red), P, { yaw: 1.1, size: 1.15, part: dog });
+  const P: Vec3 = [0.55, -0.05, 1.5];
+  const { who: runs, head: dog } = running(scene, kit, dogOf(kit, { coat: kit.mat("coat", { surface: "snow", gain: 1, glow: 0.42 }), marks: "black", pattern: "spots", collar: "cloth" }), P, { yaw: -0.7, size: 0.78, from: [-1.95, -0.05, 1.5], to: [1.95, -0.05, 1.56], speed: 2.3, strolls: 9, shadow: "iron" });
   for (const x of [-2.1, 1.0]) scene.put(kit.lampPost(0.92, { reach: 1.3, post: "iron" }), [x, ground(x, 0.52), 0.52]);
 
   const jet = kit.mat("jet", { surface: "water", gain: 1.5, glow: 0.35, soft: true });
@@ -155,7 +156,7 @@ export function fireStation(): Scene {
   scene.spot("Catch the falling cat", [1.7, 0.98, 0.42], 0.34, act.go(cat, 4.6, { move: [net[0] - 1.84, net[1] - 0.94, net[2] - 0.38] }), act.bow(cat, 4.6 * 0.38, [0, 0.4, 0]), act.spin(cat, 4.6 * 0.38, 1), act.hop(cat, 0.5, 0.26, { after: 1.72 }), act.hop(cat, 0.35, 0.1, { after: 2.25 }));
   scene.spot("Open the hydrant", [hydrant[0], 0.18, hydrant[2]], 0.2, act.burst(gush), act.burst(gush, 0.8), act.burst(gush, 1.6));
   scene.spot("Ring the fire bell", [T[0], TOP + 0.3, T[2]], 0.34, act.swing(bell, 3.6, { turn: 0.9 }));
-  scene.spot("Pet the spotted dog", [P[0], 0.2, P[2]], 0.24, act.hop(dog, 0.4, 0.12), act.hop(dog, 0.4, 0.12, { after: 0.45 }), act.swing(dog, 1.6, { turn: 0.5 }));
+  scene.spot("Pet the spotted dog", { who: runs, at: [P[0], 0.2, P[2]] }, 0.3, act.hop({ who: runs }, 0.4, 0.12), act.hop({ who: runs }, 0.4, 0.12, { after: 0.45 }), act.swing(dog, 1.6, { turn: 0.4 }));
   scene.spot("Switch the station lights", [X - 0.2, 1.08, FRONT], 0.42, act.lamps(0));
   return scene;
 }

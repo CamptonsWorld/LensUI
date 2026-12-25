@@ -48,7 +48,7 @@ export function lakeCamp(): Scene {
       .add(tipped(melted(0.02, cylinder(-0.03, 0.12, 0.1, 0.085, 0.032, 0.01), cylinder(0.075, 0.12, 0.1, 0.062, 0.032, 0.01)), [0, 0.12, 0.1], [1, 0, 0], Math.PI / 2), (x, y) => (flat(x - 0.02, y - 0.12) < 0.026 ? dark : { mat: kit.mat("guitar", { surface: "roof", gain: 0.95 }), tone: 1.05 }))
       .add(pole([0.1, 0.13, 0.1], [0.27, 0.19, 0.1], 0.016), dark),
     [-0.38, F[1] + 0.15, -0.5],
-    { yaw: 0.6, size: 1.34, part: player }
+    { yaw: 0.6, size: 1.34, part: player, looks: 0.4 }
   );
   const toaster = scene.part({ pivot: [0.92, F[1] + 0.25, -0.42], axis: [0, 0, 1] });
   scene.put(person(kit, { coat: "bloom", legs: "roof", hat: "hood", hatMat: "bloom", sits: true }), [0.92, F[1] + 0.15, -0.42], { yaw: -1.2, size: 1.3 });
@@ -74,11 +74,12 @@ export function lakeCamp(): Scene {
   const along = Array.from({ length: 13 }, (_, i): Vec3 => { const u = i / 12; return [mix(A[0], B[0], u), A[1] + 0.5 - 0.72 * u * (1 - u), mix(A[2], B[2], u)]; });
   scene.add(together(...along.slice(1).map((p, i) => capsule(along[i], p, 0.018 + 0.1 * Math.sin((Math.PI * (i + 0.5)) / 12)))), (x) => (fract(x / 0.1) < 0.5 ? red : white), { part: net });
   const mid = along[6];
+  scene.parts[net].near = { reach: 0.5, at: [mid[0], mid[1] + 0.05, mid[2]], turn: 0.18, stays: 0.4 };
   scene.add(melted(0.03, ellipsoid(mid[0], mid[1] + 0.1, mid[2], 0.17, 0.08, 0.17), sphere(mid[0] - 0.16, mid[1] + 0.17, mid[2] - 0.18, 0.062)), (x) => (x < mid[0] - 0.11 ? kit.mat("sand") : kit.mat("water")), { part: net });
   const snores = burstOf(scene, { speed: 0.32, gravity: 0, seconds: 3 }, [0, 1, 2].flatMap((n) => { const c: Vec3 = [mid[0] - 0.05 + n * 0.13, mid[1] + 0.42 + n * 0.17, mid[2]]; const s = 0.032 + n * 0.012; return [...[-1, 0, 1].flatMap((k) => [[k, 1], [k, -1]]), [0, 0]].map(([u, v]) => ({ at: [c[0] + u * s, c[1] + v * s, c[2]] as Vec3, faces: [0.2, 1, 0] as Vec3, r: s * 0.62, mat: white, start: n * 0.3, light: [1, 1, 0, 0] as [number, number, number, number] })); }));
 
   // ── the bear behind the trees, and a wolf on a rock ──
-  const bear = scene.part({ pivot: here(-0.32, -1.72), shown: [0.04, 0.76, 0.6] });
+  const bear = scene.part({ pivot: here(-0.32, -1.72), shown: [0.04, 0.76, 0.6], near: { reach: 0.55, at: here(-0.32, -1.4, 0.35), move: [0.012, 0.2, 0.16], stays: 1.2 } });
   const fur = kit.mat("fur", { surface: "wood", gain: 1.05, glow: 0.16, grain: 0.12 });
   scene.put(
     new Thing()
@@ -102,7 +103,7 @@ export function lakeCamp(): Scene {
       .add(melted(0.03, capsule([0, 0.4, 0.07], [0, 0.48, 0.12], 0.056), capsule([0, 0.48, 0.13], [0, 0.6, 0.2], 0.028)), (_x, y, z) => (y > 0.59 ? kit.mat("black") : z > 0.155 ? white : pelt))
       .add(together(pole([-0.04, 0.47, 0.06], [-0.055, 0.55, -0.01], 0.028, 0.006), pole([0.04, 0.47, 0.06], [0.055, 0.55, -0.01], 0.028, 0.006)), pelt),
     [K[0], K[1] + 0.2, K[2]],
-    { yaw: -1.05, size: 1.25, part: wolf }
+    { yaw: -1.05, size: 1.25, part: wolf, looks: 0.6 }
   );
   const howl = burstOf(scene, { speed: 0.5, gravity: 0, seconds: 2.4 }, [0, 1, 2].flatMap((n) => Array.from({ length: 15 }, (_, i) => { const a = -0.9 + (i / 14) * 1.8; const r = 0.13 + n * 0.1; const [u, v] = [Math.cos(a) * r, Math.sin(a) * r]; return { at: [K[0] - 0.24 - 0.7 * u + 0.7 * v, K[1] + 0.98 + 0.7 * u + 0.7 * v, K[2] + 0.12] as Vec3, faces: [-0.7, 0.7, 0.1] as Vec3, r: 0.027, mat: white, start: n * 0.32, light: [1, 1, 0, 0] as [number, number, number, number] }; })));
 
@@ -114,7 +115,8 @@ export function lakeCamp(): Scene {
   scene.put(new Thing().add(box(0, 0, 0, 0.045, 0.055, 0.045, 0.01), (_x, y) => (Math.abs(y) > 0.042 ? dark : lit)), [L[0], L[1] + 0.34, L[2]]);
   scene.lamp([L[0], L[1] + 0.34, L[2] + 0.06], { reach: 0.85, power: 0.7, group: 1, halo: 0.45 });
   const C: Vec3 = [0.12, LAKE, 1.24];
-  const canoe = scene.part({ pivot: [0.2, LAKE, 1.62], axis: [0, 1, 0], swing: 0.05, move: [0, 0.012, 0], beats: 2 });
+  const paddles = scene.follower({ home: C, front: [Math.sin(-1.36), 0, Math.cos(-1.36)], from: [-1.35, LAKE, 1.3], to: [0.62, LAKE, 1.85], speed: 0.85, strolls: 19 });
+  const canoe = scene.part({ pivot: C, axis: [Math.sin(-1.36), 0, Math.cos(-1.36)], swing: 0.05, move: [0, 0.012, 0], beats: 4, with: { who: paddles } });
   scene.put(
     new Thing()
       .add(shape((x, y, z) => { const t = clamp(z / 0.52, -1, 1); const w = 0.13 * Math.sqrt(Math.max(0, 1 - t * t)); const lift = 0.1 * t * t; const hull = Math.max(flat(x / Math.max(0.02, w), (y - 0.08 - lift) / 0.12) - 1, y - 0.1 - lift); const hollow = Math.max(flat(x / Math.max(0.01, w - 0.028), (y - 0.09 - lift) / 0.095) - 1, -1); return Math.max(hull * 0.07, -hollow * 0.07, Math.abs(z) - 0.52); }, [0, 0.08, 0], 0.56), (_x, y, z) => (y > 0.062 + 0.1 * Math.pow(z / 0.52, 2) ? white : red))
@@ -135,7 +137,7 @@ export function lakeCamp(): Scene {
   scene.spot("Howl with the wolf", [K[0], K[1] + 0.55, K[2]], 0.36, act.swing(wolf, 2.4, { turn: 0.16 }), act.burst(howl, 0.2), act.burst(howl, 1.3));
   scene.spot("Call the fish up", [-0.8, LAKE, 1.72], 0.28, act.spin(trout, 1.5, 1), act.burst(splash, 0.35), act.burst(splash, 1.1));
   scene.spot("Skip a stone", [-1.25, LAKE, 0.98], 0.34, act.burst(skim));
-  scene.spot("Paddle the canoe round", [C[0], 0.2, C[2]], 0.42, act.spin(canoe, 5.5, 1));
+  scene.spot("Paddle the canoe round", { who: paddles, at: [C[0], 0.2, C[2]] }, 0.42, act.spin({ who: paddles, through: [0.2, LAKE, 1.62], along: [0, 1, 0] }, 5.5, 1), act.swing(canoe, 5.5, { turn: 0.12 }));
   scene.spot("Call the bear out", [-0.32, F[1] + 0.3, -1.4], 0.36, act.go(bear, 6, { move: [0.04, 0.76, 0.6] }), ...[0, 1, 2, 3].map((i) => act.hop(bear, 0.5, 0.06, { turn: i % 2 ? 0.16 : -0.16, after: 2 + i * 0.45 })));
   scene.spot("Switch the tent's light", [T[0], T[1] + 0.45, T[2]], 0.5, act.lamps(0));
   return scene;

@@ -99,7 +99,9 @@ export interface Carrier {
   turn(v: Vec3): Vec3;
   /** The other way around: a direction in the world as it was when the world was made. */
   back(v: Vec3): Vec3;
+  /** It is on its way now, and it isn't where it was made. */
   goes: boolean;
+  away: boolean;
   gone: number;
   /** How far its legs swing: 0 while it stands, 1 at a run. */
   effort: number;
@@ -503,6 +505,7 @@ export class Followers {
       turn,
       back: then ? turned(now, then) : STAYS.back,
       goes: w.goes,
+      away: w.goes || long(add(w.at, w.is.home, -1)) > 0.05,
       gone: w.gone - ("after" in f ? f.after.gap : 0),
       effort: w.state === "home" && w.length ? 1 : clamp(w.pace / (w.is.speed * 0.35), 0, 1),
       fits: (pace) => (w.length ? (Math.round((pace * w.length) / TAU) * TAU) / w.length : pace),

@@ -1,5 +1,5 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { burstOf, leaning, person } from "../extras";
+import { beast, burstOf, comes, leaning, person } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -36,7 +36,7 @@ export function snowCabin(): Scene {
   scene.add(pole([-0.88, 0, 1.5], [-1.12, 0.34, 1.4], 0.012), wood);
   scene.add(together(cylinder(-0.78, 0.13, 1.58, 0.09, 0.018), pole([-0.78, -0.05, 1.58], [-0.78, 0.13, 1.58], 0.03)), wood);
 
-  scene.put(person(kit, { coat: "pine", legs: "dark", hat: "cap", hatMat: "cloth", sits: true }), [-0.78, 0.12, 1.58], { yaw: -2.05 });
+  scene.put(person(kit, { coat: "pine", legs: "dark", hat: "cap", hatMat: "cloth", sits: true }), [-0.78, 0.12, 1.58], { yaw: -2.05, looks: 0.5 });
   const hole: Vec3 = [-1.2, -0.04, 1.35];
   const catchOf = scene.part({ pivot: [hole[0], -0.3, hole[2]], axis: [0, 0, 1], shown: [0, 0.6, 0] });
   scene.put(leaning(kit.fish(0.46, kit.mat("silver", { surface: "water", gain: 1.35, glow: 0.45 }), kit.mat("gold fin", { surface: "light", gain: 0.9, glow: 0.4 }), { deep: 0.34 }), [1, 0, 0], -Math.PI / 2), [hole[0], -0.38, hole[2]], { yaw: 0.5, part: catchOf });
@@ -63,7 +63,7 @@ export function snowCabin(): Scene {
       .add(tipped(cone(0, 0.3, 0.14, 0.022, 0.004, 0.055), [0, 0.3, 0.12], [1, 0, 0], Math.PI / 2), kit.mat("carrot", { surface: "light", gain: 0.72 }), { shadow: false })
       .add(together(cylinder(0, 0.385, 0, 0.13, 0.014), cylinder(0, 0.46, 0, 0.082, 0.075, 0.01)), (_x, y) => (y > 0.395 && y < 0.425 ? red : dark)),
     [man[0], man[1] + 0.32, man[2]],
-    { yaw: 0.3, part: top }
+    { yaw: 0.3, part: top, looks: 1.3 }
   );
 
   // ── fire, a log to sit on, a sledge ──
@@ -88,6 +88,14 @@ export function snowCabin(): Scene {
   for (const [x, z, h, r] of [[-0.35, -1.55, 2.05, 0.66], [-2.15, -0.15, 1.3, 0.46], [2.15, -1.15, 1.7, 0.56], [1.35, -2.0, 1.45, 0.5], [-1.45, -1.75, 1.35, 0.48], [2.45, 0.2, 1.05, 0.38], [-2.4, 0.75, 0.75, 0.3]]) scene.put(kit.pine(h, r, { snow: 0.45 }), on(x, z));
   kit.falling(620, [3, 3], (x, z) => ground(x, z) - 0.02, ["snow"], { height: 4.4, wind: 0.6, sway: 0.09, times: 2, inside: (x, z) => flat(x, z) < edge(x, z) });
   for (let i = 0; i < 16; i++) scene.disc({ at: [kit.between(-2.2, 2.2), 0.05 + ground(0, 0), kit.between(-1.6, 2.2)], faces: [0, 1, 0], r: 0.018, mat: kit.mat("glow"), moves: DISC.twinkle, start: kit.rnd(), light: [1, 1, 0, 0] });
+
+  // ── a snow hare that comes to look ──
+  const HARE = on(0.35, 2.05);
+  const winter = kit.mat("winter coat", { surface: "wood", gain: 1.5, glow: 0.2, grain: 0.12 });
+  const hare = beast(kit, { coat: winter, long: 0.105, wide: 0.072, deep: 0.075, legs: 0.045, neck: [0.03, 0.055], head: 0.06, tail: "short", ears: "side", thick: 0.022 })
+    .add(together(...[-1, 1].map((s) => capsule([s * 0.024, 0.26, 0.13], [s * 0.034, 0.38, 0.09], 0.019))), (_x, y) => ({ mat: y > 0.35 ? dark : winter, tone: 1 }))
+    .add(sphere(0, 0.17, -0.12, 0.036), snow);
+  comes(scene, hare, HARE, { yaw: 0.7, size: 1.25, hops: [0.05, 0.36], from: [-0.3, HARE[1], 1.55], to: [0.75, HARE[1], 2.35], speed: 1.35, strolls: 14 });
 
   // ── an owl on the ridge, and the snow on the roof ──
   const about = (x: number, y: number, z: number): Vec3 => [home[0] + x * Math.cos(0.12) - z * Math.sin(0.12), home[1] + y, home[2] + x * Math.sin(0.12) + z * Math.cos(0.12)];

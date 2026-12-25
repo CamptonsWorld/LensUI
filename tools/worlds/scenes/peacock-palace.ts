@@ -4,6 +4,7 @@ import { Kit } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
 import { skyLike } from "../skies";
 import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, noise, pole, shape, sphere, together, type Vec3 } from "../shapes";
+import { birdOf, flies } from "../wings";
 
 const [WIDE, DEEP] = [2.62, 1.86];
 const HOUSE = -1.18;
@@ -165,7 +166,7 @@ export function peacockPalace(): Scene {
     scene.put(s > 0 ? sector(a, b, back) : sector(-b, -a, back), BIRD, { yaw: FACE, size: 1.12, part });
     return { part, turn: s * k * SPLIT };
   });
-  const neck = scene.part({ pivot: [BIRD[0], BIRD[1] + 0.26, BIRD[2]], axis: [Math.cos(FACE), 0, -Math.sin(FACE)], swing: 0.05, beats: 4 });
+  const neck = scene.part({ pivot: [BIRD[0], BIRD[1] + 0.26, BIRD[2]], axis: [Math.cos(FACE), 0, -Math.sin(FACE)], swing: 0.05, beats: 4, watch: { front: [Math.sin(FACE), 0, Math.cos(FACE)], most: 0.8 } });
   scene.put(new Thing()
     .add(ellipsoid(0, 0.235, 0.0, 0.095, 0.1, 0.135), { mat: dark, tone: 1.05 })
     .add(together(...[-1, 1].map((s) => pole([s * 0.04, 0.16, 0.0], [s * 0.05, 0, 0.03], 0.013))), { mat: orange, tone: 0.9 }), BIRD, { yaw: FACE, size: 1.12 });
@@ -205,7 +206,7 @@ export function peacockPalace(): Scene {
     .add(shape((x, y, z) => Math.max(flat(flat(x, z + 0.05), (y - 1.0) * 1.2) - 0.22, 1.0 - y) * 0.8, [0, 1.08, -0.05], 0.26), (x, _y, z) => ({ mat: fract((Math.atan2(z + 0.05, x) / Math.PI) * 5) < 0.5 ? red : gold, tone: 1.05 }))
     .add(sphere(0, 1.2, -0.05, 0.03), gold)
     .with(new Thing().with(person(kit, { coat: orange, legs: marble, skin: brown, hat: "none", sits: true }), [0, 0, 0]).add(melted(0.02, ellipsoid(0, 0.275, -0.004, 0.07, 0.045, 0.07), sphere(0, 0.31, 0.02, 0.035)), { mat: red, tone: 1.1 }), [0, 0.7, -0.06], 0, 0.86), BEAST, { yaw: TURN });
-  const trunk = scene.part({ pivot: step([0, 0.5, 0.47]), axis: [Math.cos(TURN), 0, -Math.sin(TURN)] });
+  const trunk = scene.part({ pivot: step([0, 0.5, 0.47]), axis: [Math.cos(TURN), 0, -Math.sin(TURN)], near: { reach: 0.42, turn: -0.6, stays: 0.5 } });
   scene.put(new Thing().add(melted(0.03, capsule([0, 0.51, 0.44], [0, 0.34, 0.55], 0.062), capsule([0, 0.34, 0.55], [0, 0.17, 0.555], 0.048), capsule([0, 0.17, 0.555], [0, 0.1, 0.62], 0.036)), (_x, y) => ({ mat: grey, tone: fract((y + 9) / 0.05) < 0.3 ? 0.82 : 1 })), BEAST, { yaw: TURN, part: trunk });
   const petals = scene.burst({ at: step([0, 0.92, 0.72]), count: 120, mat: [pink, red, orange, marble], r: 0.03, speed: 1.35, gravity: 1.1, seconds: 2.8, spread: 0.55, wide: 0.05, way: [Math.sin(TURN) * 0.5, 1, Math.cos(TURN) * 0.5] });
 
@@ -218,7 +219,7 @@ export function peacockPalace(): Scene {
     frame.disc({ at: [x, SWING[1] - 0.02 - 0.07 * Math.abs(Math.sin((x / 0.36) * Math.PI * 1.5)), 0.03], faces: [0, 0.2, 1], r: 0.032, mat: i % 2 ? orange : red, moves: DISC.sway, start: 0.2 });
   }
   scene.put(frame, [SWING[0], 0, SWING[2]], { yaw: LOOKS });
-  const push = scene.part({ pivot: SWING, axis: [Math.cos(LOOKS), 0, -Math.sin(LOOKS)], swing: 0.1, beats: 6 });
+  const push = scene.part({ pivot: SWING, axis: [Math.cos(LOOKS), 0, -Math.sin(LOOKS)], swing: 0.1, beats: 6, near: { reach: 0.4, at: [SWING[0], 0.4, SWING[2]], turn: 0.22 } });
   scene.put(new Thing()
     .add(together(...[-0.13, 0.13].map((x) => pole([x, SWING[1], 0], [x, 0.24, 0], 0.012))), gold, { shadow: false })
     .add(box(0, 0.23, 0, 0.17, 0.018, 0.08, 0.008), { mat: red, tone: 1 }), [SWING[0], 0, SWING[2]], { yaw: LOOKS, part: push });
@@ -232,11 +233,11 @@ export function peacockPalace(): Scene {
     .add(ellipsoid(0, 0.05, 0.03, 0.13, 0.045, 0.1), { mat: marble, tone: 0.95 })
     .with(new Thing().add(melted(0.03, cone(0, 0.13, 0, 0.085, 0.045, 0.09), sphere(0, 0.21, 0, 0.046)), marble).add(sphere(0, 0.29, 0.006, 0.058), brown).add(melted(0.02, ellipsoid(0, 0.325, -0.004, 0.072, 0.045, 0.07), sphere(0.02, 0.36, 0.02, 0.03)), { mat: orange, tone: 1.05 }), [0, 0, 0])
     .add(melted(0.02, sphere(-0.1, 0.09, 0.12, 0.066), pole([-0.1, 0.09, 0.12], [0.33, 0.36, 0.07], 0.026, 0.018)), (x) => ({ mat: x < -0.04 ? orange : wood, tone: 1.15 }))
-    .add(together(capsule([-0.06, 0.2, 0.01], [-0.1, 0.13, 0.13], 0.02), capsule([0.06, 0.2, 0.01], [0.15, 0.24, 0.1], 0.02)), marble), PLAYER, { yaw: 0.35, part: player });
+    .add(together(capsule([-0.06, 0.2, 0.01], [-0.1, 0.13, 0.13], 0.02), capsule([0.06, 0.2, 0.01], [0.15, 0.24, 0.1], 0.02)), marble), PLAYER, { yaw: 0.35, part: player, looks: 0.4 });
   const NOTE = ["0011", "0010", "0010", "1110", "1110"];
   const notes = burstOf(scene, { speed: 0.02, gravity: -0.26, seconds: 3.4 }, [0, 1].flatMap((k) => NOTE.flatMap((row, j) => [...row].flatMap((v, i) => (v === "1" ? [{ at: [PLAYER[0] - 0.12 + k * 0.24 + i * 0.044, PLAYER[1] + 0.6 + k * 0.1 - j * 0.044, PLAYER[2] + 0.2] as Vec3, faces: [k ? 0.7 : -0.7, 0.2, 0.3] as Vec3, r: 0.03, mat: k ? gold : marble, start: k }] : [])))));
   const DANCER: Vec3 = [0.0, 0.1, HOUSE + 0.76];
-  const dancer = scene.part({ pivot: DANCER });
+  const dancer = scene.part({ pivot: DANCER, near: { reach: 0.36, at: [DANCER[0], DANCER[1] + 0.24, DANCER[2]], turn: 1.571, stays: 0.5 } });
   scene.put(new Thing()
     .add(shape((x, y, z) => {
       const a = Math.atan2(z, x);
@@ -254,7 +255,7 @@ export function peacockPalace(): Scene {
   scene.put(new Thing()
     .add(melted(0.03, ellipsoid(0, 0.095, -0.05, 0.1, 0.085, 0.21), ellipsoid(0.03, 0.08, -0.2, 0.1, 0.075, 0.09)), stripes)
     .add(together(capsule([-0.07, 0.035, 0.08], [-0.065, 0.03, 0.27], 0.033), capsule([0.07, 0.035, 0.08], [0.075, 0.03, 0.25], 0.033)), (_x, _y, z) => ({ mat: z > 0.24 ? marble : orange, tone: 1.05 })), TIGER, { yaw: RESTS, size: 1.2 });
-  const doze = scene.part({ pivot: [TIGER[0] + 0.13 * Math.sin(RESTS), TIGER[1] + 0.12, TIGER[2] + 0.13 * Math.cos(RESTS)], axis: [Math.cos(RESTS), 0, -Math.sin(RESTS)], swing: 0.05, beats: 3 });
+  const doze = scene.part({ pivot: [TIGER[0] + 0.13 * Math.sin(RESTS), TIGER[1] + 0.12, TIGER[2] + 0.13 * Math.cos(RESTS)], axis: [Math.cos(RESTS), 0, -Math.sin(RESTS)], swing: 0.05, beats: 3, near: { reach: 0.34, turn: -0.16, stays: 1 } });
   scene.put(new Thing()
     .add(melted(0.02, sphere(0, 0.13, 0.2, 0.082), ellipsoid(0, 0.105, 0.265, 0.05, 0.036, 0.04)), (x, y, z) => (z > 0.24 && y < 0.13 ? { mat: marble, tone: 1.1 } : y > 0.17 && z < 0.26 && fract((x + 0.5) / 0.045 + 0.4) < 0.42 ? black : { mat: orange, tone: 1.1 }))
     .add(together(...[-1, 1].map((s) => sphere(s * 0.062, 0.2, 0.18, 0.028))), { mat: orange, tone: 0.9 })
@@ -278,7 +279,7 @@ export function peacockPalace(): Scene {
     .add(melted(0.02, ellipsoid(0, 0.085, 0, 0.055, 0.075, 0.05), sphere(0, 0.19, 0.012, 0.055)), (_x, y, z) => ({ mat: z > 0.03 && y > 0.14 ? brown : wood, tone: 1.15 }))
     .add(together(...[-1, 1].flatMap((s) => [sphere(s * 0.055, 0.2, 0, 0.022), capsule([s * 0.045, 0.12, 0.01], [s * 0.08, 0.04, 0.06], 0.016), capsule([s * 0.035, 0.03, 0.02], [s * 0.05, 0.01, 0.09], 0.018)])), { mat: wood, tone: 1.1 })
     .add(together(...[-1, 1].map((s) => sphere(s * 0.02, 0.2, 0.062, 0.011))), black, { shadow: false })
-    .add(melted(0.01, capsule([0, 0.03, -0.04], [0.02, -0.1, -0.05], 0.013), capsule([0.02, -0.1, -0.05], [0.08, -0.13, -0.04], 0.012)), { mat: wood, tone: 1 }), PERCH, { yaw: 0.1, size: 1.2, part: thief });
+    .add(melted(0.01, capsule([0, 0.03, -0.04], [0.02, -0.1, -0.05], 0.013), capsule([0.02, -0.1, -0.05], [0.08, -0.13, -0.04], 0.012)), { mat: wood, tone: 1 }), PERCH, { yaw: 0.1, size: 1.2, part: thief, looks: 0.9 });
 
   // ── two kites over the roofs ──
   const kites = ([[-0.72, 2.42, -0.7, red, gold], [1.62, 2.36, -0.6, marble, orange]] as const).map(([x, y, z, a, b], i) => {
@@ -305,6 +306,10 @@ export function peacockPalace(): Scene {
 
   // ── what a person can touch ──
   const lift = step([0, 0.55, 0.52]);
+  // ── a parakeet from the palm ──
+  const parrot = kit.mat("parakeet", { surface: "grass", gain: 1.35, glow: 0.5, grain: 0.06 });
+  flies(scene, birdOf(kit, { coat: parrot, wing: parrot, tips: dome, beak: red, bill: "hook", tail: "long" }), [1.5, 2.1, 0.6], { yaw: -1.2, size: 0.95, flaps: 0.6, beats: 32, from: [-2.3, 0.6, 1.9], to: [2.3, 2.6, 1.95], speed: 2, strolls: 10 });
+
   scene.spot("Twirl the dancer", [DANCER[0], DANCER[1] + 0.24, DANCER[2]], 0.2, act.spin(dancer, 3.2, 5), act.hop(dancer, 0.6, 0.08, { after: 1.2 }));
   scene.spot("Stroke the sleeping tiger", [TIGER[0] + 0.08, TIGER[1] + 0.14, TIGER[2] + 0.08], 0.28, act.swing(tail, 2.2, { turn: 0.55 }), act.go(doze, 3, { turn: -0.24 }), act.burst(purr, 0.4));
   scene.spot("Play the sitar", [PLAYER[0], PLAYER[1] + 0.24, PLAYER[2]], 0.22, act.swing(player, 2.6, { turn: 0.14 }), act.burst(notes, 0.1), act.burst(notes, 1.9));

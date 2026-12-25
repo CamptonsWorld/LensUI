@@ -4,6 +4,7 @@ import { Kit } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
 import { skyLike } from "../skies";
 import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, noise, pole, shape, sphere, step, together, turned, uneven, type Vec3 } from "../shapes";
+import { birdOf, flies } from "../wings";
 
 const [WIDE, DEEP] = [2.86, 1.96];
 /** Below 0 on land. There are two shores: the castle's on the left, the farm's on the right. */
@@ -81,7 +82,7 @@ export function lochMonster(): Scene {
   const TOWER: Vec3 = [cx - 0.22, cy, cz - 0.12];
   scene.disc({ at: [TOWER[0], cy + 0.3, TOWER[2]], faces: [0, 0, 1], r: 0.02, mat: lit });
   const soft = kit.mat("ghost", { surface: "snow", gain: 1.12, glow: 0.92 });
-  const ghost = scene.part({ pivot: [TOWER[0], cy + 0.7, TOWER[2]], axis: [0, 1, 0], shown: [0.3, 0.85, 0.5] });
+  const ghost = scene.part({ pivot: [TOWER[0], cy + 0.7, TOWER[2]], axis: [0, 1, 0], shown: [0.3, 0.85, 0.5], near: { reach: 0.5, at: [TOWER[0], cy + 0.95, TOWER[2]], move: [0.1, 0.3, 0.17], stays: 1.2 } });
   scene.put(new Thing()
     .add(shape((x, y, z) => {
       const a = Math.atan2(z, x);
@@ -91,7 +92,7 @@ export function lochMonster(): Scene {
     .add(together(capsule([-0.1, 0.06, 0.03], [-0.19, 0.12, 0.08], 0.028), capsule([0.1, 0.06, 0.03], [0.19, 0.12, 0.08], 0.028)), soft)
     .disc({ at: [-0.042, 0.135, 0.118], faces: [-0.1, 0.1, 1], r: 0.021, mat: black })
     .disc({ at: [0.042, 0.135, 0.118], faces: [0.1, 0.1, 1], r: 0.021, mat: black })
-    .disc({ at: [0, 0.07, 0.125], faces: [0, 0, 1], r: 0.026, mat: black }), [TOWER[0], cy + 0.62, TOWER[2]], { yaw: 0.35, part: ghost });
+    .disc({ at: [0, 0.07, 0.125], faces: [0, 0, 1], r: 0.026, mat: black }), [TOWER[0], cy + 0.62, TOWER[2]], { yaw: 0.35, part: ghost, looks: 0.8 });
   const shiver = scene.burst({ at: [TOWER[0], cy + 1.25, TOWER[2]], count: 50, mat: [soft, jade], r: 0.024, speed: 0.6, gravity: -0.15, seconds: 2.2, spread: 1.2, wide: 0.12 });
 
   // ── a ring of old stones ──
@@ -141,7 +142,7 @@ export function lochMonster(): Scene {
   // ── the monster ──
   const NECK: Vec3 = [0.3, 0, 0.2];
   const LOOK = 0.62;
-  const neck = scene.part({ pivot: NECK, axis: [Math.cos(LOOK), 0, -Math.sin(LOOK)], swing: 0.04, beats: 4 });
+  const neck = scene.part({ pivot: NECK, axis: [Math.cos(LOOK), 0, -Math.sin(LOOK)], swing: 0.04, beats: 4, watch: { front: [Math.sin(LOOK), 0, Math.cos(LOOK)], most: 0.7 } });
   const spots = (x: number, y: number, z: number, front: boolean): Paint => (front ? { mat: belly, tone: fract((y + 9) / 0.12) < 0.2 ? 0.84 : 1 } : { mat: jade, tone: noise(x * 6, y * 6, z * 6) > 0.32 ? 1.3 : 0.94 });
   const smile = new Thing();
   for (let i = -5; i <= 5; i += 1) {
@@ -213,7 +214,7 @@ export function lochMonster(): Scene {
     .add(ellipsoid(-0.1, 0.235, 0.045, 0.05, 0.066, 0.055), (x, y, z) => tartan(x + 0.1, y, z - 0.045))
     .add(together(pole([-0.09, 0.32, 0.03], [-0.13, 0.62, -0.03], 0.014), pole([-0.07, 0.32, 0.01], [-0.06, 0.6, -0.06], 0.014), pole([-0.11, 0.31, 0.05], [-0.2, 0.55, 0.0], 0.013), pole([-0.05, 0.3, 0.07], [0.0, 0.35, 0.07], 0.01), pole([-0.03, 0.24, 0.1], [0.04, 0.12, 0.13], 0.013)), { mat: dark, tone: 1 })
     .add(together(sphere(-0.13, 0.63, -0.03, 0.022), sphere(-0.06, 0.61, -0.06, 0.022), sphere(-0.2, 0.56, 0, 0.02)), gold)
-    .add(together(capsule([-0.06, 0.28, 0.01], [-0.02, 0.2, 0.11], 0.02), capsule([0.06, 0.28, 0.01], [0.02, 0.16, 0.12], 0.02)), white), PIPER, { yaw: 0.55, size: 1.16, part: march });
+    .add(together(capsule([-0.06, 0.28, 0.01], [-0.02, 0.2, 0.11], 0.02), capsule([0.06, 0.28, 0.01], [0.02, 0.16, 0.12], 0.02)), white), PIPER, { yaw: 0.55, size: 1.16, part: march, looks: 0.5 });
   const NOTE = ["0011", "0010", "0010", "1110", "1110"];
   const tune = burstOf(scene, { speed: 0.02, gravity: -0.26, seconds: 3.4 }, [0, 1].flatMap((k) => NOTE.flatMap((row, j) => [...row].flatMap((v, i) => (v === "1" ? [{ at: [PIPER[0] - 0.2 + k * 0.3 + i * 0.045, PIPER[1] + 0.92 + k * 0.08 - j * 0.045, PIPER[2] + 0.08] as Vec3, faces: [k ? 0.7 : -0.7, 0.2, 0.3] as Vec3, r: 0.031, mat: k ? gold : soft, start: k }] : [])))));
 
@@ -261,7 +262,7 @@ export function lochMonster(): Scene {
   scene.put(kit.lampPost(0.42, { post: "wood", reach: 1.1, power: 1.3 }), [0.82, PIER.y, PIER.z - 0.1]);
   const DOG: Vec3 = [1.12, PIER.y + 0.02, PIER.z];
   const fetch = scene.part({ pivot: DOG, axis: [0, 1, 0] });
-  scene.put(beast(kit, { coat: white, long: 0.085, legs: 0.035, thick: 0.024, wide: 0.055, deep: 0.058, neck: [-0.01, 0.045], head: 0.062, ears: "up", tail: "bushy" }), DOG, { yaw: -Math.PI / 2, size: 1.35, part: fetch });
+  scene.put(beast(kit, { coat: white, long: 0.085, legs: 0.035, thick: 0.024, wide: 0.055, deep: 0.058, neck: [-0.01, 0.045], head: 0.062, ears: "up", tail: "bushy" }), DOG, { yaw: -Math.PI / 2, size: 1.35, part: fetch, looks: 0.9 });
   const paddle = scene.burst({ at: [0.18, 0.05, 1.22], count: 60, mat: [kit.mat("foam"), kit.mat("splash")], r: 0.034, speed: 0.9, gravity: 2, seconds: 1.1, spread: 0.7, wide: 0.06 });
 
   // ── pines, and an eagle ──
@@ -270,6 +271,9 @@ export function lochMonster(): Scene {
   scene.put(kit.bird("wood", "dark", "brass", { flying: true }), [0.2 + 1.45, 1.86, -0.4 + 0.3], { yaw: Math.atan2(0.3, -1.45), size: 1.5, part: soar });
 
   // ── what a person can touch ──
+  // ── a puffin ──
+  flies(scene, birdOf(kit, { coat: black, belly: white, head: white, beak: orange, bill: "broad", span: 0.86, broad: 0.85 }), [-1.7, 1.35, 1.0], { yaw: 1.2, size: 0.95, flaps: 0.7, beats: 39, from: [-2.4, 0.5, 1.95], to: [2.2, 2.2, 2.0], speed: 1.9, strolls: 9 });
+
   scene.spot("Take a picture from the boat", lens, 0.2, act.burst(flash), act.burst(flash, 0.9), act.swing(bob, 2.4, { turn: 0.14 }));
   scene.spot("Throw a stick for the dog", [DOG[0], DOG[1] + 0.12, DOG[2]], 0.18, ...roundTrip(fetch, 4.6, [-0.95, -0.12, 0.1]), act.hop(fetch, 0.5, 0.12), act.burst(paddle, 1.2), act.burst(paddle, 2.2));
   scene.spot("Play the bagpipes", [PIPER[0], PIPER[1] + 0.3, PIPER[2]], 0.28, act.swing(march, 3, { turn: 0.13 }), act.burst(tune, 0.1), act.burst(tune, 1.8));

@@ -4,6 +4,7 @@ import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
 import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, noise, pole, ring, shape, sphere, together, uneven, without, type Vec3 } from "../shapes";
+import { flies } from "../wings";
 
 /** Signs for the walls, five wide and seven high: ankh, eye, water, sun, bird, snake. */
 const SIGNS = ["01110100010111000100111110010000100", "00000011101000110101011100010000010", "00000010101010100000010101010100000", "00000011101111111011111110111000000", "01100111000111001111011100010000110", "01100101000010001100010000100100110"];
@@ -66,14 +67,14 @@ export function pyramid(): Scene {
 
   // ── the golden tip ──
   const top = 14 * LAYER;
-  const tip = scene.part({ pivot: [P[0], 0, P[2]], move: [0, 0.03, 0], beats: 4 });
+  const tip = scene.part({ pivot: [P[0], 0, P[2]], move: [0, 0.03, 0], beats: 4, near: { reach: 0.6, at: [P[0], top + 0.28, P[2]], turn: 1.571, stays: 0.5 } });
   scene.add(shape((x, y, z) => { const [u, v] = [Math.abs(x - P[0]), Math.abs(z - P[2])]; return Math.max((Math.max(u, v) - 0.3 * (1 - (y - top - 0.06) / 0.46)) * 0.8, top + 0.06 - y); }, [P[0], top + 0.28, P[2]], 0.42), (_x, _y, _z, nx) => ({ mat: kit.mat("tip", { surface: "light", gain: 1.05, glow: 0.45, grain: 0.05 }), tone: nx > 0.4 ? 0.82 : 1.08 }), { part: tip, shadow: false });
   scene.lamp([P[0], top + 0.3, P[2]], { reach: 1.3, power: 0.7, halo: 0.6, part: tip });
 
   // ── the tomb: a case that opens like a door ──
   const C: Vec3 = [0.34, LAYER, front - 0.24];
   const caseShape = (x: number, y: number, z: number, grow: number) => { const v = (y - C[1]) / 0.56; const w = (v < 0.74 ? 0.1 + 0.075 * Math.sin(clamp(v / 0.74, 0, 1) * 2.3) : 0.1) + grow; return Math.max((flat(x - C[0], (z - C[2]) * 1.1) - w) * 0.8, C[1] - y, y - C[1] - 0.56 - grow); };
-  const lid = scene.part({ pivot: [C[0] + 0.17, 0, C[2] + 0.02] });
+  const lid = scene.part({ pivot: [C[0] + 0.17, 0, C[2] + 0.02], near: { reach: 0.42, at: [C[0], C[1] + 0.3, C[2] + 0.05], turn: 0.4, stays: 1 } });
   scene.add(shape((x, y, z) => Math.max(caseShape(x, y, z, 0), -caseShape(x, y - 0.0, z, -0.035), z - C[2] - 0.02), [C[0], C[1] + 0.28, C[2]], 0.36), (_x, y, z) => (z > C[2] - 0.03 ? black : fract(y / 0.09) < 0.5 ? gold : lapis));
   scene.add(shape((x, y, z) => Math.max(caseShape(x, y, z, 0.012), C[2] + 0.02 - z), [C[0], C[1] + 0.28, C[2]], 0.36), (x, y) => { const v = (y - C[1]) / 0.56; const u = Math.abs(x - C[0]); if (v > 0.74) return v < 0.95 && u < 0.05 ? (Math.abs(v - 0.87) < 0.025 && u > 0.012 && u < 0.036 ? black : gold) : fract(v / 0.075) < 0.5 ? gold : lapis; if (Math.abs(v - 0.56) < 0.05) return red; return fract(v / 0.13) < 0.45 ? turquoise : gold; }, { part: lid });
   const mummy = scene.part({ pivot: C, shown: [-0.12, 0, 0.62] });
@@ -100,7 +101,7 @@ export function pyramid(): Scene {
   // ── the passage, the ball, and the one who took something ──
   const ball = scene.part({ pivot: [-0.38, slope(-0.38) + 0.135, front - 0.16], axis: [0, 0, 1] });
   scene.add(sphere(-0.38, slope(-0.38) + 0.135, front - 0.16, 0.13), (x, y) => { const a = Math.atan2(y - slope(-0.38) - 0.135, x + 0.38); return { mat: kit.mat("rock"), tone: flat(x + 0.38, y - slope(-0.38) - 0.135) < 0.045 ? 0.5 : fract(a / 1.5708) < 0.16 ? 0.62 : 1.1 }; }, { part: ball });
-  const thief = scene.part({ pivot: [0, 1, front - 0.12] });
+  const thief = scene.part({ pivot: [0, 1, front - 0.12], near: { reach: 0.4, at: [-0.06, slope(-0.06) + 0.2, front - 0.1], move: [0.12, -0.028, 0], stays: 0.6 } });
   scene.put(person(kit, { coat: "leaf", legs: "wood", hat: "straw", hatMat: "wood", wave: true }).add(sphere(0.14, 0.43, 0.03, 0.035), kit.mat("glow")), [-0.06, slope(-0.06) - 0.01, front - 0.12], { yaw: 1.25, size: 0.64, part: thief });
 
   // ── torches ──
@@ -119,7 +120,7 @@ export function pyramid(): Scene {
   const skin = kit.mat("face", { surface: "wall", gain: 1.12, glow: 0.34, grain: 0.05 });
   const wornBy = (y: number) => ({ mat: lion, tone: 0.86 + 0.16 * Math.sin(y * 34) });
   scene.put(new Thing().add(box(0, 0.05, 0.05, 0.27, 0.06, 0.62, 0.02), { mat: stone, tone: 0.82 }).add(melted(0.07, ellipsoid(0, 0.27, -0.22, 0.18, 0.18, 0.36), ellipsoid(-0.12, 0.22, -0.38, 0.1, 0.15, 0.17), ellipsoid(0.12, 0.22, -0.38, 0.1, 0.15, 0.17), ellipsoid(0, 0.33, 0.1, 0.15, 0.2, 0.15)), (_x, y) => wornBy(y)).add(together(capsule([-0.12, 0.15, 0.1], [-0.12, 0.14, 0.56], 0.062), capsule([0.12, 0.15, 0.1], [0.12, 0.14, 0.56], 0.062)), (_x, y) => wornBy(y)), S, { yaw: 0.5, size: 1.12 });
-  const face = scene.part({ pivot: [S[0] + 0.07, S[1] + 0.6, S[2] + 0.12] });
+  const face = scene.part({ pivot: [S[0] + 0.07, S[1] + 0.6, S[2] + 0.12], watch: { front: [Math.sin(0.5), 0, Math.cos(0.5)], most: 0.36 } });
   scene.put(
     new Thing()
       .add(shape((x, y, z) => { const v = clamp((0.86 - y) / 0.42, 0, 1); return Math.max(Math.abs(x) - 0.12 - 0.1 * Math.sin(v * 2.2), Math.abs(z - 0.08) - 0.09 - 0.03 * v, y - 0.86 + 0.6 * x * x, 0.45 - y) * 0.7; }, [0, 0.65, 0.08], 0.36), (x, y, z) => (z > 0.17 && Math.abs(x) < 0.095 && y > 0.5 && y < 0.78 ? (Math.abs(y - 0.7) < 0.024 && Math.abs(Math.abs(x) - 0.045) < 0.028 ? black : skin) : fract((y + Math.abs(x) * 0.5) / 0.135) < 0.5 ? gold : lapis))
@@ -151,6 +152,20 @@ export function pyramid(): Scene {
     { yaw: -Math.PI / 2, size: 1.15, part: camel }
   );
   const D: Vec3 = here(-0.3, 1.66);
+  // ── a scarab with golden wings, and the Sun between its feet ──
+  const wing = (s: number) => {
+    const fan = new Thing();
+    for (let a = 0.12; a < 1.5; a += 0.06)
+      for (let r = 0.05; r < 0.42 - 0.08 * a; r += 0.0165) fan.disc({ at: [s * r * Math.cos(a - 0.35), 0, -r * Math.sin(a - 0.35)], faces: [0, 1, 0], r: 0.0165, mat: r > 0.3 ? gold : r > 0.2 ? turquoise : r > 0.12 ? red : gold, tone: Math.round(a / 0.06) % 3 ? 1.1 : 0.72 });
+    return fan;
+  };
+  const scarab = new Thing()
+    .add(ellipsoid(0, 0, -0.02, 0.085, 0.055, 0.125), (x, _y, z) => ({ mat: Math.abs(x) < 0.012 || Math.abs(z - 0.04) < 0.012 ? gold : lapis, tone: 1.15 }))
+    .add(together(sphere(0, 0.004, 0.125, 0.045), ...[-1, 1].map((s) => capsule([s * 0.05, 0, 0.12], [s * 0.075, 0.02, 0.21], 0.014))), gold)
+    .add(sphere(0, 0.03, 0.24, 0.062), kit.mat("glow"), { shadow: false })
+    .lamp([0, 0.03, 0.26], { reach: 0.75, power: 0.4, halo: 0.45 });
+  flies(scene, { body: scarab, wing, shoulder: [0.05, 0.03, 0.03] }, [-1.2, 1.7, 1.2], { yaw: 0.9, size: 1.25, flaps: 0.6, beats: 38, from: [-2.1, 0.75, 1.95], to: [2.1, 3.0, 2.0], speed: 1.5, strolls: 10 });
+
   const spade = scene.part({ pivot: [D[0], D[1] + 0.2, D[2]], axis: [0, 0, 1] });
   scene.put(person(kit, { coat: "sand", legs: "wood", hat: "straw", hatMat: "white" }).add(pole([-0.12, 0.42, 0.06], [0.16, 0.06, 0.1], 0.014), wood).add(box(0.18, 0.035, 0.1, 0.04, 0.05, 0.03, 0.01), kit.mat("metal")), D, { yaw: 0.35, size: 1.1, part: spade });
   scene.add(uneven(ellipsoid(D[0] + 0.34, D[1] - 0.02, D[2] + 0.02, 0.17, 0.12, 0.13), 0.03, 11), kit.mat("sand"));

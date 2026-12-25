@@ -1,6 +1,6 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { crab, dolphin, leaper } from "../animals";
-import { burstOf, leaning, person } from "../extras";
+import { burstOf, comes, leaning, person } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -142,7 +142,7 @@ export function bigWave(): Scene {
   const leap = leaper(scene, dolphin(kit, "metal"), [1.72, 0.46, -0.62], 0.6, { yaw: Math.PI / 2, size: 1.4 });
   const landing = scene.burst({ at: [2.05, 0.35, -0.62], count: 50, mat: [foam, spray], r: 0.034, speed: 1.2, gravity: 2.2, seconds: 1.2, spread: 0.6, wide: 0.08, way: [0, 1, 0] });
   const F: Vec3 = [0.42, 0, 1.04];
-  const paddler = scene.part({ pivot: F, shown: [0, 0.46, 0], beats: 4, move: [0, 0.02, 0] });
+  const paddler = scene.part({ pivot: F, shown: [0, 0.46, 0], beats: 4, move: [0, 0.02, 0], near: { reach: 0.36, at: [F[0], 0.08, F[2]], move: [0, 0.17, 0], stays: 0.8 } });
   const strapped = scene.part({ pivot: F, beats: 4, move: [0, 0.02, 0] });
   const patch = (x: number, y: number, z: number) => (y < 0.16 || (Math.abs(x) < 0.03 && z > 0.2) ? foam : wood);
   scene.put(new Thing()
@@ -181,8 +181,9 @@ export function bigWave(): Scene {
   const boards: [number, number, number][] = [[-1.34, 0.84, red], [-1.21, 0.88, thin], [-1.08, 0.93, yellow]];
   for (const [x, z, mat] of boards) scene.add(shape((px, py, pz) => Math.max(flat((px - x) / 0.055, (py - 0.36) / 0.3) * 0.055 - 0.055, Math.abs(pz - z + 0.16 * (py - 0.1)) - 0.014) * 0.85, [x, 0.36, z - 0.03], 0.34), (px, py) => ({ mat: Math.abs(px - x) < 0.012 || Math.abs(py - 0.46) < 0.018 ? foam : mat, tone: 1 }));
   const U: Vec3 = [-1.62, 0.18, 1.14];
-  scene.put(person(kit, { coat: "white", legs: "roof", skin, hat: "straw", hatMat: "brass", sits: true }), U, { yaw: 0.6, size: 1.25 });
+  scene.put(person(kit, { coat: "white", legs: "roof", skin, hat: "straw", hatMat: "brass", sits: true }), U, { yaw: 0.6, size: 1.25, looks: 0.4 });
   const strum = scene.part({ pivot: [U[0], U[1] + 0.17, U[2]], axis: [0.56, 0, 0.83] });
+  scene.watches(strum, U, 0.6, 0.4);
   const uke = (u: number, v: number, out: number): Vec3 => [U[0] + 0.825 * u + 0.565 * out, U[1] + 0.17 + v, U[2] - 0.565 * u + 0.825 * out];
   scene.add(melted(0.012, sphere(...uke(-0.06, -0.01, 0.11), 0.05), sphere(...uke(0, 0.012, 0.11), 0.038)), { mat: wood, tone: 1.35 }, { part: strum });
   scene.add(capsule(uke(0.03, 0.02, 0.11), uke(0.17, 0.06, 0.1), 0.013), { mat: wood, tone: 0.8 }, { part: strum });
@@ -194,7 +195,7 @@ export function bigWave(): Scene {
 
   // ── a crab with a board of its own ──
   const C: Vec3 = [-1.16, 0.09, 1.2];
-  const crabby = scene.part({ pivot: C });
+  const crabby = scene.part({ pivot: C, near: { reach: 0.3, move: [-0.13, 0.01, 0.02], stays: 0.6 } });
   scene.put(crab(kit, "roof").add(shape((x, y, z) => Math.max(flat(x / 0.19, (z - 0.09) / 0.05) * 0.05 - 0.05, Math.abs(y - 0.2) - 0.012) * 0.85, [0, 0.2, 0.09], 0.2), (x) => (Math.abs(x) < 0.03 ? red : foam)), C, { yaw: 0.2, size: 0.95, part: crabby });
 
   // ── a pelican on a buoy ──
@@ -205,11 +206,14 @@ export function bigWave(): Scene {
     .add(melted(0.03, ellipsoid(0, 0.09, 0, 0.07, 0.07, 0.11), capsule([0, 0.11, 0.07], [0, 0.23, 0.08], 0.026), sphere(0, 0.25, 0.09, 0.04), ellipsoid(0, 0.09, -0.13, 0.035, 0.02, 0.05)), foam)
     .add(together(ellipsoid(-0.066, 0.1, -0.02, 0.018, 0.05, 0.1), ellipsoid(0.066, 0.1, -0.02, 0.018, 0.05, 0.1)), kit.mat("metal"))
     .add(together(capsule([0, 0.25, 0.12], [0, 0.17, 0.24], 0.014), ellipsoid(0, 0.18, 0.17, 0.016, 0.042, 0.055)), { mat: yellow, tone: 1.05 })
-    .add(together(sphere(-0.034, 0.262, 0.105, 0.012), sphere(0.034, 0.262, 0.105, 0.012)), black, { shadow: false }), [P[0], 0.3, P[2]], { yaw: 0.9, size: 1.2, part: pelican });
+    .add(together(sphere(-0.034, 0.262, 0.105, 0.012), sphere(0.034, 0.262, 0.105, 0.012)), black, { shadow: false }), [P[0], 0.3, P[2]], { yaw: 0.9, size: 1.2, part: pelican, looks: 0.9 });
   const plunge = scene.burst({ at: [P[0] + 0.4, 0.04, P[2] + 0.08], count: 46, mat: [spray, foam], r: 0.03, speed: 1.2, gravity: 2.2, seconds: 1.1, spread: 0.5, wide: 0.05, way: [0, 1, 0] });
 
   // ── below: a school of fish along the cut ──
-  const schools = [scene.part({ pivot: [0, 0, 0], beats: 2, move: [0.05, 0, 0] }), scene.part({ pivot: [0, 0, 0], beats: 3, move: [-0.05, 0.01, 0] })];
+  const scared = { reach: 0.8, at: [-0.2, -0.4, DEEP] as Vec3, stays: 0.8 };
+  const schools = [scene.part({ beats: 2, move: [0.05, 0, 0], near: { ...scared, move: [0.36, 0.05, 0] } }), scene.part({ beats: 3, move: [-0.05, 0.01, 0], near: { ...scared, move: [-0.36, -0.04, 0] } })];
+  // One of them isn't afraid.
+  comes(scene, kit.fish(0.27, "brass", "roof", { stripes: "white", deep: 0.36 }), [1.35, -0.34, DEEP + 0.04], { yaw: -Math.PI / 2, rocks: 0.12, bobs: 0.02, from: [-2.1, -0.52, DEEP + 0.04], to: [2.2, -0.1, DEEP + 0.04], speed: 1.25, strolls: 11 });
   for (let i = 0; i < 9; i += 1) scene.put(kit.fish(kit.between(0.13, 0.19), i % 2 ? "bloom" : "roof", "white"), [-0.75 + (i % 5) * 0.27 + kit.between(-0.05, 0.05), -0.42 + 0.17 * (i % 3) - 0.05 * (i % 2), DEEP + 0.02], { yaw: i % 2 ? Math.PI / 2 : -Math.PI / 2, part: schools[i % 2] });
   for (const [x, h, mat] of [[-2.1, 0.3, red], [-1.9, 0.2, orange], [1.35, 0.26, red], [1.55, 0.34, yellow], [1.72, 0.2, orange], [0.6, 0.18, thin]] as [number, number, number][]) scene.add(melted(0.03, ...[-0.35, 0.05, 0.4].map((lean) => capsule([x, -0.8, DEEP], [x + lean * h, -0.8 + h, DEEP + 0.01], 0.03))), { mat, tone: 0.9 }, { shadow: false });
 

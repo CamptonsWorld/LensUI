@@ -1,4 +1,4 @@
-import { beast } from "../extras";
+import { beast, comes } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
 import { skyLike } from "../skies";
@@ -60,7 +60,7 @@ export function savanna(): Scene {
     return part;
   });
   const HEAD: Vec3 = [E[0] + 0.56, E[1] + 0.72, E[2]];
-  const trunkPart = scene.part({ pivot: HEAD, axis: [0, 0, 1], swing: 0.05, beats: 2 });
+  const trunkPart = scene.part({ pivot: HEAD, axis: [0, 0, 1], swing: 0.05, beats: 2, near: { reach: 0.5, at: [HEAD[0] + 0.12, HEAD[1] - 0.25, HEAD[2]], turn: 0.5, stays: 0.6 } });
   const curl: Vec3[] = [[0, 0, 0], [0.09, -0.12, 0], [0.12, -0.28, 0], [0.12, -0.44, 0], [0.18, -0.56, 0]];
   scene.add(melted(0.03, ...curl.slice(1).map((p, i) => capsule([HEAD[0] + curl[i][0], HEAD[1] + curl[i][1], HEAD[2]], [HEAD[0] + p[0], HEAD[1] + p[1], HEAD[2]], 0.075 - i * 0.012))), (_x, y) => ({ mat: hide, tone: fract(y / 0.07) < 0.25 ? 0.78 : 1 }), { part: trunkPart });
   const LIFT = 2.5;
@@ -77,7 +77,7 @@ export function savanna(): Scene {
   const ahead = (t: number, y: number): Vec3 => [G[0] + Math.sin(lean) * t, G[1] + y, G[2] + Math.cos(lean) * t];
   scene.put(tall, G, { yaw: lean });
   const NECK = ahead(0.16, 0.82);
-  const neck = scene.part({ pivot: NECK, axis: [Math.cos(lean), 0, -Math.sin(lean)], swing: 0.03, beats: 2 });
+  const neck = scene.part({ pivot: NECK, axis: [Math.cos(lean), 0, -Math.sin(lean)], swing: 0.03, beats: 2, near: { reach: 0.42, at: [NECK[0] - 0.08, NECK[1] + 0.4, NECK[2]], turn: 0.14, stays: 0.6 } });
   const reach = new Thing()
     .add(melted(0.04, pole([0, -0.04, 0.0], [0, 0.6, 0.2], 0.075, 0.045), ellipsoid(0, 0.66, 0.28, 0.05, 0.055, 0.11)), (x, y, z) => (z > 0.33 ? { mat: sand, tone: 0.75 } : spots(x + 3, y + 1, z)))
     .add(together(...[-1, 1].map((s) => pole([s * 0.022, 0.7, 0.2], [s * 0.03, 0.79, 0.18], 0.013))), dark)
@@ -103,7 +103,7 @@ export function savanna(): Scene {
     { yaw: face }
   );
   const JAW: Vec3 = [TOP[0] + Math.sin(face) * 0.16, TOP[1] + 0.27, TOP[2] + Math.cos(face) * 0.16];
-  const king = scene.part({ pivot: JAW, axis: [Math.cos(face), 0, -Math.sin(face)] });
+  const king = scene.part({ pivot: JAW, axis: [Math.cos(face), 0, -Math.sin(face)], watch: { front: [Math.sin(face), 0, Math.cos(face)], most: 0.75 } });
   scene.put(
     new Thing()
       .add(uneven(ellipsoid(0, 0.05, 0.02, 0.185, 0.2, 0.12), 0.05, 11, 5), mane)
@@ -121,14 +121,14 @@ export function savanna(): Scene {
   const lookouts = [[-1.95, 1.2, 0.4], [-1.62, 1.4, 0.1], [-1.42, 1.08, -0.3]].map(([x, z, yaw], i) => {
     const at = on(x, z);
     scene.put(new Thing().add(uneven(ellipsoid(0, 0, 0, 0.17, 0.075, 0.15), 0.02, 12, i), { mat: rock, tone: 1.05 }).add(ellipsoid(0, 0.07, 0.01, 0.07, 0.02, 0.06), { mat: dark, tone: 0.6 }), at);
-    const part = scene.part({ pivot: at, axis: [0, 1, 0], shown: [0, 0.2, 0] });
+    const part = scene.part({ pivot: at, axis: [0, 1, 0], shown: [0, 0.2, 0], near: { reach: 0.55, at: [at[0], at[1] + 0.2, at[2]], move: [0, 0.08, 0], stays: 0.5 + i * 0.4 } });
     scene.put(
       new Thing()
         .add(melted(0.02, capsule([0, 0.05, 0], [0, 0.2, 0], 0.045), sphere(0, 0.285, 0.01, 0.047), ellipsoid(0, 0.275, 0.055, 0.022, 0.02, 0.03)), (_px, y, z) => (z > 0.02 && y < 0.2 ? { mat: sand, tone: 1 } : fine))
         .add(together(...[-1, 1].map((s) => capsule([s * 0.045, 0.18, 0.01], [s * 0.03, 0.11, 0.055], 0.013))), { mat: fine, tone: 0.8 })
         .add(together(sphere(-0.026, 0.295, 0.043, 0.015), sphere(0.026, 0.295, 0.043, 0.015), sphere(0, 0.28, 0.085, 0.011)), black),
       [at[0], at[1] - 0.26, at[2]],
-      { yaw, size: 1.5, part }
+      { yaw, size: 1.5, part, looks: 1.2 }
     );
     return part;
   });
@@ -136,7 +136,7 @@ export function savanna(): Scene {
   // ── in and at the water: a hippo, flamingos, a crocodile ──
   const H: Vec3 = [0.5, -0.1, 0.56];
   const back = 0.55;
-  const hippo = scene.part({ pivot: H, axis: [0, 1, 0], move: [0, 0.012, 0], beats: 2, shown: [0, 0.1, 0] });
+  const hippo = scene.part({ pivot: H, axis: [0, 1, 0], move: [0, 0.012, 0], beats: 2, shown: [0, 0.1, 0], near: { reach: 0.42, at: [H[0] + 0.12, 0.05, H[2] + 0.18], move: [0, 0.08, 0], stays: 1 } });
   const mud = kit.mat("mud", { surface: "bloom", gain: 0.62, grain: 0.08 });
   scene.put(
     new Thing()
@@ -148,7 +148,7 @@ export function savanna(): Scene {
     { yaw: back, part: hippo }
   );
   const HINGE: Vec3 = [H[0] + Math.sin(back) * 0.2, H[1] + 0.05, H[2] + Math.cos(back) * 0.2];
-  const snout = scene.part({ pivot: HINGE, axis: [Math.cos(back), 0, -Math.sin(back)], move: [0, 0.012, 0], beats: 2, shown: [0, 0.1, 0] });
+  const snout = scene.part({ pivot: HINGE, axis: [Math.cos(back), 0, -Math.sin(back)], move: [0, 0.012, 0], beats: 2, shown: [0, 0.1, 0], near: { reach: 0.42, at: [H[0] + 0.12, 0.05, H[2] + 0.18], move: [0, 0.08, 0], stays: 1 } });
   scene.put(
     new Thing()
       .add(melted(0.05, ellipsoid(0, 0.03, 0.13, 0.135, 0.06, 0.15), sphere(0, 0.07, -0.02, 0.1)), mud)
@@ -182,8 +182,17 @@ export function savanna(): Scene {
     { yaw: way, part: croc }
   );
   const BITE: Vec3 = [Q[0] + Math.sin(way) * 0.17, Q[1] + 0.085, Q[2] + Math.cos(way) * 0.17];
-  const jaw = scene.part({ pivot: BITE, axis: [Math.cos(way), 0, -Math.sin(way)] });
+  const jaw = scene.part({ pivot: BITE, axis: [Math.cos(way), 0, -Math.sin(way)], near: { reach: 0.4, turn: -0.5, stays: 0.4 } });
   scene.put(new Thing().add(melted(0.02, box(0, 0.02, 0.15, 0.052, 0.018, 0.15, 0.015), ellipsoid(0, 0.03, 0, 0.07, 0.035, 0.07)), scales).add(together(sphere(-0.04, 0.065, 0.02, 0.022), sphere(0.04, 0.065, 0.02, 0.022)), kit.mat("lit")).add(box(0, -0.004, 0.17, 0.045, 0.01, 0.12, 0.004), (_x, _y, z) => (fract(z / 0.05) < 0.5 ? white : scales)), BITE, { yaw: way, part: jaw });
+
+  // ── the elephant's calf ──
+  const calf = new Thing()
+    .add(together(...[-1, 1].flatMap((s) => [-0.08, 0.08].map((z) => pole([s * 0.055, 0, z], [s * 0.055, 0.15, z], 0.036, 0.038)))), { mat: hide, tone: 0.95 })
+    .add(melted(0.05, ellipsoid(0, 0.21, -0.02, 0.095, 0.1, 0.145), sphere(0, 0.29, 0.14, 0.082)), { mat: hide, tone: 1.12 })
+    .add(together(...[-1, 1].map((s) => ellipsoid(s * 0.105, 0.29, 0.11, 0.055, 0.07, 0.016))), { mat: hide, tone: 0.86 })
+    .add(melted(0.02, capsule([0, 0.27, 0.2], [0, 0.2, 0.27], 0.03), capsule([0, 0.2, 0.27], [0, 0.24, 0.35], 0.023)), { mat: hide, tone: 1.05 })
+    .add(together(...[-1, 1].map((s) => sphere(s * 0.055, 0.315, 0.205, 0.013))), black, { shadow: false });
+  comes(scene, calf, on(-1.1, 1.62), { yaw: 1.2, size: 1.3, hops: [0.035, 0.42], from: [-1.2, on(0, 1.6)[1], 1.58], to: [1.5, on(0, 1.6)[1], 1.66], speed: 0.95, strolls: 11 });
 
   // ── a zebra that likes to run ──
   const Z = on(1.82, 1.2);

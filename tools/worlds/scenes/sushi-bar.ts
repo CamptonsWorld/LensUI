@@ -1,8 +1,8 @@
-import { lathe, person } from "../extras";
+import { comes, lathe, person } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
 import { skyLike } from "../skies";
-import { box, capsule, cone, cylinder, ellipsoid, flat, fract, melted, noise, pole, shape, sphere, tipped, together, type Vec3 } from "../shapes";
+import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, mix, noise, pole, shape, sphere, tipped, together, type Vec3 } from "../shapes";
 
 export function sushiBar(): Scene {
   const scene = new Scene("sushi-bar", "Sushi bar", { rock: "#6E6A7E", grass: "#6DBB74", wall: "#EBD2A8", roof: "#FF8450", wood: "#9C623E", water: "#3478C0", light: "#FFC860", pine: "#24402F", cloth: "#D93A3E", bloom: "#FFA8A0", metal: "#A8A6BA", snow: "#FFFBF4" });
@@ -32,7 +32,7 @@ export function sushiBar(): Scene {
     return fract((x + 3) / 0.55) < 0.07 || y < 0.5 || Math.abs(y - 1.92) < 0.05 ? { mat: wood, tone: 0.95 + 0.1 * noise(x * 3, y * 12, 1) } : { mat: cream, tone: 0.85 };
   });
   // The curtain in the doorway: five strips that part when somebody comes through.
-  const curtain = [-1, 1].map((s) => scene.part({ pivot: [-1.22 + s * 0.44, 1.38, BACK + 0.16], axis: [0, 1, 0], swing: 0.04, beats: 2 }));
+  const curtain = [-1, 1].map((s) => scene.part({ pivot: [-1.22 + s * 0.44, 1.38, BACK + 0.16], axis: [0, 1, 0], swing: 0.04, beats: 2, near: { reach: 0.5, at: [-1.22, 1.05, BACK + 0.2], turn: s * 0.7, stays: 1 } }));
   scene.add(capsule([-1.78, 1.4, BACK + 0.16], [-0.66, 1.4, BACK + 0.16], 0.024), wood);
   for (let i = 0; i < 4; i++) { const x = -1.6 + i * 0.253; scene.add(box(x, 1.12, BACK + 0.16, 0.115, 0.27, 0.016), (px, y) => (flat(px - x, y - 1.13) < 0.075 && flat(px - x, y - 1.13) > 0.036 ? white : { mat: blue, tone: 0.9 }), { part: curtain[i < 2 ? 0 : 1] }); }
   scene.add(box(0.86, 0.78, BACK + 0.24, 0.82, 0.024, 0.15, 0.008), { mat: wood, tone: 1.1 });
@@ -70,19 +70,19 @@ export function sushiBar(): Scene {
   scene.add(box(0, 0.24, 0.24, 0.4, 0.24, 0.2, 0.02), (_x, y, _z, _nx, ny) => (ny > 0.6 ? { mat: cream, tone: 1.05 } : { mat: wood, tone: y > 0.42 ? 1.1 : 0.8 }));
   const C: Vec3 = [0, 0.1, -0.2];
   const chef = scene.part({ pivot: C, axis: [1, 0, 0], move: [0, 0.008, 0], beats: 2 });
-  scene.put(person(kit, { coat: "white", legs: "dark", hat: "none" }).add(together(cylinder(0, 0.425, 0, 0.06, 0.035, 0.01), sphere(0, 0.475, 0, 0.062)), (_x, y) => (y < 0.425 ? red : white)).add(box(0, 0.36, 0.055, 0.032, 0.008, 0.012), dark), C, { yaw: 0.1, size: 1.75, part: chef });
+  scene.put(person(kit, { coat: "white", legs: "dark", hat: "none" }).add(together(cylinder(0, 0.425, 0, 0.06, 0.035, 0.01), sphere(0, 0.475, 0, 0.062)), (_x, y) => (y < 0.425 ? red : white)).add(box(0, 0.36, 0.055, 0.032, 0.008, 0.012), dark), C, { yaw: 0.1, size: 1.75, part: chef, looks: 0.35 });
   const N: Vec3 = [0.2, 0.56, 0.27];
   const knife = scene.part({ pivot: N, axis: [1, 0, 0] });
   scene.add(together(box(N[0], N[1] + 0.02, N[2] + 0.06, 0.012, 0.045, 0.12, 0.004), box(N[0], N[1] + 0.045, N[2] - 0.12, 0.016, 0.018, 0.06, 0.006)), (_x, _y, z) => (z < N[2] - 0.06 ? { mat: wood, tone: 0.8 } : kit.mat("blade", { surface: "snow", gain: 1.05, glow: 0.35 })), { part: knife });
   scene.add(melted(0.02, ellipsoid(0.24, 0.52, 0.3, 0.11, 0.05, 0.075)), (x) => (fract(x / 0.05) < 0.3 ? white : { mat: salmon, tone: 1.12 }));
-  const roll = scene.part({ pivot: [-0.2, 0.545, 0.28], axis: [0, 0, 1] });
+  const roll = scene.part({ pivot: [-0.2, 0.545, 0.28], axis: [0, 0, 1], near: { reach: 0.3, move: [0, 0.1, 0], turn: 1.2 } });
   scene.add(tipped(cylinder(-0.2, 0.545, 0.28, 0.062, 0.12, 0.01), [-0.2, 0.545, 0.28], [0, 0, 1], Math.PI / 2), (x, y, z) => (Math.abs(x + 0.2) < 0.108 ? seaweed : flat(y - 0.545, z - 0.28) < 0.026 ? salmon : white), { part: roll });
 
   // ── the guests on their stools. One of them has just tried the wasabi ──
   const guests = ([[-1.5, 0.42, "leaf", "brass"], [-0.72, 1.46, "cloth", "none"], [1.56, 0.32, "bloom", "none"], [1.02, 1.3, "water", "wall"]] as const).map(([x, z, coat, hat], i) => {
     const part = scene.part({ pivot: [x, 0.36, z], axis: [0, 1, 0] });
     scene.add(together(cylinder(x, 0.33, z, 0.15, 0.03, 0.015), pole([x, 0, z], [x, 0.32, z], 0.032), cylinder(x, 0.016, z, 0.12, 0.016, 0.006)), (_x, y) => (y > 0.29 ? red : { mat: steel, tone: 0.9 }));
-    scene.put(person(kit, { coat, legs: "dark", hat: hat === "none" ? "none" : "cap", hatMat: hat === "none" ? undefined : hat, sits: true, wave: i === 1 }).add(melted(0.02, sphere(0, 0.262, -0.02, 0.06), ellipsoid(0, 0.22, -0.045, 0.045, 0.06, 0.03)), [dark, wood, dark, gold][i]), [x, 0.33, z], { yaw: Math.atan2(-x, -z), size: 1.4, part });
+    scene.put(person(kit, { coat, legs: "dark", hat: hat === "none" ? "none" : "cap", hatMat: hat === "none" ? undefined : hat, sits: true, wave: i === 1 }).add(melted(0.02, sphere(0, 0.262, -0.02, 0.06), ellipsoid(0, 0.22, -0.045, 0.045, 0.06, 0.03)), [dark, wood, dark, gold][i]), [x, 0.33, z], { yaw: Math.atan2(-x, -z), size: 1.4, part, looks: 0.7 });
     return part;
   });
 
@@ -103,7 +103,7 @@ export function sushiBar(): Scene {
   const bottles: [number, number, number][] = [[0.18, 0.3, green], [0.32, 0.24, blue], [0.46, 0.32, dark], [0.6, 0.22, white], [0.76, 0.28, red], [0.92, 0.25, gold]];
   for (const [x, h, m] of bottles) scene.add(lathe([x, 0.8, BACK + 0.26], [[0, 0.046], [h * 0.6, 0.05], [h * 0.78, 0.02], [h, 0.024]]), (_x, y) => (Math.abs(y - 0.8 - h * 0.32) < 0.035 ? cream : { mat: m, tone: 1.2 }));
   const T: Vec3 = [-0.94, TOP, 0.86];
-  const pot = scene.part({ pivot: [T[0], T[1] + 0.12, T[2]], axis: [0, 0, 1] });
+  const pot = scene.part({ pivot: [T[0], T[1] + 0.12, T[2]], axis: [0, 0, 1], near: { reach: 0.32, turn: -0.2, move: [0, 0.05, 0] } });
   scene.put(new Thing().add(together(ellipsoid(0, 0.08, 0, 0.1, 0.075, 0.1), sphere(0, 0.16, 0, 0.026), capsule([0.08, 0.07, 0], [0.17, 0.14, 0], 0.024)), (_x, y) => (Math.abs(y - 0.085) < 0.022 ? white : { mat: blue, tone: 1.15 })).add(together(capsule([-0.07, 0.14, 0], [-0.03, 0.24, 0], 0.013), capsule([-0.03, 0.24, 0], [0.06, 0.22, 0], 0.013)), gold), [T[0] + 0.02, T[1], T[2] - 0.02], { part: pot, size: 1.15 });
   scene.add(lathe([T[0] + 0.3, T[1], T[2] + 0.14], [[0, 0.045], [0.1, 0.058]]), (_x, y) => (y > T[1] + 0.085 ? { mat: green, tone: 1.3 } : { mat: red, tone: 1.1 }));
   // A frame with paper lanterns down both sides, so the shelf and the print stay in sight.
@@ -117,9 +117,33 @@ export function sushiBar(): Scene {
   }
   scene.lamp([0, 1.55, 0.35], { reach: 1.8, power: 0.55, group: 0 });
 
+  // ── a carp streamer that swims through the room, in three pieces, one after the other ──
+  const [carp, scales] = [kit.mat("carp", { surface: "cloth", gain: 1.1, glow: 0.42 }), kit.mat("carp white", { surface: "snow", gain: 0.95, glow: 0.5 })];
+  const piece = (long: number, front: number, back: number): Thing => {
+    const wide = (z: number) => mix(back, front, clamp(z / long + 0.5, 0, 1));
+    const skin = shape((x, y, z) => Math.max(flat(x * 1.25, y) - wide(z), Math.abs(z) - long / 2) * 0.8, [0, 0, 0], flat(long / 2, front) + 0.02);
+    return new Thing().add(skin, (x, y, z) => {
+      const row = Math.floor((z + 9) / 0.075);
+      const around = Math.atan2(y, Math.abs(x)) / 0.62 + (row & 1) * 0.5;
+      const arc = fract((z + 9) / 0.075) - 0.5 + 1.6 * (fract(around) - 0.5) ** 2;
+      return { mat: y < -0.45 * wide(z) || Math.abs(arc) < 0.13 ? scales : carp, tone: 1.1 };
+    });
+  };
+  const head = new Thing()
+    .add(melted(0.03, ellipsoid(0, 0, 0.02, 0.112, 0.135, 0.13)), (_x, y, z) => ({ mat: y < -0.06 || z > 0.115 ? scales : carp, tone: 1.12 }))
+    .add(together(...[-1, 1].map((k) => sphere(k * 0.088, 0.035, 0.05, 0.042))), scales)
+    .add(together(...[-1, 1].map((k) => sphere(k * 0.122, 0.037, 0.058, 0.021))), dark, { shadow: false })
+    .add(ellipsoid(0, -0.01, 0.145, 0.05, 0.045, 0.02), dark, { shadow: false })
+    .with(piece(0.2, 0.135, 0.125), [0, 0, -0.1]);
+  const tail = piece(0.24, 0.1, 0.045).add(shape((x, y, z) => Math.max(Math.abs(x) - 0.026, Math.abs(y) - 0.04 - (-0.1 - z) * 0.85, z + 0.1, -0.28 - z + 0.5 * Math.max(0, 0.09 - Math.abs(y))) * 0.7, [0, 0, -0.19], 0.24), { mat: carp, tone: 1.2 });
+  const SWIMS: Vec3 = [0.3, 1.72, 1.35];
+  const swims = { yaw: Math.PI / 2, size: 1.15, rocks: 0.1, bobs: 0.03, beats: 8 };
+  const { who: leads } = comes(scene, head, SWIMS, { ...swims, from: [-1.5, 1.0, 1.7], to: [2.0, 2.2, 1.75], speed: 1.0, strolls: 14 });
+  [piece(0.24, 0.125, 0.1), tail].forEach((thing, i) => comes(scene, thing, [SWIMS[0] - 0.33 - i * 0.26, SWIMS[1], SWIMS[2]], { ...swims, after: { who: leads, gap: 0.33 + i * 0.26 } }));
+
   // ── who comes through the curtain with a ship full of sushi ──
   const E: Vec3 = [-1.22, 0, BACK - 0.42];
-  const waiter = scene.part({ pivot: E, axis: [0, 1, 0], shown: [0, 0, 1.06] });
+  const waiter = scene.part({ pivot: E, axis: [0, 1, 0], shown: [0, 0, 1.06], near: { reach: 0.5, at: [-1.22, 1.05, BACK + 0.2], move: [0, 0, 0.42], stays: 0.8 } });
   scene.put(person(kit, { coat: "water", legs: "dark", hat: "cap", hatMat: "white" }).with(kit.boat(0.42, { hull: "wood", stripe: "brass", oars: false }), [0, 0.24, 0.13], Math.PI / 2).with(rice(0).with(slab(0, salmon, true)), [-0.08, 0.27, 0.13], 0.5, 0.8).with(rice(0).with(slab(0, gold)), [0.07, 0.27, 0.13], -0.4, 0.8), [E[0], 0, E[2] - 0.2], { yaw: 0.3, size: 1.55, part: waiter });
 
   const flames = [kit.mat("flame", { surface: "light", gain: 0.72, glow: 1, soft: true }), kit.mat("flame edge", { surface: "roof", gain: 1, glow: 0.8, soft: true })];

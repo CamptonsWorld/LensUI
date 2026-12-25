@@ -3,6 +3,7 @@ import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
 import { box, capsule, cylinder, ellipsoid, flat, fract, gable, melted, noise, pole, shape, sphere, together, without, type Vec3 } from "../shapes";
+import { birdOf, flies } from "../wings";
 
 export function westernTown(): Scene {
   const scene = new Scene("western-town", "Western town", { rock: "#A56A50", grass: "#8FA05A", wall: "#F0C88E", roof: "#C8603C", wood: "#A9683F", water: "#4C9FC4", light: "#FFD06A", pine: "#3E5A4C", cloth: "#D6403A", bloom: "#F0A070", metal: "#9AA0B0", snow: "#FFF6E6" });
@@ -44,7 +45,7 @@ export function westernTown(): Scene {
   scene.lamp([S, 0.5, face + 0.24], { reach: 1.2, power: 1.0, group: 0 });
   scene.add(box(S, 0.33, face - 0.16, 0.22, 0.33, 0.02), { mat: kit.mat("lit"), tone: 0.7 }, { shadow: false });
   const doors = [-1, 1].map((k) => {
-    const part = scene.part({ pivot: [S + k * 0.2, 0.3, face - 0.03], axis: [0, 1, 0] });
+    const part = scene.part({ pivot: [S + k * 0.2, 0.3, face - 0.03], axis: [0, 1, 0], near: { reach: 0.4, at: [S, 0.36, face], turn: k * 0.8, stays: 0.8 } });
     scene.add(box(S + k * 0.1, 0.32, face - 0.03, 0.095, 0.17, 0.014, 0.01), (_x, y) => ({ mat: cream, tone: fract(y / 0.055) < 0.3 ? 0.7 : 1.1 }), { part });
     return part;
   });
@@ -53,7 +54,7 @@ export function westernTown(): Scene {
   scene.add(without(box(TROUGH[0], 0.12, TROUGH[2], 0.32, 0.12, 0.14, 0.02), box(TROUGH[0], 0.2, TROUGH[2], 0.27, 0.12, 0.1)), (x) => ({ mat: wood, tone: fract(x / 0.11) < 0.12 ? 0.6 : 1 }));
   scene.add(box(TROUGH[0], 0.17, TROUGH[2], 0.27, 0.012, 0.1), { mat: blue, tone: 1.2 });
   const C: Vec3 = [S, 0.06, face - 0.42];
-  const cheat = scene.part({ pivot: [C[0], C[1] + 0.22, C[2]], axis: [1, 0, 0], shown: [0, 0.2, 0.9] });
+  const cheat = scene.part({ pivot: [C[0], C[1] + 0.22, C[2]], axis: [1, 0, 0], shown: [0, 0.2, 0.9], near: { reach: 0.4, at: [S, 0.36, face], move: [0, 0, 0.3], stays: 0.6 } });
   scene.put(person(kit, { coat: green, legs: "black", hat: "none", wave: true }).add(together(capsule([-0.05, 0.375, 0.055], [0.05, 0.375, 0.055], 0.012), sphere(0, 0.41, -0.012, 0.056)), dark), C, { part: cheat, size: 1.05 });
 
   // ── the jail, with someone behind bars ──
@@ -82,7 +83,7 @@ export function westernTown(): Scene {
   scene.add(capsule([T[0] - 0.2, 1.2, T[2] + 0.2], spout, 0.045), steel);
   scene.put(new Thing().add(without(cylinder(0, 0.13, 0, 0.17, 0.13, 0.01), cylinder(0, 0.2, 0, 0.13, 0.14)), (_x, y) => (Math.abs(y - 0.18) < 0.018 ? steel : wood)).add(cylinder(0, 0.19, 0, 0.13, 0.012), { mat: blue, tone: 1.2 }), [spout[0] - 0.12, 0, spout[2] + 0.12]);
   const H: Vec3 = [1.08, 0, 0.12];
-  const horse = scene.part({ pivot: [H[0] + 0.24, 0.06, H[2] - 0.04], axis: [0, 0, 1] });
+  const horse = scene.part({ pivot: [H[0] + 0.24, 0.06, H[2] - 0.04], axis: [0, 0, 1], near: { reach: 0.4, at: [H[0], 0.5, H[2]], turn: -0.14 } });
   scene.put(beast(kit, { coat: "roof", long: 0.27, wide: 0.12, deep: 0.13, legs: 0.3, thick: 0.034, neck: [0.1, 0.26], head: 0.105, tail: "long", ears: "up", paint: (_x, y, z) => ({ mat: kit.mat("roof", { grain: 0.06 }), tone: y < 0.12 ? 1.5 : z < -0.2 && y > 0.3 ? 0.6 : 0.95 }) }).add(melted(0.03, ellipsoid(0, 0.56, 0, 0.1, 0.045, 0.11), box(0, 0.45, 0, 0.13, 0.09, 0.07, 0.02)), (_x, y) => (y > 0.53 ? { mat: dark, tone: 1.2 } : blue)).add(capsule([0, 0.62, 0.2], [0, 0.8, 0.3], 0.035), dark), H, { yaw: -Math.PI / 2 + 0.15, size: 1.05, part: horse });
   scene.put(kit.fence([[0.66, 0, 0.5], [1.3, 0, 0.5]], { h: 0.36, rails: [0.32] }), [0, 0, -0.42]);
   for (const [x, z, h, arms] of [[2.08, 0.42, 0.78, 2], [-2.12, 1.1, 0.6, 2], [0.62, 1.28, 0.34, 1]] as const) scene.put(kit.cactus(h, arms), [x, ground(x, z), z]);
@@ -94,21 +95,22 @@ export function westernTown(): Scene {
   const left: Vec3 = [-0.86, 0, 1.0];
   const right: Vec3 = [1.12, 0, 0.94];
   const good = scene.part({ pivot: left, axis: [0, 0, 1] });
-  scene.put(gun(person(kit, { coat: "white", legs: "water", hat: "none" })).with(hat(cream)).add(capsule([-0.04, 0.32, 0.04], [0.04, 0.32, 0.04], 0.02), red), left, { yaw: Math.PI / 2 - 0.12, size: 1.3, part: good });
+  scene.put(gun(person(kit, { coat: "white", legs: "water", hat: "none" })).with(hat(cream)).add(capsule([-0.04, 0.32, 0.04], [0.04, 0.32, 0.04], 0.02), red), left, { yaw: Math.PI / 2 - 0.12, size: 1.3, part: good, looks: 0.5 });
   const bad = scene.part({ pivot: right, axis: [0, 0, 1] });
-  scene.put(gun(person(kit, { coat: "black", legs: "dark", hat: "none" })), right, { yaw: -Math.PI / 2 - 0.12, size: 1.3, part: bad });
+  scene.put(gun(person(kit, { coat: "black", legs: "dark", hat: "none" })), right, { yaw: -Math.PI / 2 - 0.12, size: 1.3, part: bad, looks: 0.5 });
   const lost = scene.part({ pivot: [right[0], 0.56, right[2]], axis: [1, 0, 0] });
   scene.put(hat(black), right, { yaw: -Math.PI / 2, size: 1.3, part: lost });
+  scene.watches(lost, right, -Math.PI / 2 - 0.12, 0.5);
 
   // ── a tumbleweed, and a vulture on the saloon ──
   const W: Vec3 = [-1.72, 0.17, 1.2];
-  const weed = scene.part({ pivot: W, axis: [0, 0, 1] });
+  const weed = scene.part({ pivot: W, axis: [0, 0, 1], near: { reach: 0.34, move: [0.2, 0.02, 0], turn: -1.3 } });
   const straw = kit.mat("straw", { surface: "light", gain: 0.6, grain: 0.2 });
   for (let i = 0; i < 130; i++) { const [a, b] = [shadeOf(i, 1) * 6.283, Math.acos(2 * shadeOf(i, 2) - 1)]; const n: Vec3 = [Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)]; const r = 0.1 + 0.07 * shadeOf(i, 3); scene.disc({ at: [W[0] + n[0] * r, W[1] + n[1] * r, W[2] + n[2] * r], faces: n, r: 0.03, mat: straw, tone: 0.7 + 0.5 * shadeOf(i, 4), part: weed }); }
   scene.add(shape((x, y, z) => { const d = flat(flat(x - W[0], y - W[1]), z - W[2]); return Math.max(Math.abs(d - 0.12) - 0.02, 0.12 - Math.abs(noise(x * 11, y * 11, z * 11)) - 0.1) * 0.6; }, W, 0.17), { mat: straw, tone: 0.9 }, { part: weed });
   const V: Vec3 = [S + 0.62, 1.74, face - 0.02];
-  const vulture = scene.part({ pivot: [V[0] + 0.3, V[1], V[2] + 0.45], axis: [0, 1, 0] });
-  scene.put(kit.bird("dark", "black", "brass").add(sphere(0, 0.22, 0.07, 0.035), kit.mat("bloom")), V, { yaw: 0.7, size: 1.15, part: vulture });
+  const sits = kit.bird("dark", "black", "brass").add(sphere(0, 0.22, 0.07, 0.035), kit.mat("bloom"));
+  const { who: vulture } = flies(scene, birdOf(kit, { coat: "dark", belly: "black", head: "bloom", tips: "black", bill: "hook", neck: 0.4, span: 1.35, broad: 1.45 }), V, { yaw: 0.7, size: 1.3, rest: new Thing().with(sits, [0, 0, 0], 0, 0.88), flaps: 0.4, beats: 11, from: [-2.0, 0.95, 1.55], to: [2.0, 2.15, 1.6], speed: 1.5, strolls: 24 });
 
   const flash = [kit.mat("flash", { surface: "light", gain: 1.15, glow: 1, soft: true }), kit.mat("smoke")];
   const muzzle = (p: Vec3, way: number): Vec3 => [p[0] + way * 0.36, 0.36, p[2] - 0.12];
@@ -123,7 +125,7 @@ export function westernTown(): Scene {
   scene.spot("Roll the tumbleweed", W, 0.28, act.go(weed, 7, { move: [3.5, 0, 0.06] }), act.spin(weed, 7 * 0.38, -3), act.spin(weed, 7 * 0.38, 3, { after: 7 * 0.62 }), ...[0.2, 0.8, 1.5].map((t) => act.hop(weed, 0.55, 0.22, { after: t })));
   scene.spot("Break out of jail", cell, 0.24, act.burst(boom), act.go(bars, 4, { move: [0.12, -0.36, 0.3], turn: 1.4 }), act.hop(outlaw, 0.5, 0.05, { after: 0.7 }), act.swing(outlaw, 2.6, { turn: 0.5, after: 0.6 }));
   scene.spot("Empty the water tower", [T[0], 1.42, T[2] + 0.2], 0.42, act.burst(pour), act.burst(pour, 0.5), act.burst(pour, 1.0), act.burst(pour, 1.5), act.burst(pour, 2.0));
-  scene.spot("Scare the vulture", [V[0], V[1] + 0.14, V[2]], 0.24, act.spin(vulture, 4.2, 1, { move: [0, 0.32, 0.1] }));
+  scene.spot("Scare the vulture", { who: vulture, at: [V[0], V[1] + 0.14, V[2]] }, 0.3, act.send(vulture, [-1.9, 2.1, 1.55], 2.4), act.send(vulture, [1.9, 1.8, 1.55], 2.8, 2.4));
   scene.spot("Switch the saloon lights", [S + 0.02, 1.08, face], 0.3, act.lamps(0));
   return scene;
 }

@@ -1,4 +1,4 @@
-import { beast, person, upright } from "../extras";
+import { beast, comes, person, upright } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -117,7 +117,7 @@ export function holidayMarket(): Scene {
   scene.put(kit.steam(26, 0.06), here(1.62, -0.92, 0.5));
 
   // ── people, a snowman, a sled, lamps ──
-  for (const [x, z, yaw, coat, hat, size] of [[-1.35, 0.75, 1.6, "cloth", "hood", 1.05], [-1.2, 0.95, 1.9, "water", "hood", 0.75], [1.2, -0.45, 2.6, "pine", "cap", 1.1], [1.55, 0.75, -1.4, "bloom", "hood", 1.05], [-1.55, -0.15, 3.6, "brass", "cap", 1.1], [0.82, 1.9, 2.6, "leaf", "hood", 0.8]] as const) scene.put(person(kit, { coat, legs: "iron", hat, hatMat: coat, wave: size < 0.9 }), here(x, z), { yaw, size });
+  for (const [x, z, yaw, coat, hat, size] of [[-1.35, 0.75, 1.6, "cloth", "hood", 1.05], [-1.2, 0.95, 1.9, "water", "hood", 0.75], [1.2, -0.45, 2.6, "pine", "cap", 1.1], [1.55, 0.75, -1.4, "bloom", "hood", 1.05], [-1.55, -0.15, 3.6, "brass", "cap", 1.1], [0.82, 1.9, 2.6, "leaf", "hood", 0.8]] as const) scene.put(person(kit, { coat, legs: "iron", hat, hatMat: coat, wave: size < 0.9 }), here(x, z), { yaw, size, looks: 0.9 });
   const M: Vec3 = here(1.55, 1.75);
   const man = scene.part({ pivot: M, axis: [0, 0, 1] });
   scene.put(
@@ -129,12 +129,12 @@ export function holidayMarket(): Scene {
       .add(together(sphere(-0.032, 0.585, 0.085, 0.014), sphere(0.032, 0.585, 0.085, 0.014), sphere(0, 0.4, 0.122, 0.015), sphere(0, 0.33, 0.12, 0.015)), kit.mat("black"), { shadow: false })
       .add(together(pole([0.1, 0.4, 0], [0.3, 0.55, 0.03], 0.012), pole([-0.1, 0.4, 0], [-0.3, 0.5, 0.03], 0.012)), kit.mat("dark")),
     M,
-    { yaw: 0.35, part: man }
+    { yaw: 0.35, part: man, looks: 0.6 }
   );
   for (const [x, z] of [[-2.05, 1.15], [2.2, 0.55], [0.55, -2.2]]) scene.put(kit.lampPost(0.9, { post: "iron" }), here(x, z));
   for (const [x, z, h] of [[-2.35, 0.35, 0.95], [2.35, -0.35, 1.1], [0.1, -2.45, 1.0], [-1.65, -1.75, 1.15]]) if (flat(x, z) < edge(x, z) - 0.15) scene.put(kit.pine(h, h * 0.36, { snow: 0.5 }), here(x, z));
   const reindeer = scene.part({ pivot: here(-1.5, 1.75), axis: [0, 1, 0], swing: 0.06, beats: 3 });
-  scene.put(beast(kit, { coat: "wood", long: 0.17, wide: 0.07, deep: 0.075, legs: 0.19, neck: [0.05, 0.15], head: 0.06, snout: "cloth", tail: "short", thick: 0.02, ears: "side" }).add(together(...[-1, 1].flatMap((s) => [capsule([s * 0.025, 0.48, 0.16], [s * 0.1, 0.62, 0.13], 0.01), capsule([s * 0.075, 0.57, 0.14], [s * 0.05, 0.65, 0.16], 0.008), capsule([s * 0.09, 0.6, 0.135], [s * 0.15, 0.64, 0.15], 0.008)])), kit.mat("trim")), here(-1.5, 1.75), { yaw: 0.9, size: 1.15, part: reindeer });
+  scene.put(beast(kit, { coat: "wood", long: 0.17, wide: 0.07, deep: 0.075, legs: 0.19, neck: [0.05, 0.15], head: 0.06, snout: "cloth", tail: "short", thick: 0.02, ears: "side" }).add(together(...[-1, 1].flatMap((s) => [capsule([s * 0.025, 0.48, 0.16], [s * 0.1, 0.62, 0.13], 0.01), capsule([s * 0.075, 0.57, 0.14], [s * 0.05, 0.65, 0.16], 0.008), capsule([s * 0.09, 0.6, 0.135], [s * 0.15, 0.64, 0.15], 0.008)])), kit.mat("trim")), here(-1.5, 1.75), { yaw: 0.9, size: 1.15, part: reindeer, looks: 0.6 });
   kit.falling(300, [2.7, 2.7], ground, ["white"], { r: 0.022, height: 4.4, inside: (x, z) => flat(x, z) < 2.75 });
 
   // ── a skater, carol singers, a large present, a sleigh ──
@@ -145,17 +145,17 @@ export function holidayMarket(): Scene {
   const choir = [[1.86, 1.34, "cloth"], [2.1, 1.1, "leaf"], [2.28, 0.84, "brass"]] as const;
   const singers = choir.map(([x, z, coat], i) => {
     const part = scene.part({ pivot: here(x, z), axis: [0, 0, 1], swing: 0.05, beats: 4, start: i * 0.2 });
-    scene.put(person(kit, { coat, legs: "iron", hat: i === 1 ? "hood" : "cap", hatMat: "cloth" }).add(box(0, 0.24, 0.1, 0.05, 0.035, 0.008), white), here(x, z), { yaw: 0.35 - i * 0.1, part });
+    scene.put(person(kit, { coat, legs: "iron", hat: i === 1 ? "hood" : "cap", hatMat: "cloth" }).add(box(0, 0.24, 0.1, 0.05, 0.035, 0.008), white), here(x, z), { yaw: 0.35 - i * 0.1, part, looks: 0.7 });
     return part;
   });
   const song = scene.burst({ at: here(2.05, 1.12, 0.5), count: 34, mat: [gold, kit.mat("glow"), red], r: 0.028, speed: 0.55, gravity: -0.32, seconds: 3.2, spread: 0.9, wide: 0.25, light: [1, 1, 0.3, 0] });
   const G: Vec3 = here(-1.02, 1.32);
   const gift = 0.17;
   scene.add(box(G[0], G[1] + gift, G[2], gift, gift, gift, 0.01), (x, _y, z, nx, ny, nz) => (ny > 0.6 ? kit.mat("black") : (Math.abs(x - G[0]) < 0.034 && Math.abs(nx) < 0.5) || (Math.abs(z - G[2]) < 0.034 && Math.abs(nz) < 0.5) ? gold : { mat: red, tone: 1.1 }));
-  const lid = scene.part({ pivot: [G[0], G[1] + gift * 2 + 0.02, G[2] - gift], axis: [1, 0, 0] });
+  const lid = scene.part({ pivot: [G[0], G[1] + gift * 2 + 0.02, G[2] - gift], axis: [1, 0, 0], near: { reach: 0.4, at: [G[0], G[1] + 0.3, G[2]], turn: -0.75, stays: 1 } });
   scene.add(box(G[0], G[1] + gift * 2 + 0.025, G[2], gift + 0.022, 0.03, gift + 0.022, 0.008), (x, _y, z) => (Math.abs(x - G[0]) < 0.034 || Math.abs(z - G[2]) < 0.034 ? gold : { mat: red, tone: 1.1 }), { part: lid });
   scene.add(together(ellipsoid(G[0] - 0.05, G[1] + gift * 2 + 0.09, G[2], 0.055, 0.04, 0.026), ellipsoid(G[0] + 0.05, G[1] + gift * 2 + 0.09, G[2], 0.055, 0.04, 0.026)), gold, { part: lid });
-  const toy = scene.part({ pivot: [G[0], G[1] + 0.05, G[2]], axis: [0, 0, 1], shown: [0, 0.42, 0] });
+  const toy = scene.part({ pivot: [G[0], G[1] + 0.05, G[2]], axis: [0, 0, 1], shown: [0, 0.42, 0], near: { reach: 0.4, at: [G[0], G[1] + 0.3, G[2]], move: [0, 0.2, 0], stays: 0.9 } });
   const plush = kit.mat("ginger", { surface: "wood", gain: 1.5, glow: 0.2 });
   scene.put(
     new Thing()
@@ -165,6 +165,17 @@ export function holidayMarket(): Scene {
     [G[0], G[1] + 0.03, G[2]],
     { yaw: 0.3, size: 1.05, part: toy }
   );
+  // ── a gingerbread man who got away from his stall ──
+  const icing = kit.mat("icing", { surface: "snow", gain: 1.05, glow: 0.5, grain: 0 });
+  const dough = melted(0.02, sphere(0, 0.35, 0, 0.088), capsule([0, 0.25, 0], [0, 0.17, 0], 0.072), capsule([-0.04, 0.25, 0], [-0.17, 0.29, 0], 0.036), capsule([0.04, 0.25, 0], [0.16, 0.2, 0], 0.036), capsule([-0.03, 0.14, 0], [-0.075, 0.036, 0], 0.038), capsule([0.03, 0.14, 0], [0.075, 0.036, 0], 0.038));
+  const biscuit = new Thing().add({ ...dough, dist: (x, y, z) => Math.max(dough.dist(x, y, 0), Math.abs(z) - 0.034) }, { mat: plush, tone: 1.05 });
+  const iced = (x: number, y: number, mat: number, r = 0.0135) => biscuit.disc({ at: [x, y, 0.037], faces: [0, 0.1, 1], r, mat });
+  for (const x of [-0.034, 0.034]) iced(x, 0.37, kit.mat("black"), 0.0165);
+  for (let k = -3; k <= 3; k++) iced(k * 0.0125, 0.318 + 0.0022 * k * k, icing);
+  for (const y of [0.245, 0.195, 0.145]) for (const x of [-0.007, 0.007]) iced(x, y, red, 0.0165);
+  for (const [x, y, u, v] of [[-0.135, 0.28, 0.2, 0.98], [0.128, 0.215, -0.3, 0.95], [-0.063, 0.068, 0.93, 0.37], [0.063, 0.068, 0.93, -0.37]]) for (let k = -2; k <= 2; k++) iced(x + u * k * 0.013, y + v * k * 0.013, icing);
+  comes(scene, biscuit, here(0.35, 2.52), { yaw: 0.4, size: 1.15, turns: false, waddles: [0.24, 0.3], from: here(-1.35, 2.42), to: here(1.45, 2.42), speed: 1.5, strolls: 7 });
+
   const confetti = scene.burst({ at: [G[0], G[1] + 0.4, G[2]], count: 120, mat: [red, gold, kit.mat("water"), white, pine], r: 0.022, speed: 1.6, gravity: 1.7, seconds: 2.2, spread: 0.65, wide: 0.1 });
   const turn = 2.85;
   const depot: Vec3 = [T[0] + Math.sin(turn) * 1.92, 0.1, T[2] + Math.cos(turn) * 1.92];

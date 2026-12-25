@@ -156,7 +156,7 @@ describe("the worlds that come with Lens", () => {
     expect(changed((h) => ((h.parts as Partial<WorldPart>[])[0].watch = { front: [0, 0, 5], most: 1 }))).toThrow("moving part");
     expect(changed((h) => ((h.parts as Partial<WorldPart>[])[0].watch = { front: [0, 0, 1], most: 4 }))).toThrow("moving part");
     expect(changed((h) => ((h.parts as Partial<WorldPart>[])[0].near = { reach: 0 }))).toThrow("moving part");
-    expect(changed((h) => ((h.parts as Partial<WorldPart>[])[0].near = { reach: 1, of: [0] }))).toThrow("moving part");
+    expect(changed((h) => ((h.parts as Partial<WorldPart>[])[0].near = { reach: 1, of: [99] }))).toThrow("moving part");
     expect(changed((h) => ((h.parts as Partial<WorldPart>[])[0].near = { reach: 1, throws: { bursts: [99], by: [0, 0, 0] } }))).toThrow("moving part");
   });
 
@@ -356,13 +356,13 @@ describe("touching a world", () => {
   });
 
   test("a light goes along with what carries it", () => {
-    const swamp = world("midnight-swamp");
-    const round = swamp.header.spots.find((s) => s.name === "Send the ghost light round")!;
-    const lamp = swamp.header.lamps.find((l) => l.part === round.acts[0].part)!;
-    const { touch, pose } = start(swamp);
+    const sea = world("deep-sea");
+    const call = sea.header.spots.find((s) => s.name === "Call the lantern fish")!;
+    const lamp = sea.header.lamps.find((l) => l.part === call.acts[0].part)!;
+    const { touch, pose } = start(sea);
     const from = (now: number) => Math.hypot(...carried(pose(now).parts, lamp.part, lamp.at).map((v, k) => v - lamp.at[k]));
     expect(from(0)).toBeLessThan(0.2);
-    touch.play(round, 0);
+    touch.play(call, 0);
     expect(from(2.5)).toBeGreaterThan(1);
     expect(from(30)).toBeLessThan(0.2);
     expect(carried(pose(2.5).parts, undefined, lamp.at)).toEqual(lamp.at);
@@ -390,19 +390,25 @@ describe("touching a world", () => {
     return { at, spot, w: { ...lighthouse, header: { ...lighthouse.header, parts, spots: [spot] } } };
   };
 
-  test("a head turns to the pointer as far as it can, on this screen or another, and back when it has gone", () => {
-    const front: [number, number, number] = [0, 0, 1];
-    const { at, w } = withPart({ watch: { front, most: 0.8 } });
+  /** Which way somebody with this `watch` looks once the pointer has been there for a while: to the right, up, and
+   *  away from its front. */
+  const looksOf = (watch: NonNullable<WorldPart["watch"]>, part: Partial<WorldPart> = {}) => {
+    const { at, w } = withPart({ watch, ...part });
     const { right } = viewWorld(w.header, defaultWorld(w.header.id), 1600, 900);
     const { touch, pose } = start(w);
-    /** Which way it looks once the pointer has been there for a while: to the right, and away from its front. */
+    const { front } = watch;
     let now = 0;
-    const looks = (here: [number, number] | null, beyond: [number, number] | null = null) => {
+    return (here: [number, number] | null, beyond: [number, number] | null = null, phase = 0) => {
       touch.point(here, beyond);
-      for (let i = 0; i < 40; i++) pose((now += 0.08));
-      const [x, y, z] = carried(pose(now).parts, at, [0, 1, 1]).map((v, k) => v - [0, 1, 0][k]);
-      return { right: x * right[0] + z * right[2] - front[2] * right[2], up: y, wide: Math.acos(Math.min(1, z)) };
+      for (let i = 0; i < 40; i++) pose((now += 0.08), phase);
+      const way = carried(pose(now, phase).parts, at, [front[0], 1 + front[1], front[2]]).map((v, k) => v - [0, 1, 0][k]);
+      const along = (to: number[]) => way.reduce((sum, v, k) => sum + v * to[k], 0);
+      return { right: along(right) - front[0] * right[0] - front[2] * right[2], up: way[1], wide: Math.acos(Math.min(1, along(front))) };
     };
+  };
+
+  test("a head turns to the pointer as far as it can, on this screen or another, and back when it has gone", () => {
+    const looks = looksOf({ front: [0, 0, 1], most: 0.8 });
     expect(looks(null).wide).toBeLessThan(0.01);
     const [left, there, over, screen] = [looks([0.1, 0.5]), looks([0.95, 0.5]), looks([0.6, 0.02]), looks(null, [2.5, 0.5])];
     expect(left.right).toBeLessThan(-0.2);
@@ -412,6 +418,29 @@ describe("touching a world", () => {
     expect(screen.wide).toBeCloseTo(0.8, 2);
     for (const { wide } of [left, there, over]) expect(wide).toBeLessThan(0.81);
     expect(looks(null).wide).toBeLessThan(0.01);
+  });
+
+  test("a whole person turns round on their feet, and not to what is right behind them", () => {
+    const [facing, away] = [1, -1].map((z) => looksOf({ front: [0, 0, z], most: 0.9, upright: true }));
+    const [left, right, over] = [facing([0.05, 0.6]), facing([0.95, 0.6]), facing([0.9, 0.02])];
+    expect(left.right).toBeLessThan(-0.2);
+    expect(right.right).toBeGreaterThan(0.2);
+    for (const { up, wide } of [left, right, over]) {
+      expect(up).toBeCloseTo(0, 6);
+      expect(wide).toBeLessThan(0.91);
+    }
+    expect(away([0.5, 0.7]).wide).toBeLessThan(right.wide / 2);
+  });
+
+  test("a beam that goes round stops where somebody points, and goes on when they have gone", () => {
+    const beam = looksOf({ front: [0, 0, 1], most: Math.PI }, { turns: 2 });
+    const [now, later] = [0.5, 1.3];
+    const ways = [now, later].map((phase) => beam(null, null, phase).wide);
+    expect(Math.abs(ways[0] - ways[1])).toBeGreaterThan(0.3);
+    const [there, still] = [now, later].map((phase) => beam([0.9, 0.5], null, phase));
+    expect(still.right).toBeCloseTo(there.right, 2);
+    expect(there.right).toBeGreaterThan(0.2);
+    expect(beam(null, null, later).wide).toBeCloseTo(ways[1], 2);
   });
 
   test("what a touch sends away comes back in its own time, or stays away for longer", () => {
@@ -594,8 +623,8 @@ describe("touching a world", () => {
       });
     }
     expect(wrong).toEqual([]);
-    // The others only switch a lamp, throw sparks or send something past.
-    expect(set).toBeGreaterThan(270);
+    // The others only switch a lamp, throw sparks, send something past, or move somebody who does more than that by themselves.
+    expect(set).toBeGreaterThan(200);
   });
 
   test("a lamp flickers a little when the pointer comes onto it", () => {

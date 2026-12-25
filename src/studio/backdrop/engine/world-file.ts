@@ -83,6 +83,9 @@ export interface WorldLamp {
   part?: number;
 }
 
+/** When a part that goes with somebody is there. */
+const WHEN = ["goes", "stays", "home", "away", "called"] as const;
+
 /** A piece that moves as one: it turns around a line, swings to and fro, or travels a little. */
 export interface WorldPart {
   /** A point on the line it turns around, and the way that line runs. */
@@ -100,12 +103,14 @@ export interface WorldPart {
   hand: "hour" | "minute" | null;
   /** It is only there while something moves it, as a train that passes is. */
   away?: true;
-  /** It turns to the pointer, as a head does: the way it looks by itself, and how far it can turn away from that (radians). */
-  watch?: { front: Vec3; most: number };
+  /** It turns to the pointer, as a head does: the way it looks by itself, and how far it can turn away from that (radians).
+   *  With `upright` it turns round on its feet, as a whole person does, and doesn't see what is right behind it. */
+  watch?: { front: Vec3; most: number; upright?: true };
   /** The follower that carries it (its place in the header's list), and when it is there: always, only while that
-   *  one is on its way or stays where it is, or while somebody points. With `pace` it swings with the way gone
-   *  instead of the time, this many radians a unit, as legs do; with `rolls` it turns with it, as a ball does. */
-  with?: { who: number; when?: "goes" | "stays" | "called"; pace?: number; rolls?: number };
+   *  one is on its way or stays where it is, while it is at home or away from there (a bird folds its wings when it
+   *  sits, not when it hovers), or while somebody points. With `pace` it swings with the way gone instead of the
+   *  time, this many radians a unit, as legs do; with `rolls` it turns with it, as a ball does. */
+  with?: { who: number; when?: (typeof WHEN)[number]; pace?: number; rolls?: number };
   near?: WorldNear;
 }
 
@@ -346,8 +351,8 @@ function headerFault(h: WorldHeader): string | null {
   for (const p of h.parts) {
     if (!p || !isVec(p.pivot, 3) || !isVec(p.axis, 3, 1.001) || !isVec(p.move, 3) || !isNum(p.swing, -7, 7) || !isNum(p.start, -10, 10)) return "a moving part is wrong";
     if (!isNum(p.turns, -40, 40) || !Number.isInteger(p.turns * 2) || !isCount(p.beats, 40) || ![null, "hour", "minute"].includes(p.hand) || ![undefined, true].includes(p.away)) return "a moving part is wrong";
-    if (p.watch !== undefined && !(isVec(p.watch?.front, 3, 1.001) && isNum(p.watch.most, 0, Math.PI))) return "a moving part is wrong";
-    if (p.with !== undefined && !(isWho(p.with?.who) && [undefined, "goes", "stays", "called"].includes(p.with.when) && isNum(p.with.pace ?? 0, 0, 100) && isNum(p.with.rolls ?? 0, -100, 100))) return "a moving part is wrong";
+    if (p.watch !== undefined && !(isVec(p.watch?.front, 3, 1.001) && isNum(p.watch.most, 0, Math.PI) && (p.watch.upright === undefined || p.watch.upright === true))) return "a moving part is wrong";
+    if (p.with !== undefined && !(isWho(p.with?.who) && [undefined, ...WHEN].includes(p.with.when) && isNum(p.with.pace ?? 0, 0, 100) && isNum(p.with.rolls ?? 0, -100, 100))) return "a moving part is wrong";
   }
   if (!isList(h.lamps, WORLD_LIMITS.lamps)) return "its lamps are wrong";
   for (const l of h.lamps) if (!l || !isVec(l.at, 3) || !isNum(l.reach, 0, 20) || ![0, 1].includes(l.group) || !isNum(l.halo, 0, 2) || (l.part !== undefined && !isCount(l.part, h.parts.length - 1))) return "a lamp is wrong";

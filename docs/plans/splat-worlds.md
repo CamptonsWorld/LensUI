@@ -56,8 +56,8 @@ Drawing memory, worked out from the code: about 45 MB for the three screens, aga
 
 Every world has at least three things that answer: a lamp goes on, a train leaves and comes back, a whale jumps. The pointer also carries a little light, bends the grass, stirs the water and scares the butterflies.
 
-- **Some look at the pointer.** The cats in a café, the portraits in a museum, a giant robot, a drone with a searchlight: the head or the eyes turn to the pointer, also while it is on another screen, and back when it has gone. In a world's file this is `watch`: which way it looks by itself, and how far it can turn.
-- **Some come to it, or run from it.** Dogs race over the lawn to wherever you point, koi circle around the pointer, ducklings follow the duck, and you steer the claw, the goalkeeper or the submarine. Sheep run from the dog you lead, mice from your light.
+- **Some look at the pointer.** The cats in a café, the portraits in a museum, a giant robot, a drone with a searchlight: the head or the eyes turn to the pointer, also while it is on another screen, and back when it has gone. In a world's file this is `watch`: which way it looks by itself, and how far it can turn. People turn round on their feet (`upright`), and don't see what is right behind them. What goes round by itself, such as the beam of a lighthouse, stops and points to where the pointer is.
+- **Some come to it, or run from it.** Dogs race over the lawn to wherever you point, koi circle around the pointer, ducklings follow the duck, a vulture leaves its roof, and you steer the claw, the goalkeeper or the submarine. Sheep run from the dog you lead, mice from your light.
   - In a world's file each of them is one of the `followers` (`engine/world-follow.ts`): a box it stays in, how fast it goes, and what it does while nobody points: it waits, or goes its round. Others can go after it on the same way (`after`). One that leads can circle around the pointer (`circles`), stop at a few places only, as a lift does (`stops`), or run away (`shy`).
   - Its moving parts, the places to touch it and what it throws go along with it (`with`). A touch can move the whole of it, or send it somewhere for a moment (`send`).
   - They go home once the pointer has gone, or has lain still for 15 seconds. The world then costs as little as any other. With the pointer on another screen they come to that side.
@@ -203,6 +203,7 @@ On that day: a section in `docs/BACKDROP_LAB.md`, a line in `docs/network.md` an
 - 2026-12-24: whoever comes to the pointer goes home after 15 quiet seconds, so a desktop with nobody at the mouse settles down.
 - 2026-12-25: on every line there is somebody to lead from screen to screen, and in some worlds the animals go for a stroll while nobody points. A desktop is looked at more often than it is touched.
 - 2026-12-25: some things answer as soon as the pointer is near, without a click. Most people move the mouse over a desktop and never think of clicking it. For the same reason, whatever a click would move sets off a little when the pointer comes onto it.
+- 2026-12-25: the older worlds get somebody who comes to the pointer or turns to it as well. A scene that only answers a click looks like a picture until you click it.
 - Open: photo-real scans stay for step 5, as pixel worlds.
 
 ## Not checked yet

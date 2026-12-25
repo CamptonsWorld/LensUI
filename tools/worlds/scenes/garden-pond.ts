@@ -4,6 +4,7 @@ import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
 import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, noise, pole, shape, sphere, tipped, together, uneven, without, type Vec3 } from "../shapes";
+import { dragonflyOf, flies } from "../wings";
 
 const [WIDE, DEEP, LOW] = [2.5, 1.36, 1.5];
 const LEVEL = -0.06;
@@ -100,7 +101,7 @@ export function gardenPond(): Scene {
   const choir = CHOIR.map((at, i) => {
     pad(at[0], at[2], [0.24, 0.22, 0.23][i], [2.4, -2.2, 1.2][i]);
     const part = scene.part({ pivot: at });
-    scene.put(frog(kit, frogGreen), at, { yaw: 0.5 - i * 0.25, size: [1.25, 1.05, 1.15][i], part });
+    scene.put(frog(kit, frogGreen), at, { yaw: 0.5 - i * 0.25, size: [1.25, 1.05, 1.15][i], part, looks: 0.9 });
     return part;
   });
   pad(0.9, 0.34, 0.2, 0.2);
@@ -113,14 +114,14 @@ export function gardenPond(): Scene {
   const LOG: [Vec3, Vec3] = [[1.92, 0.1, 0.12], [0.98, -0.02, 0.92]];
   scene.add(uneven(capsule(LOG[0], LOG[1], 0.105), 0.02, 9, 2), (x, y, z, _nx, ny) => ({ mat: ny > 0.6 && noise(x * 5, 1, z * 5) > 0.35 ? leaf : wood, tone: 0.85 + 0.2 * noise(x * 14, y * 14, z * 14) }));
   const TURTLE: Vec3 = [1.62, 0.16, 0.38];
-  const turtle = scene.part({ pivot: TURTLE });
+  const turtle = scene.part({ pivot: TURTLE, near: { reach: 0.3, move: [-0.1, -0.015, 0.07], stays: 1 } });
   scene.put(new Thing()
     .add(shape((x, y, z) => Math.max(flat(flat(x / 1, z / 1.18), (y - 0.03) * 1.45) - 0.135, 0.03 - y) * 0.75, [0, 0.07, 0], 0.17), (x, _y, z) => ({ mat: orange, tone: Math.min(fract(x / 0.085 + 9.5), fract(z / 0.085 + 9.5 + 0.5 * Math.floor(x / 0.085 + 9.5))) < 0.24 ? 0.55 : 0.95 }))
     .add(melted(0.015, ellipsoid(0, 0.03, 0, 0.125, 0.02, 0.15), capsule([0, 0.045, 0.13], [0, 0.085, 0.2], 0.03), sphere(0, 0.1, 0.215, 0.044), ...[-1, 1].flatMap((a) => [-1, 1].map((b) => ellipsoid(a * 0.115, 0.018, b * 0.1, 0.045, 0.018, 0.035)))), { mat: frogGreen, tone: 0.85 })
     .add(together(sphere(-0.034, 0.115, 0.235, 0.012), sphere(0.034, 0.115, 0.235, 0.012)), black), TURTLE, { yaw: -0.7, size: 1.15, part: turtle });
   const DIVER: Vec3 = [1.08, 0.08, 0.86];
   const diver = scene.part({ pivot: DIVER });
-  scene.put(frog(kit, frogGreen), DIVER, { yaw: -0.9, size: 1.05, part: diver });
+  scene.put(frog(kit, frogGreen), DIVER, { yaw: -0.9, size: 1.05, part: diver, looks: 0.9 });
   const splash = scene.burst({ at: [0.72, LEVEL, 1.02], count: 60, mat: [glass, white], r: 0.032, speed: 1.1, gravity: 2.2, seconds: 1.2, spread: 0.6, wide: 0.08, way: [0, 1, 0] });
 
   // ── a heron in the shallows ──
@@ -128,7 +129,7 @@ export function gardenPond(): Scene {
   scene.add(together(pole([H[0] - 0.05, hill(H[0], H[2]) - 0.02, H[2]], [H[0] - 0.045, 0.37, H[2]], 0.018), pole([H[0] + 0.07, hill(H[0], H[2]) - 0.02, H[2] + 0.05], [H[0] + 0.04, 0.37, H[2]], 0.018)), gold);
   scene.add(melted(0.04, tipped(ellipsoid(H[0], 0.53, H[2], 0.12, 0.15, 0.24), [H[0], 0.53, H[2]], [1, 0, 0], -0.35), capsule([H[0], 0.45, H[2] - 0.2], [H[0], 0.35, H[2] - 0.36], 0.045)), (_x, y, z) => ({ mat: kit.mat("plume", { surface: "metal", gain: 1.15, glow: 0.35 }), tone: fract((z - y * 0.4) / 0.085) < 0.25 ? 0.9 : 1.3 }));
   const SHOULDER: Vec3 = [H[0], 0.63, H[2] + 0.17];
-  const neck = scene.part({ pivot: SHOULDER, axis: [1, 0, 0] });
+  const neck = scene.part({ pivot: SHOULDER, axis: [1, 0, 0], near: { reach: 0.46, at: [H[0], 0.8, H[2] + 0.1], turn: 0.5, stays: 0.6 } });
   scene.add(melted(0.02, capsule(SHOULDER, [H[0], 0.81, H[2] + 0.28], 0.042), capsule([H[0], 0.81, H[2] + 0.28], [H[0], 0.99, H[2] + 0.17], 0.036), capsule([H[0], 0.99, H[2] + 0.17], [H[0], 1.13, H[2] + 0.23], 0.036), ellipsoid(H[0], 1.17, H[2] + 0.28, 0.05, 0.048, 0.07)), { mat: white, tone: 0.98 }, { part: neck });
   scene.add(tipped(cone(H[0], 1.16, H[2] + 0.46, 0.028, 0.004, 0.15), [H[0], 1.16, H[2] + 0.46], [1, 0, 0], Math.PI / 2), gold, { part: neck });
   scene.add(together(capsule([H[0], 1.2, H[2] + 0.25], [H[0], 1.18, H[2] + 0.08], 0.018), sphere(H[0] - 0.045, 1.18, H[2] + 0.31, 0.014), sphere(H[0] + 0.045, 1.18, H[2] + 0.31, 0.014)), black, { part: neck });
@@ -136,13 +137,13 @@ export function gardenPond(): Scene {
 
   // ── below the water: two koi, a boot with a tenant, a treasure nobody has missed ──
   const KOI: Vec3 = [-0.25, -0.56, 0.72];
-  const koi = scene.part({ pivot: KOI });
+  const koi = scene.part({ pivot: KOI, near: { reach: 0.6, move: [0.12, 0.16, 0.12], stays: 0.8 } });
   scene.put(kit.fish(0.62, orange, white, { stripes: white, deep: 0.34 }), KOI, { yaw: 1.45, part: koi });
   scene.put(kit.fish(0.5, white, orange, { stripes: red, deep: 0.34 }), [0.45, -0.86, 0.5], { yaw: -1.7, part: koi });
   const BOOT: Vec3 = [0.92, -1.17, 1.0];
   scene.add(without(melted(0.03, cylinder(BOOT[0] + 0.1, BOOT[1] + 0.24, BOOT[2], 0.115, 0.17, 0.02), ellipsoid(BOOT[0] - 0.06, BOOT[1] + 0.08, BOOT[2], 0.23, 0.09, 0.115)), cylinder(BOOT[0] + 0.1, BOOT[1] + 0.36, BOOT[2], 0.085, 0.13)), (x, y) => ({ mat: wood, tone: y < BOOT[1] + 0.035 ? 0.4 : y > BOOT[1] + 0.37 ? 1.4 : fract(y / 0.07) < 0.3 && x < BOOT[0] + 0.02 && x > BOOT[0] - 0.05 ? 1.5 : 0.95 }));
   const TENANT: Vec3 = [BOOT[0] + 0.1, BOOT[1] + 0.22, BOOT[2]];
-  const tenant = scene.part({ pivot: TENANT, shown: [0, 0.26, 0.04] });
+  const tenant = scene.part({ pivot: TENANT, shown: [0, 0.26, 0.04], near: { reach: 0.3, at: [BOOT[0] + 0.04, BOOT[1] + 0.2, BOOT[2]], move: [0, 0.13, 0.02], stays: 1 } });
   scene.put(new Thing()
     .add(melted(0.015, ellipsoid(0, 0, 0, 0.055, 0.09, 0.045), ellipsoid(0, 0.085, 0.01, 0.045, 0.04, 0.04)), (_x, y) => ({ mat: red, tone: fract(y / 0.045) < 0.3 ? 0.75 : 1.1 }))
     .add(together(...[-1, 1].flatMap((s) => [capsule([s * 0.05, 0.05, 0.02], [s * 0.1, 0.13, 0.04], 0.018), ellipsoid(s * 0.115, 0.185, 0.045, 0.034, 0.055, 0.022), capsule([s * 0.02, 0.11, 0.03], [s * 0.05, 0.23, 0.03], 0.009)])), { mat: red, tone: 1.15 })
@@ -165,7 +166,7 @@ export function gardenPond(): Scene {
     scene.disc({ at: [HOME[0] + Math.cos(a) * out, HOME[1] + 0.05 + Math.sin(a) * out, DEEP + 0.008], faces: [-Math.cos(a) * 0.4, -Math.sin(a) * 0.4, 1], r: 0.04, mat: snug, tone: 0.9 });
   }
   const MOLE: Vec3 = [HOME[0], HOME[1] - 0.13, DEEP - 0.2];
-  const mole = scene.part({ pivot: MOLE, shown: [0, 0.98, 0] });
+  const mole = scene.part({ pivot: MOLE, shown: [0, 0.98, 0], near: { reach: 0.36, at: HOME, move: [0, 0.045, 0], turn: 0.35, stays: 0.8 } });
   scene.put(new Thing()
     .add(melted(0.02, ellipsoid(0, 0.11, 0, 0.082, 0.115, 0.07), ellipsoid(0, 0.19, 0.045, 0.05, 0.04, 0.055)), { mat: kit.mat("velvet", { surface: "metal", gain: 0.55, glow: 0.2 }), tone: 1 })
     .add(together(sphere(0, 0.195, 0.105, 0.021), ellipsoid(-0.085, 0.12, 0.045, 0.035, 0.03, 0.016), ellipsoid(0.085, 0.12, 0.045, 0.035, 0.03, 0.016)), pink)
@@ -173,9 +174,8 @@ export function gardenPond(): Scene {
 
   // ── a dragonfly ──
   const FLY: Vec3 = [0.86, 0.66, 0.42];
-  const fly = scene.part({ pivot: [FLY[0] - 0.34, FLY[1], FLY[2]] });
-  scene.add(melted(0.01, capsule(FLY, [FLY[0] + 0.03, FLY[1] + 0.03, FLY[2] - 0.3], 0.02), sphere(FLY[0], FLY[1], FLY[2], 0.036), sphere(FLY[0], FLY[1] + 0.005, FLY[2] + 0.055, 0.032)), { mat: kit.mat("blue", { surface: "water", gain: 1.1, glow: 0.45 }), tone: 1 }, { part: fly });
-  scene.add(together(...[-1, 1].flatMap((s) => [ellipsoid(FLY[0] + s * 0.15, FLY[1] + 0.035, FLY[2] + 0.02, 0.135, 0.016, 0.034), ellipsoid(FLY[0] + s * 0.135, FLY[1] + 0.03, FLY[2] - 0.06, 0.12, 0.016, 0.034)])), white, { part: fly });
+  const blue = kit.mat("blue", { surface: "water", gain: 1.1, glow: 0.45 });
+  const fly = flies(scene, dragonflyOf(kit, { body: blue, bands: "dark", wings: white }), FLY, { yaw: -0.9, size: 1.35, flaps: 0.5, beats: 40, from: [-2.2, 0.32, 1.15], to: [2.2, 1.35, 1.2], speed: 2.1, strolls: 7 }).who;
 
   // ── a gnome who has been fishing since spring ──
   const G: Vec3 = [-2.08, hill(-2.08, 0.62), 0.62];
@@ -199,7 +199,7 @@ export function gardenPond(): Scene {
   scene.spot("Slide the turtle into the water", [TURTLE[0], TURTLE[1] + 0.08, TURTLE[2]], 0.2, act.go(turtle, 6, { move: [-0.62, -0.62, 0.42], turn: 0.5 }), act.burst(splash, 0.9));
   scene.spot("Start the frog choir", [CHOIR[1][0], 0.16, 0.88], 0.5, ...choir.flatMap((part, i) => [0, 0.9, 1.8].map((t) => act.hop(part, 0.42, 0.1, { after: t + i * 0.22 }))), act.burst(song));
   scene.spot("Let the heron go fishing", [H[0], 0.75, H[2] + 0.1], 0.38, act.go(neck, 3, { turn: 2.3 }), act.burst(dip, 1));
-  scene.spot("Send off the dragonfly", FLY, 0.24, act.spin(fly, 4, 2), act.hop(fly, 2, 0.24), act.hop(fly, 2, -0.16, { after: 2 }));
+  scene.spot("Send off the dragonfly", { who: fly, at: FLY }, 0.24, act.spin({ who: fly, through: [FLY[0] - 0.34, FLY[1], FLY[2]], along: [0, 1, 0] }, 4, 2), act.hop({ who: fly }, 2, 0.24), act.hop({ who: fly }, 2, -0.12, { after: 2 }));
   scene.spot("Reel in the gnome's catch", [TIP[0] - 0.3, 0.42, TIP[2]], 0.26, act.go(rod, 4.4, { turn: 0.72 }));
   scene.spot("Wake the mole", [HOME[0], HOME[1], DEEP], 0.34, act.go(mole, 5.4, { move: [0, 0.98, 0] }), act.swing(mole, 1.6, { turn: 0.6, after: 2.1 }));
   scene.spot("Look into the old boot", [BOOT[0] + 0.04, BOOT[1] + 0.2, BOOT[2]], 0.24, act.go(tenant, 4.4, { move: [0, 0.26, 0.04] }), act.swing(tenant, 1.8, { turn: 0.5, after: 1.6 }));

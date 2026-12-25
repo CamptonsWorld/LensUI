@@ -1,9 +1,9 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { beast, leaning, person, upright } from "../extras";
+import { beast, comes, leaning, person, upright } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
-import { box, clamp, cone, cylinder, ellipsoid, flat, fract, noise, pole, shape, sphere, together, without, type Vec3 } from "../shapes";
+import { box, clamp, cone, cylinder, ellipsoid, flat, fract, melted, noise, pole, shape, sphere, tipped, together, type Vec3, without } from "../shapes";
 
 export function fairground(): Scene {
   const scene = new Scene("fairground", "Fairground", { rock: "#6A6886", grass: "#4E7F5C", wall: "#F3E6CF", roof: "#F2A03D", wood: "#7D5342", water: "#46B8E0", light: "#FFD676", pine: "#3E6E5E", cloth: "#E23E57", bloom: "#F58AC0", metal: "#8C93B4", snow: "#FFF8EE" });
@@ -92,7 +92,7 @@ export function fairground(): Scene {
   scene.put(stall(red, [gold, kit.mat("roof")]), [2.3, 0, 1.35], { yaw: -0.5 });
   scene.put(stall(blue, [kit.mat("bloom"), white]), [-2.35, 0, 0.35], { yaw: 0.35 });
   const seller: Vec3 = [-0.85, hill(-0.85, 1.35), 1.35];
-  scene.put(person(kit, { coat: "roof", legs: "dark", hat: "cap", hatMat: "cloth", wave: true }), seller, { yaw: 0.35 });
+  scene.put(person(kit, { coat: "roof", legs: "dark", hat: "cap", hatMat: "cloth", wave: true }), seller, { yaw: 0.35, looks: 0.8 });
   const hand: Vec3 = [seller[0] + 0.13, 0.42, seller[2] - 0.02];
   const float = scene.part({ pivot: hand, axis: [0, 0, 1], swing: 0.07, beats: 3 });
   const away = [0.6, 1.4].map((start) => scene.part({ pivot: hand, axis: [0, 0, 1], swing: 0.07, beats: 3, start }));
@@ -102,7 +102,7 @@ export function fairground(): Scene {
     scene.add(ellipsoid(at[0], at[1], at[2], 0.105, 0.13, 0.105), pods[i], { part });
     for (let k = 0; k < 14; k++) scene.disc({ at: [0, 1, 2].map((n) => hand[n] + (at[n] - hand[n]) * (k / 14) * 0.86) as Vec3, faces: [0, 0.3, 1], r: 0.008, mat: white, part });
   }
-  for (const [x, z, yaw, coat, hat] of [[0.35, 0.85, 2.6, "water", "none"], [0.55, 0.92, 3.2, "bloom", "hood"], [-1.6, 0.6, 3.0, "cloth", "none"], [1.75, 1.35, 1.2, "leaf", "cap"]] as const) scene.put(person(kit, { coat, legs: "iron", hat, hatMat: "wood" }), [x, hill(x, z), z], { yaw });
+  for (const [x, z, yaw, coat, hat] of [[0.35, 0.85, 2.6, "water", "none"], [0.55, 0.92, 3.2, "bloom", "hood"], [-1.6, 0.6, 3.0, "cloth", "none"], [1.75, 1.35, 1.2, "leaf", "cap"]] as const) scene.put(person(kit, { coat, legs: "iron", hat, hatMat: "wood" }), [x, hill(x, z), z], { yaw, looks: 0.9 });
 
   // ── strings of light between poles ──
   const poles: Vec3[] = [[-2.75, 1.35, 1.6], [-1.3, 1.45, 1.82], [0.3, 1.5, 1.85], [1.75, 1.45, 1.82], [2.8, 1.35, 0.6], [2.75, 1.4, -1.3]];
@@ -126,7 +126,7 @@ export function fairground(): Scene {
     [gun[0], gun[1] + 0.06, gun[2]]
   );
   const seat: Vec3 = [gun[0] + 0.1, gun[1] + 0.17, gun[2]];
-  const flyer = scene.part({ pivot: seat, axis: [0, 0, 1], shown: [1.4, 1.4, 0] });
+  const flyer = scene.part({ pivot: seat, axis: [0, 0, 1], shown: [1.4, 1.4, 0], near: { reach: 0.4, at: [gun[0] + 0.1, gun[1] + 0.28, gun[2]], move: [0.1, 0.1, 0], stays: 1 } });
   scene.put(leaning(person(kit, { coat: blue, legs: "white", hat: "cap", hatMat: gold, wave: true }), [0, 0, 1], -0.8), seat, { size: 1.05, part: flyer });
   const cushion: Vec3 = [1.14, hill(1.14, 1.55), 1.55];
   scene.add(ellipsoid(cushion[0], cushion[1] + 0.12, cushion[2], 0.42, 0.28, 0.38), (x, _y, z) => (fract((Math.atan2(z - cushion[2], x - cushion[0]) / 6.2832) * 7) < 0.5 ? blue : white));
@@ -135,7 +135,7 @@ export function fairground(): Scene {
   const tower: Vec3 = [2.42, hill(2.42, -0.8), -0.8];
   scene.add(box(tower[0], tower[1] + 0.75, tower[2], 0.12, 0.75, 0.035, 0.01), (x, y) => (Math.abs(x - tower[0]) < 0.022 ? kit.mat("dark") : { mat: Math.floor((y - tower[1]) / 0.3) % 2 ? red : white, tone: Math.abs(fract((y - tower[1]) / 0.1) - 0.5) > 0.42 ? 0.75 : 1 }));
   scene.add(together(sphere(tower[0], tower[1] + 1.6, tower[2], 0.1), cylinder(tower[0], tower[1] + 0.06, tower[2] + 0.14, 0.1, 0.05, 0.01)), gold);
-  const puck = scene.part({ pivot: [tower[0], tower[1] + 0.2, tower[2] + 0.06] });
+  const puck = scene.part({ pivot: [tower[0], tower[1] + 0.2, tower[2] + 0.06], near: { reach: 0.7, at: [tower[0], tower[1] + 0.7, tower[2]], move: [0, 0.42, 0], stays: 0.5 } });
   scene.add(box(tower[0], tower[1] + 0.2, tower[2] + 0.065, 0.055, 0.04, 0.03, 0.01), { mat: kit.mat("leaf"), tone: 1.4 }, { part: puck });
   const strong: Vec3 = [tower[0] - 0.36, tower[1], tower[2] + 0.2];
   scene.put(person(kit, { coat: "roof", legs: "iron", hat: "none" }), strong, { yaw: 1.4, size: 1.1 });
@@ -153,6 +153,14 @@ export function fairground(): Scene {
     const m = scene.materials[of];
     return kit.mat(`spark ${n} ${m.name}`, { surface: m.surface, gain: 1.3, glow: 0.9, soft: true, grain: 0.05 });
   }
+  // ── a balloon that somebody has let go ──
+  const [shiny, cord] = [kit.mat("heart", { surface: "cloth", gain: 1.2, glow: 0.55, grain: 0.03 }), kit.mat("cord", { surface: "snow", gain: 0.9, glow: 0.4 })];
+  const heart = new Thing()
+    .add(tipped(melted(0.035, sphere(-0.075, 0.07, 0, 0.09), sphere(0.075, 0.07, 0, 0.09), cone(0, -0.055, 0, 0.012, 0.13, 0.1)), [0, 0, 0], [0, 0, 1], 0.12), shiny, { shadow: false })
+    .add(sphere(-0.095, 0.115, 0.07, 0.024), white, { shadow: false });
+  for (let i = 0; i < 34; i++) heart.disc({ at: [0.02 * Math.sin(i * 0.36) + 0.02, -0.17 - i * 0.0145, 0], faces: [0, 0, 1], r: 0.0115, mat: cord });
+  comes(scene, heart, [0.85, 2.0, 1.5], { size: 1.5, rocks: 0.1, bobs: 0.05, beats: 6, turns: false, from: [-2.4, 0.95, 1.95], to: [2.4, 3.0, 2.0], speed: 0.85, strolls: 15 });
+
   scene.spot("Set off the fireworks", [show[0], 0.95, show[2]], 0.62, ...shows.map((s, i) => act.burst(s, i * 0.7)));
   scene.spot("Fire the human cannonball", [gun[0] + 0.1, gun[1] + 0.28, gun[2]], 0.38, act.burst(bang, 0.05), act.go(flyer, 5, { move: [3.14, -0.13, 0.19] }), act.bow(flyer, 1.9, [0, 1.9, 0]), act.bow(flyer, 1.9, [0, -0.9, 0], 3.1), act.burst(cheer, 1.75));
   scene.spot("Hit the strength tester", [tower[0], tower[1] + 0.7, tower[2]], 0.42, act.hop(hammer, 0.8, 0, { turn: -1.5 }), act.hop(puck, 1.3, 1.2, { after: 0.4 }), act.burst(ding, 1.05));

@@ -125,10 +125,12 @@ export function balloonRise(): Scene {
   );
   const folk = [on(-0.05, 1.98), on(1.35, 1.35), on(-2.1, 1.05)].map((at, i) => {
     const part = scene.part({ pivot: at });
-    scene.put(person(kit, { coat: (["cloth", "bloom", "water"] as const)[i], legs: "iron", hat: (["straw", "none", "cap"] as const)[i], hatMat: "sand", wave: true }), at, { yaw: 0.6 - i * 0.5, size: 0.72, part });
+    scene.put(person(kit, { coat: (["cloth", "bloom", "water"] as const)[i], legs: "iron", hat: (["straw", "none", "cap"] as const)[i], hatMat: "sand", wave: true }), at, { yaw: 0.6 - i * 0.5, size: 0.72, part, looks: 1 });
     return part;
   });
-  const geese = scene.part({ pivot: [-2.6, 2.7, 1.0], move: [0.1, 0.05, 0], beats: 2 });
+  const V: Vec3 = [-2.6, 2.7, 1.0];
+  const skein = scene.follower({ home: V, front: [1, 0, 0], from: [-2.7, 1.3, 1.0], to: [2.7, 4.3, 1.02], speed: 1.35, strolls: 16 });
+  const geese = scene.part({ pivot: V, move: [0, 0.05, 0], beats: 4, with: { who: skein } });
   for (const [i, k] of [[0, 0], [1, 1], [1, -1], [2, 2], [2, -2]]) scene.put(kit.bird("white", "white", "brass", { flying: true }), [-2.35 - i * 0.26, 2.85 + 0.09 * i, 1.0 + k * 0.2], { yaw: Math.PI / 2, size: 0.95, part: geese });
 
   const toot = scene.burst({ at: [truck[0] + 0.05, truck[1] + 0.42, truck[2] + 0.05], count: 18, mat: [kit.mat("note", { surface: "light", gain: 1.2, glow: 0.9, soft: true }), kit.mat("white")], r: 0.034, speed: 0.8, gravity: -0.1, seconds: 1.5, spread: 0.7, light: [1, 1, 0, 0] });
@@ -136,6 +138,6 @@ export function balloonRise(): Scene {
   fleet.forEach(({ at, r, name, up }, i) => scene.spot(name, [at[0], at[1] + r * 1.9, at[2]], r * 1.02, ...[0, 0.5, 1].map((after) => act.burst(jets[i], after)), act.go(flown[i], 8, { move: up, after: 0.2 })));
   scene.spot("Stand the last balloon up", [basket[0] + 0.45, basket[1] + 0.1, basket[2]], 0.42, act.go(last, 9, { turn: 1.36 }));
   scene.spot("Honk the truck", [truck[0], truck[1] + 0.2, truck[2]], 0.3, act.burst(toot), act.burst(toot, 0.45), act.hop(van, 0.35, 0.09), act.hop(van, 0.35, 0.09, { after: 0.45 }), ...folk.map((p, i) => act.hop(p, 0.5, 0.16, { after: 0.5 + i * 0.25 })));
-  scene.spot("Send the geese on", [-2.6, 3.05, 1.0], 0.42, act.go(geese, 9, { move: [4.6, 0.9, -0.4] }));
+  scene.spot("Send the geese on", { who: skein, at: [-2.6, 2.95, 1.0] }, 0.42, act.send(skein, [2.7, 4.1, 1.01], 2.5), act.send(skein, [-2.7, 3.2, 1.01], 2.5, 4));
   return scene;
 }

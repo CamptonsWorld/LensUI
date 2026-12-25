@@ -1,6 +1,6 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { crab } from "../animals";
-import { person } from "../extras";
+import { comes, person, ringOf } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { box, capsule, cylinder, ellipsoid, flat, fract, melted, noise, pole, shape, sphere, step, together, uneven, unit, without, type Shape, type Vec3 } from "../shapes";
@@ -88,7 +88,7 @@ export function coralReef(): Scene {
     const out = 0.19 * Math.sqrt(kit.rnd());
     for (let k = 0; k < 6; k++) scene.disc({ at: [home[0] + Math.cos(a) * out * (1 + k * 0.13), home[1] + 0.1 + k * 0.042, home[2] + Math.sin(a) * out * (1 + k * 0.13)], faces: unit([Math.cos(a) * 0.4, 0.6, Math.sin(a) * 0.4 + 0.4]), r: 0.022, mat: k > 4 ? pink : purple, moves: DISC.sway, start: 0.3 + k * 0.13, tone: 0.8 + k * 0.09 });
   }
-  const clown = scene.part({ pivot: [home[0], home[1] + 0.5, home[2]], swing: 0.9, move: [0.05, 0.05, 0], beats: 3 });
+  const clown = scene.part({ pivot: [home[0], home[1] + 0.5, home[2]], swing: 0.9, move: [0.05, 0.05, 0], beats: 3, near: { reach: 0.42, move: [-0.06, -0.24, -0.05], stays: 0.6 } });
   scene.put(kit.fish(0.3, "roof", "roof", { stripes: "white", deep: 0.42 }), [home[0] + 0.1, home[1] + 0.52, home[2] + 0.14], { yaw: 1.4, part: clown });
 
   // ── the chest ──
@@ -104,7 +104,7 @@ export function coralReef(): Scene {
     { yaw: turn }
   );
   const hinge: Vec3 = [chest[0] - Math.sin(turn) * 0.21, chest[1] + 0.31, chest[2] - Math.cos(turn) * 0.21];
-  const lid = scene.part({ pivot: hinge, axis: [Math.cos(turn), 0, -Math.sin(turn)], swing: 0.03, beats: 2 });
+  const lid = scene.part({ pivot: hinge, axis: [Math.cos(turn), 0, -Math.sin(turn)], swing: 0.03, beats: 2, near: { reach: 0.5, turn: -0.34 } });
   scene.put(
     new Thing()
       .add(shape((x, y, z) => Math.max(Math.abs(x) - 0.37, flat(z, (y - 0.31) * 1.25) - 0.215, 0.31 - y, 0.17 - flat(z, (y - 0.31) * 1.25)), [0, 0.38, 0], 0.46), (x, y, z) => (bands(x) ? iron : planks(x, z + y)))
@@ -133,17 +133,19 @@ export function coralReef(): Scene {
   const front = shoal(9, 1.85, 1.3, 0.34, yellow, 1, 5.4);
   const back = shoal(7, 1.45, 2.05, 0.4, kit.mat("blue", { surface: "water", gain: 1.2, grain: 0.06 }), -1, 0.3);
 
-  const glide = scene.part({ pivot: [0.2, 0, -0.1], turns: 1, move: [0, 0.12, 0], beats: 2, start: 2 });
   const shell = kit.mat("shell", { surface: "grass", gain: 0.72, grain: 0.1 });
   const skin = kit.mat("skin", { surface: "grass", gain: 1.2, grain: 0.1 });
   const flipper = (x: number, z: number, a: number, b: number): Shape => ellipsoid(x, -0.01, z, a, 0.025, b);
-  scene.put(
+  // The turtle goes round up there, and round the pointer when there is one.
+  const BY: Vec3 = [2.15, 2.35, -0.1];
+  const turtle = comes(
+    scene,
     new Thing()
       .add(ellipsoid(0, 0.03, 0, 0.23, 0.12, 0.29), (x, y, z) => ({ mat: shell, tone: y < 0 ? 1.5 : Math.abs(fract(x * 6 + 0.5 * Math.floor(z * 7)) - 0.5) > 0.42 || fract(z * 7) < 0.14 ? 0.7 : 1.15 }))
       .add(ellipsoid(0, 0.03, 0.37, 0.07, 0.065, 0.1), skin)
       .add(together(flipper(0.32, 0.16, 0.2, 0.075), flipper(-0.32, 0.16, 0.2, 0.075), flipper(0.17, -0.28, 0.09, 0.07), flipper(-0.17, -0.28, 0.09, 0.07)), skin),
-    [2.1, 2.35, 0.3],
-    { yaw: 0.15, part: glide, size: 1.15 }
+    BY,
+    { yaw: Math.PI, size: 1.15, rocks: 0.14, bobs: 0.05, from: [-2.5, 0.95, 1.3], to: [2.5, 2.9, 1.5], speed: 1.05, circles: 0.5, round: { through: ringOf([0.2, 2.35, -0.1], 1.95, 0.12), laps: 1 } }
   );
   // A starfish on the sand.
   const star = shape((x, y, z) => { const a = Math.atan2(z - 1.75, x + 1.9); return Math.max(flat(x + 1.9, z - 1.75) - (0.09 + 0.07 * Math.cos(a * 5)), Math.abs(y - hill(-1.9, 1.75) - 0.02) - 0.03) * 0.7; }, [-1.9, hill(-1.9, 1.75), 1.75], 0.2);
@@ -154,7 +156,7 @@ export function coralReef(): Scene {
   const JAR: Vec3 = [-1.15, hill(-1.15, 1.6), 1.6];
   const squid = kit.mat("octopus", { surface: "bloom", gain: 1.05, glow: 0.35, grain: 0.06 });
   const black = kit.mat("black");
-  const octopus = scene.part({ pivot: [JAR[0], JAR[1] + 0.2, JAR[2]], axis: [0, 0, 1], shown: [0, 0.4, 0] });
+  const octopus = scene.part({ pivot: [JAR[0], JAR[1] + 0.2, JAR[2]], axis: [0, 0, 1], shown: [0, 0.4, 0], near: { reach: 0.36, at: [JAR[0], JAR[1] + 0.3, JAR[2]], move: [0, 0.17, 0], stays: 1 } });
   scene.put(
     new Thing()
       .add(melted(0.03, ellipsoid(0, 0.12, -0.01, 0.1, 0.12, 0.095), ellipsoid(0, 0.01, 0.01, 0.075, 0.05, 0.07)), squid)
@@ -162,10 +164,10 @@ export function coralReef(): Scene {
       .add(together(sphere(-0.05, 0.075, 0.108, 0.015), sphere(0.05, 0.075, 0.108, 0.015)), black, { shadow: false })
       .add(together(...[-1, 1].map((s) => capsule([s * 0.06, 0.02, 0.04], [s * 0.075, -0.08, 0.05], 0.024)), capsule([0, 0.02, 0.06], [0.01, -0.09, 0.07], 0.024)), { mat: squid, tone: 0.88 }),
     [JAR[0], JAR[1] + 0.14, JAR[2]],
-    { yaw: 0.3, part: octopus }
+    { yaw: 0.3, part: octopus, looks: 0.9 }
   );
   const CRAB: Vec3 = [0.34, hill(0.34, 1.62) + 0.01, 1.62];
-  const claws = scene.part({ pivot: CRAB, axis: [0, 1, 0] });
+  const claws = scene.part({ pivot: CRAB, axis: [0, 1, 0], near: { reach: 0.34, move: [-0.2, 0, 0.05], stays: 0.5 } });
   scene.put(crab(kit, "cloth"), CRAB, { yaw: 0.35, size: 1.25, part: claws });
 
   const CLAM: Vec3 = [1.02, hill(1.02, 1.66) + 0.02, 1.66];
@@ -173,7 +175,7 @@ export function coralReef(): Scene {
   /** One half of the clam: a bowl with ridges from its hinge at the back. */
   const half = (up: number) => shape((x, y, z) => Math.max(ellipsoid(0, 0, 0, 0.25, 0.15, 0.2).dist(x, y, z) + 0.014 * Math.cos(Math.atan2(x, z + 0.24) * 16), -y * up, y * up - 0.2), [0, 0.06 * up, 0], 0.29);
   const ribs = (x: number, z: number) => 0.92 + 0.26 * Math.cos(Math.atan2(x, z + 0.24) * 16);
-  const jaw = scene.part({ pivot: [CLAM[0], CLAM[1] + 0.1, CLAM[2] - 0.2], axis: [1, 0, 0] });
+  const jaw = scene.part({ pivot: [CLAM[0], CLAM[1] + 0.1, CLAM[2] - 0.2], axis: [1, 0, 0], near: { reach: 0.32, turn: -0.3 } });
   scene.put(new Thing().add(half(-1), (x, y, z) => ({ mat: ridged, tone: ribs(x, z) * (y > -0.012 ? 0.7 : 1) })).add(ellipsoid(0, 0, 0, 0.2, 0.026, 0.15), flesh).add(sphere(0, 0.055, 0.02, 0.056), kit.mat("pearl", { surface: "snow", gain: 1.1, glow: 0.6, grain: 0.02 })), [CLAM[0], CLAM[1] + 0.1, CLAM[2]]);
   scene.put(new Thing().add(half(1), (x, y, z, _nx, ny) => ({ mat: ny < -0.5 ? flesh : ridged, tone: ribs(x, z) * (y < 0.012 ? 0.7 : 1) })), [CLAM[0], CLAM[1] + 0.11, CLAM[2]], { part: jaw });
 
@@ -185,7 +187,7 @@ export function coralReef(): Scene {
     .add(together(sphere(0, 0.385, 0, 0.09), cylinder(0, 0.3, 0, 0.085, 0.022, 0.01)), { mat: gold, tone: 0.95 })
     .add(ellipsoid(0, 0.39, 0.074, 0.05, 0.046, 0.03), { mat: black, tone: 1.6 }, { shadow: false })
     .add(sphere(-0.018, 0.408, 0.1, 0.012), kit.mat("white"), { shadow: false });
-  scene.put(deepSea, DIVER, { yaw: 0.2, size: 1.5, part: diver });
+  scene.put(deepSea, DIVER, { yaw: 0.2, size: 1.5, part: diver, looks: 0.7 });
   // Its air comes down from a boat nobody sees.
   for (let i = 0; i < 74; i++) {
     const u = i / 73;
@@ -199,7 +201,7 @@ export function coralReef(): Scene {
   scene.spot("Open the chest", [chest[0], chest[1] + 0.22, chest[2]], 0.46, act.flip(lid, 1.1, { turn: -1.25 }), act.burst(out, 0.25));
   scene.spot("Tickle the anemone", [home[0], home[1] + 0.3, home[2]], 0.34, act.spin(clown, 1.6, 1), act.burst(dust));
   scene.spot("Race the fish", [0.6, 1.5, 1.4], 0.7, act.spin(front, 4.5, 2), act.spin(back, 4.5, -2));
-  scene.spot("Call the turtle", [1.6, 2.4, 1.2], 0.6, act.spin(glide, 7, 1));
+  scene.spot("Make the turtle loop", { who: turtle.who, at: BY }, 0.34, act.spin({ who: turtle.who, through: [BY[0], BY[1] + 0.45, BY[2]], along: [1, 0, 0] }, 2.4, -1));
   scene.spot("Make the diver jump", [DIVER[0], DIVER[1] + 0.4, DIVER[2]], 0.36, act.burst(breath), act.hop(diver, 2.4, 0.62, { after: 0.15 }), act.burst(breath, 0.8), act.swing(diver, 2.6, { turn: 0.24, after: 0.3 }));
   scene.spot("Wake the octopus in the jar", [JAR[0], JAR[1] + 0.3, JAR[2]], 0.3, act.go(octopus, 4, { move: [0, 0.4, 0] }), act.swing(octopus, 1.8, { turn: 0.3, after: 1.2 }), act.burst(ink, 2.5));
   scene.spot("Open the giant clam", [CLAM[0], CLAM[1] + 0.1, CLAM[2]], 0.27, act.go(jaw, 4.4, { turn: -0.95 }), act.burst(sigh, 0.5), act.burst(sigh, 1.3));

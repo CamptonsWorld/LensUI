@@ -125,7 +125,7 @@ export function foodStall(): Scene {
 
   // The pot, bowls on the counter and the menu.
   const pot: Vec3 = [stall.x - 0.52, 0.88, stall.z + 0.1];
-  const boils = scene.part({ pivot: [pot[0], 0.78, pot[2]], axis: [0, 0, 1] });
+  const boils = scene.part({ pivot: [pot[0], 0.78, pot[2]], axis: [0, 0, 1], near: { reach: 0.38, at: [pot[0], 0.95, pot[2]], move: [0, 0.035, 0], turn: 0.08, stays: 0.6 } });
   scene.add(cylinder(...pot, 0.17, 0.12, 0.03), dark, { part: boils });
   scene.add(ring(pot[0], 1, pot[2], 0.165, 0.018), brass, { part: boils });
   const bowls = scene.part({ pivot: [stall.x + 0.42, 0.78, counter + 0.03], axis: [0, 0, 1] });
@@ -165,6 +165,7 @@ export function foodStall(): Scene {
   }
   const cat = { x: 0.92, z: 0.98 };
   const pet = scene.part({ pivot: [cat.x, 0, cat.z], axis: [0, 0, 1], swing: 0.02, beats: 2 });
+  scene.watches(pet, [cat.x, 0, cat.z], 0, 0.5);
   scene.add(ellipsoid(cat.x, 0.12, cat.z - 0.08, 0.085, 0.12, 0.11), fur, { part: pet });
   scene.add(sphere(cat.x + 0.02, 0.28, cat.z, 0.075), fur, { part: pet });
   for (const ear of [-1, 1]) scene.add(cone(cat.x + 0.02 + ear * 0.042, 0.36, cat.z, 0.03, 0.003, 0.033), fur, { part: pet });
@@ -187,7 +188,7 @@ export function foodStall(): Scene {
   scene.add(box(machine.x + 0.27, 0.8, machine.z + 0.27, 0.035, 0.1, 0.015), brass);
   scene.lamp([machine.x - 0.04, 0.92, machine.z + 0.62], { reach: 0.85, power: 0.95, group: 1 });
   // The next can waits inside it.
-  const can = scene.part({ pivot: [machine.x - 0.04, 0.3, machine.z + 0.14], axis: [1, 0, 0], shown: [0, 0, 0.42] });
+  const can = scene.part({ pivot: [machine.x - 0.04, 0.3, machine.z + 0.14], axis: [1, 0, 0], shown: [0, 0, 0.42], near: { reach: 0.5, at: [machine.x, 0.4, machine.z + 0.27], move: [0, 0, 0.17], stays: 1 } });
   scene.add(cylinder(machine.x - 0.04, 0.3, machine.z + 0.12, 0.045, 0.075, 0.01), (_x, y) => (Math.abs(y - 0.3) < 0.03 ? pale : cloth), { part: can });
 
   // ── the wall behind, and a pole with its wires ──
@@ -230,7 +231,7 @@ export function foodStall(): Scene {
   const kit = new Kit(scene, 21);
   const chef: Vec3 = [1.32, 0, 0.12];
   const cook = scene.part({ pivot: chef });
-  scene.put(person(kit, { coat: pale, legs: dark, hat: "none", wave: true }).add(cylinder(0, 0.44, 0, 0.055, 0.05, 0.02), pale), chef, { size: 1.3, yaw: -0.45, part: cook });
+  scene.put(person(kit, { coat: pale, legs: dark, hat: "none", wave: true }).add(cylinder(0, 0.44, 0, 0.055, 0.05, 0.02), pale), chef, { size: 1.3, yaw: -0.45, part: cook, looks: 0.8 });
   const wok: Vec3 = [chef[0] - 0.22, 0.42, chef[2] + 0.3];
   scene.add(cylinder(wok[0], 0.16, wok[2], 0.12, 0.17, 0.02), (_x, y) => (y > 0.24 && y < 0.3 ? { mat: brass, tone: 1.2 } : dark));
   const pan = scene.part({ pivot: wok, axis: [1, 0, 0] });
@@ -247,12 +248,13 @@ export function foodStall(): Scene {
   const wetSpot: Vec3 = [-0.92, -0.13, 1.3];
   const child = scene.part({ pivot: wetSpot });
   const coat = scene.material("raincoat", { surface: "light", gain: 0.92, glow: 0.12, grain: 0.04 });
-  scene.put(person(kit, { coat, legs: cloth, hat: "hood", hatMat: coat, wave: true }), wetSpot, { yaw: 0.35, part: child });
+  scene.put(person(kit, { coat, legs: cloth, hat: "hood", hatMat: coat, wave: true }), wetSpot, { yaw: 0.35, part: child, looks: 0.9 });
   const splash = scene.burst({ at: [wetSpot[0], -0.1, wetSpot[2]], count: 80, mat: rain, r: 0.028, speed: 1.6, gravity: 4.2, seconds: 1.1, spread: 1.1, wide: 0.16, up: 0.9, light: [1, 0.8, 0.3, 0] });
   // The gutter runs full, so a paper boat floats in it.
   scene.add(box(0, -0.122, 1.13, half.x - 0.02, 0.012, 0.075), { mat: water, tone: 0.72 }, { moves: DISC.glint, shadow: false });
   const dock: Vec3 = [-1.72, -0.1, 1.13];
-  const boat = scene.part({ pivot: dock, axis: [0, 0, 1], swing: 0.09, beats: 4 });
+  const sails = scene.follower({ home: dock, from: dock, to: [dock[0] + 3.3, dock[1], dock[2]], speed: 0.85, strolls: 20 });
+  const boat = scene.part({ pivot: dock, axis: [0, 0, 1], swing: 0.09, beats: 4, with: { who: sails } });
   const folded = scene.material("folded", { surface: "wall", gain: 1.25, glow: 0.2, grain: 0.03 });
   scene.add(
     shape(
@@ -272,7 +274,7 @@ export function foodStall(): Scene {
   // ── what a touch does ──
   scene.spot("Toss the noodles", [wok[0], wok[1] + 0.05, wok[2] - 0.05], 0.34, act.hop(pan, 0.5, 0.06, { turn: 0.25 }), act.burst(fire), act.burst(toss, 0.12), act.hop(pan, 0.5, 0.06, { turn: 0.25, after: 1.2 }), act.burst(toss, 1.32), act.hop(cook, 0.5, 0.05, { after: 1.2 }));
   scene.spot("Jump in the puddle", [wetSpot[0], 0.12, wetSpot[2]], 0.3, act.hop(child, 0.7, 0.3), act.burst(splash, 0.62), act.hop(child, 0.7, 0.36, { after: 0.75 }), act.burst(splash, 1.42));
-  scene.spot("Send the paper boat off", [dock[0], 0, dock[2]], 0.24, act.go(boat, 9, { move: [3.6, 0, 0] }), act.swing(boat, 3, { turn: 0.12 }));
+  scene.spot("Send the paper boat off", { who: sails, at: [dock[0], 0, dock[2]] }, 0.24, act.send(sails, [dock[0] + 3.3, dock[1], dock[2]], 4.5), act.swing(boat, 3, { turn: 0.12 }));
   const cloud = scene.burst({ at: [pot[0], 1.04, pot[2]], count: 90, mat: steam, r: 0.075, speed: 0.95, gravity: -0.3, seconds: 2.2, spread: 0.55, wide: 0.1, light: [1, 0.5, 0.6, 0] });
   scene.spot("Lift the lid", [pot[0], 0.95, pot[2]], 0.32, act.hop(boils, 0.6, 0.09, { turn: 0.12 }), act.burst(cloud), act.burst(cloud, 0.5));
   scene.spot("Order a bowl", [stall.x + 0.42, 0.85, counter + 0.03], 0.36, act.hop(bowls, 0.7, 0.16, { turn: 0.1 }));

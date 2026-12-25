@@ -1,10 +1,14 @@
 // The builder of worlds (tools/worlds): the light it bakes into every disc, and the way of a marble.
 import { describe, expect, test } from "bun:test";
+import { WorldTouch, defaultWorld, onPicture, viewWorld } from "../studio/backdrop/engine";
 import { DISC, DISC_BYTES, type Vec3 } from "../studio/backdrop/engine/world-file";
 import { Followers } from "../studio/backdrop/engine/world-follow";
+import { carried } from "../studio/backdrop/engine/world-touch";
 import { route } from "../../tools/worlds/extras";
-import { Scene, sculpt } from "../../tools/worlds/sculpt";
+import { Kit } from "../../tools/worlds/kit";
+import { Scene, sculpt, Thing } from "../../tools/worlds/sculpt";
 import { box, shape, sphere, type Shape } from "../../tools/worlds/shapes";
+import { birdOf, flies } from "../../tools/worlds/wings";
 
 /** A small scene of a few shapes, and how open to the sky (0 to 1) its lawn is: in the open, and at the foot of what stands on it. */
 function lawn(ground: Shape, add: (scene: Scene) => void = () => {}) {
@@ -67,4 +71,34 @@ test("a marble is where its way says, when it says so", () => {
     expect(Math.hypot(...here.map((v, k) => v - places[i][k]))).toBeLessThan(0.12);
     i++;
   }
+});
+
+test("a bird sits with folded wings, flies to the pointer with both of them on, and hovers there", () => {
+  const scene = new Scene("bird", "Bird", {});
+  const kit = new Kit(scene, 1);
+  scene.add(flat, kit.mat("grass"));
+  const [home, pointed]: Vec3[] = [[-0.8, 0.4, 0.2], [0.7, 0.9, 0.4]];
+  const { body, wings, rest } = flies(scene, birdOf(kit, { coat: "cloth" }), home, { yaw: 0.6, size: 0.8, rest: new Thing().add(sphere(0, 0.1, 0, 0.1), kit.mat("cloth")), from: [-1.4, 0.2, 0.1], to: [1.4, 1.2, 0.5], speed: 2 });
+  const { world } = sculpt(scene, { cell: 0.07, turn: 0.2 });
+  const { parts } = world.header;
+  const touch = new WorldTouch(world);
+  const view = viewWorld(world.header, defaultWorld("bird"), 1600, 900);
+  let now = 0;
+  const after = (seconds: number) => {
+    for (const until = now + seconds; now < until; ) touch.pose({ eye: view.eye, now: (now += 1 / 30), phase: (now / 20) * Math.PI * 2, loop: 20, lamps: [1, 1] });
+    const { parts: posed } = touch.pose({ eye: view.eye, now, phase: (now / 20) * Math.PI * 2, loop: 20, lamps: [1, 1] });
+    const here = (part: number, p: Vec3) => carried(posed, part, p);
+    return { sits: here(rest!, home)[1] > -10, flies: here(body, home)[1] > -10, at: here(body, home), loose: wings.map((part) => Math.hypot(...here(part, parts[part].pivot).map((v, k) => v - here(body, parts[part].pivot)[k]))) };
+  };
+  expect(after(0.1)).toMatchObject({ sits: true, flies: false });
+  const p = onPicture(view, pointed);
+  touch.point([(p.x + 1) / 2, (1 - p.y) / 2]);
+  for (const seconds of [0.4, 0.13, 0.13, 0.13, 3, 0.13]) {
+    const bird = after(seconds);
+    expect(bird).toMatchObject({ sits: false, flies: true });
+    for (const loose of bird.loose) expect(loose).toBeLessThan(0.002);
+  }
+  expect(after(0).at[0]).toBeGreaterThan(0.3);
+  touch.point(null);
+  expect(after(8)).toMatchObject({ sits: true, flies: false });
 });

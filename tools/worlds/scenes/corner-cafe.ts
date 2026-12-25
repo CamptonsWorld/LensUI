@@ -4,6 +4,7 @@ import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
 import { box, capsule, clamp, cylinder, ellipsoid, flat, fract, noise, pole, ring, shape, sphere, tipped, together, without, type Shape, type Vec3 } from "../shapes";
+import { birdOf, flies } from "../wings";
 
 export function cornerCafe(): Scene {
   const scene = new Scene("corner-cafe", "Corner café", { rock: "#B4A79C", grass: "#6FAE5E", wall: "#F6E3C4", roof: "#5E7388", wood: "#9A6A48", water: "#74C6DC", light: "#FFC75A", pine: "#2E6F62", cloth: "#D9514E", bloom: "#F48FB1", metal: "#7E8CA0", snow: "#FFFCF4" });
@@ -106,7 +107,7 @@ export function cornerCafe(): Scene {
   scene.put(person(kit, { coat: "water", legs: "dark", hat: "none", sits: true }), [sits[1][0] + Math.sin(-1.4) * 0.3, 0.2, sits[1][1] + Math.cos(-1.4) * 0.3], { yaw: -1.4 + Math.PI, size: 1.08 });
   scene.put(person(kit, { coat: "bloom", legs: "wood", hat: "straw", hatMat: "brass", sits: true }), [sits[1][0] + Math.sin(1.9) * 0.3, 0.2, sits[1][1] + Math.cos(1.9) * 0.3], { yaw: 1.9 + Math.PI, size: 1.08 });
   const waiter = scene.part({ pivot: [0.12, 0, 0.55], move: [0.12, 0, 0.05], beats: 2 });
-  scene.put(person(kit, { coat: "white", legs: "black", hat: "none", wave: true }).add(cylinder(0.14, 0.425, 0.02, 0.075, 0.008), kit.mat("metal")).add(cylinder(0.14, 0.455, 0.02, 0.024, 0.022), white), [0.12, 0.02, 0.55], { yaw: 0.7, size: 1.12, part: waiter });
+  scene.put(person(kit, { coat: "white", legs: "black", hat: "none", wave: true }).add(cylinder(0.14, 0.425, 0.02, 0.075, 0.008), kit.mat("metal")).add(cylinder(0.14, 0.455, 0.02, 0.024, 0.022), white), [0.12, 0.02, 0.55], { yaw: 0.7, size: 1.12, part: waiter, looks: 0.9 });
   const shade = scene.part({ pivot: [1.12, 0.02, -0.35], axis: [0.4, 0, 1], swing: 0.02, beats: 3 });
   scene.put(
     new Thing().add(pole([0, 0, 0], [0, 1.02, 0], 0.016), wood).add(shape((x, y, z) => Math.max(Math.abs(y - 1.05 + 0.36 * flat(x, z) + 0.1 * flat(x, z) ** 2) - 0.013, flat(x, z) - 0.56 - 0.018 * Math.cos(Math.atan2(z, x) * 16)) * 0.85, [0, 0.95, 0], 0.62), (x, _y, z) => (fract((Math.atan2(z, x) / 6.2832) * 8) < 0.5 ? blue : white)),
@@ -124,13 +125,13 @@ export function cornerCafe(): Scene {
     for (let i = 0; i < 12; i++) t.disc({ at: [kit.between(-0.05, 0.05), 0.42 + kit.between(0, 0.03), 0.24 + kit.between(-0.04, 0.04)], faces: [0.2, 0.9, 0.3], r: 0.024, mat: [kit.mat("bloom"), kit.mat("leaf"), white][i % 3] });
     return t;
   };
-  const bike = scene.part({ pivot: [-1.95, 0.02, 0.62], axis: [0, 0, 1] });
+  const bike = scene.part({ pivot: [-1.95, 0.02, 0.62], axis: [0, 0, 1], near: { reach: 0.4, at: [-1.95, 0.35, 0.65], turn: 0.08 } });
   scene.put(bicycle(), [-1.95, 0.02, 0.62], { yaw: 1.35, size: 1.25, part: bike });
   scene.put(kit.lampPost(1.05, { post: "iron" }), [1.4, 0.02, 1.12]);
   scene.put(kit.tree(1.35, 0.52, { mat: "leaf", with: "grass" }), [-1.55, 0.02, 1.02]);
   scene.add(shape((x, y, z) => Math.max(Math.abs(flat(x + 1.55, z - 1.02) - 0.2) - 0.02, Math.abs(y - 0.03) - 0.02), [-1.55, 0.03, 1.02], 0.25), iron);
   const dog = scene.part({ pivot: [1.2, 0.02, 0.55], axis: [0, 1, 0], swing: 0.06, beats: 5 });
-  scene.put(beast(kit, { coat: "ginger", long: 0.12, wide: 0.055, deep: 0.055, legs: 0.09, neck: [0.02, 0.075], head: 0.055, snout: "white", tail: "bushy", thick: 0.019, ears: "side" }), [1.2, 0.02, 0.55], { yaw: 0.7, size: 1.2, part: dog });
+  scene.put(beast(kit, { coat: "ginger", long: 0.12, wide: 0.055, deep: 0.055, legs: 0.09, neck: [0.02, 0.075], head: 0.055, snout: "white", tail: "bushy", thick: 0.019, ears: "side" }), [1.2, 0.02, 0.55], { yaw: 0.7, size: 1.2, part: dog, looks: 1 });
   const drive = scene.part({ pivot: [0, 0, 0] });
   const car = new Thing()
     .add(together(box(0, 0.17, 0, 0.19, 0.085, 0.42, 0.06), box(0, 0.31, -0.04, 0.155, 0.1, 0.23, 0.07)), (x, y, z) => (y > 0.265 && y < 0.375 && (Math.abs(z + 0.04) < 0.17 || Math.abs(x) < 0.12) ? { mat: pane, tone: 0.8 } : { mat: kit.mat("car", { surface: "light", gain: 0.92, grain: 0.04 }), tone: 1 }))
@@ -141,14 +142,14 @@ export function cornerCafe(): Scene {
   scene.put(kit.sign(0.5, 0.16), [-0.95, 0.02, 1.02], { yaw: 0.3 });
   for (const [x, z] of [[X + 0.42, Z + D + 0.13], [X - 0.13, Z + D + 0.13]]) scene.put(new Thing().add(cylinder(0, 0.09, 0, 0.1, 0.09, 0.02), clay).with(kit.bush(0.14, "leaf", { dots: "bloom", dotCount: 12 }), [0, 0.15, 0]), [x, 0.02, z]);
   const birds = [[1.05, 1.18], [0.1, 1.24], [0.9, 1.26]].map(([x, z], i) => {
-    const part = scene.part({ pivot: [x, 0, z], axis: [1, 0, 0], swing: i % 2 ? 0.18 : 0.1, beats: 9 + i * 2, start: i * 0.3 });
+    const part = scene.part({ pivot: [x, 0, z], axis: [1, 0, 0], swing: i % 2 ? 0.18 : 0.1, beats: 9 + i * 2, start: i * 0.3, near: { reach: 0.42, move: [i === 1 ? -0.12 : 0.12, 0.07, -0.08], stays: 0.4 + i * 0.3 } });
     scene.put(kit.bird("metal", "roof", "brass"), [x, 0.02, z], { yaw: i * 2 - 1, size: 0.62, part });
     return part;
   });
 
   // ── a show in the street, a cat on the roof, a neighbour ──
   const J: Vec3 = [1.58, -0.05, 1.72];
-  scene.put(person(kit, { coat: "cloth", legs: "black", hat: "cap", hatMat: "cloth", wave: true }), J, { yaw: 0.35, size: 1.15 });
+  scene.put(person(kit, { coat: "cloth", legs: "black", hat: "cap", hatMat: "cloth", wave: true }), J, { yaw: 0.35, size: 1.15, looks: 0.6 });
   const balls = scene.part({ pivot: [J[0], J[1] + 0.8, J[2] + 0.08], axis: [0.35, 0, 1], turns: 8 });
   [red, brass, blue, white, green].forEach((mat, i) => scene.add(sphere(J[0] + Math.sin(i * 1.2566) * 0.2, J[1] + 0.8 + Math.cos(i * 1.2566) * 0.25, J[2] + 0.08 - 0.07 * Math.sin(i * 1.2566), 0.056), mat, { part: balls }));
   const A: Vec3 = [-0.5, -0.05, 1.68];
@@ -159,13 +160,17 @@ export function cornerCafe(): Scene {
   const notes = scene.burst({ at: [A[0] + 0.05, A[1] + 0.5, A[2] + 0.1], count: 26, mat: [kit.mat("black"), kit.mat("black"), red], r: 0.032, speed: 0.55, gravity: -0.35, seconds: 3, spread: 0.9, wide: 0.12 });
   const ridge: Vec3 = [-1.8, 3.12, -0.1];
   const prowler = scene.part({ pivot: ridge });
-  scene.put(beast(kit, { coat: "black", long: 0.12, wide: 0.045, deep: 0.05, legs: 0.08, neck: [0.01, 0.055], head: 0.055, ears: "up", tail: "bushy", thick: 0.015 }), ridge, { yaw: Math.PI / 2, size: 1.25, part: prowler });
+  scene.put(beast(kit, { coat: "black", long: 0.12, wide: 0.045, deep: 0.05, legs: 0.08, neck: [0.01, 0.055], head: 0.055, ears: "up", tail: "bushy", thick: 0.015 }), ridge, { yaw: Math.PI / 2, size: 1.25, part: prowler, looks: 0.5 });
   const window: Vec3 = [X + 0.35, 1.25, Z + D - 0.22];
-  const neighbour = scene.part({ pivot: window, axis: [0, 0, 1], shown: [0, 0, 0.36] });
-  scene.put(person(kit, { coat: "bloom", legs: "bloom", hat: "none", sits: true, wave: true }), window, { size: 1.15, part: neighbour });
+  const neighbour = scene.part({ pivot: window, axis: [0, 0, 1], shown: [0, 0, 0.36], near: { reach: 0.4, at: [window[0], window[1] + 0.2, Z + D], move: [0, 0, 0.17], stays: 1.2 } });
+  scene.put(person(kit, { coat: "bloom", legs: "bloom", hat: "none", sits: true, wave: true }), window, { size: 1.15, part: neighbour, looks: 0.8 });
 
   const petals = scene.burst({ at: [X - 0.2, 1.3, Z + D + 0.12], count: 90, mat: [kit.mat("bloom"), white, red], r: 0.028, speed: 0.6, gravity: 0.75, seconds: 2.6, spread: 1.3, wide: 0.55, way: [0, 0.5, 1] });
   const puff = scene.burst({ at: [2.1, 0.06, -1.22], count: 34, mat: kit.mat("smoke"), r: 0.055, speed: 0.6, gravity: -0.2, seconds: 1.6, spread: 0.5, way: [0, 0.3, -1], wide: 0.03 });
+  // ── a swallow ──
+  const swift = kit.mat("swallow", { surface: "water", gain: 0.6, glow: 0.12, grain: 0.04 });
+  flies(scene, birdOf(kit, { coat: swift, belly: white, tail: "fork", broad: 0.68, span: 0.95 }), [1.75, 2.6, 1.0], { yaw: -1.2, size: 0.85, flaps: 0.7, beats: 36, from: [-2.2, 0.6, 2.0], to: [2.3, 3.2, 2.05], speed: 3.2, strolls: 5 });
+
   scene.spot("Throw the juggling balls high", [J[0], J[1] + 0.75, J[2]], 0.34, act.hop(balls, 1.5, 0.6), act.spin(balls, 3, 3));
   scene.spot("Play the accordion", [A[0], A[1] + 0.3, A[2]], 0.32, act.swing(bellows, 3.4, { turn: 0.3 }), act.swing(player, 3.4, { turn: 0.08 }), act.burst(notes), act.burst(notes, 1.9));
   scene.spot("Send the cat along the roof", [ridge[0], ridge[1] + 0.12, ridge[2]], 0.3, ...roundTrip(prowler, 9, [1.6, 0, 0]));

@@ -1,9 +1,9 @@
-import { flag, pathOf, person, rails } from "../extras";
+import { comes, flag, pathOf, person, rails, wheel } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
 import type { WorldAct } from "../../../src/studio/backdrop/engine/world-file";
-import { box, capsule, cone, cylinder, ellipsoid, fract, gable, melted, noise, pole, ring, sphere, together, type Vec3 } from "../shapes";
+import { box, capsule, clamp, cone, cylinder, ellipsoid, fract, gable, melted, noise, pole, ring, sphere, together, type Vec3 } from "../shapes";
 
 export function rollerCoaster(): Scene {
   const scene = new Scene("roller-coaster", "Roller coaster", { rock: "#8A7FA0", grass: "#54B878", wall: "#FBE6CE", roof: "#FF7A4A", wood: "#A9714E", water: "#4AA8F0", light: "#FFD45E", pine: "#2D6E66", cloth: "#EE3E62", bloom: "#FF9CCB", metal: "#C6C2DC", snow: "#FFFAF4" });
@@ -78,7 +78,7 @@ export function rollerCoaster(): Scene {
   for (const [x, z] of [[-0.36, 0.5], [0.36, 0.5], [-0.36, -0.26], [0.36, -0.26]]) scene.add(pole([P[0] + x, 0.02, P[2] + z], [P[0] + x, 0.98, P[2] + z], 0.024), white);
   scene.add(gable(P[0], 0.98, P[2] + 0.12, 0.46, 0.48, 0.24, 0.02), (x, _y, _z, nx, ny) => (ny < -0.5 ? wood : Math.abs(nx) > 0.6 ? gold : { mat: fract((x - P[0] + 3) / 0.18) < 0.5 ? orange : white, tone: 1 }));
   const guard = scene.part({ pivot: [P[0] + 0.2, 0.33, P[2] + 0.4], axis: [0, 1, 0] });
-  scene.put(person(kit, { coat: "water", legs: "white", hat: "cap", hatMat: "cloth", wave: true }), [P[0] + 0.2, 0.33, P[2] + 0.4], { yaw: 0.5, size: 1.0, part: guard });
+  scene.put(person(kit, { coat: "water", legs: "white", hat: "cap", hatMat: "cloth", wave: true }), [P[0] + 0.2, 0.33, P[2] + 0.4], { yaw: 0.5, size: 1.0, part: guard, looks: 0.9 });
 
   // ── the drop tower ──
   const D: Vec3 = [1.86, 0, 0.5];
@@ -109,12 +109,30 @@ export function rollerCoaster(): Scene {
   const B: Vec3 = [0.12, ground(0.12, 1.1), 1.1];
   scene.put(person(kit, { coat: "white", legs: "cloth", hat: "straw", hatMat: "wall", wave: true }), B, { yaw: 0.3, size: 1.15 });
   const hold: Vec3 = [B[0] + 0.15, B[1] + 0.46, B[2] + 0.04];
-  const balloons = scene.part({ pivot: hold, axis: [0, 0, 1], swing: 0.07, beats: 2 });
+  const balloons = scene.part({ pivot: hold, axis: [0, 0, 1], swing: 0.07, beats: 2, near: { reach: 0.42, at: [hold[0], hold[1] + 0.5, hold[2]], turn: 0.3 } });
   for (let i = 0; i < 7; i++) { const at: Vec3 = [hold[0] + 0.24 * (shadeOf(i, 1) - 0.5) * 1.6, hold[1] + 0.46 + 0.3 * shadeOf(i, 2), hold[2] + 0.24 * (shadeOf(i, 3) - 0.5)]; scene.add(pole(hold, at, 0.0135), { mat: white, tone: 0.9 }, { part: balloons }); scene.add(ellipsoid(at[0], at[1], at[2], 0.082, 0.1, 0.082), (x, y) => ({ mat: [red, blue, gold, pink, green, orange, white][i], tone: x < at[0] - 0.02 && y > at[1] + 0.03 ? 1.5 : 1.05 }), { part: balloons }); }
+  // ── a small plane that tows a long tail of flags over the park ──
+  const tows = new Thing()
+    .add(melted(0.04, capsule([0, 0, -0.12], [0, 0.0, 0.14], 0.075), capsule([0, 0.03, -0.34], [0, 0.005, -0.1], 0.034)), (_x, y) => ({ mat: y < -0.02 ? white : gold, tone: 1.1 }))
+    .add(box(0, 0.1, 0.05, 0.42, 0.018, 0.075, 0.016), (x) => ({ mat: Math.abs(x) > 0.33 ? red : gold, tone: 1.1 }))
+    .add(together(box(0, 0.045, -0.35, 0.15, 0.016, 0.045, 0.012), box(0, 0.1, -0.36, 0.016, 0.07, 0.045, 0.012)), red)
+    .add(ellipsoid(0, 0.065, 0.05, 0.05, 0.05, 0.08), blue)
+    .add(together(ellipsoid(0, 0.0, 0.235, 0.125, 0.02, 0.012), sphere(0, 0, 0.235, 0.024)), dark)
+    .with(wheel(kit, 0.036, 0.02, dark, white), [0.07, -0.13, 0.07])
+    .with(wheel(kit, 0.036, 0.02, dark, white), [-0.07, -0.13, 0.07])
+    .add(together(pole([0.07, -0.09, 0.07], [0.03, -0.03, 0.06], 0.014), pole([-0.07, -0.09, 0.07], [-0.03, -0.03, 0.06], 0.014)), steel);
+  const FLIGHT: Vec3 = [-0.35, 2.42, 1.2];
+  const { who: pilot } = comes(scene, tows, FLIGHT, { yaw: Math.PI / 2, size: 0.92, rocks: 0.16, bobs: 0.02, beats: 4, from: [-1.7, 1.75, 1.3], to: [2.1, 2.75, 1.35], speed: 1.7, strolls: 13 });
+  [red, white, gold, red, white].forEach((mat, i) => {
+    const pennant = new Thing().add({ ...box(0, 0, 0, 0.026, 0.1, 0.12, 0.01), dist: (x, y, z) => Math.max(Math.abs(x) - 0.026, Math.abs(z) - 0.12, Math.abs(y) - 0.045 - 0.055 * clamp((z + 0.12) / 0.24, 0, 1)) * 0.8 }, { mat, tone: 1.1 });
+    for (let u = 0.12; u < 0.2; u += 0.014) pennant.disc({ at: [0.01, 0, u], faces: [1, 0.2, 0], r: 0.0115, mat: dark }).disc({ at: [-0.01, 0, u], faces: [-1, 0.2, 0], r: 0.0115, mat: dark });
+    comes(scene, pennant, [FLIGHT[0] - 0.5 - i * 0.28, FLIGHT[1] + 0.01, FLIGHT[2]], { yaw: Math.PI / 2, size: 0.92, rocks: 0.14, bobs: 0.025, beats: 9, after: { who: pilot, gap: 0.5 + i * 0.28 } });
+  });
+
   const popcorn = kit.mat("popcorn", { surface: "light", gain: 1.1, glow: 0.7 });
   const K: Vec3 = [0.82, ground(0.82, 1.16), 1.16];
   scene.put(new Thing().add(box(0, 0.22, 0, 0.2, 0.1, 0.13, 0.02), (x) => (fract((x + 0.2) / 0.1) < 0.5 ? red : white)).add(together(...[-0.18, 0.18].map((x) => pole([x, 0.3, 0.1], [x, 0.62, 0.1], 0.015)), ...[-0.18, 0.18].map((x) => pole([x, 0.3, -0.1], [x, 0.62, -0.1], 0.015))), gold).add(gable(0, 0.62, 0, 0.22, 0.17, 0.09, 0.02), (x) => (fract((x + 0.22) / 0.11) < 0.5 ? red : white)).add(ellipsoid(0, 0.35, 0, 0.15, 0.09, 0.09), (x, y, z) => ({ mat: popcorn, tone: 0.95 + 0.5 * noise(x * 26, y * 26, z * 26) })).add(together(sphere(-0.12, 0.07, 0.08, 0.06), sphere(0.12, 0.07, 0.08, 0.06)), dark), K, { yaw: 0.35 });
-  for (const [x, z, coat, yaw] of [[-1.62, 0.02, "bloom", 2.7], [-1.42, 0.12, "brass", 2.6], [-1.24, 0.3, "leaf", 2.4], [1.28, 0.86, "cloth", 1.6], [0.5, 0.74, "water", 0.6]] as const) scene.put(person(kit, { coat, legs: "dark", hat: "none" }).add(sphere(0, 0.39, -0.02, 0.058), [dark, gold, wood][Math.floor(shadeOf(x * 9, z) * 3)]), [x, ground(x, z), z], { yaw, size: 0.98 });
+  for (const [x, z, coat, yaw] of [[-1.62, 0.02, "bloom", 2.7], [-1.42, 0.12, "brass", 2.6], [-1.24, 0.3, "leaf", 2.4], [1.28, 0.86, "cloth", 1.6], [0.5, 0.74, "water", 0.6]] as const) scene.put(person(kit, { coat, legs: "dark", hat: "none" }).add(sphere(0, 0.39, -0.02, 0.058), [dark, gold, wood][Math.floor(shadeOf(x * 9, z) * 3)]), [x, ground(x, z), z], { yaw, size: 0.98, looks: 0.8 });
   for (const [x, z, h] of [[0.9, 0.34, 0.4], [-0.3, 0.14, 0.42], [2.2, -0.1, 0.55], [-2.3, 0.5, 0.48], [1.5, -1.3, 0.6], [-1.2, -1.3, 0.55]] as const) scene.put(kit.tree(h, h * 0.42, { with: shadeOf(x * 7, 1) > 0.5 ? "bloom" : undefined }), [x, ground(x, z) - 0.03, z]);
   scene.put(flag(kit, 0.62, ["cloth", "brass"]), [P[0] + 0.4, 1.15, P[2] + 0.12]);
   scene.put(kit.lampPost(0.7, { reach: 1.1 }), [0.3, ground(0.3, 0.42), 0.42]);

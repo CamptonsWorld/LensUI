@@ -4,6 +4,7 @@ import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
 import { box, capsule, clamp, cylinder, ellipsoid, flat, fract, melted, noise, pole, shape, sphere, tipped, together, without, type Vec3 } from "../shapes";
+import { birdOf, flies } from "../wings";
 
 export function bambooGrove(): Scene {
   const scene = new Scene("bamboo-grove", "Bamboo grove", { rock: "#7E8C82", grass: "#A9D070", wall: "#F1EBD8", roof: "#35564A", wood: "#8E6A40", water: "#6FB7B4", light: "#FFCF6E", pine: "#74BE6E", cloth: "#D8503A", bloom: "#F2B7B2", metal: "#C79A45", snow: "#FBFDF6" });
@@ -68,12 +69,12 @@ export function bambooGrove(): Scene {
   const E: Vec3 = on(-1.12, 0.12);
   const eater = scene.part({ pivot: [E[0], E[1] + 0.05, E[2]] });
   scene.put(panda({ sits: true }).add(together(capsule([-0.14, 0.33, 0.04], [-0.03, 0.25, 0.2], 0.05), capsule([0.14, 0.33, 0.04], [0.07, 0.32, 0.2], 0.05)), black), E, { yaw: -0.15, size: 1.15, part: eater });
-  const snack = scene.part({ pivot: [E[0] + 0.02, E[1] + 0.34, E[2] + 0.24], axis: [0, 0, 1] });
+  const snack = scene.part({ pivot: [E[0] + 0.02, E[1] + 0.34, E[2] + 0.24], axis: [0, 0, 1], near: { reach: 0.36, move: [0, 0.05, 0.01], turn: 0.4 } });
   scene.put(new Thing().add(capsule([-0.09, 0.18, 0.23], [0.16, 0.42, 0.2], 0.024), (x) => ({ mat: green, tone: fract((x + 2) / 0.07) < 0.2 ? 1.5 : 1.1 })).add(together(ellipsoid(0.19, 0.46, 0.2, 0.06, 0.02, 0.03), ellipsoid(0.14, 0.48, 0.21, 0.03, 0.055, 0.02)), leaf), E, { yaw: -0.15, size: 1.15, part: snack });
   const crumbs = scene.burst({ at: [E[0] + 0.02, E[1] + 0.48, E[2] + 0.26], count: 36, mat: [leaf, green], r: 0.03, speed: 0.75, gravity: 1.6, seconds: 1.3, spread: 0.9, wide: 0.05 });
   // One rolls down the slope and climbs back up.
   const R: Vec3 = on(-1.98, 0.42);
-  const roller = scene.part({ pivot: [R[0], R[1] + 0.27, R[2]], axis: [0, 0, 1] });
+  const roller = scene.part({ pivot: [R[0], R[1] + 0.27, R[2]], axis: [0, 0, 1], near: { reach: 0.36, turn: -1.1, move: [0.13, -0.01, 0.09], stays: 0.5 } });
   scene.put(panda().add(together(capsule([-0.15, 0.33, 0.02], [-0.2, 0.2, 0.08], 0.05), capsule([0.15, 0.33, 0.02], [0.22, 0.42, 0.06], 0.05)), black), R, { yaw: 0.25, size: 0.9, part: roller });
   // One sleeps with its belly up, on a warm stone.
   const S: Vec3 = on(1.72, -0.12);
@@ -91,7 +92,7 @@ export function bambooGrove(): Scene {
   scene.add(together(pole([G[0] - 0.14, G[1] + 0.88, G[2]], [G[0] - 0.14, G[1] + 1.08, G[2]], 0.01), pole([G[0] + 0.14, G[1] + 0.88, G[2]], [G[0] + 0.14, G[1] + 1.08, G[2]], 0.01)), wood, { part: gong });
   const boom = burstOf(scene, { speed: 0.85, gravity: 0, seconds: 1.7 }, [0, 1, 2].flatMap((k) => Array.from({ length: 34 }, (_, i) => { const a = (i / 34) * Math.PI * 2; return { at: [G[0] + Math.cos(a) * 0.34, G[1] + 0.62 + Math.sin(a) * 0.34, G[2] + 0.08] as Vec3, faces: [Math.cos(a), Math.sin(a), 0.1] as Vec3, r: 0.024, mat: kit.mat("glow"), start: k * 0.48, light: [1, 1, 0, 0] as [number, number, number, number] }; })));
   const monk = scene.part({ pivot: on(-0.72, -0.5), axis: [0, 1, 0] });
-  scene.put(person(kit, { coat: kit.mat("robe", { surface: "light", gain: 0.72 }), legs: "wood", hat: "straw", hatMat: "sand", wave: true }).add(capsule([0.13, 0.4, 0.02], [0.2, 0.46, 0.2], 0.012), wood).add(sphere(0.21, 0.47, 0.23, 0.04), red), on(-0.72, -0.5), { yaw: 0.9, size: 1.15, part: monk });
+  scene.put(person(kit, { coat: kit.mat("robe", { surface: "light", gain: 0.72 }), legs: "wood", hat: "straw", hatMat: "sand", wave: true }).add(capsule([0.13, 0.4, 0.02], [0.2, 0.46, 0.2], 0.012), wood).add(sphere(0.21, 0.47, 0.23, 0.04), red), on(-0.72, -0.5), { yaw: 0.9, size: 1.15, part: monk, looks: 0.5 });
 
   // ── a stone bridge, a stone lantern, a crane in the water ──
   const B: Vec3 = [0.72 + 0.3 * Math.sin(1.4), 0, middle(1.0)];
@@ -100,14 +101,16 @@ export function bambooGrove(): Scene {
   scene.put(new Thing().add(together(cylinder(0, 0.04, 0, 0.14, 0.05, 0.02), pole([0, 0.05, 0], [0, 0.36, 0], 0.055, 0.045), cylinder(0, 0.4, 0, 0.13, 0.035, 0.02)), stone).add(box(0, 0.52, 0, 0.085, 0.085, 0.085, 0.01), (x, y, z) => (Math.abs(y - 0.52) < 0.05 && (Math.abs(x) < 0.045 || Math.abs(z) < 0.045) ? kit.mat("lit") : stone)).add(shape((x, y, z) => { const r = flat(x, z); return Math.max(y - 0.8 + r * 0.95, 0.61 - y, r - 0.21) * 0.7; }, [0, 0.68, 0], 0.24), stone).add(sphere(0, 0.81, 0, 0.034), stone), L);
   scene.lamp([L[0], L[1] + 0.52, L[2] + 0.12], { reach: 0.9, power: 0.8, halo: 0.4 });
   const H: Vec3 = [-0.42, LEVEL - 0.02, middle(-0.42) + 0.02];
-  const heron = scene.part({ pivot: [H[0], H[1] + 0.3, H[2]] });
   const neck = [[0.12, 0.5], [0.17, 0.62], [0.13, 0.75], [0.19, 0.85]] as const;
-  scene.put(new Thing().add(melted(0.03, ellipsoid(0, 0.42, 0, 0.17, 0.085, 0.085), ...neck.slice(1).map(([x, y], i) => capsule([neck[i][0], neck[i][1], 0], [x, y, 0], 0.028)), sphere(0.2, 0.86, 0, 0.042)), white).add(together(ellipsoid(-0.19, 0.4, 0, 0.09, 0.045, 0.05), capsule([0.12, 0.72, 0], [0.16, 0.8, 0], 0.03)), black).add(sphere(0.19, 0.9, 0, 0.028), red).add(pole([0.23, 0.85, 0], [0.38, 0.81, 0], 0.016, 0.006), gold).add(together(pole([0.02, 0.36, 0.02], [0.02, -0.02, 0.02], 0.011), pole([-0.02, 0.36, -0.02], [0.07, 0.2, -0.03], 0.011)), black), H, { yaw: 0.35, size: 1.1, part: heron });
+  const stands = new Thing().with(new Thing().add(melted(0.03, ellipsoid(0, 0.42, 0, 0.17, 0.085, 0.085), ...neck.slice(1).map(([x, y], i) => capsule([neck[i][0], neck[i][1], 0], [x, y, 0], 0.028)), sphere(0.2, 0.86, 0, 0.042)), white).add(together(ellipsoid(-0.19, 0.4, 0, 0.09, 0.045, 0.05), capsule([0.12, 0.72, 0], [0.16, 0.8, 0], 0.03)), black).add(sphere(0.19, 0.9, 0, 0.028), red).add(pole([0.23, 0.85, 0], [0.38, 0.81, 0], 0.016, 0.006), gold).add(together(pole([0.02, 0.36, 0.02], [0.02, -0.02, 0.02], 0.011), pole([-0.02, 0.36, -0.02], [0.07, 0.2, -0.03], 0.011)), black), [0, 0, 0], -Math.PI / 2);
+  // It takes off when somebody points, and comes back to the stream.
+  const crane = flies(scene, birdOf(kit, { coat: white, wing: white, tips: black, head: red, beak: gold, bill: "long", neck: 1, legs: black, span: 1.3 }), H, { yaw: 1.92, size: 1.1, flaps: 0.42, beats: 18, rest: stands, from: [-2.1, 0.9, 1.75], to: [2.1, 2.9, 1.8], speed: 1.35, strolls: 26 }).who;
   const splash = scene.burst({ at: [H[0], LEVEL + 0.05, H[2]], count: 60, mat: [kit.mat("foam"), kit.mat("splash")], r: 0.034, speed: 1.2, gravity: 2.3, seconds: 1.3, spread: 0.6, wide: 0.15 });
 
   // ── paper lanterns that go up ──
   const Q: Vec3 = on(0.42, -0.35);
-  const lamps = [scene.part({ pivot: Q }), scene.part({ pivot: Q })];
+  const lifts = { reach: 0.42, at: [Q[0] + 0.12, Q[1] + 0.16, Q[2] + 0.05] as Vec3, stays: 1 };
+  const lamps = [scene.part({ pivot: Q, near: { ...lifts, move: [0, 0.16, 0] } }), scene.part({ pivot: Q, near: { ...lifts, move: [0.02, 0.27, 0] } })];
   const paper = kit.mat("paper", { surface: "light", gain: 0.92, glow: 0.7 });
   const lantern = () => new Thing().add(shape((x, y, z) => { const r = 0.085 + 0.045 * clamp(y / 0.26, 0, 1); return Math.max(flat(x, z) - r, Math.abs(y - 0.15) - 0.13) * 0.9; }, [0, 0.15, 0], 0.2), (x, y, z) => ({ mat: paper, tone: fract((Math.atan2(z, x) / 6.2832) * 6) < 0.09 ? 0.7 : 0.86 + y * 0.9 }), { shadow: false });
   scene.put(lantern(), Q, { size: 1.05, part: lamps[0] });
@@ -125,7 +128,7 @@ export function bambooGrove(): Scene {
   scene.spot("Roll the small panda", [R[0], R[1] + 0.28, R[2]], 0.28, act.go(roller, 3.8, { turn: -Math.PI * 4, move: [1.28, -0.12, 0.92] }));
   scene.spot("Wake the sleeping panda", [S[0] - 0.05, S[1] + 0.34, S[2]], 0.4, act.burst(snore), act.hop(sleeper, 0.9, 0.12, { turn: 0.3, after: 1.9 }));
   scene.spot("Ring the gong", [G[0], G[1] + 0.62, G[2]], 0.34, act.hop(monk, 0.5, 0, { turn: 0.7 }), act.swing(gong, 3.4, { turn: 0.4, after: 0.25 }), act.burst(boom, 0.25), act.burst(boom, 1.9));
-  scene.spot("Call the crane", [H[0], H[1] + 0.55, H[2]], 0.32, act.spin(heron, 3.4, 1, { move: [0, 0.95, 0] }), act.burst(splash, 0.05), act.burst(splash, 3.0));
+  scene.spot("Call the crane", { who: crane, at: [H[0], H[1] + 0.55, H[2]] }, 0.32, act.send(crane, [2.1, 2.7, 1.77], 2.6), act.send(crane, [-2.1, 1.9, 1.77], 2.6, 2.8), act.burst(splash, 0.05), act.burst(splash, 6));
   scene.spot("Switch the stone lantern", [L[0], L[1] + 0.5, L[2]], 0.28, act.lamps(0));
   scene.spot("Send up the paper lanterns", [Q[0] + 0.12, Q[1] + 0.16, Q[2] + 0.05], 0.27, act.go(lamps[0], 9, { move: [-0.35, 2.3, 0.2], turn: 2 }), act.go(lamps[1], 9, { move: [0.45, 1.8, 0.1], turn: -2, after: 0.6 }));
   scene.spot("Shake the bamboo", [-1.6, 1.5, -1.2], 0.72, act.swing(clumps[0], 2.6, { turn: 0.07 }), act.swing(clumps[1], 2.6, { turn: 0.05, after: 0.2 }), act.swing(clumps[2], 2.6, { turn: 0.05, after: 0.4 }), act.burst(rustle));

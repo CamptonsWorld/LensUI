@@ -4,6 +4,7 @@ import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
 import { box, capsule, clamp, cylinder, ellipsoid, flat, fract, melted, noise, pole, shape, sphere, tipped, together, without, type Vec3 } from "../shapes";
+import { batOf, flies } from "../wings";
 
 export function pumpkinFarm(): Scene {
   const scene = new Scene("pumpkin-farm", "Pumpkin farm", { rock: "#8C7A78", grass: "#A8A24A", wall: "#F6E7C8", roof: "#A83A2C", wood: "#8F5E38", water: "#5E8E9E", light: "#FFC24A", pine: "#5E7A3A", cloth: "#F08024", bloom: "#D9546A", metal: "#8F93A0", snow: "#FFF7EA" });
@@ -41,7 +42,7 @@ export function pumpkinFarm(): Scene {
     return { mat: red, tone: fract((z + 5) / 0.1) < 0.16 ? 0.7 : 0.95 };
   });
   scene.add(shape((x, y, z) => Math.max(Math.abs(outline(Math.abs(x - N[0]) > BW ? BW : x - N[0], y - N[1] - 0.03) * 0.72) - 0.03, Math.abs(x - N[0]) - BW - 0.07, Math.abs(z - N[2]) - BD - 0.08, N[1] + BH - 0.12 - y) * 0.8, [N[0], N[1] + 1.05, N[2]], 1.35), (x, y) => ({ mat: iron, tone: fract((y + x * 0.4) / 0.11) < 0.2 ? 0.75 : 1.15 }));
-  const door = scene.part();
+  const door = scene.part({ near: { reach: 0.46, at: [N[0] - 0.12, N[1] + 0.3, N[2] + BD], move: [0.16, 0, 0], stays: 1 } });
   scene.add(box(N[0] - 0.12, N[1] + 0.28, N[2] + BD + 0.05, 0.29, 0.29, 0.022, 0.005), (x, y) => { const [u, v] = [x - N[0] + 0.12, y - N[1] - 0.28]; return Math.abs(Math.max(Math.abs(u) - 0.27, Math.abs(v) - 0.27)) < 0.03 || Math.abs(Math.abs(u) - Math.abs(v)) < 0.028 ? white : { mat: red, tone: fract((u + 5) / 0.1) < 0.16 ? 0.72 : 1.05 }; }, { part: door });
   scene.add(capsule([N[0] - 0.5, N[1] + 0.6, N[2] + BD + 0.04], [N[0] + 0.85, N[1] + 0.6, N[2] + BD + 0.04], 0.016), iron);
   const cow = scene.part({ shown: [0, 0, 0.3] });
@@ -89,7 +90,7 @@ export function pumpkinFarm(): Scene {
   }
   const K: Vec3 = on(-0.02, -0.28);
   scene.add(pole([K[0], K[1] - 0.05, K[2]], [K[0], K[1] + 0.62, K[2]], 0.026), wood);
-  const crow = scene.part({ pivot: [K[0], K[1] + 0.62, K[2]], axis: [0, 1, 0], swing: 0.05, beats: 2 });
+  const crow = scene.part({ pivot: [K[0], K[1] + 0.62, K[2]], axis: [0, 1, 0], swing: 0.05, beats: 2, near: { reach: 0.42, turn: 0.5, move: [0, 0.05, 0], stays: 0.5 } });
   scene.add(capsule([K[0] - 0.36, K[1] + 0.68, K[2]], [K[0] + 0.36, K[1] + 0.68, K[2]], 0.02), wood, { part: crow });
   scene.add(melted(0.04, ellipsoid(K[0], K[1] + 0.56, K[2], 0.115, 0.17, 0.09), capsule([K[0] - 0.27, K[1] + 0.67, K[2]], [K[0] + 0.27, K[1] + 0.67, K[2]], 0.05)), (x, y) => (Math.abs(y - K[1] - 0.44) < 0.02 ? wood : fract((x + 5) / 0.09) < 0.5 !== fract((y + 5) / 0.09) < 0.5 ? kit.mat("water") : kit.mat("bloom")), { part: crow });
   scene.add(sphere(K[0], K[1] + 0.85, K[2], 0.1), (x, y, z) => (z > K[2] + 0.06 && (flat(Math.abs(x - K[0]) - 0.035, y - K[1] - 0.87) < 0.016 || (Math.abs(y - K[1] - 0.815) < 0.012 && Math.abs(x - K[0]) < 0.05)) ? black : straw), { part: crow });
@@ -139,18 +140,18 @@ export function pumpkinFarm(): Scene {
   scene.add(shape((x, y, z) => Math.max(flat((x - M[0]) / 1.3, z - M[2]) - 0.3 - 0.03 * Math.sin(Math.atan2(z - M[2], x - M[0]) * 5), Math.abs(y - M[1] - 0.01) - 0.022) * 0.7, [M[0], M[1], M[2]], 0.45), { mat: kit.mat("soil"), tone: 0.7 });
   const pink = kit.mat("pig", { surface: "bloom", gain: 1.2, glow: 0.12 });
   const pig = scene.part({ pivot: [M[0], M[1] + 0.14, M[2]], axis: [Math.cos(1.2), 0, -Math.sin(1.2)] });
-  scene.put(beast(kit, { coat: pink, long: 0.17, wide: 0.1, deep: 0.095, legs: 0.06, neck: [0.0, 0.0], head: 0.08, tail: "short", ears: "up", thick: 0.028, paint: (_x, y) => (y < 0.12 ? kit.mat("soil") : pink) }), [M[0], M[1] + 0.01, M[2]], { yaw: 1.2, size: 1.15, part: pig });
+  scene.put(beast(kit, { coat: pink, long: 0.17, wide: 0.1, deep: 0.095, legs: 0.06, neck: [0.0, 0.0], head: 0.08, tail: "short", ears: "up", thick: 0.028, paint: (_x, y) => (y < 0.12 ? kit.mat("soil") : pink) }), [M[0], M[1] + 0.01, M[2]], { yaw: 1.2, size: 1.15, part: pig, looks: 0.5 });
   const mud = scene.burst({ at: [M[0], M[1] + 0.05, M[2]], count: 60, mat: kit.mat("soil"), r: 0.034, speed: 1.1, gravity: 2.4, seconds: 1.1, spread: 0.8, wide: 0.22 });
 
   // ── a fox in the corn, and a heap of leaves with somebody beside it ──
   const X: Vec3 = on(-1.35, -1.32);
-  const fox = scene.part({ pivot: [X[0], X[1] + 0.2, X[2]], shown: [0, 0.9, 0] });
-  scene.put(beast(kit, { coat: kit.mat("fox", { surface: "cloth", gain: 1.0, glow: 0.2 }), long: 0.17, wide: 0.075, deep: 0.08, legs: 0.12, neck: [0.04, 0.09], head: 0.085, snout: "white", tail: "bushy", ears: "up", thick: 0.024 }), X, { yaw: 1.25, size: 1.15, part: fox });
+  const fox = scene.part({ pivot: [X[0], X[1] + 0.2, X[2]], shown: [0, 0.9, 0], near: { reach: 0.5, at: [X[0], X[1] + 0.5, X[2] + 0.3], move: [0, 0.3, 0], stays: 0.8 } });
+  scene.put(beast(kit, { coat: kit.mat("fox", { surface: "cloth", gain: 1.0, glow: 0.2 }), long: 0.17, wide: 0.075, deep: 0.08, legs: 0.12, neck: [0.04, 0.09], head: 0.085, snout: "white", tail: "bushy", ears: "up", thick: 0.024 }), X, { yaw: 1.25, size: 1.15, part: fox, looks: 0.9 });
   const husks = scene.burst({ at: [X[0], X[1] + 0.8, X[2]], count: 50, mat: [straw, grass], r: 0.036, speed: 0.9, gravity: 1.6, seconds: 1.6, spread: 0.9, wide: 0.25 });
   const Q: Vec3 = on(-0.5, 2.12);
   scene.add(shape((x, y, z) => (Math.hypot(x - Q[0], (y - Q[1]) * 1.7, z - Q[2]) - 0.3 - 0.04 * noise(x * 14, y * 14, z * 14)) * 0.55, [Q[0], Q[1] + 0.05, Q[2]], 0.38), (x, y, z) => ({ mat: [orange, straw, red][Math.floor(3 * fract(noise(x * 23, y * 23, z * 23) * 4 + 8))], tone: 0.95 + 0.2 * noise(x * 30, y * 30, z * 30) }));
   const child = scene.part({ pivot: on(-1.02, 2.0) });
-  scene.put(person(kit, { coat: "bloom", legs: "dark", hat: "cap", hatMat: "wall" }), on(-1.02, 2.0), { yaw: 0.7, size: 0.95, part: child });
+  scene.put(person(kit, { coat: "bloom", legs: "dark", hat: "cap", hatMat: "wall" }), on(-1.02, 2.0), { yaw: 0.7, size: 0.95, part: child, looks: 0.9 });
   const heap = burstOf(scene, { speed: 1.15, gravity: 1.15, seconds: 2.3 }, Array.from({ length: 120 }, (_, i) => { const a = kit.rnd() * 6.2832; const out = kit.rnd() * 0.26; return { at: [Q[0] + Math.cos(a) * out, Q[1] + 0.12, Q[2] + Math.sin(a) * out] as Vec3, faces: [Math.cos(a) * 0.7, 1.2, Math.sin(a) * 0.7] as Vec3, r: kit.between(0.03, 0.05), mat: [orange, straw, red][i % 3], start: kit.rnd() * 0.4 }; }));
 
   // ── hay bales, a fence, leaves in the wind ──
@@ -162,6 +163,11 @@ export function pumpkinFarm(): Scene {
   kit.tufts(150, [2.7, 2.6], ground, (x, z) => flat(x, z) < edge(x, z) - 0.15 && patch(x, z) > 0.05 && lane(x, z) > 0.04 && Math.max(Math.abs(x - N[0]) - 0.9, Math.abs(z - N[2]) - 0.65) > 0, { flowers: ["brass", "cloth"], often: 0.1 });
 
   // ── what a touch does ──
+  // ── two bats that live in the barn ──
+  const bat = () => batOf(kit, { fur: black, skin: kit.mat("bat wing", { surface: "wood", gain: 0.62, glow: 0.12 }), eyes: "glow" });
+  const first = flies(scene, bat(), [1.3, 2.25, 0.3], { yaw: -1.2, size: 0.95, flaps: 0.75, beats: 40, from: [-2.4, 0.9, 1.9], to: [2.3, 2.7, 1.95], speed: 2.3, strolls: 7 }).who;
+  flies(scene, bat(), [1.75, 2.45, 0.2], { yaw: -1.2, size: 0.7, flaps: 0.75, beats: 40, start: 1, after: { who: first, gap: 0.5 } });
+
   scene.spot("Light or put out the pumpkin", [J[0], J[1] + 0.4, J[2] + 0.3], 0.5, act.lamps(0));
   scene.spot("Make the pumpkin hop", [J[0] - 0.24, J[1] + 0.95, J[2]], 0.26, act.hop(giant, 0.6, 0.28, { turn: 0.12 }), act.hop(giant, 0.5, 0.18, { turn: -0.12, after: 0.6 }));
   scene.spot("Scare the crows", [K[0], K[1] + 0.72, K[2]], 0.42, act.swing(crow, 2.4, { turn: 1.1 }), act.go(flock[0], 5.4, { move: [-0.9, 1.5, 0.5], turn: 0.9 }), act.go(flock[1], 5.6, { move: [0.9, 1.7, 0.3], turn: -0.9, after: 0.1 }));

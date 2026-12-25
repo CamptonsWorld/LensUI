@@ -1,5 +1,5 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { beast, lathe, person, tent } from "../extras";
+import { beast, lathe, person, route, tent } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -69,7 +69,7 @@ export function oasis(): Scene {
 
   // ── the lamp on the carpet, and who lives in it ──
   const spotAt: Vec3 = [camped[0] + 0.62, camped[1] + 0.03, camped[2] + 0.95];
-  const pot = scene.part({ pivot: spotAt, axis: [0, 0, 1] });
+  const pot = scene.part({ pivot: spotAt, axis: [0, 0, 1], swing: 0.09, beats: 38, near: { reach: 0.4, wakes: true } });
   scene.put(
     new Thing()
       .add(together(lathe([0, 0, 0], [[0, 0.07], [0.02, 0.05], [0.05, 0.1], [0.09, 0.105], [0.13, 0.05], [0.16, 0.03], [0.2, 0.012]]), pole([0.08, 0.09, 0], [0.24, 0.15, 0], 0.03, 0.012), tipped(ring(-0.13, 0.1, 0, 0.05, 0.014), [-0.13, 0.1, 0], [1, 0, 0], Math.PI / 2)), (_x, y) => ({ mat: brass, tone: 1.15 + 0.3 * y })),
@@ -104,8 +104,8 @@ export function oasis(): Scene {
   const stroll = scene.part({ pivot: [0.3, 0.3, -0.35], axis: [0, 1, 0], swing: 0.05, move: [0.03, 0, 0], beats: 2 });
   scene.put(camel(false), [0.32, hill(0.32, -0.35), -0.35], { yaw: 1.2, size: 1.4, part: stroll });
   scene.put(camel(true), [-0.12, hill(-0.12, 0.42) - 0.02, 0.42], { yaw: 0.75, size: 1.25 });
-  scene.put(person(kit, { coat: "white", legs: "wood", hat: "hood", hatMat: "white" }), [-0.28, hill(-0.28, 1.62), 1.62], { yaw: 2.7, size: 1.15 });
-  scene.put(person(kit, { coat: "bloom", legs: "wood", hat: "hood", hatMat: "bloom", sits: true }), [0.42, hill(0.42, 1.6) - 0.02, 1.6], { yaw: -2.6, size: 1.15 });
+  scene.put(person(kit, { coat: "white", legs: "wood", hat: "hood", hatMat: "white" }), [-0.28, hill(-0.28, 1.62), 1.62], { yaw: 2.7, size: 1.15, looks: 0.7 });
+  scene.put(person(kit, { coat: "bloom", legs: "wood", hat: "hood", hatMat: "bloom", sits: true }), [0.42, hill(0.42, 1.6) - 0.02, 1.6], { yaw: -2.6, size: 1.15, looks: 0.4 });
   const fire: Vec3 = [0.08, hill(0.08, 1.28), 1.28];
   scene.put(kit.campfire(), fire, { size: 0.9 });
   const flare = scene.burst({ at: [fire[0], fire[1] + 0.2, fire[2]], count: 70, mat: [kit.mat("ember"), kit.mat("fire")], r: 0.032, speed: 1.5, gravity: 0.5, seconds: 1.4, spread: 0.4, wide: 0.06, light: [1, 1, 0, 1] });
@@ -125,9 +125,10 @@ export function oasis(): Scene {
   for (let i = 0; i < 90; i++) scene.disc({ at: [kit.between(-2.7, 2.6), kit.between(0.5, 1.3), kit.between(-2, -0.9)], faces: [0, 1, 0], r: kit.between(0.012, 0.02), mat: kit.mat("dust", { surface: "wall", gain: 1.1, soft: true }), moves: DISC.firefly, start: kit.rnd(), light: [0.9, 0.9, 0, 0] });
 
   // ── a carpet that flies, a snake that dances, a whirl of sand ──
-  const middle: Vec3 = [-0.2, 0, 0.6];
   const rug: Vec3 = [-1.09, hill(-1.09, 1.87) + 0.05, 1.87];
-  const carpet = scene.part({ pivot: [middle[0], rug[1], middle[2]] });
+  // It lies there until somebody points: then it brings its rider.
+  const flight = scene.follower({ home: rug, front: [Math.sin(0.95), 0, Math.cos(0.95)], from: [-2.4, 0.95, 1.5], to: [2.4, 2.7, 1.6], speed: 1.9 });
+  const carpet = scene.part({ pivot: rug, axis: [1, 0, 0], swing: 0.05, beats: 7, with: { who: flight } });
   scene.put(
     new Thing()
       .add(shape((x, y, z) => Math.max(Math.abs(x) - 0.2, Math.abs(z) - 0.32, Math.abs(y - 0.022 * Math.sin(z * 13)) - 0.018) * 0.8, [0, 0, 0], 0.4), (x, _y, z) => {
@@ -141,9 +142,9 @@ export function oasis(): Scene {
   );
   const basket: Vec3 = [-1.82, hill(-1.82, 1.62) - 0.01, 1.62];
   scene.put(new Thing().add(without(lathe([0, 0, 0], [[0, 0.09], [0.08, 0.135], [0.17, 0.11]]), lathe([0, 0, 0], [[0.03, 0.08], [0.08, 0.105], [0.2, 0.085]])), (_x, y) => ({ mat: kit.mat("wood"), tone: fract(y / 0.05) < 0.3 ? 0.9 : 1.6 })), basket);
-  scene.put(person(kit, { coat: "white", legs: "white", hat: "hood", hatMat: "cloth", sits: true }), [-2.2, hill(-2.2, 1.52) - 0.01, 1.52], { yaw: 1.3, size: 1.15 });
+  scene.put(person(kit, { coat: "white", legs: "white", hat: "hood", hatMat: "cloth", sits: true }), [-2.2, hill(-2.2, 1.52) - 0.01, 1.52], { yaw: 1.3, size: 1.15, looks: 0.35 });
   scene.add(capsule([-2.13, basket[1] + 0.27, 1.55], [-1.99, basket[1] + 0.2, 1.6], 0.018), brass);
-  const snake = scene.part({ pivot: basket, shown: [0, 0.44, 0], swing: 0.3, beats: 3 });
+  const snake = scene.part({ pivot: basket, shown: [0, 0.44, 0], swing: 0.3, beats: 3, near: { reach: 0.42, at: [basket[0], basket[1] + 0.12, basket[2]], move: [0, 0.2, 0], stays: 1 } });
   const scales = kit.mat("scales", { surface: "grass", gain: 1.25, glow: 0.3, grain: 0.06 });
   const curl = (y: number): [number, number] => [0.045 * Math.sin(y * 17), 0.03 * Math.cos(y * 17)];
   scene.put(
@@ -164,7 +165,8 @@ export function oasis(): Scene {
   const dust = scene.burst({ at: [swirl[0], swirl[1] + 0.02, swirl[2]], count: 80, mat: sand, r: 0.04, speed: 0.7, gravity: 0.7, seconds: 1.8, spread: 1.6, wide: 0.12, up: 0.6 });
   const dates = scene.burst({ at: [2.1, hill(1.95, 0.05) + 1.32, 0.15], count: 30, mat: kit.mat("date", { surface: "wood", gain: 1.2, glow: 0.15 }), r: 0.034, speed: 0.4, gravity: 2.4, seconds: 1.9, spread: 1.2, wide: 0.16, up: 0.2 });
 
-  scene.spot("Fly the magic carpet", [rug[0], rug[1] + 0.15, rug[2]], 0.34, act.spin(carpet, 8, 1, { move: [0, 1.75, 0] }));
+  const tour = route(scene, flight, [[-2.2, 1.7, 1.55], [0.2, 2.6, 1.55], [2.2, 1.9, 1.55], [0.3, 1.1, 1.55]]);
+  scene.spot("Fly the magic carpet", { who: flight, at: [rug[0], rug[1] + 0.15, rug[2]] }, 0.34, ...tour.acts);
   scene.spot("Charm the snake", [basket[0], basket[1] + 0.12, basket[2]], 0.28, act.go(snake, 6, { move: [0, 0.44, 0] }), act.swing(snake, 6, { turn: 0.9 }));
   scene.spot("Raise a whirl of sand", [swirl[0], swirl[1] + 0.1, swirl[2]], 0.45, act.burst(dust, 0.2), act.go(devil, 7, { move: [0, 1.2, 0] }), act.go(devil, 7, { move: [0.55, 0.12, 0.35], after: 0.6 }), act.spin(devil, 7.6, 14));
   scene.spot("Shake the dates down", [2, hill(1.95, 0.05) + 1.3, 0.1], 0.5, act.swing(palm, 1.6, { turn: 0.06 }), act.burst(dates, 0.12));

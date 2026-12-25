@@ -1,3 +1,4 @@
+import { critterOf, whole } from "../critters";
 import { person, wheel } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
@@ -44,7 +45,7 @@ export function buildingSite(): Scene {
   for (const x of [0.15, 0.62, 1.1]) scene.add(pole([B[0] - bw + x, 0, front + 0.34], [B[0] - bw + x, 1.28, front + 0.34], 0.018), { mat: steel, tone: 1.1 });
   scene.add(together(box(B[0] - bw + 0.62, 0.66, front + 0.22, 0.56, 0.016, 0.13), pole([B[0] - bw + 0.12, 0.96, front + 0.34], [B[0] - bw + 1.14, 0.96, front + 0.34], 0.015)), (_x, y) => (y < 0.8 ? { mat: wood, tone: 1.2 } : { mat: steel, tone: 1.1 }));
   const mason = scene.part({ pivot: [B[0] - bw + 0.72, 0.68, front + 0.2] });
-  scene.put(person(kit, { coat: "roof", legs: "water", hat: "cap", hatMat: "brass" }), [B[0] - bw + 0.72, 0.68, front + 0.2], { yaw: 2.6, size: 1.1, part: mason });
+  scene.put(person(kit, { coat: "roof", legs: "water", hat: "cap", hatMat: "brass" }), [B[0] - bw + 0.72, 0.68, front + 0.2], { yaw: 2.6, size: 1.1, part: mason, looks: 0.8 });
 
   // ── the tower crane: the jib and what hangs on it turn together ──
   const C: Vec3 = [-0.92, 0, -1.05];
@@ -56,6 +57,8 @@ export function buildingSite(): Scene {
   // The jib points forward and to the right.
   const AIM = 0.75;
   const along = (far: number, up = 0, aside = 0): Vec3 => [C[0] + Math.cos(AIM) * far - Math.sin(AIM) * -aside, H + up, C[2] + Math.sin(AIM) * far + Math.cos(AIM) * -aside];
+  // It swings round a little to where somebody points, and the lunch crew with it.
+  for (const part of [jib, load]) scene.watches(part, C, Math.PI / 2 - AIM, 0.4);
   scene.add(together(capsule(along(-0.72, 0.05), along(2.35, 0.05), 0.024), capsule(along(-0.72, 0.05, 0.13), along(2.35, 0.05, 0.13), 0.024), capsule(along(0, 0.26, 0.065), along(2.2, 0.2, 0.065), 0.022), pole([C[0], H - 0.05, C[2]], along(0, 0.52, 0.065), 0.03)), yellow, { part: jib });
   for (let i = 0; i < 15; i++) scene.add(pole(along(0.1 + i * 0.15, 0.05, i % 2 ? 0 : 0.13), along(0.175 + i * 0.15, 0.23, 0.065), 0.014), { mat: yellow, tone: 0.9 }, { part: jib });
   scene.add(together(pole(along(0, 0.52, 0.065), along(-0.7, 0.07, 0.065), 0.014), pole(along(0, 0.52, 0.065), along(1.6, 0.23, 0.065), 0.014)), dark, { part: jib });
@@ -89,7 +92,7 @@ export function buildingSite(): Scene {
   scene.put(new Thing().add(box(0, 0.2, 0, 0.18, 0.1, 0.3, 0.02), { mat: orange, tone: 1 }).add(box(0, 0.38, 0.16, 0.16, 0.1, 0.12, 0.02), (_x, y, z) => (z > 0.24 && y > 0.32 ? blue : orange)).with(wheel(kit, 0.09, 0.05, "black", "white"), [0.17, 0.09, 0.18]).with(wheel(kit, 0.09, 0.05, "black", "white"), [-0.17, 0.09, 0.18]).with(wheel(kit, 0.09, 0.05, "black", "white"), [0.17, 0.09, -0.18]).with(wheel(kit, 0.09, 0.05, "black", "white"), [-0.17, 0.09, -0.18]), T, { yaw: -1.3 });
   const boom: Vec3 = [T[0] - 0.34, 1.32, T[2] - 0.22];
   scene.add(capsule([T[0] + 0.05, 0.3, T[2]], boom, 0.034), { mat: orange, tone: 1.05 });
-  const swinger = scene.part({ pivot: boom, axis: [0.25, 0, 1], swing: 0.06, beats: 2 });
+  const swinger = scene.part({ pivot: boom, axis: [0.25, 0, 1], swing: 0.06, beats: 2, near: { reach: 0.42, at: [boom[0], 0.5, boom[2]], turn: -0.22 } });
   scene.add(pole(boom, [boom[0], 0.62, boom[2]], 0.015), dark, { part: swinger });
   scene.add(sphere(boom[0], 0.48, boom[2], 0.165), (x, y) => ({ mat: dark, tone: x < boom[0] - 0.04 && y > 0.54 ? 2.4 : 1.1 }), { part: swinger });
   const V: Vec3 = [0.72, 0, 0.62];
@@ -103,16 +106,25 @@ export function buildingSite(): Scene {
   const M: Vec3 = [0.16, 0, 1.5];
   scene.add(together(pole([M[0] - 0.2, 0, M[2] + 0.12], [M[0], 0.34, M[2]], 0.024), pole([M[0] + 0.2, 0, M[2] + 0.12], [M[0], 0.34, M[2]], 0.024), pole([M[0], 0, M[2] - 0.2], [M[0], 0.34, M[2]], 0.024)), { mat: dark, tone: 1.2 });
   const tilt: Vec3 = [-0.5, 0.86, 0.1];
-  const drum = scene.part({ pivot: [M[0], 0.42, M[2]], axis: tilt });
+  const drum = scene.part({ pivot: [M[0], 0.42, M[2]], axis: tilt, near: { reach: 0.36, at: [M[0], 0.46, M[2]], turn: 0.9 } });
   scene.add(tipped(together(ellipsoid(M[0], 0.42, M[2], 0.2, 0.17, 0.2), cone(M[0], 0.6, M[2], 0.17, 0.11, 0.09)), [M[0], 0.42, M[2]], [0.1, 0, 0.5], 0.53), (x, y, z) => (fract((Math.atan2(z - M[2], x - M[0]) / 6.2832) * 3) < 0.25 ? white : y > 0.68 ? { mat: concrete, tone: 0.8 } : orange), { part: drum });
   const J: Vec3 = [-0.12, 0, 0.32];
   const drill = scene.part({ pivot: J });
   scene.add(uneven(cylinder(J[0], 0.02, J[2], 0.36, 0.03), 0.04, 6, 4), (x, _y, z) => ({ mat: concrete, tone: Math.abs(noise(x * 7, 1, z * 7) - 0.5) < 0.05 ? 0.4 : 1.1 }));
-  scene.put(person(kit, { coat: "brass", legs: "water", hat: "cap", hatMat: "roof" }).add(together(capsule([0, 0.08, 0.13], [0, 0.26, 0.1], 0.024), pole([0, 0.0, 0.14], [0, 0.08, 0.13], 0.014), capsule([-0.08, 0.27, 0.1], [0.08, 0.27, 0.1], 0.016)), { mat: dark, tone: 1.4 }), J, { yaw: 0.35, size: 1.3, part: drill });
+  scene.put(person(kit, { coat: "brass", legs: "water", hat: "cap", hatMat: "roof" }).add(together(capsule([0, 0.08, 0.13], [0, 0.26, 0.1], 0.024), pole([0, 0.0, 0.14], [0, 0.08, 0.13], 0.014), capsule([-0.08, 0.27, 0.1], [0.08, 0.27, 0.1], 0.016)), { mat: dark, tone: 1.4 }), J, { yaw: 0.35, size: 1.3, part: drill, looks: 0.4 });
   for (const [x, z] of [[-0.98, 0.5], [-1.86, 1.66], [-1.02, 1.62], [1.28, 1.62], [1.6, 1.72]] as const) scene.add(together(cone(x, 0.1, z, 0.056, 0.012, 0.095), box(x, 0.014, z, 0.078, 0.013, 0.078)), (_px, y) => (Math.abs(y - 0.11) < 0.024 ? white : orange));
   for (const [y, z] of [[0.08, -0.12], [0.08, 0.06], [0.23, -0.03]] as const) scene.add(shape((x, py, pz) => Math.max(Math.abs(flat(py - y, pz - z) - 0.062) - 0.02, Math.abs(x + 1.92) - 0.34), [-1.92, y, z], 0.38), { mat: blue, tone: 1.1 });
   const N: Vec3 = [-1.94, 0, -1.2];
   scene.add(box(N[0], 0.3, N[2], 0.34, 0.27, 0.44, 0.02), (x, y, z, nx, ny, nz) => (ny > 0.5 ? white : nz > 0.5 ? (Math.abs(x - N[0]) < 0.09 && y < 0.46 ? white : { mat: blue, tone: fract(x / 0.07) < 0.2 ? 0.75 : 1 }) : nx > 0.5 && Math.abs(z - N[2]) < 0.2 && y > 0.26 && y < 0.46 ? kit.mat("lit") : { mat: blue, tone: fract(z / 0.07) < 0.2 ? 0.75 : 1 }));
+  // ── a mole with a hard hat: a heap of earth goes along the ground, and where it stops the mole looks out ──
+  const HOLE: Vec3 = [0.72, 0, 1.76];
+  const digs = scene.follower({ home: HOLE, from: [-0.8, 0, 1.76], to: [1.08, 0, 1.76], speed: 1.0, strolls: 8 });
+  const heap = scene.part({ pivot: HOLE, axis: [0, 0, 1], swing: 0.09, with: { who: digs, pace: 26 } });
+  scene.add(uneven(ellipsoid(HOLE[0], 0, HOLE[2], 0.25, 0.1, 0.165), 0.03, 14, 7), (x, y, z) => ({ mat: earth, tone: 1.25 + 0.4 * noise(x * 16, y * 16, z * 16) }), { part: heap });
+  const [fur, vest] = [kit.mat("fur", { surface: "metal", gain: 0.72, glow: 0.2, grain: 0.2 }), kit.mat("vest", { surface: "roof", gain: 1.15, glow: 0.3 })];
+  const mole = scene.part({ pivot: HOLE, with: { who: digs, when: "stays" }, near: { reach: 0.4, move: [0, 0.14, 0], stays: 0.5 } });
+  scene.put(whole(critterOf(kit, "mole", { fur, pale: kit.mat("sand"), coat: vest, hat: ["cap", yellow], left: "up" })), [HOLE[0], -0.32, HOLE[2]], { yaw: 0.3, size: 1.4, part: mole, looks: 0.8 });
+
   const posts: Vec3[] = [[-2.2, 0.95, 1.8], [-2.2, 0.95, -0.4], [2.22, 0.95, 0.15], [2.22, 0.95, 1.8]];
   for (const p of posts) scene.add(pole([p[0], 0, p[2]], p, 0.024), { mat: wood, tone: 0.9 });
   scene.put(kit.string(posts[0], posts[1], 13, { sag: 0.16, lights: "lit" }));

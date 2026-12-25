@@ -94,7 +94,7 @@ export function midnightSwamp(): Scene {
 
   // ── the lodger with the long tail, and the swing ──
   const HOOK: Vec3 = [-2.02, 1.72, -0.62];
-  const lodger = scene.part({ pivot: HOOK, axis: [0, 0, 1], swing: 0.06, beats: 5 });
+  const lodger = scene.part({ pivot: HOOK, axis: [0, 0, 1], swing: 0.06, beats: 5, near: { reach: 0.4, at: [HOOK[0], HOOK[1] - 0.45, HOOK[2]], turn: 0.3 } });
   const possum = new Thing()
     .add(together(tipped(ring(0, 0.0, 0, 0.075, 0.017), [0, 0, 0], [0, 0, 1], Math.PI / 2), pole([0.0, -0.06, 0.03], [0, -0.24, 0], 0.017, 0.022)), pink)
     .add(melted(0.03, ellipsoid(0, -0.36, 0, 0.09, 0.15, 0.08), ellipsoid(0, -0.5, 0.01, 0.055, 0.06, 0.05)), { mat: fur, tone: 1.2 })
@@ -150,7 +150,7 @@ export function midnightSwamp(): Scene {
     .add(ellipsoid(0, 0.325, 0.055, 0.045, 0.055, 0.03), white)
     .add(tipped(cylinder(-0.03, 0.2, 0.115, 0.062, 0.014), [-0.03, 0.2, 0.115], [1, 0, 0], Math.PI / 2), (x, y) => (flat(x + 0.03, y - 0.2) > 0.048 ? gold : pale))
     .add(together(pole([0.02, 0.23, 0.12], [0.19, 0.35, 0.12], 0.012), box(0.205, 0.36, 0.12, 0.02, 0.015, 0.01)), { mat: wood, tone: 0.7 });
-  scene.put(player, CHAIR, { yaw: -0.1, size: 1.08, part: strum });
+  scene.put(player, CHAIR, { yaw: -0.1, size: 1.08, part: strum, looks: 0.4 });
   const NOTE = ["0011", "0010", "0010", "1110", "1110"];
   const notes = (places: Vec3[], mats: number[]) => burstOf(scene, { speed: 0.02, gravity: -0.24, seconds: 2.8 }, places.flatMap(([x, y, z], k) => NOTE.flatMap((row, j) => [...row].flatMap((c, i) => (c === "1" ? [{ at: [x + i * 0.036, y - j * 0.036, z] as Vec3, faces: [0, 1, 0.1] as Vec3, r: 0.026, mat: mats[k % mats.length], start: (k % 3) * 0.5, light: [1, 1, 0, 0] as [number, number, number, number] }] : [])))));
   const tune = notes([on(0.2, 0.86, 0.95), on(0.44, 1.0, 0.95), on(0.66, 0.84, 0.95)], [red, gold, pink]);
@@ -158,7 +158,7 @@ export function midnightSwamp(): Scene {
   // A jar of fireflies on the rail.
   const JAR = on(-0.53, 0.2, 0.71);
   scene.add(cylinder(JAR[0], JAR[1] + 0.075, JAR[2], 0.055, 0.062, 0.015), kit.mat("jar", { surface: "light", gain: 0.98, glow: 1 }), { shadow: false });
-  const lid = scene.part({ pivot: [JAR[0], JAR[1] + 0.145, JAR[2]], axis: [0, 0, 1] });
+  const lid = scene.part({ pivot: [JAR[0], JAR[1] + 0.145, JAR[2]], axis: [0, 0, 1], near: { reach: 0.24, move: [0, 0.03, 0], turn: 0.25, stays: 0.6 } });
   scene.add(cylinder(JAR[0], JAR[1] + 0.15, JAR[2], 0.05, 0.014, 0.004), red, { part: lid });
   scene.lamp([JAR[0], JAR[1] + 0.08, JAR[2] + 0.07], { reach: 0.8, power: 0.9, group: 0, halo: 0.5 });
   const swarm = scene.burst({ at: [JAR[0], JAR[1] + 0.2, JAR[2]], count: 90, mat: glow, r: 0.03, speed: 0.62, gravity: -0.03, seconds: 6.5, spread: 1.5, wide: 0.05, way: [-0.5, 0.9, 0.5], light: [1, 1, 0, 0] });
@@ -185,7 +185,7 @@ export function midnightSwamp(): Scene {
     .add(together(capsule([-0.07, 0.18, 0.02], [-0.045, 0.15, 0.095], 0.02), capsule([0.07, 0.18, 0.02], [0.045, 0.15, 0.095], 0.02)), { mat: fur, tone: 0.8 })
     .with(kit.fish(0.24, silver, gold, { deep: 0.36 }), [0, 0.15, 0.115], Math.PI / 2);
   for (const x of [-0.026, 0.026]) raccoon.disc({ at: [x, 0.283, 0.08], faces: [x * 5, 0, 1], r: 0.0115, mat: white, light: [1, 1, 0, 0] });
-  scene.put(raccoon, THIEF, { yaw: 0.15, size: 1.08, part: thief });
+  scene.put(raccoon, THIEF, { yaw: 0.15, size: 1.08, part: thief, looks: 0.9 });
   const plunge = (at: Vec3, count = 46) => scene.burst({ at, count, mat: [kit.mat("water"), white], r: 0.032, speed: 1.1, gravity: 2.3, seconds: 1.2, spread: 0.7, wide: 0.09, way: [0, 1, 0] });
   const dive = plunge([0.12, 0.05, 0.86]);
 
@@ -193,7 +193,7 @@ export function midnightSwamp(): Scene {
   const [CROC, FACES, BIG]: [Vec3, number, number] = [[1.2, 0.02, 1.42], -1.25, 1.34];
   const croc = (x: number, y: number, z: number) => from(CROC, FACES, [x * BIG, y * BIG, z * BIG]);
   const hide = (x: number, y: number, z: number) => ({ mat: scale, tone: 0.86 + 0.24 * noise(x * 13, y * 13, z * 13) + (y < 0.05 ? 0.28 : 0) });
-  const jaw = scene.part({ pivot: croc(0, 0.075, 0.2), axis: [-Math.cos(FACES), 0, Math.sin(FACES)] });
+  const jaw = scene.part({ pivot: croc(0, 0.075, 0.2), axis: [-Math.cos(FACES), 0, Math.sin(FACES)], near: { reach: 0.46, turn: 0.4, stays: 0.5 } });
   const tail = scene.part({ pivot: croc(0, 0.04, -0.36), axis: [0, 1, 0], swing: 0.12, beats: 4 });
   const ridge = (z0: number, z1: number, up: (z: number) => number) => { const t = new Thing(); for (let z = z0; z > z1; z -= 0.075) for (const s of [-1, 1]) t.add(cone(s * 0.045, up(z), z, 0.026, 0.004, 0.026), { mat: scale, tone: 0.62 }); return t; };
   const body = new Thing()
@@ -258,7 +258,7 @@ export function midnightSwamp(): Scene {
   scene.put(new Thing()
     .add(together(pole([-0.03, -0.1, 0], [-0.03, 0.4, 0], 0.015), pole([0.04, 0.4, 0], [0.06, 0.24, 0.08], 0.015), pole([0.06, 0.24, 0.08], [0.02, 0.17, -0.02], 0.013)), gold)
     .add(melted(0.04, tipped(ellipsoid(0, 0.53, 0, 0.11, 0.14, 0.23), [0, 0.53, 0], [1, 0, 0], -0.35), capsule([0, 0.45, -0.2], [0, 0.35, -0.34], 0.042)), (_x, y, z) => feather(y, z)), HERON, { yaw: LOOKS, size: TALL });
-  const neck = scene.part({ pivot: perch(0, 0.63, 0.16), axis: [Math.cos(LOOKS), 0, -Math.sin(LOOKS)] });
+  const neck = scene.part({ pivot: perch(0, 0.63, 0.16), axis: [Math.cos(LOOKS), 0, -Math.sin(LOOKS)], near: { reach: 0.42, turn: 0.45, stays: 0.6 } });
   scene.put(new Thing()
     .add(melted(0.02, capsule([0, 0.62, 0.15], [0, 0.8, 0.27], 0.042), capsule([0, 0.8, 0.27], [0, 0.97, 0.17], 0.036), capsule([0, 0.97, 0.17], [0, 1.1, 0.22], 0.036), ellipsoid(0, 1.14, 0.27, 0.05, 0.048, 0.07)), { mat: white, tone: 0.98 })
     .add(tipped(cone(0, 1.13, 0.45, 0.028, 0.004, 0.15), [0, 1.13, 0.45], [1, 0, 0], Math.PI / 2), gold)
@@ -268,7 +268,7 @@ export function midnightSwamp(): Scene {
   // ── what sleeps in the mud, under a lily ──
   const DEN: Vec3 = [-0.2, -0.75, 0.5];
   const RISE = 0.74;
-  const old = scene.part({ pivot: [DEN[0], DEN[1] + 0.2, DEN[2]], axis: [0, 0, 1], shown: [0, RISE, 0] });
+  const old = scene.part({ pivot: [DEN[0], DEN[1] + 0.2, DEN[2]], axis: [0, 0, 1], shown: [0, RISE, 0], near: { reach: 0.5, at: [DEN[0], 0.1, DEN[2]], move: [0, RISE * 0.3, 0], stays: 1.2 } });
   const smile = (x: number) => 0.27 + 1.5 * x * x;
   const creature = new Thing()
     .add(melted(0.06, ellipsoid(0, 0.2, 0, 0.31, 0.31, 0.25), sphere(-0.125, 0.5, 0.07, 0.085), sphere(0.125, 0.5, 0.07, 0.085)), (x, y, z) => (z > 0.1 && Math.abs(x) < 0.17 && Math.abs(y - smile(x)) < 0.017 ? { mat: black } : { mat: moss, tone: 1.12 + 0.34 * noise(x * 10, y * 4, z * 10) }), { shadow: false })
@@ -280,7 +280,7 @@ export function midnightSwamp(): Scene {
   }
   scene.put(creature, DEN, { yaw: 0.24, part: old });
   // The pad lies on the water as long as it sleeps. Then its head comes up under it.
-  const hat = scene.part({ pivot: [DEN[0], 0.08, DEN[2]], axis: [0, 0, 1] });
+  const hat = scene.part({ pivot: [DEN[0], 0.08, DEN[2]], axis: [0, 0, 1], near: { reach: 0.5, at: [DEN[0], 0.1, DEN[2]], move: [0, RISE * 0.3, 0], stays: 1.2 } });
   const LIFT = RISE - 0.27;
   scene.add(cylinder(DEN[0], 0.085, DEN[2], 0.21, 0.016, 0.008), (x, _y, z) => ({ mat: leaf, tone: Math.abs(Math.sin(Math.atan2(z - DEN[2], x - DEN[0]) * 4)) < 0.12 ? 1.5 : 1.15 }), { part: hat, shadow: false });
   lily(DEN[0] + 0.03, 0.095, DEN[2] - 0.02, 1.2, hat);
@@ -288,7 +288,8 @@ export function midnightSwamp(): Scene {
 
   // ── a light that nobody carries ──
   const WISP: Vec3 = [-2.3, 0.86, 0.46];
-  const ghost = scene.part({ pivot: [0, WISP[1], 0], axis: [0, 1, 0], move: [0, 0.05, 0], beats: 6 });
+  const roams = scene.follower({ home: WISP, from: [-2.4, 0.7, 1.75], to: [2.2, 2.2, 1.8], speed: 1.1, strolls: 12 });
+  const ghost = scene.part({ pivot: WISP, axis: [0, 1, 0], move: [0, 0.05, 0], beats: 6, with: { who: roams } });
   scene.add(melted(0.03, sphere(WISP[0], WISP[1], WISP[2], 0.066), cone(WISP[0], WISP[1] + 0.1, WISP[2], 0.045, 0.006, 0.09)), wisp, { part: ghost, shadow: false });
   for (let i = 0; i < 12; i++) { const a = i * 0.075 + 0.1; scene.disc({ at: [WISP[0] * Math.cos(a) - WISP[2] * Math.sin(a), WISP[1] + 0.03 * Math.sin(i * 1.7), WISP[2] * Math.cos(a) + WISP[0] * Math.sin(a)], faces: [0.3, 0.2, 1], r: 0.032 * (1 - i / 13), mat: wisp, part: ghost, light: [1, 1, 0, 0] }); }
   scene.lamp(WISP, { reach: 1.3, power: 1, group: 1, halo: 0.9, part: ghost });
@@ -303,7 +304,7 @@ export function midnightSwamp(): Scene {
 
   scene.spot("Tickle the possum", [HOOK[0], HOOK[1] - 0.45, HOOK[2]], 0.24, act.swing(lodger, 3.4, { turn: 0.6 }));
   scene.spot("Open the jar of fireflies", [JAR[0], JAR[1] + 0.09, JAR[2]], 0.12, act.go(lid, 6.5, { move: [0.13, 0.12, 0.05], turn: -1.1 }), act.burst(swarm, 0.2));
-  scene.spot("Send the ghost light round", WISP, 0.2, act.spin(ghost, 9, 1));
+  scene.spot("Send the ghost light round", { who: roams, at: WISP }, 0.2, act.spin({ who: roams, through: [0, WISP[1], 0], along: [0, 1, 0] }, 9, 1));
   scene.spot("Let the frogs sing", [CHOIR[1][0][0], 0.26, CHOIR[1][0][2]], 0.62, ...sacs.flatMap(({ part, out }, i) => [0, 0.95, 1.9].map((t) => act.bow(part, 0.8, out, t + i * 0.3))), act.burst(song, 0.1));
   scene.spot("Catch the raccoon stealing fish", [THIEF[0], THIEF[1] + 0.2, THIEF[2]], 0.19, act.hop(thief, 0.35, 0.12), act.go(thief, 5.4, { move: [-0.34, -0.72, 0.28], turn: 0.7, after: 0.36 }), act.burst(dive, 1.1));
   scene.spot("Feed the crocodile", croc(0, 0.12, 0.3), 0.4, act.pass(snack, 0.95, [HALF[0] - TOSSED[0], HALF[1] - TOSSED[1], HALF[2] - TOSSED[2]]), act.hop(snack, 0.95, 0.6), act.go(jaw, 1.55, { turn: 0.66 }), act.swing(tail, 1.8, { turn: 0.4, after: 0.95 }), act.burst(gulp, 0.98));

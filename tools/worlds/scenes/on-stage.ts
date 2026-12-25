@@ -1,7 +1,7 @@
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
 import { skyLike } from "../skies";
-import { box, capsule, cone, cylinder, ellipsoid, flat, fract, melted, noise, pole, ring, shape, sphere, tipped, together, type Vec3 } from "../shapes";
+import { box, capsule, cone, cylinder, ellipsoid, flat, fract, melted, noise, pole, ring, shape, sphere, tipped, together, unit, type Vec3 } from "../shapes";
 
 export function onStage(): Scene {
   const scene = new Scene("on-stage", "On stage", { rock: "#4A3A58", grass: "#5AD08A", wall: "#F2D8D8", roof: "#F2903A", wood: "#7A4636", water: "#3FC0F0", light: "#FFD98A", pine: "#2A2A56", cloth: "#E22E5A", bloom: "#FF7FC4", metal: "#8A84A8", snow: "#FFF4FA" });
@@ -55,7 +55,9 @@ export function onStage(): Scene {
   scene.put(lattice([-W + 0.2, T, Z], [W - 0.2, T, Z], 22, true));
   const beams = [[-1.55, 0.3, -0.5], [-0.55, 0.14, 0.4], [0.55, -0.14, -0.4], [1.55, -0.3, 0.5]].map(([x, tilt, swing], i) => {
     const at: Vec3 = [x, T - 0.14, Z];
-    const part = scene.part({ pivot: at, axis: [0, 0, 1], swing: 0.24, beats: 2, start: swing * 3 });
+    // Its light looks for the pointer.
+    const front = unit([Math.sin(tilt), -Math.cos(tilt), -0.19]);
+    const part = scene.part({ pivot: at, axis: [0, 0, 1], swing: 0.24, beats: 2, start: swing * 3, watch: { front, most: 0.75 } });
     // Pointing down and back onto the stage.
     const turn = (s: Vec3): Vec3 => { const [c, n] = [Math.cos(tilt), Math.sin(tilt)]; return [s[0] * c - s[1] * n, s[0] * n + s[1] * c, s[2]]; };
     const lamp = new Thing().add(tipped(cylinder(0, -0.05, 0, 0.07, 0.09, 0.015), [0, 0, 0], [0, 0, 1], tilt), iron).add(tipped(cylinder(0, -0.15, 0, 0.056, 0.014), [0, 0, 0], [0, 0, 1], tilt), [litPink, litGold, litGold, litBlue][i], { shadow: false });
@@ -92,7 +94,7 @@ export function onStage(): Scene {
   const guitar = (body: number, long = 0.42): Thing => new Thing().add(melted(0.03, tipped(cylinder(0, 0, 0, 0.09, 0.022, 0.01), [0, 0, 0], [1, 0, 0], Math.PI / 2), tipped(cylinder(0.09, 0.01, 0, 0.068, 0.022, 0.01), [0.09, 0.01, 0], [1, 0, 0], Math.PI / 2)), (x, y, z) => (z > 0.015 && flat(x - 0.03, y) < 0.035 ? black : { mat: body, tone: 1.1 })).add(together(box(0.09 + long / 2, 0.012, 0.005, long / 2, 0.016, 0.012), box(0.1 + long, 0.014, 0.004, 0.045, 0.028, 0.012, 0.008)), { mat: wood, tone: 1.2 });
   const place = (at: Vec3, t: Thing, yaw: number, move: Vec3, beats: number, start = 0, size = 1.15) => {
     const part = scene.part({ pivot: at, axis: [0, 0, 1], move, swing: 0.05, beats, start });
-    scene.put(t, at, { yaw, size, part });
+    scene.put(t, at, { yaw, size, part, looks: 0.45 });
     return part;
   };
   const singer = place([0.02, S, 0.22], rocker({ top: red, legs: black, hair: gold, long: true, arms: [[[-0.09, 0.44, 0], [-0.13, 0.36, 0.09], [-0.03, 0.44, 0.13]], [[0.09, 0.44, 0], [0.2, 0.52, 0.03], [0.24, 0.68, 0.05]]] }), 0.1, [0, 0.02, 0], 10);
@@ -131,7 +133,7 @@ export function onStage(): Scene {
 
   // ── the crowd: four rows of heads with their hands up, dark against the stage ──
   const rows = [0.92, 1.2, 1.5, 1.8];
-  const crowd = rows.slice(0, 3).map((z, i) => scene.part({ pivot: [0, 0, z], move: [0, 0.03, 0], beats: 10, start: i * 2 }));
+  const crowd = rows.slice(0, 3).map((z, i) => scene.part({ pivot: [0, 0, z], move: [0, 0.03, 0], beats: 10, start: i * 2, near: { reach: 1.5, at: [0, 0.35, z], move: [0, 0.09, 0] } }));
   rows.forEach((z, row) => {
     for (let i = 0; i < 12; i++) {
       const x = -2.32 + i * 0.42 + 0.12 * (shadeOf(i, row) - 0.5) + (row & 1) * 0.2;
@@ -147,6 +149,13 @@ export function onStage(): Scene {
       scene.put(t, [x, 0, z], { yaw: 0.2 * (shadeOf(i, row + 3) - 0.5), size: 0.92 + 0.14 * shadeOf(i, row + 4), part: crowd[Math.min(row, 2)] });
     }
   });
+
+  // ── a ball that the crowd throws on, hand to hand, to where somebody points ──
+  const BALL: Vec3 = [0.5, 0.86, 1.35];
+  const thrown = scene.follower({ home: BALL, from: [-1.95, 0.86, 1.35], to: [1.95, 0.86, 1.42], speed: 1.15, strolls: 6 });
+  const ball = scene.part({ pivot: BALL, axis: [0.12, 0.2, -1], move: [0, 0.14, 0], beats: 13, with: { who: thrown, rolls: 2.4 } });
+  const bright = [kit.mat("ball pink", { surface: "bloom", gain: 0.95, glow: 0.62, grain: 0 }), kit.mat("ball white", { surface: "snow", gain: 0.95, glow: 0.62, grain: 0 }), kit.mat("ball gold", { surface: "light", gain: 0.9, glow: 0.62, grain: 0 })];
+  scene.add(sphere(...BALL, 0.17), (x, y, z) => { const [u, v, w] = [x - BALL[0], y - BALL[1], z - BALL[2]]; return flat(u, v) < 0.045 && w > 0 ? bright[1] : bright[Math.floor(((Math.atan2(v, u) + Math.PI) / 6.2832) * 6) % 3]; }, { part: ball, shadow: false });
 
   const paper = scene.burst({ at: [0, 2.2, 0.75], count: 330, mat: [pink, gold, blue, white, kit.mat("leaf"), red], r: 0.036, speed: 0.85, gravity: 0.62, seconds: 3, spread: 2.6, up: 0.15, wide: 1.5 });
   const fire = [-1.5, 1.5].map((x) => scene.burst({ at: [x, S + 0.05, front(x) - 0.1], count: 130, mat: [kit.mat("ember", { group: undefined }), kit.mat("fire", { group: undefined })], r: 0.062, speed: 2.1, gravity: 1.1, seconds: 1.0, spread: 0.12, wide: 0.05, light: [1, 1, 0, 0] }));

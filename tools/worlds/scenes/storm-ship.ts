@@ -1,6 +1,6 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { leaper } from "../animals";
-import { cloud, lightning, person } from "../extras";
+import { cloud, comes, lightning, person } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -138,7 +138,7 @@ export function stormShip(): Scene {
   }
   const arm = (x: number, z: number, h: number, bend: number, start: number, waits: boolean) => {
     const base: Vec3 = [x, wave(x, z), z];
-    const part = scene.part({ pivot: base, axis: [bend, 0, 1], swing: waits ? 0 : 0.14, beats: waits ? 0 : 5, start, ...(waits ? { shown: [0, h * 0.8, 0] as Vec3 } : {}) });
+    const part = scene.part({ pivot: base, axis: [bend, 0, 1], swing: waits ? 0 : 0.14, beats: waits ? 0 : 5, start, ...(waits ? { shown: [0, h * 0.8, 0] as Vec3, near: { reach: 0.7, at: [x, wave(x, z) + 0.1, z] as Vec3, move: [0, h * 0.34, 0] as Vec3, stays: 1 } } : { near: { reach: 0.6, at: [x, wave(x, z) + h * 0.5, z] as Vec3, turn: -0.34 * bend } }) });
     const skin = kit.mat("kraken", { surface: "bloom", gain: 0.72, grain: 0.12 });
     const t = new Thing();
     let from: Vec3 = [0, -0.25, 0];
@@ -160,7 +160,7 @@ export function stormShip(): Scene {
   // ── a sailor overboard, flying fish, a black cloud over the rock ──
   const OVER: Vec3 = [-0.42, wave(-0.42, 1.62) - 0.2, 1.62];
   const sailor = scene.part({ pivot: [OVER[0], OVER[1] + 0.2, OVER[2]], axis: [0, 0, 1], swing: 0.12, move: [0, 0.045, 0], beats: 6 });
-  scene.put(person(kit, { coat: "white", legs: "dark", hat: "none", wave: true }), OVER, { yaw: 0.3, size: 1.05, part: sailor });
+  scene.put(person(kit, { coat: "white", legs: "dark", hat: "none", wave: true }), OVER, { yaw: 0.3, size: 1.05, part: sailor, looks: 0.8 });
   kit.surf([OVER[0], OVER[2]], 0.12, wave(OVER[0], OVER[2]) - 0.02, 26);
   const HUNG = aboard(beam(0.42) + 0.05, 0.5, 0.42);
   const hoop = tipped(ring(0, 0, 0, 0.088, 0.034), [0, 0, 0], [0, 0, 1], Math.PI / 2);
@@ -172,9 +172,9 @@ export function stormShip(): Scene {
     return leaper(scene, fish, [x, wave(x, z) - 0.06, z], 0.48);
   });
   const CLOUD: Vec3 = [2.0, 2.62, -1.2];
-  const thunder = scene.part({ pivot: CLOUD, move: [0.05, 0.03, 0], beats: 2 });
   kit.mat("cloud", { surface: "metal", gain: 0.85, grain: 0.08, soft: true });
-  scene.put(cloud(kit, 1.25, 3), CLOUD, { part: thunder });
+  // It comes over whatever somebody points at, and its lightning with it.
+  const thunder = comes(scene, cloud(kit, 1.25, 3), CLOUD, { turns: false, rocks: 0, bobs: 0.03, beats: 2, from: [-2.3, 2.3, CLOUD[2]], to: [2.3, 3.2, CLOUD[2]], speed: 1.3, strolls: 34 });
 
   // ── rain, spray ──
   for (let i = 0; i < 420; i++) {
@@ -205,7 +205,8 @@ export function stormShip(): Scene {
   const bolts = [[2.15, 0.35, -1.25], [1.5, 0.1, -1.7]].map((to, i) => lightning(kit, [CLOUD[0] - 0.25 * i, CLOUD[1] + 0.02, CLOUD[2] + 0.1], to as Vec3, { seed: 3 + i * 5 }));
   const drops = scene.burst({ at: [-0.42, wave(-0.42, 2.2) + 0.02, 2.2], count: 130, mat: [foam, kit.mat("splash")], r: 0.034, speed: 1.3, gravity: 3, seconds: 1.1, spread: 0.6, wide: 0.5 });
   const thrown = 5.2;
-  scene.spot("Call down the lightning", CLOUD, 0.55, act.swing(thunder, 1.6, { move: [0.1, 0, 0] }), act.burst(bolts[0], 0.3), act.burst(bolts[1], 1.1), act.burst(bolts[0], 2));
+  for (const b of bolts) scene.bursts[b].with = { who: thunder.who, at: CLOUD };
+  scene.spot("Call down the lightning", { who: thunder.who, at: CLOUD }, 0.55, act.swing(thunder.part, 1.6, { move: [0.1, 0, 0] }), act.burst(bolts[0], 0.3), act.burst(bolts[1], 1.1), act.burst(bolts[0], 2));
   scene.spot("Throw the sailor a ring", [OVER[0], OVER[1] + 0.3, OVER[2]], 0.32, act.go(lifeRing, thrown, { move: [OVER[0] - HUNG[0], OVER[1] + 0.26 - HUNG[1], OVER[2] + 0.06 - HUNG[2]] }), act.bow(lifeRing, thrown * 0.38, [0, 0.55, 0]), act.bow(lifeRing, thrown * 0.38, [0, 0.55, 0], thrown * 0.62), act.hop(sailor, 0.7, 0.16, { after: 1.7 }), act.hop(sailor, 0.7, 0.16, { after: 2.4 }));
   scene.spot("Make the flying fish leap", [-0.42, 0.1, 2.25], 0.42, ...flyers.flatMap((part, i) => [act.spin(part, 1.7, 1, { after: i * 0.28 }), act.spin(part, 1.7, 1, { after: 2 + i * 0.28 })]), act.burst(drops, 0.5), act.burst(drops, 1.4), act.burst(drops, 2.5), act.burst(drops, 3.4));
   scene.spot("Raise or lower the black flag", [0.22, 2.98, 0], 0.3, act.flip(colours, 1.4, { move: [0, -0.95, 0] }));

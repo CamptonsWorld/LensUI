@@ -3,6 +3,7 @@ import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
 import { box, clamp, cone, cylinder, ellipsoid, flat, fract, melted, noise, pole, ring, shape, sphere, tipped, together, turned, uneven, type Shape, type Vec3 } from "../shapes";
+import { butterflyOf, flies } from "../wings";
 
 export function antHill(): Scene {
   const scene = new Scene("ant-hill", "Ant hill", { rock: "#7E4B33", grass: "#73C24A", wall: "#FFF0D2", roof: "#4A2A44", wood: "#A8683E", water: "#5C86E8", light: "#FFCF4E", pine: "#3F9A4C", cloth: "#EE3F3C", bloom: "#FF86B4", metal: "#F7D29A", snow: "#FFFFFF" });
@@ -81,7 +82,7 @@ export function antHill(): Scene {
     .add(together(...[0, 1, 2, 3, 4].map((i) => ellipsoid(Math.cos(i * 1.257) * r * 0.5, r * 0.95, Math.sin(i * 1.257) * r * 0.5, r * 0.4, r * 0.12, r * 0.26)), pole([0, r * 0.9, 0], [r * 0.12, r * 1.3, 0], r * 0.1)), blade);
   const CAKE: Vec3 = [-1.86, 0.62, -0.3];
   const cake = scene.part({ pivot: CAKE });
-  const cherry = scene.part({ pivot: [CAKE[0], CAKE[1] + 0.6, CAKE[2]] });
+  const cherry = scene.part({ pivot: [CAKE[0], CAKE[1] + 0.6, CAKE[2]], near: { reach: 0.34, move: [0, 0.07, 0], turn: 0.6 } });
   scene.put(slice, CAKE, { yaw: 1.0, size: 0.95, part: cake });
   scene.put(leaning(strawberry(0.14), [1, 0, 0], 0.25), [CAKE[0] - 0.02, CAKE[1] + 0.62, CAKE[2] - 0.05], { part: cherry });
   const G: Vec3 = [-1.14, 0.6, -0.5];
@@ -102,9 +103,9 @@ export function antHill(): Scene {
   const parade = scene.part({ pivot: HILL, axis: [0, 1, 0], turns: 1 });
   const loads: [Shape, number][] = [[tipped(ellipsoid(0, 0.32, -0.02, 0.15, 0.022, 0.1), [0, 0.32, 0], [0, 0, 1], 0.5), blade], [uneven(sphere(0, 0.3, -0.02, 0.085), 0.03, 14, 3), cream], [sphere(0, 0.3, -0.02, 0.085), blue], [tipped(ellipsoid(0, 0.32, -0.02, 0.13, 0.02, 0.08), [0, 0.32, 0], [0, 0, 1], -0.6), pink], [box(0, 0.29, -0.02, 0.066, 0.06, 0.066, 0.01), white], [tipped(ellipsoid(0, 0.32, -0.02, 0.15, 0.022, 0.1), [0, 0.32, 0], [0, 0, 1], -0.4), blade], [ellipsoid(0, 0.3, -0.02, 0.06, 0.06, 0.1), gold]];
   for (const [i, [load, mat]] of loads.entries()) { const a = (i / loads.length) * 6.283; scene.put(crawler(load, mat), [HILL[0] + Math.sin(a) * 0.8, 0.58, HILL[2] + Math.cos(a) * 0.8], { yaw: a + Math.PI / 2, size: 0.82, part: parade }); }
-  const scout = scene.part({ pivot: [HILL[0], 1.0, HILL[2]], shown: [0, 0.4, 0] });
+  const scout = scene.part({ pivot: [HILL[0], 1.0, HILL[2]], shown: [0, 0.4, 0], near: { reach: 0.4, at: [HILL[0], 0.95, HILL[2] + 0.2], move: [0, 0.14, 0], stays: 0.8 } });
   const lookout = upright({ arm: 0.02 }).add(together(pole([0.1, 0.3, 0.07], [0.03, 0.36, 0.16], 0.02)), gold);
-  scene.put(lookout, [HILL[0], 0.74, HILL[2] + 0.02], { yaw: 0.3, size: 0.85, part: scout });
+  scene.put(lookout, [HILL[0], 0.74, HILL[2] + 0.02], { yaw: 0.3, size: 0.85, part: scout, looks: 0.9 });
 
   // ── flowers, grass, a dandelion and a ladybird ──
   const bend = (_x: number, y: number) => clamp((y - 0.56) * 0.5, 0, 0.7);
@@ -147,10 +148,10 @@ export function antHill(): Scene {
   scene.put(upright().add(together(box(0, 0.445, 0.01, 0.05, 0.03, 0.045, 0.008)), white).add(together(box(0, 0.445, 0.058, 0.026, 0.009, 0.006), box(0, 0.445, 0.058, 0.009, 0.024, 0.006)), red), [N[0] + 0.34, N[1] + 0.01, 0.3], { yaw: -0.5, size: 0.98 });
   const E: Vec3 = [N[0] - 0.12, N[1] + 0.02, 0.56];
   scene.add(shape((x, y, z) => Math.max((Math.hypot((x - E[0]) / 0.115, (y - E[1] - 0.13) / 0.15, (z - E[2]) / 0.115) - 1) * 0.115, y - E[1] - 0.13 - 0.03 * Math.sin(Math.atan2(z - E[2], x - E[0]) * 6)) * 0.8, [E[0], E[1] + 0.1, E[2]], 0.2), white);
-  const lid = scene.part({ pivot: [E[0] - 0.1, E[1] + 0.15, E[2]], axis: [0, 0, 1] });
+  const lid = scene.part({ pivot: [E[0] - 0.1, E[1] + 0.15, E[2]], axis: [0, 0, 1], near: { reach: 0.26, at: E, turn: 0.5, stays: 1 } });
   scene.add(shape((x, y, z) => Math.max((Math.hypot((x - E[0]) / 0.115, (y - E[1] - 0.13) / 0.15, (z - E[2]) / 0.115) - 1) * 0.115, E[1] + 0.135 + 0.03 * Math.sin(Math.atan2(z - E[2], x - E[0]) * 6) - y) * 0.8, [E[0], E[1] + 0.2, E[2]], 0.2), white, { part: lid });
   const baby = scene.part({ pivot: E, shown: [0, 0.2, 0.2] });
-  scene.put(upright({ arm: 0.1 }), [E[0], E[1] - 0.02, E[2]], { yaw: 0.2, size: 0.5, part: baby });
+  scene.put(upright({ arm: 0.1 }), [E[0], E[1] - 0.02, E[2]], { yaw: 0.2, size: 0.5, part: baby, looks: 0.9 });
 
   // ── the larder: sugar, seeds and blueberries ──
   const L: Vec3 = [0.52, -0.43, 0.3];
@@ -173,7 +174,7 @@ export function antHill(): Scene {
 
   // ── the bedroom: an ant in a leaf ──
   const H: Vec3 = [1.72, 0.0, 0.42];
-  const hammock = scene.part({ pivot: [H[0], H[1] + 0.24, H[2]], axis: [1, 0, 0] });
+  const hammock = scene.part({ pivot: [H[0], H[1] + 0.24, H[2]], axis: [1, 0, 0], near: { reach: 0.36, turn: 0.2 } });
   scene.add(shape((x, y, z) => { const u = (x - H[0]) / 0.3; return Math.max(Math.abs(y - H[1] + 0.06 - 0.15 * u * u - 1.4 * (z - H[2]) ** 2) - 0.018, Math.abs(u) - 1, Math.abs(z - H[2]) - 0.13 * Math.sqrt(Math.max(0, 1 - u * u)) - 0.03) * 0.7; }, H, 0.36), (x) => ({ mat: kit.mat("bed", { surface: "grass", gain: 1.1, glow: 0.5 }), tone: Math.abs(fract((x - H[0]) / 0.1) - 0.5) < 0.12 ? 1.25 : 0.95 }), { part: hammock });
   scene.put(leaning(upright(), [1, 0, 0], -1.4), [H[0] - 0.2, H[1] + 0.05, H[2] + 0.02], { yaw: Math.PI / 2, size: 0.8, part: hammock });
   for (const s of [-1, 1]) scene.add(pole([H[0] + s * 0.29, H[1] + 0.09, H[2]], [H[0] + s * 0.4, H[1] + 0.2, H[2]], 0.012), { mat: deep, tone: 1.5 });
@@ -187,7 +188,7 @@ export function antHill(): Scene {
   const ruler = upright({ arm: 0.05 })
     .add(shape((x, y, z) => Math.max((Math.hypot(x / 0.15, (y - 0.06) / 0.2, (z + 0.02) / 0.13) - 1) * 0.13, z - 0.02 - 1.1 * Math.abs(x), y - 0.23) * 0.8, [0, 0.1, -0.02], 0.24), (x, y, z) => (y < -0.02 || (z > 0 && Math.abs(z - 0.02 - 1.1 * Math.abs(x)) < 0.035) || y > 0.2 ? white : blue))
     .add(shape((x, y, z) => { const a = Math.atan2(z - 0.01, x); return Math.max(Math.abs(flat(x, z - 0.01) - 0.05) - 0.014, 0.42 - y, y - 0.49 - 0.035 * Math.cos(a * 5)) * 0.7; }, [0, 0.47, 0.01], 0.1), gold);
-  scene.put(ruler, [Q[0], Q[1] + 0.1, 0.22], { yaw: 0.2, size: 1.02, part: queen });
+  scene.put(ruler, [Q[0], Q[1] + 0.1, 0.22], { yaw: 0.2, size: 1.02, part: queen, looks: 0.5 });
   const guards = scene.part({ pivot: [Q[0], Q[1], 0.4], axis: [1, 0, 0] });
   for (const s of [-1, 1]) scene.put(upright().add(pole([0.12, 0.02, 0.07], [0.12, 0.56, 0.07], 0.013), { mat: deep, tone: 1.6 }).add(cone(0.12, 0.6, 0.07, 0.03, 0.004, 0.045), white).add(ellipsoid(0, 0.425, 0.005, 0.072, 0.045, 0.068), gold), [Q[0] + s * 0.5, Q[1] + 0.01, 0.4], { yaw: -s * 0.45 + 0.2, size: 0.92, part: guards });
 
@@ -208,7 +209,7 @@ export function antHill(): Scene {
   const R: Vec3 = [0.78, -1.2, D];
   scene.add(tipped(ring(R[0], R[1], R[2] + 0.005, 0.145, 0.03), [R[0], R[1], R[2]], [1, 0, 0], Math.PI / 2), { mat: deep, tone: 1.3 });
   scene.add(tipped(cylinder(R[0], R[1], R[2] - 0.01, 0.135, 0.02), [R[0], R[1], R[2] - 0.01], [1, 0, 0], Math.PI / 2), { mat: soil, tone: 0.45 });
-  const worm = scene.part({ pivot: [R[0], R[1], R[2] - 0.1], axis: [0, 1, 0], swing: 0.12, beats: 2, shown: [0, 0, 0.3] });
+  const worm = scene.part({ pivot: [R[0], R[1], R[2] - 0.1], axis: [0, 1, 0], swing: 0.12, beats: 2, shown: [0, 0, 0.3], near: { reach: 0.3, at: [R[0] - 0.04, R[1] + 0.04, R[2] + 0.1], move: [0, 0, 0.16], stays: 1 } });
   const skin = kit.mat("worm", { surface: "bloom", gain: 0.95, glow: 0.4 });
   scene.add(melted(0.03, ...Array.from({ length: 7 }, (_, i) => sphere(R[0] - 0.012 * i, R[1] + 0.02 * Math.max(0, i - 3), R[2] - 0.3 + i * 0.075, 0.1))), (_x, _y, z) => ({ mat: skin, tone: fract((z + 4) / 0.075) < 0.3 ? 0.78 : 1.05 }), { part: worm });
   for (const s of [-1, 1]) { scene.add(sphere(R[0] - 0.072 + s * 0.045, R[1] + 0.12, R[2] + 0.225, 0.036), white, { part: worm }); scene.add(sphere(R[0] - 0.072 + s * 0.043, R[1] + 0.115, R[2] + 0.255, 0.016), black, { part: worm }); }
@@ -223,6 +224,9 @@ export function antHill(): Scene {
   const sleep = burstOf(scene, { speed: 0.02, gravity: -0.09, seconds: 2.4 }, ["1111", "0010", "0100", "1111"].flatMap((row, j) => [...row].flatMap((c, i) => (c === "1" ? [0, 1].map((k) => ({ at: [H[0] - 0.12 + k * 0.17 + i * 0.026 * (1 - k * 0.25), H[1] + 0.2 + k * 0.05 - j * 0.026 * (1 - k * 0.25), D + 0.08] as Vec3, faces: [0.2, 0.1, 1] as Vec3, r: 0.019 - k * 0.004, mat: white, start: 0.6 * k })) : []))));
 
   const SLIDE = 9;
+  // ── a butterfly from the daisies ──
+  flies(scene, butterflyOf(kit, { wings: kit.mat("monarch", { surface: "light", gain: 0.8, glow: 0.55 }), edge: black, spots: white }), [1.55, 1.72, 0.5], { yaw: -0.9, size: 1.6, flaps: 0.9, beats: 30, from: [-2.2, 0.85, 1.15], to: [2.3, 2.1, 1.2], speed: 1.1, strolls: 8 });
+
   scene.spot("Slide the strawberry down", [S[0], S[1] + 0.12, S[2]], 0.24, act.go(sledge, SLIDE, { move: [0.26, 0.02, 0.02] }), act.go(sledge, SLIDE * 0.24, { move: [1.3, -1.02, 0.02], after: SLIDE * 0.38 }), act.swing(sledge, 0.9, { turn: 0.2 }), act.burst(splat, SLIDE * 0.38 + SLIDE * 0.24 * 0.36), act.hop(scout, 0.5, 0.1, { after: 0.4 }), act.hop(scout, 0.5, 0.1, { after: 1 }));
   scene.spot("Hatch the egg", [E[0], E[1] + 0.14, E[2]], 0.17, act.swing(lid, 0.7, { turn: 0.12 }), act.go(lid, 4.4, { turn: 1.9, move: [-0.03, 0.02, 0], after: 0.6 }), act.go(baby, 4.4, { move: [0, 0.13, 0.02], after: 0.7 }), act.burst(shell, 0.7), act.hop(baby, 0.4, 0.04, { after: 2.6 }), act.hop(baby, 0.4, 0.04, { after: 3.1 }));
   scene.spot("Greet the queen", [Q[0], Q[1] + 0.42, 0.36], 0.3, act.swing(queen, 1.8, { turn: 0.16 }), act.hop(queen, 0.6, 0.07, { after: 1.8 }), act.hop(guards, 1.5, 0, { turn: 0.5, after: 0.1 }), act.burst(cheer, 1.7));

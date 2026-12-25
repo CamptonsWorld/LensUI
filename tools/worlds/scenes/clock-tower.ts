@@ -4,6 +4,7 @@ import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
 import { box, clamp, cylinder, ellipsoid, flat, fract, noise, pole, ring, shape, sphere, tipped, together, without, type Vec3 } from "../shapes";
+import { birdOf, flies } from "../wings";
 
 export function clockTower(): Scene {
   const scene = new Scene("clock-tower", "Clock tower", { rock: "#8A8496", grass: "#6E9A5A", wall: "#EBD9B8", roof: "#3F8C82", wood: "#7C5140", water: "#58B4DC", light: "#FFD27C", pine: "#4C7A50", cloth: "#D9564A", bloom: "#F49AB0", metal: "#6A7088", snow: "#FBF3E4" });
@@ -84,7 +85,7 @@ export function clockTower(): Scene {
       for (let i = -1; i < 14; i++) scene.disc({ at: [mid[0] + out[0] * (hand === "hour" ? 0.058 : 0.066), CLOCK + (long * i) / 13, mid[2] + out[2] * (hand === "hour" ? 0.058 : 0.066)], faces: axis, r, mat: kit.mat("black"), part, light: [0.25, 0.2, 0, 0] });
     }
   }
-  const bell = scene.part({ pivot: [base[0], TOP + 0.68, base[2]], axis: [1, 0, 0] });
+  const bell = scene.part({ pivot: [base[0], TOP + 0.68, base[2]], axis: [1, 0, 0], near: { reach: 0.5, at: [base[0], TOP + 0.45, base[2]], turn: 0.16 } });
   scene.put(new Thing().add(lathe([0, 0, 0], [[0, 0.23], [0.06, 0.2], [0.26, 0.15], [0.36, 0.08], [0.4, 0.03]]), { mat: brass, tone: 1.15 }).add(sphere(0, -0.01, 0, 0.045), iron), [base[0], TOP + 0.25, base[2]], { part: bell });
 
   // ── two houses and a café awning ──
@@ -114,19 +115,19 @@ export function clockTower(): Scene {
   for (const [x, z] of [[-2.1, -0.15], [-2.1, 1.65], [2.25, -0.75]]) scene.put(new Thing().add(lathe([0, 0, 0], [[0, 0.13], [0.2, 0.17]]), kit.mat("wood")).with(kit.tree(0.82, 0.28, { mat: "leaf", with: "bloom", lean: 0 }), [0, 0.16, 0]), [x, 0, z]);
   const stroll = scene.part({ pivot: [-1.2, 0, 1.1], move: [0.42, 0, 0.12], beats: 1 });
   scene.put(person(kit, { coat: "cloth", legs: "iron", hat: "none", hatMat: "wood" }), [-1.2, 0, 1.15], { yaw: 1.2, part: stroll });
-  scene.put(person(kit, { coat: "water", legs: "dark", hat: "cap", hatMat: "metal", sits: true }), [-0.36, 0.17, 1.0], { yaw: Math.PI / 2 - 0.2 });
+  scene.put(person(kit, { coat: "water", legs: "dark", hat: "cap", hatMat: "metal", sits: true }), [-0.36, 0.17, 1.0], { yaw: Math.PI / 2 - 0.2, looks: 0.5 });
 
   // ── pigeons: some peck, some circle the tower ──
   const flying = scene.part({ pivot: [base[0], 0, base[2]], turns: 1 });
   for (const [a, r, y] of [[0.2, 1.25, 2.9], [0.55, 1.45, 3.15], [0.95, 1.2, 2.7], [3.4, 1.4, 3.3], [3.75, 1.25, 3.0]]) scene.put(kit.bird("white", "metal", "brass", { flying: true }), [base[0] + Math.sin(a) * r, y, base[2] + Math.cos(a) * r], { yaw: a + Math.PI / 2, part: flying, size: 0.95 });
-  const pecking = scene.part({ pivot: [0.05, 0, 0.25], axis: [0, 1, 0] });
+  const pecking = scene.part({ pivot: [0.05, 0, 0.25], axis: [0, 1, 0], near: { reach: 0.5, at: [0.05, 0.1, 0.3], move: [-0.16, 0.06, -0.14], turn: 0.5, stays: 1 } });
   for (const [x, z, yaw] of [[-0.05, 0.15, 0.6], [0.18, 0.32, 2.4], [-0.2, 0.42, 4.2], [0.05, 0.55, 5.4], [0.28, 0.02, 1.4]]) scene.put(kit.bird("metal", "white", "brass"), [x, 0, z], { yaw, part: pecking, size: 0.8 });
 
   // ── figures that ride round the tower, a balloon seller, somebody on a bicycle ──
   const RIDE = 1.33;
   const [cx, cz] = [base[0], base[2]];
   scene.add(shape((x, y, z) => Math.max(flat(x - cx, z - cz) - 0.95, Math.abs(y - RIDE + 0.02) - 0.028), [cx, RIDE, cz], 1), (x, _y, z) => ({ mat: kit.mat("wood"), tone: fract(Math.atan2(x - cx, z - cz) * 5.1) < 0.1 ? 0.7 : 1.25 }));
-  const parade = scene.part({ pivot: [cx, RIDE, cz] });
+  const parade = scene.part({ pivot: [cx, RIDE, cz], near: { reach: 0.5, at: [cx + 0.15, RIDE + 0.15, cz + 0.85], turn: 0.5, stays: 0.6 } });
   const suits = [["cloth", "cap", "brass"], ["blue wall", "hood", "white"], ["brass", "straw", "cloth"], ["rose wall", "none", "white"], ["roof", "cap", "cloth"], ["white", "hood", "roof"], ["metal", "cap", "brass"], ["cloth", "straw", "brass"]] as const;
   suits.forEach(([coat, hat, hatMat], i) => {
     const a = (i / suits.length) * Math.PI * 2 + 0.2;
@@ -134,7 +135,7 @@ export function clockTower(): Scene {
     scene.put(person(kit, { coat: stock(coat), legs: "iron", hat, hatMat, wave: i % 2 === 0 }), [cx + Math.sin(a) * 0.83, RIDE, cz + Math.cos(a) * 0.83], { yaw: a + Math.PI / 2 - 0.5, size: 0.74, part: parade });
   });
   const seller: Vec3 = [-1.62, 0, 1.72];
-  scene.put(person(kit, { coat: "roof", legs: "white", hat: "straw", hatMat: "brass", wave: true }), seller, { yaw: 0.5 });
+  scene.put(person(kit, { coat: "roof", legs: "white", hat: "straw", hatMat: "brass", wave: true }), seller, { yaw: 0.5, looks: 0.8 });
   const grip: Vec3 = [seller[0] + 0.12, 0.42, seller[2] - 0.04];
   const bunch = scene.part({ pivot: grip, axis: [0, 0, 1], swing: 0.06, beats: 2 });
   const free = scene.part({ pivot: grip, axis: [0, 0, 1], swing: 0.06, beats: 2 });
@@ -154,6 +155,12 @@ export function clockTower(): Scene {
   scene.put(bike, [pool[0] + Math.sin(from) * 0.87, 0, pool[2] + Math.cos(from) * 0.87], { yaw: from + Math.PI / 2, part: lap });
 
   const water = scene.burst({ at: [pool[0], 0.8, pool[2]], count: 90, mat: [kit.mat("splash"), kit.mat("foam")], r: 0.026, speed: 2.1, gravity: 4.2, seconds: 1.8, spread: 0.34 });
+  // ── a stork that has somebody with it ──
+  const [down, bill] = [kit.mat("down", { surface: "snow", gain: 1, glow: 0.55, grain: 0.03 }), kit.mat("bill", { surface: "cloth", gain: 1.15, glow: 0.4 })];
+  const stork = birdOf(kit, { coat: down, tips: "black", beak: bill, bill: "long", neck: 1, legs: bill, span: 1.3 });
+  stork.body.add(together(sphere(0, -0.09, 0.56, 0.085), pole([0, 0.055, 0.56], [0, -0.03, 0.56], 0.024)), down).add(sphere(0, -0.075, 0.625, 0.04), { mat: bill, tone: 0.9 });
+  flies(scene, stork, [1.3, 2.75, 0.6], { yaw: -1.2, size: 1.0, flaps: 0.42, beats: 17, from: [-2.3, 0.9, 2.05], to: [2.3, 3.5, 2.1], speed: 1.3, strolls: 12 });
+
   scene.spot("Ring the bell", [base[0], TOP + 0.45, base[2]], 0.5, act.swing(bell, 6, { turn: 0.7 }), act.spin(flying, 6, 2));
   scene.spot("Start the clock's parade", [cx + 0.15, RIDE + 0.15, cz + 0.85], 0.42, act.spin(parade, 9, 1), act.swing(bell, 4, { turn: 0.35 }));
   scene.spot("Let a balloon go", [grip[0], grip[1] + 0.68, grip[2]], 0.34, act.go(free, 10, { move: [0.5, 2.5, -0.3] }), act.swing(bunch, 2.4, { turn: 0.16 }));

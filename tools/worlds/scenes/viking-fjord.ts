@@ -1,5 +1,5 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { beast, burstOf, crystal, person } from "../extras";
+import { beast, burstOf, comes, crystal, person, ringOf } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -50,7 +50,7 @@ export function vikingFjord(): Scene {
   scene.put(new Thing().add(together(...beams), { mat: wood, tone: 1.15 }), H, { yaw: face });
   scene.lamp([H[0] + Math.sin(face) * 0.6, H[1] + 0.2, H[2] + Math.cos(face) * 0.6], { reach: 0.8, power: 0.32, halo: 0.25 });
   const goat = scene.part({ pivot: [H[0] + 0.1, H[1] + 0.58, H[2] - 0.06] });
-  scene.put(beast(kit, { coat: "white", long: 0.15, wide: 0.055, deep: 0.075, legs: 0.13, neck: [0.06, 0.1], head: 0.05, tail: "short", ears: "up", thick: 0.018 }).add(together(capsule([-0.022, 0.42, 0.17], [-0.03, 0.5, 0.1], 0.012), capsule([0.022, 0.42, 0.17], [0.03, 0.5, 0.1], 0.012)), { mat: dark, tone: 1.2 }), [H[0] + 0.1, H[1] + 0.58, H[2] - 0.06], { yaw: face + Math.PI / 2, size: 0.95, part: goat });
+  scene.put(beast(kit, { coat: "white", long: 0.15, wide: 0.055, deep: 0.075, legs: 0.13, neck: [0.06, 0.1], head: 0.05, tail: "short", ears: "up", thick: 0.018 }).add(together(capsule([-0.022, 0.42, 0.17], [-0.03, 0.5, 0.1], 0.012), capsule([0.022, 0.42, 0.17], [0.03, 0.5, 0.1], 0.012)), { mat: dark, tone: 1.2 }), [H[0] + 0.1, H[1] + 0.58, H[2] - 0.06], { yaw: face + Math.PI / 2, size: 0.95, part: goat, looks: 1 });
 
   // ── a pig on a spit ──
   const R: Vec3 = on(-1.06, 0.86);
@@ -85,7 +85,7 @@ export function vikingFjord(): Scene {
   const N: Vec3 = on(-1.08, 0.02, 0.12);
   scene.put(kit.boulder(0.2, 4, { flat: 0.6 }), [N[0], N[1] - 0.08, N[2]]);
   const blower = scene.part({ pivot: [N[0], N[1] + 0.06, N[2]], axis: [0, 0, 1] });
-  scene.put(viking(kit.mat("tunic", { surface: "bloom", gain: 0.85 }), straw).add(together(capsule([0.02, 0.33, 0.09], [0.06, 0.34, 0.18], 0.018), capsule([0.06, 0.34, 0.18], [0.12, 0.42, 0.26], 0.034)), white), [N[0], N[1] + 0.06, N[2]], { yaw: 0.9, size: 1.05, part: blower });
+  scene.put(viking(kit.mat("tunic", { surface: "bloom", gain: 0.85 }), straw).add(together(capsule([0.02, 0.33, 0.09], [0.06, 0.34, 0.18], 0.018), capsule([0.06, 0.34, 0.18], [0.12, 0.42, 0.26], 0.034)), white), [N[0], N[1] + 0.06, N[2]], { yaw: 0.9, size: 1.05, part: blower, looks: 0.8 });
   const hoot = burstOf(scene, { speed: 0.9, gravity: 0, seconds: 1.9 }, [0, 1, 2].flatMap((k) => Array.from({ length: 16 }, (_, i) => { const a = -0.8 + (i / 15) * 1.6; const r = 0.17 + k * 0.05; return { at: [N[0] + 0.24 + Math.cos(a) * r, N[1] + 0.52 + Math.sin(a) * r, N[2] + 0.18] as Vec3, faces: [Math.cos(a), Math.sin(a) + 0.12, 0.25] as Vec3, r: 0.026, mat: kit.mat("glow"), start: k * 0.42, light: [1, 1, 0, 0] as [number, number, number, number] }; })));
 
   // ── a beacon on the right wall ──
@@ -127,9 +127,15 @@ export function vikingFjord(): Scene {
   const crew = scene.part({ pivot: ring0, swing: 0.02, beats: 2 });
   scene.put(new Thing().with(viking(sail, straw), [-0.62, 0.12, 0], Math.PI / 2, 0.86).with(viking(kit.mat("water"), red), [0.56, 0.1, 0], Math.PI / 2, 0.86), START, { part: crew });
 
+  // ── two ravens, who bring the news from wherever somebody points ──
+  const sky = ringOf([0.1, 2.05, 0.1], 1.5, 0.16);
+  const raven = kit.bird("black", "dark", "metal", { flying: true });
+  const news = comes(scene, raven, sky[0], { yaw: Math.PI / 2, size: 1.35, rocks: 0.2, from: [-2.4, 0.75, 1.5], to: [2.4, 2.75, 1.65], speed: 1.7, circles: 0.4, round: { through: sky, laps: 2 } });
+  comes(scene, raven, [sky[0][0] - 0.4, sky[0][1], sky[0][2]], { yaw: Math.PI / 2, size: 1.2, rocks: 0.2, beats: 6, after: { who: news.who, gap: 0.42 } });
+
   // ── the thing in the water ──
   const W: Vec3 = [1.46, SEA, 0.34];
-  const serpent = scene.part({ shown: [0, 0.75, 0] });
+  const serpent = scene.part({ pivot: [W[0], 0, W[2]], shown: [0, 0.75, 0], near: { reach: 0.75, at: [W[0], 0.15, W[2]], move: [0, 0.36, 0], stays: 1.2 } });
   const [scale, belly] = [kit.mat("serpent", { surface: "pine", gain: 1.25, glow: 0.3 }), kit.mat("belly", { surface: "light", gain: 0.8, glow: 0.25 })];
   const D = -0.75;
   scene.put(

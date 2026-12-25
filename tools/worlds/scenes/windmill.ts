@@ -104,10 +104,12 @@ export function windmill(): Scene {
   const flock: number[] = [];
   for (const [x, z, turn] of [[-2.35, 0.35, 0.9], [-1.65, 0.55, -0.6], [-1.15, -0.05, 2.2]]) {
     const sheep = scene.part({ pivot: [x, hill(x, z), z], axis: [Math.cos(turn), 0, -Math.sin(turn)], swing: 0.05, beats: 2, start: x });
-    scene.put(beast(kit, { coat: "white", snout: "dark", long: 0.17, wide: 0.12, deep: 0.115, legs: 0.09, neck: [0.02, 0.01], head: 0.075, wool: true, thick: 0.02 }), [x, hill(x, z), z], { yaw: turn, part: sheep, size: 1.15 });
+    scene.put(beast(kit, { coat: "white", snout: "dark", long: 0.17, wide: 0.12, deep: 0.115, legs: 0.09, neck: [0.02, 0.01], head: 0.075, wool: true, thick: 0.02 }), [x, hill(x, z), z], { yaw: turn, part: sheep, size: 1.15, looks: 0.9 });
     flock.push(sheep);
   }
-  const ducks = scene.part({ pivot: [-1.7, -0.08, 1.38], move: [0.3, 0, 0.05], beats: 1 });
+  const PAIR: Vec3 = [-1.7, -0.08, 1.38];
+  const swims = scene.follower({ home: PAIR, front: [-1, 0, 0], from: [-2.35, PAIR[1], 1.36], to: [0.42, PAIR[1], 1.4], speed: 0.7, strolls: 18 });
+  const ducks = scene.part({ pivot: PAIR, axis: [1, 0, 0], swing: 0.03, beats: 6, with: { who: swims } });
   for (const [x, z, size] of [[-1.95, 1.3, 1], [-1.72, 1.45, 0.62], [-1.56, 1.34, 0.62], [-1.42, 1.48, 0.62]])
     scene.put(new Thing().add(ellipsoid(0, 0.05, 0, 0.055, 0.045, 0.085), size === 1 ? white : colours[1]).add(sphere(0, 0.135, 0.06, 0.036), size === 1 ? kit.mat("leaf") : colours[1]).add(capsule([0, 0.08, 0.05], [0, 0.13, 0.06], 0.02), white).add(ellipsoid(0, 0.128, 0.105, 0.017, 0.008, 0.022), colours[4]), [x, -0.06, z], { yaw: -Math.PI / 2 - 0.2, part: ducks, size });
   let shower = 0;
@@ -119,10 +121,10 @@ export function windmill(): Scene {
 
   // ── a child with a kite, a sack of flour on a rope ──
   const child: Vec3 = [-2.62, hill(-2.62, 0.72), 0.72];
-  scene.put(person(kit, { coat: colours[4], legs: "metal", hat: "cap", hatMat: "leaf", wave: true }), child, { yaw: 0.35, size: 0.82 });
+  scene.put(person(kit, { coat: colours[4], legs: "metal", hat: "cap", hatMat: "leaf", wave: true }), child, { yaw: 0.35, size: 0.82, looks: 0.6 });
   const hand: Vec3 = [child[0] + 0.11, child[1] + 0.33, child[2] + 0.02];
-  const kite = scene.part({ pivot: hand, axis: [0, 0, 1], swing: 0.07, beats: 2 });
   const [sx, sy, sz] = [-0.32, 1.72, 0.3];
+  const kite = scene.part({ pivot: hand, axis: [0, 0, 1], swing: 0.07, beats: 2, watch: { front: [sx, sy, sz], most: 0.36 } });
   scene.put(
     new Thing()
       .add(tipped(shape((x, y, z) => Math.max(Math.abs(x) + Math.abs(y + 0.03) * (y > -0.03 ? 1 : 0.62) - 0.24, Math.abs(z) - 0.016) * 0.7, [0, -0.06, 0], 0.42), [0, 0, 0], [1, 0, 0], -0.25), (x, y) => (Math.abs(x) < 0.018 || Math.abs(y + 0.03) < 0.018 ? white : { mat: x * (y + 0.03) > 0 ? red : colours[1], tone: 1.1 })),
@@ -159,7 +161,7 @@ export function windmill(): Scene {
   scene.spot("Spin the sails", hub, 0.85, act.spin(sails, 6, -5));
   scene.spot("Toss some petals", [1.4, 0.15, 0.15], 0.85, act.burst(petals));
   scene.spot("Startle the sheep", [-1.7, 0.2, 0.3], 0.62, act.hop(flock[0], 0.6, 0.28), act.hop(flock[1], 0.6, 0.32, { after: 0.12 }), act.hop(flock[2], 0.6, 0.26, { after: 0.25 }));
-  scene.spot("Call the ducks", [-1.7, 0, 1.38], 0.42, act.swing(ducks, 2.4, { move: [0.35, 0, 0] }), act.burst(splash));
+  scene.spot("Call the ducks", { who: swims, at: [-1.7, 0, 1.38] }, 0.42, act.swing(ducks, 2.4, { move: [0.3, 0, 0] }), act.burst(splash));
   scene.spot("Wave to the farmer", [-0.58, 0.25, 0.3], 0.26, act.spin(farmer, 1.3, 1), act.hop(farmer, 1.3, 0.3));
   return scene;
 }

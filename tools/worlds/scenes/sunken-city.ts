@@ -114,7 +114,7 @@ export function sunkenCity(): Scene {
   for (const x of [-0.72, -0.43, 0.43, 0.72]) scene.put(column(0.91), [TEMPLE[0] + x, 0.19, TEMPLE[2] + 0.55]);
   for (const z of [0.2, -0.16, -0.52]) for (const s of [-1, 1]) scene.put(column(0.91), [TEMPLE[0] + s * 0.72, 0.19, TEMPLE[2] + z]);
   const doors = [-1, 1].map((s) => {
-    const part = scene.part({ pivot: [TEMPLE[0] + s * 0.18, 0.4, TEMPLE[2] + 0.35] });
+    const part = scene.part({ pivot: [TEMPLE[0] + s * 0.18, 0.4, TEMPLE[2] + 0.35], near: { reach: 0.6, at: [TEMPLE[0], 0.48, TEMPLE[2] + 0.4], turn: s * 0.5, stays: 1 } });
     scene.add(box(TEMPLE[0] + s * 0.092, 0.48, TEMPLE[2] + 0.35, 0.088, 0.29, 0.022, 0.006), (x, y) => {
       const [u, v] = [Math.abs(Math.abs(x - TEMPLE[0]) - 0.092), Math.abs(fract((y + 9.02) / 0.19) - 0.5) * 0.19];
       return u > 0.066 || v > 0.075 ? { mat: gold, tone: 0.95 } : { mat: bronze, tone: 0.9 };
@@ -161,7 +161,7 @@ export function sunkenCity(): Scene {
   scene.put(new Thing()
     .with(swimmer(green, coral, [[[-0.1, 0.17, 0.05], [-0.08, 0.2, 0.15]], [[0.09, 0.16, 0.06], [0.04, 0.15, 0.17]]], gold), [0, 0.12, 0])
     .add(melted(0.012, capsule([-0.1, 0.14, 0.16], [-0.09, 0.52, 0.16], 0.022), capsule([-0.09, 0.52, 0.16], [0.02, 0.47, 0.16], 0.02), capsule([0.02, 0.47, 0.16], [0.12, 0.5, 0.16], 0.02), capsule([-0.1, 0.14, 0.16], [0.12, 0.5, 0.16], 0.024)), { mat: gold, tone: 1.1 })
-    .add(together(...[0, 1, 2].map((k) => pole([-0.055 + k * 0.05, 0.22 + k * 0.08, 0.16], [-0.055 + k * 0.05, 0.49, 0.16], 0.008))), { mat: marble, tone: 1.2 }, { shadow: false }), HARP, { yaw: -0.35, part: player });
+    .add(together(...[0, 1, 2].map((k) => pole([-0.055 + k * 0.05, 0.22 + k * 0.08, 0.16], [-0.055 + k * 0.05, 0.49, 0.16], 0.008))), { mat: marble, tone: 1.2 }, { shadow: false }), HARP, { yaw: -0.35, part: player, looks: 0.6 });
   const NOTE = ["0011", "0010", "0010", "1110", "1110"];
   const notes = [0, 1, 2].map((k) => burstOf(scene, { speed: 0.02, gravity: -0.26, seconds: 3.4 }, NOTE.flatMap((row, j) => [...row].flatMap((v, i) => (v === "1" ? [{ at: [HARP[0] - 0.24 + k * 0.24 + i * 0.044, HARP[1] + 0.72 + (k % 2) * 0.12 - j * 0.044, HARP[2] + 0.34 - k * 0.05] as Vec3, faces: [0.5 - k * 0.4, 0.2, 0.3] as Vec3, r: 0.03, mat: [gold, pink, marble][k], start: 0 }] : [])))));
 
@@ -175,7 +175,7 @@ export function sunkenCity(): Scene {
       const r = 0.018 + 0.1 * u ** 1.6;
       const d = flat(x, y - 0.46 - 0.12 * u);
       return Math.max(Math.max(d - r - 0.008 * Math.sin(u * 40), 0.02 + r * 0.72 - d - (1 - u) * 0.1), 0.11 - z, z - 0.41) * 0.7;
-    }, [0, 0.52, 0.27], 0.22), (_x, _y, z) => ({ mat: fract(z / 0.06) < 0.4 ? pink : marble, tone: 1.1 })), HORN, { yaw: 0.72, part: blower });
+    }, [0, 0.52, 0.27], 0.22), (_x, _y, z) => ({ mat: fract(z / 0.06) < 0.4 ? pink : marble, tone: 1.1 })), HORN, { yaw: 0.72, part: blower, looks: 0.8 });
   const hum = burstOf(scene, { speed: 1.05, gravity: -0.1, seconds: 2.6 }, Array.from({ length: 3 }, (_, n) => Array.from({ length: 26 }, (_v, i) => {
     const a = (i / 26) * Math.PI * 2;
     const way = unit([Math.sin(0.72), 0.32, Math.cos(0.72)]);
@@ -206,7 +206,9 @@ export function sunkenCity(): Scene {
     .add(melted(0.02, capsule([0, 0.05, 0.2], [0, 0.09, 0.3], 0.045), ellipsoid(0, 0.105, 0.33, 0.055, 0.05, 0.062)), { mat: green, tone: 1.15 })
     .add(together(...[-1, 1].flatMap((s) => [tipped(ellipsoid(s * 0.27, 0.05, 0.13, 0.15, 0.018, 0.055), [s * 0.16, 0.05, 0.13], [0, 1, 0], s * 0.55), ellipsoid(s * 0.15, 0.03, -0.22, 0.05, 0.015, 0.07)])), { mat: green, tone: 1.05 })
     .add(together(sphere(-0.045, 0.125, 0.36, 0.013), sphere(0.045, 0.125, 0.36, 0.013)), black, { shadow: false }), TURTLE, { yaw: Math.atan2(0.9, 0.45), size: 1.1, part: glide });
-  const shoal = scene.part({ pivot: KING, turns: 1 });
+  // The shoal goes round the stone king, and round the pointer when somebody points.
+  const swarm = scene.follower({ home: [KING[0], 1.15, KING[2]], from: [-1.9, 0.85, 0.75], to: [1.9, 2.1, 0.78], speed: 1.5 });
+  const shoal = scene.part({ pivot: KING, turns: 1, with: { who: swarm } });
   const fish = (mat: number) => new Thing().add(together(ellipsoid(0, 0, 0.02, 0.028, 0.055, 0.1), shape((x, y, z) => Math.max(Math.abs(x) - 0.014, Math.abs(y) - 0.02 + 0.55 * (z + 0.07), z + 0.06, -0.17 - z) * 0.8, [0, 0, -0.12], 0.1)), (_x, y, z) => ({ mat: z > 0.075 ? marble : mat, tone: y < -0.02 ? 1.3 : 1.05 }));
   for (let i = 0; i < 17; i += 1) {
     const a = i * 0.19 + (i % 3) * 0.06 + 0.5;
@@ -230,7 +232,7 @@ export function sunkenCity(): Scene {
 
   // ── an eel in a jar, and a crab in a helmet ──
   const JAR: Vec3 = [-0.62, ground(-0.62, 1.72), 1.72];
-  const eel = scene.part({ pivot: JAR, shown: [0, 0.52, 0] });
+  const eel = scene.part({ pivot: JAR, shown: [0, 0.52, 0], near: { reach: 0.36, at: [JAR[0], JAR[1] + 0.38, JAR[2]], move: [0, 0.24, 0], stays: 1 } });
   scene.add(without(lathe(JAR, [[0, 0.06], [0.06, 0.08], [0.24, 0.155], [0.36, 0.155], [0.47, 0.085], [0.6, 0.075], [0.65, 0.105]]), cylinder(JAR[0], JAR[1] + 0.42, JAR[2], 0.06, 0.32)), (x, y, z) => {
     const h = y - JAR[1];
     if (flat(x - JAR[0], z - JAR[2]) < 0.064) return { mat: black, tone: 1 };
@@ -241,11 +243,11 @@ export function sunkenCity(): Scene {
   scene.put(new Thing()
     .add(melted(0.02, capsule([0, 0.06, 0], [0, 0.42, 0], 0.042), ellipsoid(0, 0.45, 0.015, 0.048, 0.055, 0.052)), (_x, y) => (fract((y + 9) / 0.09) < 0.4 ? { mat: green, tone: 1.1 } : { mat: gold, tone: 1.1 }))
     .add(together(sphere(-0.032, 0.48, 0.045, 0.02), sphere(0.032, 0.48, 0.045, 0.02)), { mat: marble, tone: 1.2 })
-    .add(together(sphere(-0.034, 0.482, 0.062, 0.011), sphere(0.034, 0.482, 0.062, 0.011)), black), [JAR[0], JAR[1] - 0.02, JAR[2]], { yaw: 0.3, part: eel });
+    .add(together(sphere(-0.034, 0.482, 0.062, 0.011), sphere(0.034, 0.482, 0.062, 0.011)), black), [JAR[0], JAR[1] - 0.02, JAR[2]], { yaw: 0.3, part: eel, looks: 0.9 });
   const breath = scene.burst({ at: [JAR[0], JAR[1] + 0.68, JAR[2]], count: 30, mat: [glass, marble], r: 0.026, speed: 0.4, gravity: -0.3, seconds: 2.4, spread: 0.6, wide: 0.07, way: [0, 1, 0] });
 
   const CRAB: Vec3 = [0.3, ground(0.3, 2.08), 2.08];
-  const scuttle = scene.part({ pivot: [CRAB[0] - 0.02, 0, CRAB[2] - 0.62] });
+  const scuttle = scene.part({ pivot: [CRAB[0] - 0.02, 0, CRAB[2] - 0.62], near: { reach: 0.32, at: [CRAB[0], CRAB[1] + 0.12, CRAB[2]], turn: -0.4, stays: 0.5 } });
   scene.put(new Thing()
     .with(crab(kit, coral), [0, 0, 0.02], 0, 1.05)
     .add(without(melted(0.02, ellipsoid(0, 0.17, 0, 0.105, 0.12, 0.115), box(0, 0.13, 0.02, 0.1, 0.06, 0.09, 0.02)), box(0, 0.12, 0.12, 0.06, 0.055, 0.08)), { mat: gold, tone: 1.05 })

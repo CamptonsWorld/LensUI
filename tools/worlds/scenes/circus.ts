@@ -1,8 +1,8 @@
-import { person } from "../extras";
+import { comes, person } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
-import { box, capsule, cone, cylinder, flat, fract, melted, noise, pole, ring, shape, sphere, tipped, together, without, type Vec3 } from "../shapes";
+import { box, capsule, cone, cylinder, ellipsoid, flat, fract, melted, mix, noise, pole, ring, shape, sphere, tipped, together, type Vec3, without } from "../shapes";
 
 export function circus(): Scene {
   const scene = new Scene("circus", "Circus", { rock: "#6B5F86", grass: "#46B88E", wall: "#F6E0B4", roof: "#F0872E", wood: "#A8683C", water: "#3E8CE0", light: "#FFD25A", pine: "#2E2352", cloth: "#DE2F3E", bloom: "#FF8FB4", metal: "#BDB6CC", snow: "#FFF9EE" });
@@ -54,7 +54,7 @@ export function circus(): Scene {
   const C: Vec3 = [-1.78, 0.34, 1.14];
   scene.put(new Thing().add(tipped(without(together(cylinder(0, 0.1, 0, 0.17, 0.34, 0.03), sphere(0, -0.24, 0, 0.17), ring(0, 0.43, 0, 0.17, 0.035)), cylinder(0, 0.4, 0, 0.125, 0.3)), [0, 0, 0], [0, 0, 1], -0.86), (x, y) => { const u = x * Math.sin(0.86) + y * Math.cos(0.86); return u > 0.38 ? gold : fract(u / 0.24 + 0.2) < 0.5 ? blue : { mat: red, tone: 1 }; }).add(together(...[-0.19, 0.19].map((z) => tipped(cylinder(0, -0.16, z, 0.19, 0.03, 0.01), [0, -0.16, z], [1, 0, 0], Math.PI / 2))), (x, y) => (flat(x, y + 0.16) > 0.135 ? gold : fract((Math.atan2(y + 0.16, x) / 6.2832) * 8) < 0.4 ? gold : red)), C);
   const muzzle: Vec3 = [C[0] + 0.32, C[1] + 0.3, C[2]];
-  const flyer = scene.part({ pivot: muzzle, axis: [0, 0, 1] });
+  const flyer = scene.part({ pivot: muzzle, axis: [0, 0, 1], near: { reach: 0.42, at: [C[0] + 0.15, C[1] + 0.2, C[2]], move: [0.12, 0.103, 0], stays: 0.8 } });
   // Lying along the barrel, arms ahead.
   const lying = (s: ReturnType<typeof box>) => tipped(s, muzzle, [0, 0, 1], -0.86);
   const m = muzzle;
@@ -77,7 +77,7 @@ export function circus(): Scene {
     scene.add(cylinder(x, 1.62, Z, 0.2, 0.026, 0.01), gold);
   }
   scene.add(capsule([LEFT, 2.26, Z], [RIGHT, 2.26, Z], 0.026), { mat: steel, tone: 1.1 });
-  const trapeze = scene.part({ pivot: [0, 2.26, Z], axis: [0, 0, 1], swing: 0.3, beats: 4 });
+  const trapeze = scene.part({ pivot: [0, 2.26, Z], axis: [0, 0, 1], swing: 0.3, beats: 4, near: { reach: 0.5, at: [0, 1.32, Z], turn: 0.4 } });
   const bar = 1.42;
   scene.add(together(pole([-0.17, 2.26, Z], [-0.17, bar, Z], 0.0145), pole([0.17, 2.26, Z], [0.17, bar, Z], 0.0145), capsule([-0.2, bar, Z], [0.2, bar, Z], 0.02)), { mat: white, tone: 1 }, { part: trapeze });
   scene.put(new Thing().add(together(capsule([-0.07, 0, 0], [-0.045, -0.17, 0], 0.021), capsule([0.07, 0, 0], [0.045, -0.17, 0], 0.021)), skin).add(sphere(0, -0.13, 0.01, 0.055), (_x, y) => (y > -0.12 ? dark : skin)).add(melted(0.03, cone(0, -0.27, 0, 0.05, 0.06, 0.09)), { mat: pink, tone: 1.1 }).add(together(capsule([-0.03, -0.36, 0], [-0.05, -0.54, -0.04], 0.026), capsule([0.03, -0.36, 0], [0.06, -0.54, -0.02], 0.026)), white), [0, bar, Z], { size: 1.15, part: trapeze });
@@ -87,7 +87,7 @@ export function circus(): Scene {
   // ── in the ring: a ringmaster, a clown on one wheel, a juggler and a strong one ──
   const M: Vec3 = [0.12, 0, 0.98];
   const master = scene.part({ pivot: M, axis: [1, 0, 0] });
-  scene.put(person(kit, { coat: "cloth", legs: "white", hat: "none", wave: true }).add(together(cylinder(0, 0.425, 0, 0.082, 0.01, 0.006), cylinder(0, 0.48, 0, 0.056, 0.06, 0.008)), { mat: dark, tone: 1.4 }).add(box(0, 0.24, 0.066, 0.016, 0.06, 0.01), gold), M, { yaw: 0.25, size: 1.4, part: master });
+  scene.put(person(kit, { coat: "cloth", legs: "white", hat: "none", wave: true }).add(together(cylinder(0, 0.425, 0, 0.082, 0.01, 0.006), cylinder(0, 0.48, 0, 0.056, 0.06, 0.008)), { mat: dark, tone: 1.4 }).add(box(0, 0.24, 0.066, 0.016, 0.06, 0.01), gold), M, { yaw: 0.25, size: 1.4, part: master, looks: 0.9 });
   const U: Vec3 = [O[0], 0, O[2]];
   const cyclist = scene.part({ pivot: U, axis: [0, 1, 0], turns: 1 });
   const K: Vec3 = [U[0] - 0.92, 0, U[2] + 0.2];
@@ -103,6 +103,22 @@ export function circus(): Scene {
   scene.put(person(kit, { coat: "leaf", legs: "dark", hat: "none" }).add(box(0, 0.345, 0.055, 0.03, 0.009, 0.01), dark), S, { yaw: -0.1, size: 1.6 });
   const weights = scene.part({ pivot: [S[0], 0.34, S[2] + 0.12], axis: [0, 0, 1] });
   scene.add(together(capsule([S[0] - 0.36, 0.34, S[2] + 0.12], [S[0] + 0.36, 0.34, S[2] + 0.12], 0.018), sphere(S[0] - 0.36, 0.34, S[2] + 0.12, 0.1), sphere(S[0] + 0.36, 0.34, S[2] + 0.12, 0.1)), (x) => ({ mat: dark, tone: Math.abs(x - S[0]) < 0.25 ? 2 : 1.5 }), { part: weights });
+
+  // ── another clown, with a few balloons too many ──
+  const pale = kit.mat("pale", { surface: "wall", gain: 1, glow: 0.3 });
+  const floats = new Thing().with(
+    person(kit, { coat: blue, legs: "cloth", hat: "none", skin: pale, wave: true })
+      .add(together(sphere(-0.062, 0.4, -0.01, 0.038), sphere(0.062, 0.4, -0.01, 0.038)), orange)
+      .add(sphere(0, 0.37, 0.066, 0.022), red)
+      .add(together(ellipsoid(-0.035, 0.015, 0.035, 0.036, 0.024, 0.07), ellipsoid(0.035, 0.015, 0.035, 0.036, 0.024, 0.07)), gold)
+      .add(together(...[0.2, 0.26].map((y) => sphere(0, y, 0.072 - (y - 0.2) * 0.2, 0.016))), cream),
+    [-0.13, -0.78, 0]
+  );
+  ([[-0.15, 0.03, 0.02, red], [0.14, 0.05, 0.05, gold], [0.0, 0.17, -0.05, green], [-0.02, -0.03, 0.12, pink], [0.12, 0.2, -0.02, cream], [-0.13, 0.22, 0.0, orange]] as const).forEach(([x, y, z, mat]) => {
+    floats.add(ellipsoid(x, y, z, 0.098, 0.116, 0.098), (px, py) => ({ mat, tone: px < x - 0.03 && py > y + 0.03 ? 1.45 : 1.1 }));
+    for (let u = 0.06; u < 1; u += 0.045) floats.disc({ at: [mix(0, x, u), mix(-0.38, y - 0.1, u), mix(0.02, z, u)], faces: [0, 0.2, 1], r: 0.0105, mat: cream });
+  });
+  comes(scene, floats, [-0.62, 1.52, 1.72], { yaw: 0.3, size: 1.15, turns: false, rocks: 0.13, bobs: 0.04, beats: 4, from: [-1.75, 1.05, 1.9], to: [1.75, 2.45, 1.95], speed: 0.8, strolls: 11 });
 
   // A spotlight on each mast, and the pool of light it makes in the ring.
   for (const x of [LEFT, RIGHT]) {

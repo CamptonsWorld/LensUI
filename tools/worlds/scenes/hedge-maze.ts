@@ -4,6 +4,7 @@ import { Kit } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
 import { skyLike } from "../skies";
 import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, noise, pole, shape, sphere, tipped, together, uneven, without, type Shape, type Vec3 } from "../shapes";
+import { butterflyOf, flies } from "../wings";
 
 const DEG = Math.PI / 180;
 /** Half the garden's width and depth, how deep it is cut, and how high the hedges are and half as thick. */
@@ -70,7 +71,7 @@ export function hedgeMaze(): Scene {
   scene.add(uneven(together(ring(INNER, 20), wall(315, INNER, MIDDLE - THICK - 0.02)), 0.012, 24, 7), clipped(leafy), { part: inner });
 
   // ── roses that wait inside the hedge ──
-  const roses = scene.part({ pivot: [0, 0, 0] });
+  const roses = scene.part({ pivot: [0, 0, 0], near: { reach: 0.5, at: at(62, OUTER, HIGH), move: [0.006, 0.034, 0.025], stays: 1 } });
   const OPEN: Vec3 = [0.012, 0.075, 0.055];
   for (let i = 0, found = 0; i < 12000 && found < 320; i += 1) {
     const [a, top] = [kit.rnd() * 360, kit.rnd() < 0.5];
@@ -131,7 +132,7 @@ export function hedgeMaze(): Scene {
   const thread = burstOf(scene, { speed: 0, gravity: 0, seconds: 9.8 }, way.map((p, i) => ({ at: p, faces: [0, 1, 0.3] as Vec3, r: 0.031, mat: red, tone: 0.76, start: i / way.length, light: [0.7, 0.8, 0, 0] as [number, number, number, number] })));
   const CAT: Vec3 = [0.62, 0, OUTER + 0.16];
   const cat = scene.part({ pivot: [CAT[0], 0, CAT[2]], axis: [0, 0, 1] });
-  scene.put(kit.cat(kit.mat("ginger", { glow: 0.4 })).disc({ at: [-0.03, 0.272, 0.108], faces: [-0.2, 0.4, 1], r: 0.014, mat: black }).disc({ at: [0.03, 0.272, 0.108], faces: [0.2, 0.4, 1], r: 0.014, mat: black }).disc({ at: [0, 0.248, 0.112], faces: [0, 0.4, 1], r: 0.011, mat: pink }), CAT, { yaw: 0.1, size: 1, part: cat });
+  scene.put(kit.cat(kit.mat("ginger", { glow: 0.4 })).disc({ at: [-0.03, 0.272, 0.108], faces: [-0.2, 0.4, 1], r: 0.014, mat: black }).disc({ at: [0.03, 0.272, 0.108], faces: [0.2, 0.4, 1], r: 0.014, mat: black }).disc({ at: [0, 0.248, 0.112], faces: [0, 0.4, 1], r: 0.011, mat: pink }), CAT, { yaw: 0.1, size: 1, part: cat, looks: 0.4 });
 
   // ── people who are looking for it ──
   const stroll = scene.part({ pivot: [0, 0, 0], axis: [0, 1, 0], swing: 0.26, beats: 1 });
@@ -148,7 +149,7 @@ export function hedgeMaze(): Scene {
   // ── one with a periscope ──
   const [SCOPE, LOOK] = [at(326, FAR), 0.35];
   const TUBE = from(SCOPE, LOOK, [0, 0.24, 0.1]);
-  const tube = scene.part({ pivot: TUBE, axis: [0, 1, 0] });
+  const tube = scene.part({ pivot: TUBE, axis: [0, 1, 0], near: { reach: 0.34, move: [0, 0.15, 0], stays: 1 } });
   scene.put(person(kit, { coat: dense, legs: wood, skin, hat: "cap", hatMat: blue }), SCOPE, { yaw: LOOK, size: 0.98 });
   scene.put(new Thing().add(together(pole([0, 0, 0], [0, 0.42, 0], 0.024), capsule([0, 0.42, -0.02], [0, 0.42, 0.07], 0.034), capsule([0, 0.02, 0.02], [0, 0.02, -0.05], 0.022)), metal).add(sphere(0, 0.42, 0.09, 0.028), blue), TUBE, { yaw: LOOK, part: tube });
 
@@ -164,7 +165,7 @@ export function hedgeMaze(): Scene {
     body.disc({ at: [x, y + 0.004 * Math.abs(k), 0.012 + 0.052 * depth], faces: [x * 6, 0.5, 1], r: 0.0155, mat: white });
   }
   scene.put(body, BONES, { yaw: SITS, size: GROWN });
-  const skull = scene.part({ pivot: bone([0, 0.33, 0]), axis: [0, 1, 0] });
+  const skull = scene.part({ pivot: bone([0, 0.33, 0]), axis: [0, 1, 0], watch: { front: [Math.sin(SITS), 0, Math.cos(SITS)], most: 1.2 } });
   scene.put(new Thing().add(tipped(melted(0.015, sphere(0, 0.4, 0, 0.082), box(0, 0.335, 0.035, 0.044, 0.026, 0.034, 0.012)), [0, 0.34, 0], [1, 0, 0], -0.4), white)
     .disc({ at: [-0.037, 0.424, 0.054], faces: [-0.42, 0.33, 0.85], r: 0.027, mat: black }).disc({ at: [0.037, 0.424, 0.054], faces: [0.42, 0.33, 0.85], r: 0.027, mat: black }).disc({ at: [0, 0.396, 0.066], faces: [0, 0.2, 1], r: 0.012, mat: black }), BONES, { yaw: SITS, size: GROWN, part: skull });
   const SHOULDER = bone([0.085, 0.285, 0]);
@@ -179,14 +180,14 @@ export function hedgeMaze(): Scene {
     .add(together(...[-1, 1].map((s) => capsule([s * 0.07, 0.43, 0.33], [s * 0.085, 0.38, 0.46], 0.02))), white)
     .add(together(...[-1, 1].map((s) => sphere(s * 0.075, 0.565, 0.345, 0.02))), black, { shadow: false }), E, { yaw: TURN });
   const TRUNK = from(E, TURN, [0, 0.5, 0.33]);
-  const trunk = scene.part({ pivot: TRUNK, axis: [-Math.cos(TURN), 0, Math.sin(TURN)] });
+  const trunk = scene.part({ pivot: TRUNK, axis: [-Math.cos(TURN), 0, Math.sin(TURN)], near: { reach: 0.44, turn: 0.5, stays: 0.6 } });
   scene.put(new Thing().add(uneven(melted(0.03, capsule([0, 0.5, 0.33], [0, 0.36, 0.44], 0.058), capsule([0, 0.36, 0.44], [0, 0.2, 0.45], 0.047), capsule([0, 0.2, 0.45], [0, 0.11, 0.51], 0.038)), 0.01, 22, 6), clipped(leafy)), E, { yaw: TURN, part: trunk });
   const shower = scene.burst({ at: from(E, TURN, [0, 0.82, 0.62]), count: 120, mat: [splash, foam, blue], r: 0.03, speed: 1.15, gravity: 1.7, seconds: 1.5, spread: 0.5, wide: 0.04, way: [Math.sin(TURN) * 0.6, 1, Math.cos(TURN) * 0.6] });
 
   // ── a rabbit in a pot ──
   const RABBIT: Vec3 = [-1.62, 0, 1.44];
   scene.add(together(cone(RABBIT[0], 0.08, RABBIT[2], 0.17, 0.23, 0.09), cylinder(RABBIT[0], 0.17, RABBIT[2], 0.25, 0.026, 0.01)), clay);
-  const rabbit = scene.part({ pivot: [RABBIT[0], 0.19, RABBIT[2]], axis: [1, 0, 0] });
+  const rabbit = scene.part({ pivot: [RABBIT[0], 0.19, RABBIT[2]], axis: [1, 0, 0], near: { reach: 0.42, at: [RABBIT[0], 0.45, RABBIT[2]], move: [0, 0.1, 0], turn: 0.12 } });
   scene.put(new Thing()
     .add(uneven(melted(0.05, ellipsoid(0, 0.17, -0.02, 0.15, 0.17, 0.155), sphere(0, 0.38, 0.04, 0.115), capsule([-0.045, 0.45, 0.02], [-0.075, 0.68, 0], 0.038), capsule([0.045, 0.45, 0.02], [0.075, 0.68, 0], 0.038), sphere(-0.08, 0.04, 0.12, 0.05), sphere(0.08, 0.04, 0.12, 0.05)), 0.012, 22, 8), clipped(dense))
     .add(together(...[-1, 1].map((s) => ellipsoid(s * 0.07, 0.57, 0.038, 0.016, 0.085, 0.01))), pink)
@@ -228,7 +229,7 @@ export function hedgeMaze(): Scene {
 
   // ── the mole ──
   const DIGS: Vec3 = [-1.5, DUG[1] - 0.13, D - 0.08];
-  const mole = scene.part({ pivot: DIGS, axis: [0, 1, 0] });
+  const mole = scene.part({ pivot: DIGS, axis: [0, 1, 0], near: { reach: 0.34, move: [0, 0.07, 0], stays: 0.8 } });
   scene.put(new Thing()
     .add(melted(0.03, ellipsoid(0, 0.1, 0, 0.085, 0.09, 0.115), ellipsoid(0, 0.12, 0.1, 0.05, 0.048, 0.06)), kit.mat("mole", { surface: "rock", gain: 0.72, glow: 0.4 }))
     .add(together(sphere(0, 0.125, 0.165, 0.024), ellipsoid(-0.07, 0.045, 0.1, 0.034, 0.018, 0.04), ellipsoid(0.07, 0.045, 0.1, 0.034, 0.018, 0.04)), pink)
@@ -245,6 +246,9 @@ export function hedgeMaze(): Scene {
   kit.butterflies(7, [0.6, 0.62, 1.1], 0.75, ["white", "cloth"]);
 
   // ── what a touch does ──
+  // ── a blue butterfly that knows the way ──
+  flies(scene, butterflyOf(kit, { wings: kit.mat("morpho", { surface: "water", gain: 1.35, glow: 0.55 }), edge: "dark", spots: white }), [0.4, 0.95, 0.5], { yaw: 0.6, size: 1.7, flaps: 0.85, beats: 28, from: [-2.0, 0.92, -1.6], to: [2.0, 0.96, 1.7], speed: 1.2, strolls: 7 });
+
   scene.spot("Clip the tail of the swan", [NIP[0], NIP[1], NIP[2]], 0.24, ...[0, 0.55].flatMap((after) => [act.swing(left, 0.55, { turn: 0.55, after }), act.swing(right, 0.55, { turn: -0.55, after })]), act.burst(cuttings, 0.15), act.burst(cuttings, 0.85));
   scene.spot("Ask the skeleton for the way", bone([0.03, 0.27, 0.05]), 0.25, act.swing(skull, 2.6, { turn: 0.7 }), act.swing(arm, 2.6, { turn: 0.95 }));
   scene.spot("Raise the periscope over the hedge", from(SCOPE, LOOK, [0, 0.4, 0.05]), 0.24, act.go(tube, 5, { move: [0, 0.36, 0] }), act.spin(tube, 2.4, 1, { after: 1.3 }));

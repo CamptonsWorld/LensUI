@@ -104,7 +104,7 @@ export function castaway(): Scene {
   const [A, B]: Vec3[] = [[PALM[0] + 0.04, PALM[1] + 0.62, PALM[2] + 0.05], [MAST[0], MAST[1] + 0.62, MAST[2] + 0.04]];
   const MID: Vec3 = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2];
   const HALF = (B[0] - A[0]) / 2;
-  const hammock = scene.part({ pivot: MID, axis: [B[0] - A[0], 0, B[2] - A[2]], swing: 0.05, beats: 5 });
+  const hammock = scene.part({ pivot: MID, axis: [B[0] - A[0], 0, B[2] - A[2]], swing: 0.05, beats: 5, near: { reach: 0.55, turn: 0.2 } });
   const sag = (x: number) => -0.3 * (1 - (x / HALF) ** 2);
   const cradle = new Thing()
     .add(shape((x, y, z) => {
@@ -126,8 +126,8 @@ export function castaway(): Scene {
 
   // ── a crab with a helmet, and the coconut it plays with ──
   const CRAB = on(-1.02, 0.02);
-  const crabby = scene.part({ pivot: CRAB });
-  scene.put(crab(kit, "cloth").add(shape((x, y, z) => Math.max(sphere(0, 0.11, 0, 0.1).dist(x, y, z), 0.135 - y), [0, 0.17, 0], 0.1), { mat: dark, tone: 1.1 }), CRAB, { yaw: 0.35, size: 1.15, part: crabby });
+  const crabby = scene.part({ pivot: CRAB, near: { reach: 0.34, move: [-0.15, 0, 0.06], stays: 0.6 } });
+  scene.put(crab(kit, "cloth").add(shape((x, y, z) => Math.max(sphere(0, 0.11, 0, 0.1).dist(x, y, z), 0.135 - y), [0, 0.17, 0], 0.1), { mat: dark, tone: 1.1 }), CRAB, { yaw: 0.35, size: 1.15, part: crabby, looks: 0.7 });
   const CROWN: Vec3 = [PALM[0] - 1.2 * LEAN * 0.97 + 0.02, PALM[1] + 1.2 * 1.21, PALM[2] + 0.2];
   const nut = scene.part({ pivot: CROWN, axis: [0, 0, 1] });
   scene.add(sphere(...CROWN, 0.075), (x, y, z) => ({ mat: dark, tone: 1.1 + 0.3 * noise(x * 20, y * 20, z * 20) }), { part: nut });
@@ -171,7 +171,7 @@ export function castaway(): Scene {
 
   // ── a letter in a bottle ──
   const BOTTLE: Vec3 = [-0.24, 0.05, 1.7];
-  const bottle = scene.part({ pivot: BOTTLE, axis: [0, 0, 1], swing: 0.07, move: [0, 0.02, 0], beats: 4 });
+  const bottle = scene.part({ pivot: BOTTLE, axis: [0, 0, 1], swing: 0.07, move: [0, 0.02, 0], beats: 4, near: { reach: 0.4, turn: 0.35 } });
   const glass = kit.mat("bottle", { surface: "grass", gain: 0.94, glow: 0.6 });
   scene.put(leaning(new Thing()
     .add(lathe([0, 0, 0], [[-0.02, 0.05], [0, 0.082], [0.2, 0.084], [0.27, 0.05], [0.31, 0.032], [0.39, 0.032], [0.395, 0.042], [0.42, 0.042]]), (_x, y, _z, nx) => (y > 0.03 && y < 0.2 ? { mat: white, tone: nx < -0.5 ? 1.05 : 0.9 } : { mat: glass, tone: nx < -0.4 ? 1.3 : 0.95 }))
@@ -188,8 +188,9 @@ export function castaway(): Scene {
   for (let k = 0; k < 6; k += 1) scene.put(new Thing().disc({ at: [-0.21 + k * 0.032, -0.14 + 0.022 * k + 0.014 * Math.sin(k * 1.6), 0.026], faces: [0, 0, 1], r: 0.0125, mat: black }), SHEET, { yaw: 0.3, part: letter });
 
   // ── a hen with a raft of her own ──
-  const RAFT: Vec3 = [1.62, 0.06, 0.98];
-  const raft = scene.part({ pivot: RAFT, swing: 0.05, move: [0, 0.018, 0], beats: 3 });
+  const RAFT: Vec3 = [1.74, 0.06, 1.42];
+  const sails = scene.follower({ home: RAFT, front: [Math.sin(0.35), 0, Math.cos(0.35)], from: [-1.75, RAFT[1], 2.05], to: [2.0, RAFT[1], 2.25], speed: 0.8, strolls: 40 });
+  const raft = scene.part({ pivot: RAFT, swing: 0.05, move: [0, 0.018, 0], beats: 3, with: { who: sails } });
   const captain = chick(kit, white, "brass")
     .add(melted(0.03, ellipsoid(0, 0.08, -0.08, 0.05, 0.055, 0.05), ellipsoid(0, 0.14, -0.125, 0.026, 0.055, 0.028)), white)
     .add(together(sphere(0, 0.21, 0.03, 0.02), sphere(0, 0.218, 0.0, 0.024), sphere(0, 0.208, -0.03, 0.02), ellipsoid(0, 0.115, 0.066, 0.014, 0.022, 0.012)), red);
@@ -246,7 +247,7 @@ export function castaway(): Scene {
   scene.spot("Play the gramophone", [TOP[0], TOP[1] + 0.22, TOP[2] + 0.06], 0.27, act.swing(horn, 2.6, { turn: 0.16 }), act.burst(tune), act.hop(crabby, 0.6, 0.1, { after: 0.4 }), act.hop(crabby, 0.6, 0.1, { after: 1.05 }), act.hop(crabby, 0.6, 0.1, { after: 1.7 }));
   scene.spot("Reel in an old boot", [TIP[0], TIP[1] - 0.16, TIP[2]], 0.3, act.go(rod, 3.6, { turn: 0.62 }), act.burst(drip, 0.45));
   scene.spot("Read the letter in the bottle", [BOTTLE[0], BOTTLE[1] + 0.1, BOTTLE[2]], 0.28, act.swing(bottle, 1.4, { turn: 0.3 }), act.go(letter, 6, { move: [0, 1.12, 0] }));
-  scene.spot("Let the hen sail round", [RAFT[0], RAFT[1] + 0.28, RAFT[2]], 0.34, act.spin(raft, 3.4, 1, { move: [0.24, 0, 0.24] }));
+  scene.spot("Let the hen sail round", { who: sails, at: [RAFT[0], RAFT[1] + 0.28, RAFT[2]] }, 0.34, act.spin(raft, 3.4, 1, { move: [0, 0, 0.16] }));
   scene.spot("Let the liner sail right past", [SHIP[0], 0.32, SHIP[2]], 0.42, act.spin(liner, 14, -1));
   scene.spot("Send up a flare", [TUBE[0], TUBE[1] + 0.12, TUBE[2]], 0.17, act.burst(trail), act.burst(star, 0.32));
   scene.spot("Light or put out the fire", [FIRE[0], FIRE[1] + 0.14, FIRE[2]], 0.2, act.lamps(1));

@@ -141,14 +141,16 @@ export function icebreaker(): Scene {
 
   // ── the helicopter ──
   const PAD = at(-0.83, 0.44);
-  const heli = scene.part({ pivot: PAD });
+  // It takes off when somebody points, and lands again when they stop.
+  const flight = scene.follower({ home: PAD, front: [Math.sin(HEAD + 0.5), 0, Math.cos(HEAD + 0.5)], from: [-2.3, 1.15, 0.85], to: [2.3, 2.3, 1.0], speed: 1.5 });
+  const heli = scene.part({ pivot: PAD, axis: [Math.sin(HEAD + 0.5), 0, Math.cos(HEAD + 0.5)], with: { who: flight, pace: 5 }, swing: 0.1 });
   const copter = new Thing()
     .add(melted(0.03, ellipsoid(0, 0.13, 0.05, 0.085, 0.085, 0.13), capsule([0, 0.15, -0.05], [0, 0.17, -0.3], 0.024)), (_x, y, z) => (z > 0.09 && y > 0.1 ? { mat: deepIce, tone: 1.1 } : { mat: orange, tone: 1 }))
     .add(together(box(0, 0.22, -0.3, 0.008, 0.06, 0.035, 0.004), box(0, 0.17, -0.28, 0.08, 0.008, 0.02, 0.004)), orange)
     .add(together(...[-1, 1].flatMap((s) => [capsule([s * 0.075, 0.012, -0.08], [s * 0.075, 0.012, 0.16], 0.011), pole([s * 0.075, 0.015, 0.05], [s * 0.04, 0.08, 0.05], 0.009)])), black)
     .add(cylinder(0, 0.225, 0.02, 0.014, 0.03), steel);
   scene.put(copter, PAD, { yaw: HEAD + 0.5, size: 1.15, part: heli });
-  const rotor = scene.part({ pivot: PAD });
+  const rotor = scene.part({ pivot: PAD, turns: 26, with: { who: flight } });
   const blades = new Thing();
   for (let k = 0; k < 3; k += 1) blades.add(shape((x, y, z) => {
     const [c, s] = [Math.cos(k * 2.0944), Math.sin(k * 2.0944)];
@@ -165,7 +167,7 @@ export function icebreaker(): Scene {
     .add(melted(0.06, ellipsoid(0, 0.19, -0.02, 0.17, 0.19, 0.16), sphere(0, 0.42, 0.04, 0.095), ellipsoid(0, 0.4, 0.13, 0.052, 0.045, 0.06)), bearFur)
     .add(together(capsule([-0.1, 0.05, 0.1], [-0.12, 0.04, 0.22], 0.052), capsule([0.1, 0.05, 0.1], [0.12, 0.04, 0.22], 0.052), capsule([-0.14, 0.28, 0.05], [-0.13, 0.14, 0.17], 0.045), capsule([0.14, 0.3, 0.04], [0.25, 0.42, 0.08], 0.042), sphere(0.27, 0.45, 0.085, 0.05)), bearFur)
     .add(together(sphere(-0.078, 0.505, 0.03, 0.03), sphere(0.078, 0.505, 0.03, 0.03)), bearFur)
-    .add(together(sphere(0, 0.418, 0.187, 0.022), sphere(-0.04, 0.452, 0.118, 0.014), sphere(0.04, 0.452, 0.118, 0.014)), black, { shadow: false }), [BX, iceTop(BX, BZ) - 0.01, BZ], { yaw: 0.45, size: 1.1, part: mother });
+    .add(together(sphere(0, 0.418, 0.187, 0.022), sphere(-0.04, 0.452, 0.118, 0.014), sphere(0.04, 0.452, 0.118, 0.014)), black, { shadow: false }), [BX, iceTop(BX, BZ) - 0.01, BZ], { yaw: 0.45, size: 1.1, part: mother, looks: 0.7 });
   // The slope goes down to the left.
   const [CX, CZ] = [-2.3, 1.02];
   const slope = (x: number) => 0.1 + 0.46 * step(-0.42, 0.34, x - CX);
@@ -175,7 +177,7 @@ export function icebreaker(): Scene {
   scene.put(new Thing()
     .add(melted(0.035, ellipsoid(0, 0.065, 0, 0.07, 0.062, 0.115), sphere(0, 0.13, 0.11, 0.062), ellipsoid(0, 0.115, 0.165, 0.032, 0.027, 0.034)), bearFur)
     .add(together(sphere(-0.05, 0.18, 0.1, 0.02), sphere(0.05, 0.18, 0.1, 0.02), capsule([-0.06, 0.04, 0.08], [-0.1, 0.02, 0.16], 0.026), capsule([0.06, 0.04, 0.08], [0.1, 0.02, 0.16], 0.026), capsule([-0.05, 0.03, -0.09], [-0.08, 0.02, -0.16], 0.026), capsule([0.05, 0.03, -0.09], [0.08, 0.02, -0.16], 0.026)), bearFur)
-    .add(together(sphere(0, 0.125, 0.197, 0.014), sphere(-0.026, 0.148, 0.16, 0.01), sphere(0.026, 0.148, 0.16, 0.01)), black, { shadow: false }), CUB, { yaw: -Math.PI / 2 + 0.35, size: 1.15, part: cub });
+    .add(together(sphere(0, 0.125, 0.197, 0.014), sphere(-0.026, 0.148, 0.16, 0.01), sphere(0.026, 0.148, 0.16, 0.01)), black, { shadow: false }), CUB, { yaw: -Math.PI / 2 + 0.35, size: 1.15, part: cub, looks: 0.7 });
   const flurry = scene.burst({ at: [CX - 0.36, 0.16, CZ], count: 46, mat: [snow, white], r: 0.028, speed: 1.15, gravity: 2.6, seconds: 1.1, spread: 0.7, wide: 0.08, way: [-0.7, 0.9, 0.1] });
 
   // ── the people who bore for old ice ──
@@ -189,8 +191,8 @@ export function icebreaker(): Scene {
     return k === 1 ? { mat: white, tone: 1 } : k === 3 ? { mat: blue, tone: 1.3 } : { mat: deepIce, tone: 1.15 };
   }).add(together(ellipsoid(0, 0.045, 0.062, 0.042, 0.02, 0.012), shape((x, y, z) => Math.max(Math.abs(y - 0.045) - (x - 0.03) * 0.7, x - 0.07, 0.03 - x, Math.abs(z - 0.06) - 0.012), [0.05, 0.045, 0.06], 0.05)), orange, { shadow: false }), [DX, -0.2, DZ], { yaw: 0.3, part: core });
   const chips = scene.burst({ at: [DX, floor + 0.05, DZ], count: 24, mat: [white, ice], r: 0.022, speed: 0.95, gravity: 2.4, seconds: 0.9, spread: 1.0, wide: 0.06 });
-  scene.put(person(kit, { coat: "roof", legs: "dark", hat: "hood", hatMat: "roof", skin }), [DX + 0.42, iceTop(DX + 0.42, DZ + 0.06), DZ + 0.06], { yaw: -0.75, size: 1.15 });
-  scene.put(person(kit, { coat: "pine", legs: "dark", hat: "hood", hatMat: "pine", skin, wave: true }), [DX - 0.42, iceTop(DX - 0.42, DZ - 0.02), DZ - 0.02], { yaw: 0.9, size: 1.15 });
+  scene.put(person(kit, { coat: "roof", legs: "dark", hat: "hood", hatMat: "roof", skin }), [DX + 0.42, iceTop(DX + 0.42, DZ + 0.06), DZ + 0.06], { yaw: -0.75, size: 1.15, looks: 0.8 });
+  scene.put(person(kit, { coat: "pine", legs: "dark", hat: "hood", hatMat: "pine", skin, wave: true }), [DX - 0.42, iceTop(DX - 0.42, DZ - 0.02), DZ - 0.02], { yaw: 0.9, size: 1.15, looks: 0.8 });
   scene.put(kit.crate(0.18), [DX + 0.72, iceTop(DX + 0.7, DZ + 0.1) - 0.01, DZ + 0.1], { yaw: 0.4 });
 
   // ── a sauna, and the hole beside it ──
@@ -211,12 +213,12 @@ export function icebreaker(): Scene {
   scene.add(cylinder(HOLE[0], iceTop(HOLE[0], HOLE[2]) + 0.004, HOLE[2], 0.2, 0.012, 0.006), (x, _y, z) => (flat(x - HOLE[0], z - HOLE[2]) > 0.165 ? { mat: ice, tone: 1.15 } : { mat: blue, tone: 0.8 }));
   const [WX, WZ] = [UX + 0.12, UZ + 0.52];
   const swimmer = scene.part({ pivot: [WX, iceTop(WX, WZ), WZ], axis: [0, 0, 1] });
-  scene.put(person(kit, { coat: red, legs: skin, skin, hat: "hood", hatMat: "white", wave: true }), [WX, iceTop(WX, WZ), WZ], { yaw: -0.5, size: 1.02, part: swimmer });
+  scene.put(person(kit, { coat: red, legs: skin, skin, hat: "hood", hatMat: "white", wave: true }), [WX, iceTop(WX, WZ), WZ], { yaw: -0.5, size: 1.02, part: swimmer, looks: 0.8 });
   const plunge = scene.burst({ at: [HOLE[0], 0.14, HOLE[2]], count: 60, mat: [kit.mat("splash", { glow: 0.55 }), white], r: 0.032, speed: 1.7, gravity: 3.4, seconds: 1.1, spread: 0.55, wide: 0.1 });
 
   // ── narwhals in the open water behind the ship ──
   const [NX, NZ] = fromShip(-1.78, 0.02);
-  const pod = scene.part({ pivot: [NX, -0.3, NZ], axis: [HZ, 0, -HX], shown: [0, 0.42, 0] });
+  const pod = scene.part({ pivot: [NX, -0.3, NZ], axis: [HZ, 0, -HX], shown: [0, 0.42, 0], near: { reach: 0.6, at: [NX, 0.06, NZ], move: [0, 0.2, 0], stays: 1 } });
   const narwhal = new Thing()
     .add(melted(0.03, ellipsoid(0, 0, 0, 0.085, 0.085, 0.22), sphere(0, 0.012, 0.17, 0.066)), (x, y, z) => ({ mat: y < -0.02 ? white : steel, tone: noise(x * 16, y * 16, z * 16) > 0.25 ? 0.8 : 1.15 }))
     .add(pole([0, 0.02, 0.2], [0, 0.09, 0.58], 0.019, 0.006), (_x, _y, z) => ({ mat: cream, tone: fract(z / 0.05) < 0.4 ? 0.78 : 1.05 }))
@@ -238,7 +240,7 @@ export function icebreaker(): Scene {
     .add(together(sphere(-0.034, 0.328, 0.06, 0.012), sphere(0.034, 0.328, 0.06, 0.012)), black, { shadow: false })
     .add(together(tipped(ellipsoid(-0.105, 0.17, 0, 0.016, 0.09, 0.038), [-0.09, 0.24, 0], [0, 0, 1], -0.38), capsule([0.085, 0.23, 0], [0.13, 0.13, 0.03], 0.022)), { mat: black, tone: 1.2 })
     .add(together(box(0.15, 0.065, 0.03, 0.035, 0.06, 0.085, 0.012), pole([0.15, 0.135, 0.005], [0.15, 0.135, 0.055], 0.01)), (_x, y) => (Math.abs(y - 0.085) < 0.012 ? brass : { mat: red, tone: 1 }))
-    .add(together(cylinder(0, 0.35, 0, 0.095, 0.008, 0.005), cone(0, 0.38, 0, 0.055, 0.035, 0.03)), kit.mat("straw", { surface: "light", gain: 0.7, glow: 0.5 })), [PX, iceTop(PX, PZ), PZ], { yaw: 0.1, size: 1.25, part: lost });
+    .add(together(cylinder(0, 0.35, 0, 0.095, 0.008, 0.005), cone(0, 0.38, 0, 0.055, 0.035, 0.03)), kit.mat("straw", { surface: "light", gain: 0.7, glow: 0.5 })), [PX, iceTop(PX, PZ), PZ], { yaw: 0.1, size: 1.25, part: lost, looks: 1 });
   const [QX, QZ] = [2.0, 1.02];
   const post = iceTop(QX, QZ);
   scene.add(pole([QX, post - 0.05, QZ], [QX, post + 0.62, QZ], 0.026, 0.022), { mat: wood, tone: 1 });
@@ -258,7 +260,7 @@ export function icebreaker(): Scene {
     .add(together(ellipsoid(-0.046, 0.335, 0.145, 0.055, 0.045, 0.04), ellipsoid(0.046, 0.335, 0.145, 0.055, 0.045, 0.04)), { mat: cream, tone: 0.92 })
     .add(together(pole([-0.05, 0.31, 0.155], [-0.062, 0.13, 0.19], 0.019, 0.009), pole([0.05, 0.31, 0.155], [0.062, 0.13, 0.19], 0.019, 0.009)), white)
     .add(together(sphere(0, 0.372, 0.168, 0.02), sphere(-0.05, 0.42, 0.133, 0.014), sphere(0.05, 0.42, 0.133, 0.014)), black, { shadow: false })
-    .add(together(tipped(ellipsoid(-0.21, 0.04, 0.08, 0.1, 0.022, 0.06), [-0.14, 0.05, 0.05], [0, 1, 0], 0.5), tipped(ellipsoid(0.21, 0.04, 0.08, 0.1, 0.022, 0.06), [0.14, 0.05, 0.05], [0, 1, 0], -0.5), ellipsoid(0.06, 0.05, -0.52, 0.11, 0.022, 0.05)), { mat: hide, tone: 0.8 }), [LX, iceTop(LX, LZ) - 0.01, LZ], { yaw: 0.2, size: 1.2, part: walrus });
+    .add(together(tipped(ellipsoid(-0.21, 0.04, 0.08, 0.1, 0.022, 0.06), [-0.14, 0.05, 0.05], [0, 1, 0], 0.5), tipped(ellipsoid(0.21, 0.04, 0.08, 0.1, 0.022, 0.06), [0.14, 0.05, 0.05], [0, 1, 0], -0.5), ellipsoid(0.06, 0.05, -0.52, 0.11, 0.022, 0.05)), { mat: hide, tone: 0.8 }), [LX, iceTop(LX, LZ) - 0.01, LZ], { yaw: 0.2, size: 1.2, part: walrus, looks: 0.7 });
   const laugh = scene.burst({ at: [LX, 0.62, LZ + 0.16], count: 14, mat: kit.mat("mist", { glow: 0.7 }), r: 0.034, speed: 0.45, gravity: -0.3, seconds: 1.4, spread: 0.7, wide: 0.05, way: [0.2, 1, 0.5] });
 
   // ── the northern lights come down, and the ship goes to work ──
@@ -278,7 +280,7 @@ export function icebreaker(): Scene {
   const push = (part: number, turn = 0) => [act.go(part, 1.9, { move: [-HX * 0.26, 0, -HZ * 0.26] }), act.go(part, 4.6, { move: [HX * 0.42, 0.02, HZ * 0.42], turn, after: 1.25 })];
 
   scene.spot("Stir the northern lights", at(0.3, 1.36), 0.2, act.burst(aurora), act.spin(radar, 2.4, 4));
-  scene.spot("Send up the helicopter", [PAD[0], PAD[1] + 0.15, PAD[2]], 0.3, act.go(heli, 8, { move: [0.5, 0.78, 0.95], turn: -1.5 }), act.go(rotor, 8, { move: [0.5, 0.78, 0.95], turn: -1.5 }), act.spin(rotor, 8, 20));
+  scene.spot("Send up the helicopter", { who: flight, at: [PAD[0], PAD[1] + 0.15, PAD[2]] }, 0.3, act.send(flight, [1.6, 2.1, 0.95], 2.6), act.send(flight, [-1.6, 1.9, 0.95], 2.6, 2.8));
   scene.spot("Switch the searchlights", at(0.52, 1.02), 0.18, act.lamps(0));
   scene.spot("Switch the cabin lights", at(0.15, 0.62), 0.3, act.lamps(1));
   scene.spot("Pull old ice from the deep", [DX, floor + 0.35, DZ], 0.32, act.burst(chips), act.go(core, 5, { move: [0, 0.66, 0], turn: 1.2 }));

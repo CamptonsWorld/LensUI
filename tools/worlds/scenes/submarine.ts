@@ -1,4 +1,4 @@
-import { burstOf, gear, leaning, person, roundTrip } from "../extras";
+import { burstOf, gear, leaning, person } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -108,7 +108,7 @@ export function submarine(): Scene {
   }
   scene.add(together(...[-0.81, -0.17].flatMap((x) => [-0.55, -0.29].map((z) => pole([x, MID, z], [x, MID + 0.52, z], 0.018)))), wood);
   const S: Vec3 = [-0.5, MID + 0.37, -0.38];
-  const sleeper = scene.part({ pivot: S, axis: [0, 0, 1] });
+  const sleeper = scene.part({ pivot: S, axis: [0, 0, 1], near: { reach: 0.24, at: [S[0] - 0.16, S[1] + 0.04, S[2]], turn: -0.26, stays: 1 } });
   scene.add(melted(0.02, capsule([S[0] - 0.02, S[1] + 0.02, S[2]], [S[0] - 0.12, S[1] + 0.02, S[2]], 0.052)), (x) => ({ mat: fract((x + 9) / 0.066) < 0.5 ? blue : white, tone: 1 }), { part: sleeper });
   scene.add(sphere(S[0] - 0.2, S[1] + 0.03, S[2] + 0.01, 0.055), skin, { part: sleeper });
   scene.add(melted(0.02, sphere(S[0] - 0.232, S[1] + 0.045, S[2], 0.05), sphere(S[0] - 0.3, S[1] + 0.02, S[2] + 0.02, 0.026)), { mat: gold, tone: 1.05 }, { part: sleeper });
@@ -122,6 +122,7 @@ export function submarine(): Scene {
   // ── the bridge ──
   const P: Vec3 = [T[0], MID, -0.12];
   const scope = scene.part({ pivot: P });
+  scene.watches(scope, P, 0, 1.2);
   scene.add(together(pole([P[0], MID + 0.3, P[2]], [P[0], 1.42, P[2]], 0.026), box(P[0], MID + 0.32, P[2], 0.045, 0.06, 0.045, 0.01), capsule([P[0] - 0.11, MID + 0.27, P[2]], [P[0] + 0.11, MID + 0.27, P[2]], 0.014), melted(0.01, sphere(P[0], 1.42, P[2], 0.035), tipped(cylinder(P[0], 1.43, P[2] + 0.05, 0.036, 0.045, 0.01), [P[0], 1.43, P[2] + 0.05], [1, 0, 0], Math.PI / 2))), { mat: gold, tone: 1 }, { part: scope });
   scene.add(sphere(P[0], 1.43, P[2] + 0.095, 0.026), sea, { part: scope, shadow: false });
   scene.put(new Thing()
@@ -136,7 +137,7 @@ export function submarine(): Scene {
     return Math.max(Math.min(Math.abs(d - 0.145) - 0.017, Math.max(Math.abs(Math.sin(a * 2)) * d * 0.5 - 0.013, d - 0.2), d - 0.034), Math.abs(y) - 0.014) * 0.7;
   }, [0, 0, 0], 0.22), { mat: orange, tone: 1.2 }), [1, 0, 0], Math.PI / 2), W, { yaw: heading, part: helm });
   scene.add(pole([W[0] - 0.01, MID, W[2] - 0.05], [W[0] - 0.01, W[1], W[2] - 0.05], 0.03), { mat: wood, tone: 0.9 });
-  scene.put(person(kit, { coat: blue, legs: "dark", skin, hat: "cap", hatMat: white }), [0.66, MID, -0.22], { yaw: heading, size: 0.98 });
+  scene.put(person(kit, { coat: blue, legs: "dark", skin, hat: "cap", hatMat: white }), [0.66, MID, -0.22], { yaw: heading, size: 0.98, looks: 0.6 });
   for (const [x, y, r] of [[0.02, 0.4, 0.06], [0.16, 0.44, 0.045], [0.07, 0.26, 0.045], [0.19, 0.3, 0.05]]) scene.add(tipped(cylinder(x, MID + y, -0.52, r, 0.03, 0.008), [x, MID + y, -0.52], [1, 0, 0], Math.PI / 2), (px, py, _z, _nx, _ny, nz) => {
     const d = flat(px - x, py - MID - y);
     return nz < 0.5 || d > r * 0.72 ? gold : Math.abs((px - x) - (py - MID - y) * 0.6) < 0.011 && py > MID + y ? black : white;
@@ -162,15 +163,15 @@ export function submarine(): Scene {
   scene.add(box(G[0], LOW + 0.07, G[2], 0.17, 0.07, 0.11, 0.01), (x, y, _z, _nx, ny, nz) => (nz > 0.5 && flat((x - G[0]) / 1.8, y - LOW - 0.065) < 0.04 ? { mat: fire, tone: 1 } : { mat: ny > 0.5 ? black : steel, tone: 0.8 }));
   scene.add(without(cylinder(G[0], LOW + 0.195, G[2], 0.1, 0.06, 0.015), cylinder(G[0], LOW + 0.25, G[2], 0.08, 0.06)), { mat: orange, tone: 1.05 });
   scene.add(cylinder(G[0], LOW + 0.22, G[2], 0.08, 0.012), { mat: green, tone: 1.2 });
-  const lid = scene.part({ pivot: [G[0], LOW + 0.28, G[2]], axis: [0, 0, 1] });
+  const lid = scene.part({ pivot: [G[0], LOW + 0.28, G[2]], axis: [0, 0, 1], near: { reach: 0.2, move: [-0.03, 0.05, 0], turn: 0.2, stays: 0.8 } });
   scene.add(melted(0.012, ellipsoid(G[0], LOW + 0.262, G[2], 0.105, 0.028, 0.105), sphere(G[0], LOW + 0.302, G[2], 0.02)), { mat: orange, tone: 1.1 }, { part: lid });
-  const guest = scene.part({ pivot: [G[0], LOW + 0.18, G[2]], axis: [0, 0, 1], shown: [0, 0.15, 0] });
+  const guest = scene.part({ pivot: [G[0], LOW + 0.18, G[2]], axis: [0, 0, 1], shown: [0, 0.15, 0], near: { reach: 0.2, at: [G[0], LOW + 0.28, G[2]], move: [0, 0.055, 0], stays: 0.8 } });
   scene.put(new Thing()
     .add(melted(0.02, ellipsoid(0, 0.03, 0, 0.05, 0.045, 0.045)), { mat: pink, tone: 1.1 })
     .add(together(sphere(-0.02, 0.055, 0.036, 0.014), sphere(0.02, 0.055, 0.036, 0.014)), white)
     .add(together(...[-1, 1].map((s) => melted(0.01, capsule([s * 0.03, 0.01, 0], [s * 0.052, 0.045, 0], 0.013), capsule([s * 0.052, 0.045, 0], [s * 0.036, 0.075, 0], 0.012)))), { mat: pink, tone: 1 }), [G[0], LOW + 0.15, G[2]], { size: 1.15, part: guest });
   const steam = scene.burst({ at: [G[0], LOW + 0.27, G[2] + 0.02], count: 26, mat: white, r: 0.02, speed: 0.16, gravity: -0.04, seconds: 1.5, spread: 0.6, wide: 0.07, way: [0, 1, 0.2] });
-  scene.put(new Thing().with(person(kit, { coat: white, legs: "dark", skin, hat: "none", wave: true }), [0, 0, 0]).add(melted(0.02, cylinder(0, 0.425, 0, 0.05, 0.03), sphere(-0.025, 0.47, 0, 0.04), sphere(0.028, 0.475, 0, 0.042)), { mat: white, tone: 1.05 }), [G[0] + 0.27, LOW, G[2] + 0.12], { yaw: -0.9, size: 0.92 });
+  scene.put(new Thing().with(person(kit, { coat: white, legs: "dark", skin, hat: "none", wave: true }), [0, 0, 0]).add(melted(0.02, cylinder(0, 0.425, 0, 0.05, 0.03), sphere(-0.025, 0.47, 0, 0.04), sphere(0.028, 0.475, 0, 0.042)), { mat: white, tone: 1.05 }), [G[0] + 0.27, LOW, G[2] + 0.12], { yaw: -0.9, size: 0.92, looks: 0.7 });
   scene.add(together(...[0, 1, 2].map((i) => together(pole([-0.79 + i * 0.09, LOW + 0.5, -0.5], [-0.79 + i * 0.09, LOW + 0.42, -0.48], 0.008), sphere(-0.79 + i * 0.09, LOW + 0.38, -0.48, 0.03 + 0.006 * i)))), { mat: gold, tone: 1 });
   scene.lamp([-0.45, LOW + 0.44, 0], { reach: 0.65, power: 1.15, group: 0, halo: 0 });
 
@@ -191,13 +192,13 @@ export function submarine(): Scene {
   // The tube, and what it is loaded with.
   scene.add(without(tipped(cylinder(...TUBE, 0.15, 0.42, 0.01), TUBE, [0, 0, 1], Math.PI / 2), tipped(cylinder(...TUBE, 0.118, 0.5), TUBE, [0, 0, 1], Math.PI / 2), box(TUBE[0], TUBE[1] + 0.09, TUBE[2] + 0.13, 0.6, 0.16, 0.12)), (x) => ({ mat: fract((x + 9) / 0.2) < 0.22 ? gold : steel, tone: 1 }));
   const Q: Vec3 = [TUBE[0] - 0.08, TUBE[1], TUBE[2]];
-  const duck = scene.part({ pivot: Q, axis: [0, 0, 1] });
+  const duck = scene.part({ pivot: Q, axis: [0, 0, 1], near: { reach: 0.26, move: [0.13, 0, 0.01], stays: 0.5 } });
   scene.put(new Thing()
     .add(melted(0.025, ellipsoid(0, -0.035, 0, 0.066, 0.055, 0.1), sphere(0, 0.055, 0.055, 0.052), cone(0, 0.0, -0.1, 0.03, 0.006, 0.035)), { mat: kit.mat("duck", { surface: "light", gain: 1.05, glow: 0.75 }), tone: 1 })
     .add(ellipsoid(0, 0.045, 0.115, 0.03, 0.012, 0.03), { mat: orange, tone: 1.1 })
     .add(together(sphere(-0.032, 0.075, 0.09, 0.012), sphere(0.032, 0.075, 0.09, 0.012)), black), Q, { yaw: Math.PI / 2 - 0.25, part: duck });
   const shot = scene.burst({ at: [1.86, TUBE[1], TUBE[2] + 0.04], count: 60, mat: [white, sea], r: 0.03, speed: 1.0, gravity: -0.4, seconds: 2.2, spread: 0.45, wide: 0.08, way: [1, 0.1, 0.2] });
-  scene.put(person(kit, { coat: red, legs: "dark", skin, hat: "cap", hatMat: red }), [0.76, LOW, -0.02], { yaw: 1.2, size: 0.92 });
+  scene.put(person(kit, { coat: red, legs: "dark", skin, hat: "cap", hatMat: red }), [0.76, LOW, -0.02], { yaw: 1.2, size: 0.92, looks: 0.8 });
   scene.lamp([1.05, LOW + 0.46, 0.02], { reach: 0.6, power: 1.15, group: 0, halo: 0 });
 
   // A lamp under each ceiling.
@@ -227,7 +228,7 @@ export function submarine(): Scene {
   const C: Vec3 = [HATCH[0] + 0.36, bed(HATCH[0] + 0.36, 0.16), 0.16];
   scene.add(without(box(C[0], C[1] + 0.07, C[2], 0.15, 0.08, 0.1, 0.01), box(C[0], C[1] + 0.13, C[2], 0.12, 0.06, 0.07)), (x) => (Math.abs(Math.abs(x - C[0]) - 0.1) < 0.022 ? gold : { mat: wood, tone: 1.05 }));
   scene.add(together(...Array.from({ length: 9 }, (_, i) => sphere(C[0] - 0.09 + 0.0225 * i, C[1] + 0.105 + 0.02 * (i % 2), C[2] + 0.05 * Math.sin(i * 2.4), 0.032))), (x) => ({ mat: fract((x + 9) / 0.09) < 0.25 ? pink : glow, tone: 1 }), { shadow: false });
-  const chest = scene.part({ pivot: [C[0], C[1] + 0.15, C[2] - 0.1], axis: [1, 0, 0] });
+  const chest = scene.part({ pivot: [C[0], C[1] + 0.15, C[2] - 0.1], axis: [1, 0, 0], near: { reach: 0.36, turn: -0.4 } });
   scene.add(shape((x, y, z) => Math.max(flat(y - C[1] - 0.15, z - C[2]) - 0.1, C[1] + 0.15 - y, Math.abs(x - C[0]) - 0.15) * 0.9, [C[0], C[1] + 0.2, C[2]], 0.2), (x, _y, z) => (Math.abs(Math.abs(x - C[0]) - 0.1) < 0.022 || (Math.abs(x - C[0]) < 0.03 && z > C[2] + 0.06) ? gold : { mat: wood, tone: 1.1 }), { part: chest });
   const shine = scene.burst({ at: [C[0], C[1] + 0.16, C[2]], count: 40, mat: [gold, white], r: 0.021, speed: 0.55, gravity: 0.25, seconds: 2, spread: 0.8, wide: 0.1, way: [0, 1, 0.3] });
 
@@ -237,8 +238,10 @@ export function submarine(): Scene {
     const [a, r] = [(i / 13) * Math.PI * 1.5 + 0.12 * Math.sin(i * 3), 0.86 + 0.12 * Math.sin(i * 5.1)];
     scene.put(kit.fish(0.17 + 0.04 * (i % 3), i % 4 ? orange : gold, i % 4 ? gold : orange, { stripes: i % 4 ? white : undefined }), [T[0] + Math.cos(a) * r, 0.96 + 0.1 * Math.sin(i * 2.2), T[2] + Math.sin(a) * r], { yaw: -a, part: school });
   }
-  const RAY: Vec3 = [-1.28, 1, -0.3];
-  const ray = scene.part({ pivot: RAY, axis: [0, 0, 1], swing: 0.16, move: [0, 0.03, 0], beats: 5 });
+  const RAY: Vec3 = [-1.28, 1.05, -0.6];
+  // It glides above the boat, wherever somebody points.
+  const glides = scene.follower({ home: RAY, front: [Math.sin(0.5), 0, Math.cos(0.5)], from: [-2.3, 1.05, RAY[2]], to: [2.3, 1.75, RAY[2]], speed: 1.1, strolls: 24 });
+  const ray = scene.part({ pivot: RAY, axis: [0, 0, 1], swing: 0.16, move: [0, 0.03, 0], beats: 5, with: { who: glides } });
   scene.put(leaning(new Thing()
     .add(shape((x, y, z) => {
       const w = Math.abs(x);
@@ -263,7 +266,7 @@ export function submarine(): Scene {
   scene.spot("Send the diver to the chest", [D[0], D[1] + 0.28, D[2]], 0.22, act.go(diver, 6.5, { move: [0, bed(HATCH[0], 0) - D[1] + 0.02, 0] }), act.burst(breath, 0.4), act.burst(breath, 4.2), act.go(chest, 4, { turn: -1.5, after: 1.9 }), act.burst(shine, 2.5));
   scene.spot("Play the pipe organ", [O[0], MID + 0.32, O[2]], 0.26, act.burst(song), act.burst(song, 1.6), ...beat(organist, 10, 0.3, 0.02, 0.12));
   scene.spot("Run the engine at full speed", [-1.32, 0, -0.1], 0.34, act.spin(big, 4, 3), act.spin(small, 4, -5), act.spin(screw, 4.2, 9), ...beat(piston, 8, 0.48, 0.1, 0), ...beat(mate, 6, 0.6, 0.03, 0.14), act.burst(wake, 0.3), act.burst(wake, 1.7));
-  scene.spot("Let the manta ray glide over", RAY, 0.42, ...roundTrip(ray, 10, [2.75, 0.05, 0.2]), act.bow(ray, 3.8, [0, 0.52, 0]), act.bow(ray, 3.8, [0, 0.52, 0], 6.2));
+  scene.spot("Let the manta ray glide over", { who: glides, at: RAY }, 0.42, act.send(glides, [2.2, 1.7, RAY[2]], 3), act.send(glides, [-2.2, 1.7, RAY[2]], 3, 3), act.swing(ray, 6, { turn: 0.2 }));
   scene.spot("Chase the fish round the tower", [T[0] - 0.5, 1.02, T[2] + 0.7], 0.4, act.spin(school, 5, -2));
   scene.spot("Switch the lights on board", [-0.6, LOW + 0.44, 0.1], 0.2, act.lamps(0));
   return scene;

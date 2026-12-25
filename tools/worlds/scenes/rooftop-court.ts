@@ -1,6 +1,7 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { person, upright } from "../extras";
+import { comes, person, upright } from "../extras";
 import { Kit, shadeOf } from "../kit";
+import { Folded } from "../paper";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
 import { box, capsule, cone, cylinder, ellipsoid, flat, fract, melted, noise, pole, ring, shape, sphere, tipped, together, type Vec3 } from "../shapes";
@@ -67,13 +68,13 @@ export function rooftopCourt(): Scene {
   scene.put(player("cloth", true), S, { yaw: aim, size: 1.12, part: shooter });
   const B: Vec3 = [0.42, 0, -0.32];
   const blocker = scene.part({ pivot: B });
-  scene.put(player("water", true), B, { yaw: aim + Math.PI, size: 1.12, part: blocker });
+  scene.put(player("water", true), B, { yaw: aim + Math.PI, size: 1.12, part: blocker, looks: 0.7 });
   const ballAt: Vec3 = [S[0] + 0.03, 0.72, S[2] - 0.06];
   const ball = scene.part({ pivot: ballAt, axis: [1, 0, 0.3] });
   scene.add(sphere(...ballAt, 0.078), (x, y, z) => ({ mat: orange, tone: Math.abs(x - ballAt[0]) < 0.011 || Math.abs(y - ballAt[1]) < 0.011 || Math.abs(flat(x - ballAt[0], y - ballAt[1]) - 0.056 - (z > ballAt[2] ? 0 : 9)) < 0.009 ? 0.4 : 1.12 }), { part: ball });
   scene.put(kit.bench(0.42), [-1.78, 0, 0.45], { yaw: Math.PI / 2, size: 1.05 });
-  scene.put(person(kit, { coat: "bloom", legs: "dark", hat: "cap", hatMat: "roof", sits: true }), [-1.78, 0.21, 0.28], { yaw: Math.PI / 2, size: 1.12 });
-  scene.put(person(kit, { coat: "leaf", legs: "iron", hat: "none", sits: true, wave: true }), [-1.78, 0.21, 0.66], { yaw: Math.PI / 2 - 0.2, size: 1.12 });
+  scene.put(person(kit, { coat: "bloom", legs: "dark", hat: "cap", hatMat: "roof", sits: true }), [-1.78, 0.21, 0.28], { yaw: Math.PI / 2, size: 1.12, looks: 0.5 });
+  scene.put(person(kit, { coat: "leaf", legs: "iron", hat: "none", sits: true, wave: true }), [-1.78, 0.21, 0.66], { yaw: Math.PI / 2 - 0.2, size: 1.12, looks: 0.5 });
 
   // ── the water tower, the stairs, a fan, washing on a line ──
   const T: Vec3 = [-1.85, 0, -1.2];
@@ -131,19 +132,26 @@ export function rooftopCourt(): Scene {
   });
   scene.lamp([0.3, 1.5, 0.3], { reach: 2.1, power: 0.85 });
   const boardAt: Vec3 = [-0.95, 0, 1.55];
-  const skate = scene.part({ pivot: boardAt });
+  const skate = scene.part({ pivot: boardAt, near: { reach: 0.34, move: [0.22, 0, 0] } });
   scene.put(new Thing().add(box(0, 0.065, 0, 0.17, 0.012, 0.045, 0.01), kit.mat("bloom")).add(together(...[-0.11, 0.11].flatMap((x) => [-0.035, 0.035].map((z) => sphere(x, 0.03, z, 0.026)))), black).with(player("leaf", false), [0, 0.07, 0], 1.2), boardAt, { size: 1.1, part: skate });
   const box1: Vec3 = [1.95, 0, 1.5];
-  const boom = scene.part({ pivot: box1, axis: [0, 0, 1] });
+  const boom = scene.part({ pivot: box1, axis: [0, 0, 1], near: { reach: 0.36, at: [box1[0], 0.2, box1[2]], wakes: true }, swing: 0.05, beats: 40 });
   scene.put(new Thing().add(box(0, 0.14, 0, 0.24, 0.13, 0.07, 0.02), (x, y, _z, _nx, _ny, nz) => { const r = flat(Math.abs(x) - 0.14, y - 0.12); return nz > 0.4 && r < 0.085 ? (r < 0.03 ? metal : r > 0.066 ? metal : black) : nz > 0.4 && Math.abs(x) < 0.045 && y > 0.12 ? lit : { mat: red, tone: 1 }; }).add(shape((x, y, z) => Math.max(flat(flat(x / 1.7, y - 0.27) - 0.075, z) - 0.013, 0.27 - y), [0, 0.3, 0], 0.17), iron), box1, { yaw: -0.35, size: 1.1, part: boom });
-  const birds = [[1.15, 1.95, 0.5], [0.85, 1.95, 2.6], [1.42, 1.95, -0.6]].map(([x, , yaw]) => {
+  const birds = [[1.15, 1.95, 0.5], [0.85, 1.95, 2.6], [1.42, 1.95, -0.6]].map(([x, , yaw], i) => {
     const at: Vec3 = [x, 0.165, D - 0.06];
-    const part = scene.part({ pivot: at });
+    const part = scene.part({ pivot: at, near: { reach: 0.3, move: [[0.14, -0.2, 0.22][i], 0.16, -0.05], stays: 0.5 } });
     scene.put(kit.bird("metal", "iron"), at, { yaw, size: 1.05, part });
     return part;
   });
   scene.put(kit.string([T[0] + 0.3, 1.62, T[2] + 0.3], [H[0] - 0.4, 0.95, H[2] + 0.35], 14, { sag: 0.18, lights: "lit" }));
   scene.add(together(upright(-2.2, 0.08, 1.45, 0.08, 0.05), cylinder(-2.05, 0.08, 1.62, 0.035, 0.07), cylinder(-1.95, 0.08, 1.52, 0.035, 0.07)), (_x, y) => (y > 0.12 ? white : { mat: kit.mat("brass"), tone: 1.3 }));
+
+  // ── a paper plane that came out of an office window ──
+  const paper = kit.mat("paper", { surface: "snow", gain: 1, glow: 0.62, grain: 0 });
+  const sheet = { front: paper, back: { mat: paper, tone: 0.72 }, crease: { mat: kit.mat("fold", { surface: "water", gain: 1, glow: 0.5, grain: 0 }), tone: 1 } };
+  const dart = new Folded([0, -0.5, 0]);
+  for (const k of [-1, 1]) dart.side(sheet, [[0, 0, 0.42], [0.03 * k, 0.01, -0.32], [0.29 * k, 0.2, -0.34]], [0, 9, 0]).side(sheet, [[0, 0, 0.42], [0.03 * k, 0.01, -0.32], [0, -0.13, -0.28]], [9 * k, 0, 0]);
+  comes(scene, dart.thing({ shadow: false }), [-0.4, 1.95, 1.75], { yaw: 1.2, size: 1.05, rocks: 0.24, bobs: 0.05, beats: 4, from: [-2.3, 0.75, 1.95], to: [2.3, 2.6, 2.0], speed: 2.1, strolls: 7 });
 
   const notes = scene.burst({ at: [box1[0], 0.4, box1[2]], count: 36, mat: [kit.mat("note", { surface: "bloom", gain: 1.2, glow: 0.85, soft: true }), kit.mat("glow")], r: 0.036, speed: 0.85, gravity: -0.1, seconds: 2.1, spread: 0.8, wide: 0.13, light: [1, 1, 0, 0] });
   const cheer = scene.burst({ at: [hoop[0], hoop[1] + 0.05, hoop[2]], count: 70, mat: [kit.mat("spark", { surface: "light", gain: 1.15, glow: 0.9, soft: true }), kit.mat("spark red", { surface: "cloth", gain: 1.2, glow: 0.7, soft: true })], r: 0.03, speed: 0.95, gravity: 1.1, seconds: 1.5, ball: true, wide: 0.04, light: [1, 1, 0, 0] });

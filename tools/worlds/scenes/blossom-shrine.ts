@@ -118,7 +118,7 @@ export function blossomShrine(): Scene {
   const den = on(-1.28, 1.62);
   const fox = scene.part({ pivot: den });
   const fur = kit.mat("fur", { surface: "snow", gain: 1, glow: 0.3, grain: 0.05 });
-  scene.put(beast(kit, { coat: fur, long: 0.15, wide: 0.075, deep: 0.075, legs: 0.13, neck: [0.02, 0.08], head: 0.075, ears: "up", tail: "bushy", thick: 0.02 }).add(ring(0, 0.27, 0.13, 0.05, 0.022), red), den, { yaw: 0.75, size: 1.2, part: fox });
+  scene.put(beast(kit, { coat: fur, long: 0.15, wide: 0.075, deep: 0.075, legs: 0.13, neck: [0.02, 0.08], head: 0.075, ears: "up", tail: "bushy", thick: 0.02 }).add(ring(0, 0.27, 0.13, 0.05, 0.022), red), den, { yaw: 0.75, size: 1.2, part: fox, looks: 1 });
   const wisp = kit.mat("fox fire", { surface: "water", gain: 1.5, glow: 1, soft: true });
   const wisps = burstOf(
     scene,
@@ -131,14 +131,16 @@ export function blossomShrine(): Scene {
     )
   );
   const keeper = on(0.55, 2.12);
-  scene.put(person(kit, { coat: "metal", legs: "white", hat: "straw", hatMat: "sand", wave: true }), keeper, { yaw: -0.2 });
+  scene.put(person(kit, { coat: "metal", legs: "white", hat: "straw", hatMat: "sand", wave: true }), keeper, { yaw: -0.2, looks: 0.8 });
   const glow = kit.mat("sky lantern", { surface: "light", gain: 1.05, glow: 0.8, soft: true });
   const lampAt: Vec3 = [keeper[0] + 0.1, keeper[1] + 0.52, keeper[2] + 0.02];
-  const float = scene.part({ pivot: lampAt, swing: 0.05, beats: 3, axis: [0, 0, 1] });
-  scene.put(new Thing().add(lathe([0, 0, 0], [[0, 0.075], [0.16, 0.125], [0.24, 0.1], [0.27, 0.03]]), (_x, y) => ({ mat: glow, tone: y < 0.02 ? 0.55 : 1.05 - 0.9 * y }), { shadow: false }), lampAt, { part: float });
+  // It goes wherever somebody points, as slowly as a lantern does.
+  const drifts = scene.follower({ home: lampAt, from: [-2.3, lampAt[1], 2.1], to: [2.3, 3.1, 2.15], speed: 0.85, strolls: 20 });
+  const float = scene.part({ pivot: lampAt, swing: 0.05, beats: 3, axis: [0, 0, 1], with: { who: drifts } });
+  scene.put(new Thing().add(lathe([0, 0, 0], [[0, 0.075], [0.16, 0.125], [0.24, 0.1], [0.27, 0.03]]), (_x, y) => ({ mat: glow, tone: y < 0.02 ? 0.55 : 1.05 - 0.9 * y }), { shadow: false }).lamp([0, 0.13, 0], { reach: 0.8, power: 0.3, halo: 0.5 }), lampAt, { part: float });
   const sweeper = on(-0.42, 2.42);
   const monk = scene.part({ pivot: sweeper, swing: 0.1, beats: 4 });
-  scene.put(person(kit, { coat: kit.mat("robe", { surface: "light", gain: 0.72, grain: 0.1 }), legs: "sand", hat: "none" }), sweeper, { yaw: -0.5, part: monk });
+  scene.put(person(kit, { coat: kit.mat("robe", { surface: "light", gain: 0.72, grain: 0.1 }), legs: "sand", hat: "none" }), sweeper, { yaw: -0.5, part: monk, looks: 0.6 });
   scene.add(together(pole([sweeper[0] - 0.08, sweeper[1] + 0.34, sweeper[2] + 0.14], [sweeper[0] - 0.24, sweeper[1] + 0.06, sweeper[2] + 0.3], 0.013)), wood, { part: monk });
   scene.add(capsule([sweeper[0] - 0.235, sweeper[1] + 0.07, sweeper[2] + 0.295], [sweeper[0] - 0.29, sweeper[1] + 0.015, sweeper[2] + 0.35], 0.035), kit.mat("sand"), { part: monk });
   const swept = scene.burst({ at: [sweeper[0] - 0.3, sweeper[1] + 0.05, sweeper[2] + 0.3], count: 80, mat: [kit.mat("bloom"), kit.mat("white"), kit.mat("bloom")], r: 0.028, speed: 1.3, gravity: 1.3, seconds: 2.2, spread: 0.7, wide: 0.12, way: [-0.7, 1, 0.35] });
@@ -149,7 +151,7 @@ export function blossomShrine(): Scene {
   scene.spot("Shake the blossom", [-1.95, 1.35, 0.05], 0.8, act.swing(boughs, 1.8, { turn: 0.07 }), act.burst(shower, 0.1));
   scene.spot("Call the koi", [1.35, -0.02, 1.05], 0.6, act.burst(splash), act.hop(leap, 1, 0.75, { turn: 0.5 }), act.burst(splash, 0.95), act.spin(koi, 4, 1));
   scene.spot("Make the fox do magic", [den[0], den[1] + 0.22, den[2]], 0.34, act.spin(fox, 1.5, 1, { move: [0, 0.3, 0] }), act.burst(wisps, 0.35));
-  scene.spot("Let the sky lantern fly", [lampAt[0], lampAt[1] + 0.1, lampAt[2]], 0.32, act.go(float, 9, { move: [0.55, 2.1, -0.5] }));
+  scene.spot("Let the sky lantern fly", { who: drifts, at: [lampAt[0], lampAt[1] + 0.1, lampAt[2]] }, 0.32, act.go(float, 9, { move: [0.55, 2.1, -0.5] }));
   scene.spot("Sweep up the petals", [sweeper[0], sweeper[1] + 0.25, sweeper[2]], 0.32, act.swing(monk, 2.2, { turn: 0.8 }), act.burst(swept, 0.12), act.burst(swept, 1.15));
   scene.spot("Switch the stone lanterns", [-0.35, 0.35, 0.95], 0.85, act.lamps(1));
   scene.spot("Switch the shrine's lights", [hall[0], hall[1] + 0.5, hall[2] + 0.4], 0.6, act.lamps(0));

@@ -79,7 +79,9 @@ export function poolDay(): Scene {
   // ── things that float ──
   const bob = (at: Vec3, start: number) => scene.part({ pivot: at, swing: 0.16, move: [0.05, 0.016, 0.03], beats: 2, start });
   const F: Vec3 = [0.42, wet, 0.86];
-  const flamingo = bob(F, 0);
+  // The flamingo comes over the water to whoever points, and a rubber duck comes after it.
+  const drifts = scene.follower({ home: F, front: [Math.sin(0.9), 0, Math.cos(0.9)], from: [0.02, wet, 0.72], to: [1.3, wet, 1.0], speed: 0.55, strolls: 21 });
+  const flamingo = scene.part({ pivot: F, swing: 0.14, move: [0, 0.016, 0], beats: 3, with: { who: drifts } });
   scene.put(new Thing().add(ring(0, 0.05, 0, 0.2, 0.085), pink).add(melted(0.04, capsule([0, 0.08, 0.2], [0, 0.32, 0.27], 0.042), capsule([0, 0.32, 0.27], [0, 0.42, 0.2], 0.04), sphere(0, 0.42, 0.24, 0.056), capsule([0, 0.41, 0.28], [0, 0.35, 0.34], 0.024)), (_x, y, z) => (z > 0.31 && y < 0.375 ? kit.mat("black") : z > 0.29 ? white : pink)).add(together(sphere(-0.048, 0.435, 0.255, 0.014), sphere(0.048, 0.435, 0.255, 0.014)), kit.mat("black"), { shadow: false }).add(together(ellipsoid(-0.24, 0.1, -0.06, 0.05, 0.07, 0.13), ellipsoid(0.24, 0.1, -0.06, 0.05, 0.07, 0.13)), { mat: pink, tone: 1.25 }), F, { yaw: 0.9, size: 1.1, part: flamingo });
   const G: Vec3 = [-0.55, wet, 0.95];
   const doughnut = bob(G, 1.6);
@@ -91,7 +93,7 @@ export function poolDay(): Scene {
   const ball = scene.part({ pivot: O, axis: [0.5, 0.2, 1], move: [0.04, 0.012, 0.05], beats: 3 });
   scene.add(sphere(...O, 0.115), (x, y, z) => { const s = Math.floor(((Math.atan2(z - O[2], x - O[0]) + Math.PI) / 6.2832) * 6); return Math.abs(y - O[1]) > 0.1 ? white : [red, white, blue, white, yellow, white][s % 6]; }, { part: ball });
   const Q: Vec3 = [0.95, wet, 0.98];
-  const duck = bob(Q, 4.4);
+  const duck = scene.part({ pivot: Q, swing: 0.14, move: [0, 0.012, 0], beats: 6, start: 1, with: { who: scene.follower({ home: Q, front: [Math.sin(-0.5), 0, Math.cos(-0.5)], after: { who: drifts, gap: 0.4 } }) } });
   scene.put(new Thing().add(melted(0.03, ellipsoid(0, 0.05, 0, 0.075, 0.06, 0.1), sphere(0, 0.14, 0.055, 0.052), capsule([0, 0.08, -0.08], [0, 0.11, -0.12], 0.02)), yellow).add(ellipsoid(0, 0.135, 0.115, 0.024, 0.012, 0.024), orange).add(together(sphere(-0.03, 0.16, 0.093, 0.011), sphere(0.03, 0.16, 0.093, 0.011)), kit.mat("black"), { shadow: false }), Q, { yaw: -0.5, size: 1.15, part: duck });
 
   // ── the bar: bamboo, a straw roof, bottles, stools ──
@@ -123,12 +125,12 @@ export function poolDay(): Scene {
   for (const [x, z, h, lean] of [[-0.45, -1.7, 1.75, -0.3], [2.4, -1.65, 1.95, -0.45], [-2.45, -1.72, 1.4, 0.25]]) scene.put(kit.palm(h, { lean }), [x, 0, z], { yaw: x });
   for (const [x, z] of [[-1.15, -1.75], [0.05, -1.82], [1.75, -1.8]]) scene.put(kit.bush(0.17, "leaf", { dots: x < 0 ? "bloom" : "cloth", dotCount: 12 }), [x, 0.02, z]);
   const C: Vec3 = [-0.62, 0, -0.75];
-  const cart = scene.part({ pivot: C, axis: [0, 0, 1] });
+  const cart = scene.part({ pivot: C, axis: [0, 0, 1], near: { reach: 0.36, at: [C[0], 0.3, C[2]], turn: 0.06 } });
   scene.put(new Thing().add(box(0, 0.24, 0, 0.23, 0.13, 0.13, 0.02), (x, y, _z, _nx, _ny, nz) => (nz > 0.5 && flat(x, (y - 0.26) * 0.8) < 0.06 ? pink : y > 0.33 ? blue : white)).add(together(...[-0.12, 0.12].map((z) => tipped(cylinder(-0.08, 0.1, z, 0.09, 0.016), [-0.08, 0.1, z], [1, 0, 0], Math.PI / 2))), kit.mat("black")).add(pole([0.05, 0.36, 0], [0.05, 0.78, 0], 0.013), white).add(cone(0.05, 0.8, 0, 0.27, 0.02, 0.075), (x, _y, z) => (fract((Math.atan2(z, x - 0.05) / 6.2832) * 6) < 0.5 ? pink : white)).add(pole([0.22, 0.32, 0], [0.38, 0.38, 0], 0.014), metal), C, { yaw: 0.25, size: 1.1, part: cart });
   // A cone as tall as the cart waits inside it.
   const cone99 = scene.part({ pivot: [C[0] - 0.1, 0.3, C[2] + 0.02] });
   scene.put(new Thing().add(cone(0, -0.03, 0, 0.012, 0.062, 0.09), (x, y, z) => ({ mat: kit.mat("waffle", { surface: "light", gain: 0.8, glow: 0.4 }), tone: fract((x + y) / 0.035) < 0.3 || fract((z - y) / 0.035) < 0.3 ? 0.75 : 1.05 })).add(together(sphere(0, 0.085, 0, 0.066), sphere(0, 0.155, 0, 0.05)), (_x, y) => (y > 0.13 ? kit.mat("vanilla", { surface: "snow", gain: 1.05, glow: 0.6 }) : kit.mat("scoop", { surface: "bloom", gain: 1.1, glow: 0.6 }))), [C[0] - 0.1, 0.27, C[2] + 0.02], { size: 1, part: cone99 });
-  scene.put(person(kit, { coat: "bloom", legs: "white", hat: "straw", hatMat: "white" }), [1.62, 0, 1.48], { yaw: -0.7, size: 1.05 });
+  scene.put(person(kit, { coat: "bloom", legs: "white", hat: "straw", hatMat: "white" }), [1.62, 0, 1.48], { yaw: -0.7, size: 1.05, looks: 0.9 });
   for (let i = 0; i < 3; i++) scene.add(together(ellipsoid(1.32 + i * 0.16, 0.02, 1.62, 0.028, 0.016, 0.06), ellipsoid(1.39 + i * 0.16, 0.02, 1.64, 0.028, 0.016, 0.06)), [yellow, blue, red][i]);
 
   const drops = [kit.mat("splash"), white, kit.mat("splash")];
@@ -154,7 +156,7 @@ export function poolDay(): Scene {
   ];
   scene.spot("Dive off the board", [J[0] + 0.1, 0.9, J[2]], 0.42, act.swing(board, 1.4, { turn: 0.12 }), act.go(diver, 3.6, { move: [-0.55, -1.32, 0], turn: 2.6 }), act.hop(diver, 1.35, 0.62), act.burst(plunge, 1.05), act.burst(plunge, 1.3));
   scene.spot("Go down the slide", [start[0], start[1] + 0.2, start[2] - 0.15], 0.4, act.go(rider, 6, { move: [out[0] - start[0], out[1] - start[1], out[2] - start[2]], turn: 4.3 }), ...round, act.bow(rider, 1.4, [0.1, -0.5, 0.1], 2.28), act.burst(wake, 2.15), act.burst(wake, 2.45));
-  scene.spot("Spin the flamingo", [F[0], 0.2, F[2]], 0.3, act.spin(flamingo, 4, 2));
+  scene.spot("Spin the flamingo", { who: drifts, at: [F[0], 0.2, F[2]] }, 0.3, act.spin(flamingo, 4, 2));
   scene.spot("Throw the beach ball", O, 0.22, act.hop(ball, 1.3, 1.05, { turn: 5 }), act.hop(ball, 0.8, 0.35, { after: 1.3 }));
   scene.spot("Ring for ice cream", [C[0], 0.45, C[2]], 0.32, act.swing(cart, 1, { turn: 0.08 }), act.burst(chimes), act.bow(cone99, 2.8, [-0.14, 0.4, 0.26], 0.2), act.burst(chimes, 0.9));
   scene.spot("Shake a cocktail", [cup[0], cup[1] + 0.1, cup[2]], 0.3, act.burst(fizz), act.burst(fizz, 0.4));

@@ -1,8 +1,8 @@
-import { lathe, person, spelt } from "../extras";
+import { comes, lathe, person, spelt } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
 import { skyLike } from "../skies";
-import { box, capsule, clamp, cylinder, flat, fract, melted, noise, pole, shape, sphere, together, type Vec3 } from "../shapes";
+import { box, capsule, clamp, cylinder, ellipsoid, flat, fract, melted, noise, pole, shape, sphere, together, type Vec3 } from "../shapes";
 
 export function bowling(): Scene {
   const scene = new Scene("bowling", "Bowling night", { rock: "#8A6A5C", grass: "#3FB2A0", wall: "#F8E9CB", roof: "#F0812E", wood: "#C98E52", water: "#2A98AC", light: "#FFD061", pine: "#3B2745", cloth: "#DC4030", bloom: "#F88FB0", metal: "#B9B3C4", snow: "#FFFBF2" });
@@ -92,7 +92,7 @@ export function bowling(): Scene {
   const sets = spotsOf(LANES[0]).map((group, n) => {
     const pivot: Vec3 = [group.reduce((s, p) => s + p[0], 0) / group.length, 0.04, group.reduce((s, p) => s + p[2], 0) / group.length];
     const axis = ([[-1, 0, 0.3], [-0.5, 0, 1], [-0.5, 0, -1], [-1, 0, -0.4], [-0.8, 0, 0.6], [-0.8, 0, -0.6]] as Vec3[])[n];
-    const part = scene.part({ pivot, axis });
+    const part = scene.part({ pivot, axis, near: { reach: 0.5, at: [LANES[0], 0.2, Z - 0.4], turn: 0.05 * (n % 2 ? 1 : -1) } });
     for (const at of group) scene.put(pin, at, { part });
     return part;
   });
@@ -105,13 +105,13 @@ export function bowling(): Scene {
     scene.add(sphere(...at, R), (x, y, z) => { const [u, v, w] = [x - at[0], y - at[1], z - at[2]]; return [[0.05, 0.5], [-0.05, 0.5], [0, 0.72]].some(([i, k]) => flat(u - i, w - R * k) < 0.024 && v > 0) ? black : noise(u * 13 + 5, v * 13, w * 13) > 0.56 ? b : a; }, { part });
   const S1: Vec3 = [LANES[0] + 0.1, R, 1.14];
   const S2: Vec3 = [LANES[1] - 0.02, R, 1.14];
-  const [ball, dud] = [S1, S2].map((at) => scene.part({ pivot: at, axis: [1, 0, 0] }));
+  const [ball, dud] = [S1, S2].map((at) => scene.part({ pivot: at, axis: [1, 0, 0], near: { reach: 0.34, turn: -1.1, move: [0, 0, -1.1 * R] } }));
   ballOf(S1, { mat: blue, tone: 1.15 }, pink, ball);
   ballOf(S2, { mat: orange, tone: 1.1 }, gold, dud);
   const C: Vec3 = [0.05, 0, 1.55];
   scene.add(melted(0.05, box(C[0], 0.14, C[2], 0.17, 0.14, 0.5, 0.05), cylinder(C[0], 0.14, C[2] - 0.5, 0.2, 0.14, 0.04)), (_x, y) => (y > 0.22 ? { mat: steel, tone: 1 } : Math.abs(y - 0.13) < 0.035 ? orange : { mat: plum, tone: 1.1 }));
   scene.add(box(C[0], 0.03, 0.1, 0.07, 0.035, 0.95, 0.02), { mat: teal, tone: 0.9 });
-  const spare = scene.part({ pivot: [C[0], 0.4, C[2] - 0.44], axis: [1, 0, 0] });
+  const spare = scene.part({ pivot: [C[0], 0.4, C[2] - 0.44], axis: [1, 0, 0], near: { reach: 0.32, turn: 0.9, move: [0, 0.03, 0] } });
   ballOf([C[0], 0.4, C[2] - 0.44], { mat: red, tone: 1.1 }, cream, spare);
   ballOf([C[0], 0.4, C[2] - 0.08], { mat: teal, tone: 1.1 }, gold);
   ballOf([C[0], 0.4, C[2] + 0.26], { mat: plum, tone: 1.8 }, pink);
@@ -120,11 +120,18 @@ export function bowling(): Scene {
   const P1: Vec3 = [S1[0] - 0.34, 0, 1.42];
   const P2: Vec3 = [S2[0] + 0.4, 0, 1.42];
   const [star, sad] = [P1, P2].map((at) => scene.part({ pivot: at, axis: [0, 1, 0] }));
-  scene.put(person(kit, { coat: "roof", legs: "wall", hat: "none" }).add(melted(0.03, sphere(0, 0.42, -0.02, 0.085), sphere(-0.06, 0.38, -0.02, 0.05), sphere(0.06, 0.38, -0.02, 0.05)), kit.mat("dark")), P1, { yaw: 2.9, size: 1.7, part: star });
-  scene.put(person(kit, { coat: "leaf", legs: "pine", hat: "cap", hatMat: "cloth" }), P2, { yaw: -2.8, size: 1.7, part: sad });
+  scene.put(person(kit, { coat: "roof", legs: "wall", hat: "none" }).add(melted(0.03, sphere(0, 0.42, -0.02, 0.085), sphere(-0.06, 0.38, -0.02, 0.05), sphere(0.06, 0.38, -0.02, 0.05)), kit.mat("dark")), P1, { yaw: 2.9, size: 1.7, part: star, looks: 0.9 });
+  scene.put(person(kit, { coat: "leaf", legs: "pine", hat: "cap", hatMat: "cloth" }), P2, { yaw: -2.8, size: 1.7, part: sad, looks: 0.7 });
+
+  // ── a pin that has had enough and waddles off ──
+  const face = new Thing().with(pin);
+  for (const x of [-0.024, 0.024]) for (const y of [0.352, 0.366]) face.disc({ at: [x, y, 0.047], faces: [0, 0.1, 1], r: 0.0125, mat: black });
+  for (const [x, y] of [[-0.016, 0.33], [0, 0.325], [0.016, 0.33]]) face.disc({ at: [x, y, 0.046], faces: [0, 0.1, 1], r: 0.0095, mat: black });
+  face.add(together(ellipsoid(-0.032, 0.014, 0.02, 0.026, 0.016, 0.042), ellipsoid(0.032, 0.014, 0.02, 0.026, 0.016, 0.042)), { mat: orange, tone: 1.1 });
+  comes(scene, face, [0.62, 0, 2.08], { yaw: 0.52, size: 1.45, turns: false, waddles: [0.24, 0.27], from: [-1.8, 0, 2.08], to: [1.8, 0, 2.08], speed: 1.0, strolls: 6 });
   const seat = (at: Vec3, yaw: number) => scene.put(new Thing().add(melted(0.05, box(0, 0.2, 0, 0.42, 0.05, 0.16, 0.04), box(0, 0.38, -0.15, 0.42, 0.15, 0.04, 0.03)), (x) => ({ mat: fract((x + 0.42) / 0.28) < 0.06 ? plum : orange, tone: 1 })).add(together(...[-0.3, 0.3].map((x) => pole([x, 0, 0], [x, 0.18, 0], 0.03))), steel), at, { yaw });
   seat([-1.62, 0, 1.5], 1.35);
-  scene.put(person(kit, { coat: "bloom", legs: "water", hat: "none", sits: true, wave: true }).add(sphere(0, 0.3, -0.035, 0.055), gold), [-1.6, 0.26, 1.42], { yaw: 1.2, size: 1.6 });
+  scene.put(person(kit, { coat: "bloom", legs: "water", hat: "none", sits: true, wave: true }).add(sphere(0, 0.3, -0.035, 0.055), gold), [-1.6, 0.26, 1.42], { yaw: 1.2, size: 1.6, looks: 0.45 });
   const T: Vec3 = [1.62, 0, 1.66];
   scene.add(together(cylinder(T[0], 0.4, T[2], 0.3, 0.025, 0.01), pole([T[0], 0, T[2]], [T[0], 0.4, T[2]], 0.04), cylinder(T[0], 0.02, T[2], 0.16, 0.02, 0.01)), (_x, y) => (y > 0.37 ? cream : steel));
   const cup = (x: number, z: number, m: number) => { scene.add(lathe([x, 0.42, z], [[0, 0.045], [0.15, 0.062]]), (_x, y) => (y > 0.53 ? white : m)); scene.add(pole([x, 0.5, z], [x + 0.05, 0.68, z - 0.02], 0.016), red); };

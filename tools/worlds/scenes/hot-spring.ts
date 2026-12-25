@@ -85,7 +85,7 @@ export function hotSpring(): Scene {
   const bathe = (x: number, z: number, yaw: number, o: Parameters<typeof monkey>[0], start: number, size = 1) => {
     const at: Vec3 = [x, wet - 0.12, z];
     const part = scene.part({ pivot: at, axis: [0, 0, 1], swing: 0.025, move: [0, 0.012, 0], beats: 2, start });
-    scene.put(monkey(o), at, { yaw, size, part });
+    scene.put(monkey(o), at, { yaw, size, part, looks: 0.9 });
     return part;
   };
   const bathers = [bathe(-0.98, 0.52, 0.6, { towel: true, eyes: false }, 0, 1.62), bathe(0.12, 0.2, 0.3, { arms: "up" }, 2, 1.6), bathe(1.12, 0.66, 0.0, { eyes: false }, 4, 1.66)];
@@ -101,7 +101,8 @@ export function hotSpring(): Scene {
 
   // ── the capybara, with a yuzu on its head ──
   const C: Vec3 = [-0.1, wet - 0.12, 1.12];
-  const capy = scene.part({ pivot: C, move: [0, 0.012, 0], beats: 2, start: 1 });
+  const swims = scene.follower({ home: C, front: [Math.sin(0.85), 0, Math.cos(0.85)], from: [-0.86, C[1], 1.05], to: [0.4, C[1], 1.32], speed: 0.55, strolls: 25 });
+  const capy = scene.part({ pivot: C, move: [0, 0.012, 0], beats: 2, start: 1, with: { who: swims } });
   scene.put(
     new Thing()
       .add(melted(0.06, ellipsoid(0, 0.08, -0.12, 0.17, 0.17, 0.27), box(0, 0.25, 0.17, 0.078, 0.08, 0.13, 0.05)), (_x, y, z) => ({ mat: brown, tone: z > 0.27 ? 0.78 : 0.95 + 0.3 * Math.max(0, y) }))
@@ -111,20 +112,20 @@ export function hotSpring(): Scene {
     { yaw: 0.85, size: 1.55, part: capy }
   );
   const Y: Vec3 = [C[0] + Math.sin(0.85) * 0.26, C[1] + 0.59, C[2] + Math.cos(0.85) * 0.26];
-  const fruit = scene.part({ pivot: Y, move: [0, 0.012, 0], beats: 2, start: 1 });
+  const fruit = scene.part({ pivot: Y, move: [0, 0.012, 0], beats: 2, start: 1, with: { who: swims } });
   scene.add(sphere(...Y, 0.08), (_x, y) => ({ mat: yuzu, tone: y > Y[1] + 0.055 ? 0.6 : 1.05 }), { part: fruit });
   scene.add(ellipsoid(Y[0] + 0.03, Y[1] + 0.075, Y[2], 0.04, 0.01, 0.02), kit.mat("leaf"), { part: fruit });
   const floats = scene.part({ pivot: [mid[0], 0, mid[1]], swing: 0.06, move: [0.03, 0.01, 0.02], beats: 1 });
   for (const [x, z] of [[-0.62, 0.98], [-0.82, 1.14], [0.52, 0.86], [-1.2, 0.98], [0.82, 0.08], [-0.42, 0.42], [0.95, 1.32]]) scene.add(sphere(x, wet + 0.02, z, 0.058), (_x, y) => ({ mat: yuzu, tone: y > wet + 0.065 ? 0.65 : 1.02 }), { part: floats });
   // A tray with a bottle and two cups that floats along.
   const Q: Vec3 = [0.72, wet + 0.02, 1.2];
-  const tray = scene.part({ pivot: Q, move: [0.02, 0.01, 0], beats: 2, start: 3 });
+  const tray = scene.part({ pivot: Q, move: [0.02, 0.01, 0], beats: 2, start: 3, near: { reach: 0.3, move: [0.13, 0, -0.07], turn: 0.7 } });
   scene.put(new Thing().add(cylinder(0, 0, 0, 0.16, 0.022, 0.008), (x, _y, z) => ({ mat: wood, tone: flat(x, z) > 0.135 ? 1.3 : 1.05 })).add(melted(0.015, cylinder(-0.04, 0.08, -0.02, 0.036, 0.06, 0.015), cylinder(-0.04, 0.16, -0.02, 0.016, 0.03)), white).add(together(cylinder(0.05, 0.045, 0.03, 0.022, 0.022), cylinder(0.06, 0.045, -0.05, 0.022, 0.022)), kit.mat("water")), Q, { part: tray });
 
   // ── a bucket, sandals, steam, snow in the air ──
   scene.put(new Thing().add(cone(0, 0.08, 0, 0.09, 0.11, 0.08), (x, y, z) => (Math.abs(y - 0.05) < 0.014 ? iron : { mat: wood, tone: fract((Math.atan2(z, x) / 6.2832) * 12) < 0.14 ? 0.75 : 1.2 })).add(cylinder(0, 0.15, 0, 0.09, 0.01), white), [1.72, ground(1.72, 1.52), 1.52]);
   for (const s of [-1, 1]) scene.add(ellipsoid(H[0] + 0.05 + s * 0.06, 0.1, H[2] + 0.72, 0.03, 0.014, 0.065), cloth);
-  scene.put(kit.cat("ginger", {}), [H[0] - 0.56, 0.12, H[2] + 0.62], { yaw: 0.3, size: 0.95 });
+  scene.put(kit.cat("ginger", {}), [H[0] - 0.56, 0.12, H[2] + 0.62], { yaw: 0.3, size: 0.95, looks: 0.5 });
   for (const [x, z] of [[-0.9, 0.75], [-0.35, 0.4], [0.3, 0.6], [0.85, 0.35], [0.4, 1.2], [-0.5, 1.15], [0.0, 0.1]]) for (const d of kit.steam(17, 0.2).discs) scene.disc({ ...d, at: [x + d.at[0], wet + 0.02, z + d.at[2]] });
   kit.falling(230, [2.4, 2.2], (x, z) => (pool(x, z) < 0 ? wet : ground(x, z)), ["snow"], { r: 0.022, height: 3.1, sway: 0.07, wind: 0.25, times: 2, inside: (x, z) => inside(x, z, 0.1) });
 
@@ -137,7 +138,7 @@ export function hotSpring(): Scene {
   const gush = scene.burst({ at: [S[0], S[1], S[2] + 0.1], count: 120, mat: drops, r: 0.034, speed: 1.0, gravity: 2.8, seconds: 0.9, spread: 0.25, way: [0, 0.25, 1], wide: 0.03 });
   scene.spot("Splash the monkeys", [0.2, 0.2, 0.25], 0.42, act.burst(splash, 0.1), act.burst(splash, 0.75), ...bathers.map((b, i) => act.hop(b, 0.7, 0.16, { after: i * 0.15 })));
   scene.spot("Throw a snowball", [T[0], T[1] + 0.35, T[2]], 0.38, act.swing(thrower, 0.7, { turn: 0.5 }), act.go(ball, 2.4, { move: [0.12 - B[0], 0.45 - B[1], 0.32 - B[2]], after: 0.15 }), act.bow(ball, 0.95, [0, 0.5, 0], 0.15), act.burst(hit, 1.0), act.swing(bathers[1], 0.9, { turn: 0.3, after: 1.0 }));
-  scene.spot("Dip the capybara", [C[0] + 0.08, 0.2, C[2]], 0.36, act.go(capy, 4, { move: [0, -0.34, 0] }), act.go(fruit, 4, { move: [0, Y[1] > 0 ? wet + 0.03 - Y[1] : 0, 0] }), act.burst(dive, 0.5), act.burst(dive, 3.0));
+  scene.spot("Dip the capybara", { who: swims, at: [C[0] + 0.08, 0.2, C[2]] }, 0.36, act.go(capy, 4, { move: [0, -0.34, 0] }), act.go(fruit, 4, { move: [0, Y[1] > 0 ? wet + 0.03 - Y[1] : 0, 0] }), act.burst(dive, 0.5), act.burst(dive, 3.0));
   scene.spot("Send the tray round", [Q[0], 0.08, Q[2]], 0.22, act.go(tray, 7, { move: [-0.5, 0, -0.42], turn: 4 }));
   scene.spot("Shake the pine", [pineAt[0], pineAt[1], pineAt[2]], 0.5, act.burst(flurry), act.burst(flurry, 0.5));
   scene.spot("Turn up the hot water", [S[0], S[1], S[2]], 0.28, act.burst(gush), act.burst(gush, 0.4), act.burst(gush, 0.8), act.burst(gush, 1.2));

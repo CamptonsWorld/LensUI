@@ -153,7 +153,7 @@ export function sandcastle(): Scene {
 
   // ── the king, and the crab that slides ──
   const KING = at(GY, 0.8, 0.01);
-  const king = scene.part({ pivot: KING });
+  const king = scene.part({ pivot: KING, near: { reach: 0.4, at: [KING[0] + G[0] * 0.14, KING[1] + 0.12, KING[2] + G[2] * 0.14], move: [G[0] * 0.24, -0.02, G[2] * 0.24], stays: 1 } });
   const crowned = crab(kit, kit.mat("king red", { surface: "cloth", glow: 0.45 })).add(shape((x, y, z) => { const q = flat(x, z); return Math.max(Math.abs(q - 0.045) - 0.014, 0.115 - y, y - 0.16 - 0.03 * Math.cos(Math.atan2(x, z) * 5)) * 0.8; }, [0, 0.15, 0], 0.09), { mat: sun, tone: 1.15 });
   scene.put(crowned, KING, { yaw: GY, size: 1.5, part: king });
   const SA = 0.62;
@@ -164,7 +164,7 @@ export function sandcastle(): Scene {
   // ── a paper boat in the channel ──
   const paper = kit.mat("paper", { surface: "snow", glow: 0.55 });
   const BOAT: Vec3 = [K[0] + CA[0] * 1.42, -0.045, K[2] + CA[2] * 1.42];
-  const boat = scene.part({ pivot: BOAT });
+  const boat = scene.part({ pivot: BOAT, near: { reach: 0.4, move: [CA[0] * 0.2, 0, CA[2] * 0.2] } });
   const folded = shape((x, y, z) => {
     const t = z / 0.23;
     const hull = Math.max(Math.abs(x) - 0.1 * (1 - t * t) - 0.012 + 0.3 * (0.1 - y) * 0.6, y - 0.095 - 0.075 * t * t, -y, Math.abs(z) - 0.23);
@@ -219,7 +219,7 @@ export function sandcastle(): Scene {
     .add(together(sphere(-0.034, 0.2, 0.112, 0.011), sphere(0.034, 0.2, 0.112, 0.011)), black)
     .add(together(...[-1, 1].map((s) => pole([s * 0.022, 0.06, 0], [s * 0.022, 0, 0.01], 0.01))), orange);
   for (const s of [-1, 1]) bird.add(tipped(tipped(ellipsoid(s * 0.05, 0.25, -0.01, 0.017, 0.15, 0.062), [s * 0.045, 0.13, 0], [1, 0, 0], -0.95), [s * 0.045, 0.13, 0], [0, 0, 1], -0.42 * s), (_x, _y, z) => ({ mat: z < -0.17 ? black : grey, tone: 1.05 }));
-  scene.put(bird, PERCH, { yaw: -0.82, size: 1.75, part: gull });
+  scene.put(bird, PERCH, { yaw: -0.82, size: 1.75, part: gull, looks: 1.1 });
   const [IX, IZ] = [-0.5, 1.6];
   const ICE: Vec3 = [IX, ground(IX, IZ), IZ];
   scene.add(tipped(cone(ICE[0], ICE[1] + 0.16, ICE[2], 0.02, 0.115, 0.2), ICE, [0, 0, 1], 0.1), (x, y, z) => ({ mat: kit.mat("wafer", { surface: "wood", gain: 1.2, glow: 0.2 }), tone: (Math.floor((x + z + y) / 0.045) + Math.floor((x + z - y) / 0.045)) % 2 ? 0.86 : 1.08 }));
@@ -245,7 +245,7 @@ export function sandcastle(): Scene {
     for (const s of [-1, 1]) scene.disc({ at: [c[0] + u * 0.878, c[1] + v, c[2] - u * 0.479], faces: [0.45 * s, 0.2, 0.86 * s], r: 0.02, mat: inHeart ? red : paper, tone: 1.05, light: [1, 1, 0, 0], part: letter });
   }
   const BA: Vec3 = [-2.04, 0.41, -0.98];
-  const ball = scene.part({ pivot: BA, axis: [0.3, 0.9, 0.3] });
+  const ball = scene.part({ pivot: BA, axis: [0.3, 0.9, 0.3], near: { reach: 0.6, turn: 1.3, stays: 0.5 } });
   const tilt: Vec3 = [0.35, 0.88, 0.32];
   scene.add(sphere(...BA, 0.34), (x, y, z) => {
     const n: Vec3 = [(x - BA[0]) / 0.34, (y - BA[1]) / 0.34, (z - BA[2]) / 0.34];
@@ -255,7 +255,7 @@ export function sandcastle(): Scene {
     return { mat: [red, white, sun, white, blue, white][s], tone: 1 };
   }, { part: ball });
   const SF: Vec3 = [-1.62, ground(-1.62, 1.62) + 0.03, 1.62];
-  const starfish = scene.part({ pivot: SF });
+  const starfish = scene.part({ pivot: SF, swing: 0.3, beats: 30, near: { reach: 0.36, wakes: true } });
   scene.add(melted(0.03, ...[0, 1, 2, 3, 4].map((i) => capsule(SF, [SF[0] + Math.sin(i * 1.2566 + 0.2) * 0.2, SF[1] - 0.012, SF[2] + Math.cos(i * 1.2566 + 0.2) * 0.2], 0.042)), sphere(SF[0], SF[1] + 0.012, SF[2], 0.07)), (x, _y, z) => ({ mat: orange, tone: fract(flat(x - SF[0], z - SF[2]) / 0.055) < 0.35 ? 1.35 : 1 }), { part: starfish });
   scene.add(together(sphere(SF[0] - 0.02, SF[1] + 0.085, SF[2] + 0.05, 0.018), sphere(SF[0] + 0.055, SF[1] + 0.085, SF[2] + 0.02, 0.018)), black, { part: starfish });
 
@@ -263,7 +263,8 @@ export function sandcastle(): Scene {
   const ST: Vec3 = [1.05, 0.06, -1.72];
   const KC: Vec3 = [2.05, 2.2, -1.35];
   const LONG = Math.hypot(KC[0] - ST[0], KC[1] - ST[1], KC[2] - ST[2]);
-  const kite = scene.part({ pivot: ST, axis: [0.15, 0.98, 0.12], swing: 0.3, beats: 1 });
+  // The wind turns the way somebody points.
+  const kite = scene.part({ pivot: ST, axis: [0.15, 0.98, 0.12], swing: 0.3, beats: 1, watch: { front: [KC[0] - ST[0], KC[1] - ST[1], KC[2] - ST[2]], most: 0.45 } });
   scene.add(pole([ST[0] - 0.02, -0.1, ST[2]], [ST[0], ST[1] + 0.14, ST[2]], 0.026), wood);
   const flies = { part: kite };
   for (let t = 0.05; t < LONG; t += 0.05) { const s = t / LONG; const sag = -0.16 * Math.sin(s * Math.PI); scene.disc({ at: [mix(ST[0], KC[0], s), mix(ST[1], KC[1], s) + sag, mix(ST[2], KC[2], s)], faces: [0.4, 0.3, 0.86], r: 0.014, mat: white, tone: 1, ...flies }); }

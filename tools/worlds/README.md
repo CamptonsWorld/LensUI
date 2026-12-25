@@ -70,7 +70,8 @@ Good to know:
 - Water that rises: a sheet of loose discs waits under the ground and comes up through the slope, so the shore moves by itself. Give the discs `light: [1, 1, 0, 0]`, or the ground above them leaves them dark. See the tide in `sandcastle.ts`.
 - There and back, facing the way it goes: `roundTrip` in `extras.ts`. A leap out of the water: `leaper` in `animals.ts`.
 - A thing that stands on the ground and drives off leaves its shadow behind. Add it with `{ shadow: false }`.
-- **A head that turns to the pointer**: a part with `watch`, which says where it looks by itself and how far it can turn. For eyes that go a little ahead of the head, give the pupils a second part with the same pivot that turns further, as in `kitten-city.ts`. `watching` in `animals.ts` puts a cat from `catOf` in a scene this way. The same `watch` turns the beam of a lighthouse to the pointer, as in `star-harbour.ts`.
+- **A head that turns to the pointer**: a part with `watch`, which says where it looks by itself and how far it can turn. For eyes that go a little ahead of the head, give the pupils a second part with the same pivot that turns further, as in `kitten-city.ts`. `watching` in `animals.ts` puts a cat from `catOf` in a scene this way. The same `watch` turns the beam of a lighthouse to the pointer, as in `star-harbour.ts`. With `turns` as well, it goes round until somebody points, and then shows the way there, as in `lighthouse.ts`.
+- **A whole person who turns round**: `scene.put(person(…), at, { yaw, looks: 0.9 })`. They turn on their feet, by 0.9 radians at most, and don't see what is right behind them. A second part that has to turn along, such as a hat, gets `scene.watches` with the same place and `yaw`.
 - A lift, or a dial with four positions: `act.flip` with `steps`. Every touch goes one further, and after the last one it goes back to the start.
 - **A flip book**: `act.show([first, second, third])` puts one of its parts in the place of the one before, and after the last the first is back. Make them all in the same place, two to twelve. In the middle of a small `act.spin` nobody sees the change. See the scroll in `ink-mountains.ts` and the crane in `folded-paper.ts`.
 - **A flat drawing**: `new Drawing()` has a `line`, a `curve`, an `area` and a `fill`, and `put` hangs it up. It stays sharp where paint on a solid gets ragged edges. See `blueprint.ts` and `star-pictures.ts`.
@@ -90,6 +91,8 @@ Good to know:
 `scene.follower({ home, front, from, to, speed })` adds somebody with a box to stay in, and gives a number. Everything with that number goes along: `scene.part({ …, with: { who } })`, `scene.spot("Pat the dog", { who, at }, …)` and `scene.burst({ who, at, … })`. Make its parts where it is at home, looking along `front`.
 
 - **Dogs and kittens**: `dogOf` or `kittenOf`, and `running` puts one in the scene with its legs, its head and its shadow. Give each one a `beside`, or they all stop in the same place. `dog-park.ts` is a good one to start from.
+- **Anything in one piece**: `comes` in `extras.ts` sets down a boat, a balloon or a paper plane that comes to the pointer, in one call. With `hops` it leaps. With `waddles` it goes sideways from foot to foot, for what should always face you, as the gingerbread man in `holiday-market.ts` does.
+- **What has wings**: `flies` in `wings.ts`, with `birdOf`, `butterflyOf`, `dragonflyOf` or `batOf`, or with a body and a wing of your own. With `rest` it sits at home with folded wings until somebody points. See the vulture in `western-town.ts`.
 - **A row**: whoever goes after another one needs only `after: { who, gap }`. See the ducklings in `farmyard.ts` and the dragon in `sky-dragon.ts`.
 - **What never stands still**, such as a fish or a bee, needs `circles` and a `round`. See `koi-pond.ts`.
 - **What runs away**: `shy`, from the pointer (`midnight-kitchen.ts`) or from one who leads (`sheepdog.ts`).
@@ -97,7 +100,7 @@ Good to know:
 - **Along a whole line**: `line: true`. Its box grows with the row, its home is on the middle screen, and every place of the line has to list the same one. See `leads.ts`.
 - **By itself**: `strolls`, in seconds. While nobody points it goes somewhere else in its box about that often, and home now and then.
 - **What hovers**: put its home and its box on the ground below it. A box high up is much nearer to the eye than the ground behind the pointer, so it seems to fly off to one side.
-- Legs and wheels move as far as it goes, whatever the time: `with: { who, pace }` swings a part, `rolls` turns it (1 divided by a wheel's radius). `when` shows a part only while its follower goes or stays, or while somebody points.
+- Legs and wheels move as far as it goes, whatever the time: `with: { who, pace }` swings a part, `rolls` turns it (1 divided by a wheel's radius). `when` shows a part only while its follower `goes` or `stays`, only at `home` or `away` from there, or only while somebody points (`called`). See the mole in `building-site.ts`, who goes along as a heap of earth.
 - A touch can move all of it (`act.hop({ who }, …)`) or send it to a place (`act.send`). A burst with `whole: true` keeps small pictures together, such as the hearts from `pictures`.
 - It is lit as if it stood alone, by the lamps along its whole way, and throws no shadow. `shadeOn` makes one that goes along.
 

@@ -4,6 +4,7 @@ import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
 import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, noise, onSkin, pole, ring, shape, sphere, tipped, together, uneven, unit, without, type Vec3 } from "../shapes";
+import { birdOf, flies } from "../wings";
 
 export function treehouse(): Scene {
   const scene = new Scene("treehouse", "Treehouse", { rock: "#8A7F7A", grass: "#9A9A48", wall: "#F4DFB8", roof: "#D9622B", wood: "#8C5A3C", water: "#7FB0C8", light: "#FFD070", pine: "#5E6B3E", cloth: "#C8372D", bloom: "#F0A040", metal: "#8E8A96", snow: "#FFF4E0" });
@@ -97,7 +98,7 @@ export function treehouse(): Scene {
   const pulley: Vec3 = [-1.3, F + 0.52, 0.32];
   scene.add(pole([-1.06, F + 0.5, 0.2], pulley, 0.03), wood);
   scene.add(pole([-1.06, F, 0.2], [-1.06, F + 0.52, 0.2], 0.034), wood);
-  const bucket = scene.part({ pivot: [pulley[0], 0.25, pulley[2]] });
+  const bucket = scene.part({ pivot: [pulley[0], 0.25, pulley[2]], near: { reach: 0.34, move: [0, 0.12, 0], turn: 0.5, stays: 0.4 } });
   const apples = kit.mat("apple", { surface: "cloth", gain: 1.2, grain: 0.05 });
   scene.put(new Thing().add(without(cone(0, 0.09, 0, 0.075, 0.1, 0.09), cone(0, 0.13, 0, 0.055, 0.085, 0.08)), (_x, y) => (y > 0.14 ? dark : { mat: wood, tone: 1.1 })).add(together(sphere(0.03, 0.17, 0.02, 0.04), sphere(-0.035, 0.17, -0.01, 0.04), sphere(0.01, 0.18, -0.04, 0.04), sphere(0, 0.2, 0.01, 0.036)), apples).add(shape((x, y, z) => Math.max(flat(flat(x, y - 0.18) - 0.095, z) - 0.009, 0.18 - y), [0, 0.18, 0], 0.11), dark), on(pulley[0], pulley[2]), { size: 1.15, part: bucket });
   for (let y = 0.42; y < pulley[1]; y += 0.03) scene.disc({ at: [pulley[0], y, pulley[2]], faces: [0, 0.2, 1], r: 0.012, mat: rope });
@@ -105,7 +106,7 @@ export function treehouse(): Scene {
   // ── a squirrel, children round a fire, a pile of leaves, a wood stack ──
 const stub: Vec3 = [O[0] + 0.1, 0.54, O[2] + 0.58];
   scene.add(capsule([O[0] + 0.04, 0.44, O[2] + 0.28], [stub[0] + 0.02, stub[1] - 0.05, stub[2] + 0.02], 0.05), { mat: bark, tone: 1.1 });
-  const squirrel = scene.part({ pivot: [O[0], stub[1], O[2]] });
+  const squirrel = scene.part({ pivot: [O[0], stub[1], O[2]], near: { reach: 0.34, at: [stub[0], stub[1] + 0.15, stub[2]], turn: 2.3, stays: 1.6 } });
   const [fur, belly] = [kit.mat("fur", { surface: "roof", gain: 1.45, grain: 0.1, glow: 0.55 }), kit.mat("belly", { surface: "wall", gain: 1.2, glow: 0.65 })];
   scene.put(
     new Thing()
@@ -121,11 +122,11 @@ const stub: Vec3 = [O[0] + 0.1, 0.54, O[2] + 0.58];
   const fire = on(-1.35, 1.35);
   scene.put(kit.campfire(), fire, { size: 0.8 });
   scene.add(capsule(on(-1.95, 1.15), on(-1.75, 0.72), 0.075), (x, y, z) => ({ mat: bark, tone: 1 + 0.2 * noise(x * 9, y * 9, z * 4) }));
-  scene.put(person(kit, { coat: "water", legs: "dark", hat: "cap", hatMat: "cloth", sits: true }), [on(-1.84, 0.94)[0], land.ground(-1.84, 0.94) + 0.09, 0.94], { yaw: 0.9, size: 0.95 });
+  scene.put(person(kit, { coat: "water", legs: "dark", hat: "cap", hatMat: "cloth", sits: true }), [on(-1.84, 0.94)[0], land.ground(-1.84, 0.94) + 0.09, 0.94], { yaw: 0.9, size: 0.95, looks: 0.4 });
   const pile = on(0.95, 1.5);
   scene.add(uneven(ellipsoid(pile[0], pile[1], pile[2], 0.4, 0.2, 0.34), 0.07, 9, 2), (x, y, z) => ({ mat: [orange, gold, red][Math.floor(shadeOf(Math.floor(x * 22), Math.floor(z * 22 + y * 15)) * 3)], tone: 0.95 }));
   const child = scene.part({ pivot: on(0.42, 1.72) });
-  scene.put(person(kit, { coat: "cloth", legs: "iron", hat: "hood", hatMat: "bloom", wave: true }), on(0.42, 1.72), { yaw: 0.9, size: 0.95, part: child });
+  scene.put(person(kit, { coat: "cloth", legs: "iron", hat: "hood", hatMat: "bloom", wave: true }), on(0.42, 1.72), { yaw: 0.9, size: 0.95, part: child, looks: 0.8 });
   const stack = land.ground(-1.85, -0.55);
   const logs = together(...Array.from({ length: 9 }, (_, i) => capsule([-1.95 + (i % 3) * 0.115, stack + 0.055 + Math.floor(i / 3) * 0.1, -0.7], [-1.95 + (i % 3) * 0.115, stack + 0.055 + Math.floor(i / 3) * 0.1, -0.4], 0.055)));
   scene.add(shape((x, y, z) => Math.max(logs.dist(x, y, z), z + 0.4), logs.centre, logs.reach), (x, y, z, _nx, _ny, nz) => ({ mat: nz > 0.6 ? rope : bark, tone: 1 + 0.1 * noise(x * 9, y * 9, z * 9) }));
@@ -134,6 +135,12 @@ const stub: Vec3 = [O[0] + 0.1, 0.54, O[2] + 0.58];
   kit.falling(150, [2.4, 2.1], land.ground, ["roof", "bloom", "cloth"], { r: 0.03, height: 2.4, sway: 0.2, wind: 0.35, times: 1, inside: (x, z) => flat(x, z) / land.edge(x, z) < 0.96 });
 
   // ── lanterns from tree to tree ──
+  // ── a blue jay on the railing ──
+  const blue = kit.mat("jay", { surface: "water", gain: 1.05, glow: 0.3, grain: 0.05 });
+  const perch: Vec3 = [0.86, F + 0.3, 0.42];
+  const sits = kit.bird(blue, blue, "dark").add(cone(0, 0.215, 0.035, 0.022, 0.003, 0.035), blue).add(ellipsoid(0, 0.085, 0.045, 0.032, 0.036, 0.042), belly);
+  flies(scene, birdOf(kit, { coat: blue, belly, beak: "dark", crest: blue }), perch, { yaw: 0.9, size: 0.95, rest: sits, from: [-2.2, 0.6, 1.35], to: [2.4, 3.3, 1.4], speed: 1.9, strolls: 17 });
+
   const line: [Vec3, Vec3] = [[0.72, 1.98, 0.38], [L[0] - 0.1, 1.62, L[2] + 0.22]];
   scene.put(kit.string(line[0], line[1], 0, { sag: 0.12, cord: "dark" }));
   for (let i = 1; i < 5; i++) {

@@ -362,19 +362,20 @@ describe("what goes along with them", () => {
     expect(Math.abs(nose[1])).toBeLessThan(1e-5);
   });
 
-  test("some parts are only there while it runs, while it stays, or while somebody points", () => {
-    const { pose, over } = withDog({ parts: (["goes", "stays", "called"] as const).map((when) => ({ ...still, with: { who: 0, when } })) });
+  test("some parts are only there while it runs or stays, at home or away from there, or while somebody points", () => {
+    const whens = ["goes", "stays", "home", "away", "called"] as const;
+    const { pose, over } = withDog({ parts: whens.map((when) => ({ ...still, with: { who: 0, when } })) });
     const seen = (seconds: number) => {
       const { parts } = pose(seconds);
-      return [0, 1, 2].map((i) => carried(parts, i, dog.home)[1] > -100);
+      return whens.filter((_, i) => carried(parts, i, dog.home)[1] > -100);
     };
-    expect(seen(0.5)).toEqual([false, true, false]);
+    expect(seen(0.5)).toEqual(["stays", "home"]);
     over(there);
-    expect(seen(0.5)).toEqual([true, false, true]);
-    expect(seen(3)).toEqual([false, true, true]);
+    expect(seen(0.5)).toEqual(["goes", "away", "called"]);
+    expect(seen(3)).toEqual(["stays", "away", "called"]);
     over(null);
-    expect(seen(0.5)).toEqual([true, false, false]);
-    expect(seen(6)).toEqual([false, true, false]);
+    expect(seen(0.5)).toEqual(["goes", "away"]);
+    expect(seen(6)).toEqual(["stays", "home"]);
   });
 
   test("its legs swing with the way and not with the time, and a ball rolls as far as it goes", () => {

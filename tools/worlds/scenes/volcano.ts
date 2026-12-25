@@ -75,7 +75,7 @@ export function volcano(): Scene {
       .add(together(box(0, 0.6, 0.15, 0.19, 0.035, 0.05, 0.015), box(0, 0.46, 0.18, 0.045, 0.14, 0.05, 0.02), box(0, 0.24, 0.16, 0.1, 0.022, 0.03, 0.01), box(-0.21, 0.42, 0, 0.03, 0.17, 0.06, 0.015), box(0.21, 0.42, 0, 0.03, 0.17, 0.06, 0.015)), { mat: kit.mat("stone"), tone: 1.1 })
       .add(together(sphere(-0.09, 0.53, 0.14, 0.036), sphere(0.09, 0.53, 0.14, 0.036)), lava, { shadow: false }),
     head,
-    { yaw: 0.35, part: giant }
+    { yaw: 0.35, part: giant, looks: 1.1 }
   );
   const hut: Vec3 = [1.55, 0, 1.75];
   const home = new Thing();
@@ -98,7 +98,7 @@ export function volcano(): Scene {
 
   // ── a turtle on the sand, a dancer with a burning staff ──
   const nest = on(-1.62, 1.14, 0.02);
-  const turtle = scene.part({ pivot: nest });
+  const turtle = scene.part({ pivot: nest, near: { reach: 0.36, move: [-0.06, -0.05, 0.14], stays: 0.6 } });
   scene.put(
     new Thing()
       .add(ellipsoid(0, 0.05, 0, 0.125, 0.075, 0.15), (x, y, z) => ({ mat: kit.mat("pine"), tone: y < 0.045 ? 1.7 : noise(x * 26, 1, z * 26) > 0.2 ? 0.7 : 1.25 }))
@@ -111,7 +111,7 @@ export function volcano(): Scene {
   const dancer = scene.part({ pivot: stage });
   scene.put(person(kit, { coat: "cloth", legs: "roof", skin: kit.mat("skin", { surface: "wood", gain: 1.35, glow: 0.12 }), hat: "none", wave: true }), stage, { yaw: 0.25, part: dancer });
   const hand: Vec3 = [stage[0] + 0.13, stage[1] + 0.43, stage[2] + 0.06];
-  const staff = scene.part({ pivot: hand, axis: [0.1, 0, 1] });
+  const staff = scene.part({ pivot: hand, axis: [0.1, 0, 1], turns: 14, near: { reach: 0.62, wakes: true, stays: 1 } });
   scene.add(capsule([hand[0] - 0.24, hand[1] + 0.05, hand[2]], [hand[0] + 0.24, hand[1] - 0.05, hand[2]], 0.014), kit.mat("dark"), { part: staff });
   for (const side of [-1, 1])
     for (let i = 0; i < 26; i++) {
@@ -137,6 +137,8 @@ export function volcano(): Scene {
   const rocks = scene.burst({ at, count: 46, mat: [ash, red], r: 0.075, speed: 3.4, gravity: 4.6, seconds: 2.4, spread: 0.75, wide: 0.1, light: [1, 1, 0, 0.6] });
   const cloudUp = scene.burst({ at, count: 110, mat: kit.mat("smoke"), r: 0.15, speed: 1.5, gravity: -0.7, seconds: 4, spread: 0.7, wide: 0.2 });
   const drop = scene.burst({ at: [1.95, 0.22, 0.5], count: 18, mat: sand, r: 0.03, speed: 0.8, gravity: 3, seconds: 0.7, spread: 0.9 });
+  // A ring of smoke comes up whenever somebody points at the top.
+  scene.part({ pivot: at, near: { reach: 0.62, throws: { bursts: [ring], by: [0, 0, 0] } } });
   scene.spot("Make the volcano erupt", [PEAK[0], 1.6, PEAK[1]], 0.75, act.burst(cloudUp), act.burst(jet, 0.1), act.burst(rocks, 0.35), act.swing(palms, 2.6, { turn: 0.05 }), act.burst(jet, 2.4));
   scene.spot("Wake the stone head", [head[0], head[1] + 0.4, head[2]], 0.38, act.hop(giant, 0.8, 0.3), act.burst(drop, 0.75));
   scene.spot("Shake down a coconut", [1.75, 1.2, 0.5], 0.45, act.swing(palms, 1.4, { turn: 0.09 }), act.go(nut, 3, { move: [0, -1.06, 0], turn: 3 }), act.burst(drop, 1.05));

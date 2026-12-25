@@ -56,12 +56,14 @@ export function christmasEve(): Scene {
       .add(together(ring(0, 0.418, -0.006, 0.053, 0.016), sphere(0, 0.51, -0.024, 0.024), sphere(0.13, 0.4, 0.02, 0.026)), beard)
       .add(together(sphere(-0.024, 0.38, 0.056, 0.006), sphere(0.024, 0.38, 0.056, 0.006)), black, { shadow: false }),
     [C[0], C[1] - 0.27, C[2]],
-    { yaw: 0.35, size: 2.0, part: santa }
+    { yaw: 0.35, size: 2.0, part: santa, looks: 1 }
   );
 
   // ── the sleigh, with an elf at the reins and four reindeer going up before it ──
   const S: Vec3 = [0.72, 2.5, 0.3];
-  const sleigh = scene.part({ pivot: [H[0] - 0.05, 2.4, -1.2], move: [0, 0.05, 0], beats: 2 });
+  // It comes over the garden, wherever somebody points.
+  const flight = scene.follower({ home: S, front: [1, 0, 0], from: [-1.15, 2.0, 1.45], to: [1.15, 3.1, 1.5], speed: 1.5, strolls: 14 });
+  const sleigh = scene.part({ pivot: S, move: [0, 0.05, 0], beats: 2, with: { who: flight } });
   scene.put(
     new Thing()
       .add(shape((x, y, z) => { const top = 0.24 + 0.2 * Math.max(0, -z - 0.12) * 2 + 0.5 * Math.max(0, z - 0.2) ** 1.4; return Math.max(Math.abs(x) - 0.18, y - top, 0.09 + 0.6 * Math.max(0, Math.abs(z + 0.02) - 0.3) - y, Math.abs(z) - 0.42) * 0.7; }, [0, 0.25, 0], 0.55), (_x, y, z) => (Math.abs(Math.abs(z) - 0.16) < 0.018 || y > 0.24 + 0.36 * Math.max(0, -z - 0.12) ? brass : { mat: red, tone: 1.05 }))
@@ -95,12 +97,12 @@ export function christmasEve(): Scene {
   scene.lamp([T[0] + 0.2, T[1] + 0.55, T[2] + 0.62], { reach: 1.1, power: 0.9, group: 1 });
   const D = on(-1.92, 0.92, -0.01);
   const deer = scene.part({ pivot: [D[0], D[1], D[2]], axis: [1, 0, 0] });
-  scene.put(reindeer(), D, { yaw: 0.75, size: 1.35, part: deer });
+  scene.put(reindeer(), D, { yaw: 0.75, size: 1.35, part: deer, looks: 0.5 });
   scene.put(new Thing().add(without(cylinder(0, 0.08, 0, 0.1, 0.08, 0.01), cylinder(0, 0.13, 0, 0.075, 0.08)), { mat: kit.mat("metal"), tone: 1.1 }).add(together(...[0, 1, 2, 3].map((i) => capsule([-0.04 + i * 0.026, 0.1, 0.02 * (i % 2)], [-0.06 + i * 0.045, 0.2, 0.03 * (i % 2)], 0.018))), kit.mat("roof")), on(-1.52, 1.32), {});
   const P = on(0.72, 1.42);
   scene.put(new Thing().add(pole([0, -0.05, 0], [0, 0.34, 0], 0.028), wood).add(melted(0.02, box(0, 0.42, 0, 0.09, 0.07, 0.14, 0.03), tipped(cylinder(0, 0.48, 0, 0.088, 0.138, 0.01), [0, 0.48, 0], [1, 0, 0], Math.PI / 2)), (_x, y, z) => (z > 0.12 && y > 0.45 && y < 0.5 ? black : { mat: red, tone: 1.08 })).add(ellipsoid(0, 0.575, 0, 0.09, 0.03, 0.14), snow), P, { yaw: 0.3 });
   const letterAt: Vec3 = [P[0] + 0.04, P[1] + 0.47, P[2] + 0.13];
-  const letter = scene.part({ pivot: letterAt, axis: [0, 0, 1] });
+  const letter = scene.part({ pivot: letterAt, axis: [0, 0, 1], near: { reach: 0.32, turn: 0.35, move: [0, 0.05, 0.02], stays: 0.6 } });
   scene.add(box(letterAt[0], letterAt[1], letterAt[2], 0.12, 0.08, 0.014, 0.003), (x, y) => (flat(x - letterAt[0], y - letterAt[1]) < 0.034 ? red : { mat: kit.mat("paper", { surface: "snow", gain: 1.2, glow: 0.75 }), tone: 1 }), { part: letter });
   scene.put(kit.fence([on(-2.4, 0.2), on(-2.42, 0.8), on(-2.15, 1.55), on(-1.62, 1.95)], { h: 0.24 }), [0, 0, 0]);
   scene.put(kit.pine(0.85, 0.32, { snow: 0.6 }), on(-2.12, -0.62, -0.03));
@@ -115,7 +117,7 @@ export function christmasEve(): Scene {
   const soot = scene.burst({ at: [C[0], C[1] + 0.1, C[2]], count: 90, mat: [kit.mat("soot", { surface: "metal", gain: 0.5, soft: true }), kit.mat("smoke")], r: 0.06, speed: 0.75, gravity: 0.35, seconds: 1.5, spread: 0.7, up: 0.3, wide: 0.12 });
   const slide = [-0.75, 0.75].map((x) => scene.burst({ at: [H[0] + x, eave[1] + 0.22, eave[2] + 0.02], count: 170, mat: [powder, snow], r: 0.05, speed: 0.5, gravity: 2.6, seconds: 1.1, spread: 0.5, way: [0, -0.1, 1], wide: 0.55 }));
   const thanks = scene.burst({ at: [D[0] + 0.25, D[1] + 0.95, D[2] + 0.25], count: 13, mat: kit.mat("heart", { surface: "cloth", gain: 1.4, glow: 0.6, soft: true }), r: 0.04, speed: 0.55, gravity: -0.12, seconds: 1.7, spread: 0.6, light: [1, 1, 0, 0] });
-  scene.spot("Send the sleigh off", [S[0] + 0.35, S[1] + 0.3, S[2]], 0.55, act.spin(sleigh, 9, 1), act.bow(sleigh, 9, [0, 0.45, 0]), act.burst(trail, 0.4), act.burst(trail, 1.4));
+  scene.spot("Send the sleigh off", { who: flight, at: [S[0] + 0.35, S[1] + 0.3, S[2]] }, 0.55, act.spin({ who: flight, through: [H[0] - 0.05, 2.4, -1.2], along: [0, 1, 0] }, 9, 1), act.bow({ who: flight }, 9, [0, 0.45, 0]), act.burst(trail, 0.4), act.burst(trail, 1.4));
   scene.spot("Push Santa down the chimney", [C[0], C[1] + 0.28, C[2]], 0.34, act.go(santa, 3.6, { move: [0, -0.62, 0] }), act.swing(santa, 0.9, { turn: 0.22 }), act.burst(soot, 0.85), act.burst(soot, 2.5));
   scene.spot("Slide the snow off the roof", [H[0] + 0.55, h + 0.42, H[2] + 0.62], 0.42, act.burst(slide[0], 0.1), act.burst(slide[1], 0.35), act.burst(slide[0], 0.7));
   scene.spot("Feed the reindeer", [D[0] + 0.1, D[1] + 0.5, D[2] + 0.12], 0.36, act.swing(deer, 1.8, { turn: 0.32 }), act.hop(deer, 0.45, 0.12, { after: 0.7 }), act.burst(thanks, 0.6), act.burst(thanks, 1.2));

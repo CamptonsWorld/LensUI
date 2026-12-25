@@ -1,5 +1,5 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { person } from "../extras";
+import { comes, person } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -77,7 +77,7 @@ export function zenGarden(): Scene {
   scene.put(inside, T);
   // Four paper doors: the middle two slide.
   const door = (x: number, z: number, part?: number) => scene.put(new Thing().add(box(x, up + 0.37, z, 0.2, 0.37, 0.012), (X, y) => (Math.abs(X - x) > 0.165 || Math.abs(y - up - 0.37) > 0.335 || Math.abs(X - x) < 0.017 || fract((y - up) / 0.185) < 0.19 ? { mat: wood, tone: 0.85 } : { mat: kit.mat("lit paper", { surface: "wall", gain: 1.12, glow: 0.95, group: 0, grain: 0.02 }), tone: 1 })), T, { part });
-  const slides = [-1, 1].map((side) => scene.part({ pivot: [T[0] + side * 0.2, up + 0.37, T[2] + d] }));
+  const slides = [-1, 1].map((side) => scene.part({ pivot: [T[0] + side * 0.2, up + 0.37, T[2] + d], near: { reach: 0.55, at: [T[0], up + 0.37, T[2] + d], move: [side * 0.13, 0, 0], stays: 1 } }));
   for (const side of [-1, 1]) {
     door(side * 1.0, d);
     door(side * 0.6, d + 0.028);
@@ -87,7 +87,7 @@ export function zenGarden(): Scene {
   const cat = scene.part({ pivot: [T[0] + 0.86, up, T[2] + d + 0.14], move: [0, 0.01, 0], beats: 3 });
   scene.put(kit.cat("ginger", { curled: true }), [T[0] + 0.86, up + 0.005, T[2] + d + 0.13], { yaw: 0.4, size: 0.9, part: cat });
   const hook: Vec3 = [T[0] + w + 0.12, eave - 0.02, T[2] + d + 0.24];
-  const chime = scene.part({ pivot: hook, axis: [0, 0, 1], swing: 0.07, beats: 3 });
+  const chime = scene.part({ pivot: hook, axis: [0, 0, 1], swing: 0.07, beats: 3, near: { reach: 0.34, turn: 0.35 } });
   scene.put(new Thing().add(pole([0, 0, 0], [0, -0.1, 0], 0.007), kit.mat("dark")).add(shape((x, y, z) => Math.max(Math.abs(flat(x, y + 0.15) - 0.055) - 0.012, flat(x, z) - 0.06, -0.17 - y), [0, -0.13, 0], 0.09), kit.mat("water")).add(pole([0, -0.12, 0], [0, -0.22, 0], 0.006), kit.mat("dark")).add(box(0, -0.28, 0, 0.028, 0.055, 0.008), red), hook, { size: 1.1, part: chime });
   scene.put(kit.boulder(0.2, 9, { flat: 0.4 }), [T[0], -0.02, T[2] + d + 0.4]);
   for (let i = 0; i < 6; i++) scene.add(cylinder(T[0] + 0.35 + i * 0.34, 0.015, -0.42 + 0.1 * Math.sin(i * 1.7) + i * 0.035, 0.12, 0.03, 0.02), (x, _y, z) => ({ mat: stone, tone: 1 + 0.12 * noise(x * 8, i, z * 8) }));
@@ -151,6 +151,12 @@ export function zenGarden(): Scene {
     .add(pole([0.05, 0.3, 0.09], [0.5, 0.05, 0.05], 0.013), wood)
     .add(together(box(0.52, 0.045, 0.05, 0.016, 0.016, 0.13), ...[-2, -1, 0, 1, 2].map((k) => pole([0.52, 0.045, 0.05 + k * 0.05], [0.53, -0.005, 0.05 + k * 0.05], 0.009))), wood);
   scene.put(rake, start, { size: 1.05, part: gardener });
+
+  // ── a robin on the gravel ──
+  const ROBIN: Vec3 = [0.35, 0.005, 1.25];
+  const breast = kit.mat("breast", { surface: "roof", gain: 1.35, glow: 0.3 });
+  const robin = kit.bird("wood", "wood", "brass").add(ellipsoid(0, 0.095, 0.05, 0.042, 0.04, 0.035), breast);
+  comes(scene, robin, ROBIN, { yaw: -0.6, size: 1.6, hops: [0.05, 0.24], from: [-2.1, ROBIN[1], 0.75], to: [0.6, ROBIN[1], 1.95], speed: 1.3, strolls: 9 });
 
   const leaves = scene.burst({ at: [maple[0] + 0.15, 1.15, maple[2] + 0.2], count: 170, mat: [red, kit.mat("bloom")], r: 0.03, speed: 0.75, gravity: 0.85, seconds: 2.6, spread: 1.6, up: 0.35, wide: 0.42 });
   const clack = scene.burst({ at: [tubeEnd(0.34)[0], 0.12, tubeEnd(0.34)[2]], count: 80, mat: [kit.mat("splash"), kit.mat("white")], r: 0.026, speed: 1.0, gravity: 3, seconds: 0.9, spread: 0.6, way: [way[0], 0.5, way[2]], wide: 0.03 });

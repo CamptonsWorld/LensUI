@@ -1,10 +1,16 @@
 /** More to set down in a world: people, beasts, crystals, clouds, wheels. Each stands at (0, 0, 0) and faces +z, as in kit.ts. */
-import { DISC, type WorldAct, type WorldFollower } from "../../src/studio/backdrop/engine/world-file";
+import { DISC, type WorldAct, type WorldFollower, type WorldNear } from "../../src/studio/backdrop/engine/world-file";
 import { Followers } from "../../src/studio/backdrop/engine/world-follow";
 import { actAt } from "../../src/studio/backdrop/engine/world-touch";
 import type { Colour, Kit } from "./kit";
 import { act, Thing, type Paint, type Painter, type Scene } from "./sculpt";
 import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, length, melted, mix, noise, pole, shape, sphere, tipped, together, turning, uneven, unit, type Shape, type Vec3 } from "./shapes";
+
+/** Somebody who finds the way alone, not one who goes after another. */
+type Leader = Extract<WorldFollower, { from: unknown }>;
+type Tail = Extract<WorldFollower, { after: unknown }>;
+/** How somebody comes to the pointer, or goes after whoever does. */
+export type Comes = Omit<Leader, "home" | "front"> | Pick<Tail, "after">;
 
 /** A thing turned around any line through (0, 0, 0): a mast that leans, a house that stands on a round planet. */
 export function leaning(t: Thing, axis: Vec3, angle: number): Thing {
@@ -217,10 +223,31 @@ export const streak = (scene: Scene, from: Vec3, to: Vec3, mats: number[], o: { 
 /** There and back again, facing the way it goes: it turns round out there, and once more when it is home. */
 export const roundTrip = (part: number, seconds: number, move: Vec3, after = 0): WorldAct[] => [act.go(part, seconds, { move, after }), act.go(part, seconds * 0.79, { turn: Math.PI, after: after + seconds * 0.345 })];
 
+/** Something that comes to the pointer in one piece, or after whoever does: a gull, a boat, a cloud. It rocks a little
+ *  by itself, around the way it goes; with `hops` it goes in leaps instead, so high and so long. With `turns: false` it
+ *  always looks the same way, and with `waddles` it goes sideways like that, from foot to foot: how far it leans, and
+ *  how long two steps are. Gives who it is, and its part for the touches. */
+export function comes(scene: Scene, thing: Thing, at: Vec3, o: Comes & { yaw?: number; size?: number; rocks?: number; bobs?: number; beats?: number; hops?: [number, number]; waddles?: [number, number]; turns?: false; near?: WorldNear }): { who: number; part: number } {
+  const { yaw = 0, size, rocks = 0.05, bobs = 0, beats = 5, hops, waddles, turns, near, ...goes } = o;
+  const ahead: Vec3 = [Math.sin(yaw), 0, Math.cos(yaw)];
+  const who = scene.follower({ home: at, ...(turns !== false && { front: ahead }), ...goes });
+  const leaps = hops && { axis: [ahead[2], 0, -ahead[0]] as Vec3, swing: 0.16, move: [0, hops[0], 0] as Vec3, start: 1.6, with: { who, pace: TAU / hops[1] } };
+  const steps = waddles && { axis: ahead, swing: waddles[0], with: { who, pace: TAU / waddles[1] } };
+  const moves = leaps ?? steps ?? { axis: ahead, swing: rocks, move: [0, bobs, 0] as Vec3, beats, with: { who } };
+  const part = scene.part({ pivot: at, near, ...moves });
+  scene.put(thing, at, { yaw, size, part });
+  return { who, part };
+}
+
+/** Places on a level circle around `at`, for the round of somebody who comes. It starts in front of it and goes
+ *  off to +x; with `wave` it rises and sinks on the way. */
+export const ringOf = ([x, y, z]: Vec3, r: number, wave = 0, n = 12): Vec3[] =>
+  Array.from({ length: n }, (_, k): Vec3 => [x + r * Math.sin((k * TAU) / n), y + wave * Math.sin((k * 2 * TAU) / n), z + r * Math.cos((k * TAU) / n)]);
+
 /** The way of a marble, or of anybody who runs from place to place without stopping: one act for every place,
  *  each a little before it would slow down there. Gives when it is where, for what it sets off on its way. */
 export function route(scene: Scene, who: number, places: Vec3[], after = 0): { acts: WorldAct[]; at: number[] } {
-  const leader = scene.followers[who] as Extract<WorldFollower, { from: unknown }>;
+  const leader = scene.followers[who] as Leader;
   const walk = new Followers([{ home: leader.home, from: leader.from, to: leader.to, speed: leader.speed, shy: { near: 0.05 } }]);
   const acts: WorldAct[] = [];
   const at: number[] = [];
