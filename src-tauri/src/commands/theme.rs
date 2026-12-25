@@ -92,13 +92,22 @@ pub(crate) fn frame_colors(cfg: &LensConfig) -> FrameColors {
     FrameColors { caption_hex, border_hex, is_light }
 }
 
+/// Whose frames other apps' windows wear: Lens's, or Windows' own ("windows", which is what
+/// skipping the first setup leaves).
+pub(crate) fn frames_of(cfg: &LensConfig) -> win_dwm_engine::Frames {
+    match cfg.window_controls.frame_style.as_str() {
+        "windows" => win_dwm_engine::Frames::Windows,
+        _ => win_dwm_engine::Frames::Lens,
+    }
+}
+
 /// Window frames only: DWM caption/border colours for every window (the restyle itself runs on the
 /// DWM engine's own debounced worker).
 pub(crate) fn apply_frames(cfg: &LensConfig) {
     let c = frame_colors(cfg);
     win_dwm_engine::set_dwm_scheme(c.is_light);
     win_dwm_engine::update_dwm_theme(
-        true,
+        frames_of(cfg),
         &c.caption_hex,
         &c.border_hex,
         cfg.theme.border_radius,
@@ -117,6 +126,9 @@ pub(crate) fn apply_system_wide(cfg: &LensConfig, write_win_accent: bool, epoch:
         {
             let _ = set_windows_accent_color(&cfg.theme.custom_accent);
         }
+    }
+    if frames_of(cfg) != win_dwm_engine::Frames::Lens {
+        return; // the mod draws Lens's frames
     }
     let c = frame_colors(cfg);
     // Windhawk's mod needs a real color; DWM accepts the borderless sentinel.

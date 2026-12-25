@@ -126,6 +126,8 @@ export const FRAME_STYLES: { id: string; label: string }[] = [
   { id: "accent-glow", label: "Accent" },
   { id: "neon", label: "Neon" },
   { id: "none", label: "Borderless" },
+  // Lens changes nothing on them: what skipping the first setup leaves.
+  { id: "windows", label: "Windows' own" },
 ];
 
 /** Ids the rest of the app understands; custom packs may only pick from these. */

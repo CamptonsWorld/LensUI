@@ -32,6 +32,11 @@ describe("Customise rows", () => {
     c.iconStyle = { ...(c.iconStyle ?? {}), theme: "accent-duotone", shape: "circle" } as typeof c.iconStyle;
     c.theme = { ...c.theme, uiScale: 106, fontFamily: "tech-mono" };
     expect(summary("frames", c)).toBe("Small dots buttons: close first, Mac style · neon border");
+    // What skipping the first setup leaves, and one half of it.
+    c.windowControls = { ...c.windowControls, frameStyle: "windows" };
+    expect(summary("frames", c)).toBe("Small dots buttons: close first, Mac style · Windows' own frames");
+    c.windowControls = { ...c.windowControls, enabled: false };
+    expect(summary("frames", c)).toBe("Windows' own buttons and frames");
     expect(summary("icons", c)).toMatch(/^Two-tone circle tiles · /);
     expect(summary("fonts", c)).toBe("Monospace font · roomy");
     for (const r of ROWS) expect(summary(r.id as RowId, c)).not.toMatch(JARGON);

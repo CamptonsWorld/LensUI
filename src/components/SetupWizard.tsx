@@ -1,7 +1,8 @@
 // Lens setup (docs/SETUP.md): full-screen slides in their own window (src/setup/SetupSurface.tsx).
 // Opens on the first launch and once after every new version. Nothing changes until Finish: every
 // choice here is a draft, previews draw from it, and Finish writes only what was picked
-// (src/setup/flow.ts). Skip leaves everything as it is.
+// (src/setup/flow.ts). Skip leaves everything as it is: after a first setup that includes other
+// apps' windows, which keep Windows' own frames and buttons.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useStartupBlock } from "../hooks/useStartupBlock";
 import { applyThemeToDocument } from "../hooks/useLensState";
@@ -56,17 +57,18 @@ import {
   applyChoices,
   BACKDROP_SCENE,
   describeChoices,
+  describeWindows,
   compareVersions,
   extrasFor,
   startingExtras,
   looksFor,
-  markSeen,
   SETUP_COLOURWAYS,
   isLightLook,
   DEFAULT_LIGHT_LOOK,
   DEFAULT_DARK_LOOK,
   NO_CHOICES,
   pagesFor,
+  skipped,
   STORE_PIN,
   withWallpaperLab,
   withWallpaperScene,
@@ -444,9 +446,9 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
     if (openApps) openLensApps().catch(oops("open Lens Apps"));
   };
 
-  /** Leaves setup without changing anything but the "seen" markers. */
+  /** Leaves setup with nothing picked. */
   const skipAll = () => {
-    onUpdateConfig(markSeen(config, version || config.setupSeenVersion || ""));
+    onUpdateConfig(skipped(config, version || config.setupSeenVersion || ""));
     onFinish();
     afterClose();
   };
@@ -591,6 +593,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
       (id) => packById(id)?.label ?? id,
       (id) => dockStyleLabel(id),
     ),
+    ...(firstEver ? describeWindows(preview, choices) : []),
     ...(desktopIcon && !iconAlreadyOn ? ["Lens Apps icon on the desktop: on"] : []),
     ...(tabsTouched ? [`Lens Browser: sidebar on the ${sideAt}, tabs ${rowAt} the address bar`] : []),
     ...(searchUrl && searchUrl !== currentSearch ? [`Search with: ${SEARCH_ENGINES.find((e) => e.url === searchUrl)?.name ?? searchUrl}`] : []),
@@ -890,7 +893,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ config, winTheme, reas
                   <div className="wiz-switch wiz-pick-row">
                     <div className="tux-row-text">
                       <div className="cc-label">Bring over</div>
-                      <div className="cc-desc">Bookmarks, history and open tabs; Lens Browser › Settings › Import takes them back out. Passwords come over from Settings › Passwords.</div>
+                      <div className="cc-desc">Bookmarks, history and open tabs. You can remove them again, or bring your passwords over, in Lens Browser › Settings › Import.</div>
                     </div>
                     <div className="wiz-seg wiz-seg-wrap" role="radiogroup" aria-label="Bring over from">
                       <button data-weight="medium" type="button" role="radio" aria-checked={!bringFrom} className={`wiz-seg-btn ${!bringFrom ? "on" : ""}`} onClick={() => setBringFrom(null)}>

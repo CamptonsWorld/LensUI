@@ -150,7 +150,7 @@ export interface WindowControlsConfig {
   order: "yellow-green-red" | "green-yellow-red" | "red-yellow-green" | string;
   position: "top-right" | "top-left" | string;
   frameBorderEnabled?: boolean;
-  frameStyle?: "accent-glow" | "obsidian-hairline" | "neon" | "none" | string;
+  frameStyle?: "accent-glow" | "obsidian-hairline" | "neon" | "none" | "windows" | string;
   excludedProcesses: string[];
   /** Hold (or right-click) the green dot for the size flyout (0.6, off by default). */
   holdToSize?: boolean;

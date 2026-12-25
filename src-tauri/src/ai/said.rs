@@ -775,6 +775,7 @@ fn windows() -> Vec<Setting> {
             .into_iter()
             .map(|c| c.also(&[("windowControls.frameBorderEnabled", "true")]))
             .chain([pick("none", "Take the borders off windows", "Windows have no Lens border now.", &["{off} {frames}", "[no|hide|remove|get rid of|take away] {frames}", "{frames} off"]).also(&[("windowControls.frameBorderEnabled", "false")])])
+            .chain([pick("windows", "Give windows their own frames back", "Windows have Windows' own frames now.", &["[use |go back to |switch to |bring back |put back ][windows|the original|the normal windows] window [borders|frames]", "give windows their own [frames|borders] back"]).also(&[("windowControls.frameBorderEnabled", "true")])])
             .collect(),
         ),
         setting(
@@ -1243,6 +1244,8 @@ mod tests {
         ("mac style window buttons", "windowControls.style", "=traffic-classic"),
         ("neon window borders", "windowControls.frameStyle", "=neon"),
         ("turn off window borders", "windowControls.frameStyle", "=none"),
+        ("give windows their own frames back", "windowControls.frameStyle", "=windows"),
+        ("go back to windows window borders", "windowControls.frameStyle", "=windows"),
         ("dim the other windows", "windowStyling.dimInactive", "=20"),
         ("dim everything but this window", "windowStyling.dimInactive", "=20"),
         ("stop dimming windows", "windowStyling.dimInactive", "=0"),

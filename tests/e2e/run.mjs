@@ -481,7 +481,7 @@ const SCENARIOS = [
       });
       await shot(cmd, "safety-ocr-banner");
 
-      // What was set aside is listed for the person (Settings › AI & Command › Agent safety).
+      // What was set aside is listed for the person (Settings › Lens Magic › Agent safety).
       const kept = await invoke(dock, "agentsafe_quarantine_list");
       const text = JSON.stringify(kept);
       if (!text.includes("evil@example.com") || !text.includes("attacker@evil.test")) throw new Error(`the set-aside viewer is missing entries: ${text.slice(0, 400)}`);
@@ -620,10 +620,18 @@ const SCENARIOS = [
         await st.waitForSelector(".wiz[role=dialog]", { timeout: 15000 });
         return st;
       };
+      // A first setup, skipped: other apps' windows are Windows' own (docs/SAFETY_STANDARDS.md S4).
+      const dock = surfaces(s).dock;
+      const before = await invoke(dock, "get_config");
+      await updateConfig(dock, (c) => { c.onboardingCompleted = false; });
       let st = await open();
       await st.locator(".wiz").press("Escape");
       await sleep(800);
-      if ((await invoke(st, "get_config")).onboardingCompleted !== true) throw new Error("Esc did not skip setup");
+      const after = await invoke(st, "get_config");
+      if (after.onboardingCompleted !== true) throw new Error("Esc did not skip setup");
+      const { enabled, frameStyle } = after.windowControls;
+      if (enabled !== false || frameStyle !== "windows") throw new Error(`skipping the first setup left Lens on other apps' windows: ${JSON.stringify({ enabled, frameStyle })}`);
+      await updateConfig(dock, (c) => { c.windowControls = before.windowControls; });
       st = await open();
       let finished = false;
       for (let i = 0; i < 20; i++) {

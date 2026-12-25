@@ -5061,7 +5061,7 @@
       "capability": "change_look",
       "category": "Window frames",
       "default": "obsidian-hairline",
-      "description": "The frame style drawn around app windows.",
+      "description": "The frame Lens gives app windows: Lens's colours, with a border in this style or none. The value windows leaves Windows' own frames as they are.",
       "example": "{\"args\":{\"changes\":{\"windowControls.frameStyle\":\"accent-glow\"}},\"tool\":\"lens_set\"}",
       "label": "Window frame",
       "path": "windowControls.frameStyle",
@@ -5072,7 +5072,8 @@
           "accent-glow",
           "obsidian-hairline",
           "neon",
-          "none"
+          "none",
+          "windows"
         ],
         "maxLength": 400,
         "type": "string"

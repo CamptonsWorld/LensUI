@@ -7,6 +7,7 @@ import {
   applyChoices,
   compareVersions,
   describeChoices,
+  describeWindows,
   EXTRAS,
   STORE_PIN,
   extrasFor,
@@ -15,6 +16,7 @@ import {
   markSeen,
   NO_CHOICES,
   setupReason,
+  skipped,
   suggestFromDesktop,
   isLightLook,
   DEFAULT_DARK_LOOK,
@@ -65,11 +67,34 @@ describe("when setup opens", () => {
 });
 
 describe("Skip and Finish", () => {
-  test("skipping (no choices) changes only the seen markers", () => {
-    const base = { ...sampleConfig(), onboardingCompleted: false, setupSeenVersion: "" };
-    const out = applyChoices(base, NO_CHOICES, "0.3.0");
-    expect(changedPaths(base, out).sort()).toEqual(["onboardingCompleted", "settingsMode", "setupSeenVersion"]);
-    expect(markSeen(base, "0.3.0")).toEqual(out);
+  test("skipping after an update, and finishing with no choices, change only the seen markers", () => {
+    const fresh = { ...sampleConfig(), onboardingCompleted: false, setupSeenVersion: "" };
+    const out = applyChoices(fresh, NO_CHOICES, "0.3.0");
+    expect(changedPaths(fresh, out).sort()).toEqual(["onboardingCompleted", "settingsMode", "setupSeenVersion"]);
+    expect(markSeen(fresh, "0.3.0")).toEqual(out);
+    const old = { ...sampleConfig(), onboardingCompleted: true, setupSeenVersion: "0.2.0" };
+    expect(changedPaths(old, skipped(old, "0.3.0"))).toEqual(["setupSeenVersion"]);
+  });
+
+  test("skipping a first setup leaves other apps' windows to Windows", () => {
+    const fresh = { ...sampleConfig(), onboardingCompleted: false, setupSeenVersion: "" };
+    expect(fresh.windowControls.enabled).toBe(true);
+    const out = skipped(fresh, "0.3.0");
+    expect(out.onboardingCompleted).toBe(true);
+    expect(changedPaths(fresh, out).sort()).toEqual(["onboardingCompleted", "settingsMode", "setupSeenVersion", "windowControls.enabled", "windowControls.frameStyle"]);
+    expect(out.windowControls).toMatchObject({ enabled: false, frameStyle: "windows" });
+    // Rust takes that frame style for hands off (win_dwm_engine.rs, "windows_own_frames…").
+    expect(readFileSync(join(import.meta.dir, "../../src-tauri/src/commands/theme.rs"), "utf8")).toContain('"windows" => win_dwm_engine::Frames::Windows');
+    expect(describeWindows(out, NO_CHOICES)).toEqual([]);
+  });
+
+  test("the Done page of a first setup says what other apps' windows get without a pick", () => {
+    const fresh = { ...sampleConfig(), onboardingCompleted: false, setupSeenVersion: "" };
+    const lines = (choices: typeof NO_CHOICES) => describeWindows(applyChoices(fresh, choices, "0.3.0"), choices);
+    expect(lines(NO_CHOICES)).toEqual([expect.stringMatching(/^Window buttons on your other apps: /), "Window frames on your other apps: Lens's colours"]);
+    // A pick has a line of its own already (describeChoices).
+    expect(lines({ extras: {}, windowButtons: "ryg" })).toEqual(["Window frames on your other apps: Lens's colours"]);
+    expect(lines({ extras: {}, windowButtons: "native" })).toEqual(["Window frames on your other apps: Lens's colours"]);
   });
 
   test("a first setup leaves Settings on Simple unless the person picked a mode", () => {

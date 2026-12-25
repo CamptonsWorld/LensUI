@@ -63,7 +63,7 @@ export const BUTTON_STYLE_LABEL: Record<string, string> = {
   "accent-pills": "Pills",
   caption: "Windows-style",
 };
-export const BORDER_LABEL: Record<string, string> = { "obsidian-hairline": "Thin border", "accent-glow": "Accent border", neon: "Neon border", none: "No border" };
+export const BORDER_LABEL: Record<string, string> = { "obsidian-hairline": "Thin border", "accent-glow": "Accent border", neon: "Neon border", none: "No border", windows: "Windows' own" };
 export const ORDER_LABEL: Record<string, string> = {
   "yellow-green-red": "minimise, maximise, close",
   "green-yellow-red": "maximise, minimise, close",
@@ -117,9 +117,9 @@ export function summary(id: RowId, config: LensConfig, wallpaper?: WallpaperFact
       return config.magicWaves?.mouse ? "Lens Magic pointer" : "Windows pointer";
     case "frames": {
       const wc = config.windowControls;
-      const border = BORDER_LABEL[wc.frameStyle ?? "obsidian-hairline"] ?? "Thin border";
-      if (!wc.enabled) return `Windows' own buttons · ${lower(border)}`;
-      return `${BUTTON_STYLE_LABEL[wc.style] ?? "Classic"} buttons: ${ORDER_LABEL[wc.order] ?? ORDER_LABEL["yellow-green-red"]} · ${lower(border)}`;
+      const border = wc.frameStyle === "windows" ? "Windows' own frames" : lower(BORDER_LABEL[wc.frameStyle ?? "obsidian-hairline"] ?? "Thin border");
+      if (!wc.enabled) return wc.frameStyle === "windows" ? "Windows' own buttons and frames" : `Windows' own buttons · ${border}`;
+      return `${BUTTON_STYLE_LABEL[wc.style] ?? "Classic"} buttons: ${ORDER_LABEL[wc.order] ?? ORDER_LABEL["yellow-green-red"]} · ${border}`;
     }
     case "schedule": {
       const s = config.themeSchedule;

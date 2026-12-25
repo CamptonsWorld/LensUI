@@ -250,7 +250,7 @@ pub const FIELDS: &[(&str, &str, &str, &str)] = &[
     ("windowControls.excludedProcesses", "Apps without window buttons", "Apps Lens never draws its window buttons over, by file name (notepad.exe). Anti-cheat games and fullscreen apps are always left alone.", "{}"),
     ("windowControls.customTitleBars", "Window buttons on apps with their own title bar", "Chrome, Edge, VS Code and other apps draw their own title bar. Lens matches its colour, or steps aside if it can't. Off keeps Windows' own buttons there.", "{}"),
     ("windowControls.holdToSize", "Hold the green button for sizes", "Press and hold (or right-click) a window's green button for halves, thirds, quarters, exact sizes and other monitors. A plain click still maximises.", "{}"),
-    ("windowControls.frameStyle", "Window frame", "The frame style drawn around app windows.", r#"{"enum":["accent-glow","obsidian-hairline","neon","none"]}"#),
+    ("windowControls.frameStyle", "Window frame", "The frame Lens gives app windows: Lens's colours, with a border in this style or none. The value windows leaves Windows' own frames as they are.", r#"{"enum":["accent-glow","obsidian-hairline","neon","none","windows"]}"#),
     ("iconStyle.theme", "Icon style", "How app icons are styled.", r#"{"enum":["obsidian-squircle","frosted-glass","monochrome","accent-duotone","native"]}"#),
     ("iconStyle.shape", "Icon shape", "The shape of icon backplates.", r#"{"enum":["squircle","rounded","circle","borderless"]}"#),
     ("folderStyle.theme", "Folder colour", "Colour theme for folder icons.", r#"{"enum":["accent","obsidian","cobalt","emerald","amber","rose","violet","frost","ember","minimal","neon"]}"#),

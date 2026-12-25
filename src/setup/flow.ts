@@ -5,8 +5,9 @@
 //   * It opens on the first launch and once for every new version (and when the launcher asks).
 //   * Nothing changes while you look around. Previews are drawn from a draft; Finish writes only
 //     the choices you made, through the one settings writer.
-//   * Skip (any page, any time) writes only the "seen" markers, so it doesn't come back for this
-//     version. Defaults stay: the floating Dock and the default theme.
+//   * Skip (any page, any time) writes the "seen" markers, so it doesn't come back for this
+//     version. Defaults stay: the floating Dock and the default theme. A first setup that is
+//     skipped also leaves other apps' windows to Windows (`skipped`).
 import type { LensConfig, PinnedApp } from "../types/lens";
 import { applyFeaturedLook, FEATURED_LOOKS } from "../themes/featured";
 import { packById } from "../themes/packs";
@@ -257,6 +258,17 @@ export function markSeen(config: LensConfig, version: string): LensConfig {
 }
 
 /**
+ * The config Skip writes. Nobody picked anything on a first setup, so nothing outside Lens changes:
+ * other apps' windows keep Windows' own frames and buttons (docs/SAFETY_STANDARDS.md S4), and
+ * Settings › Appearance › Other apps' windows turns Lens's on. After an update everything stays.
+ */
+export function skipped(config: LensConfig, version: string): LensConfig {
+  const seen = markSeen(config, version);
+  if (config.onboardingCompleted) return seen;
+  return { ...seen, windowControls: { ...seen.windowControls, enabled: false, frameStyle: "windows" } };
+}
+
+/**
  * The config Finish writes: `base` with only the chosen parts changed, then marked seen.
  * The Dock choice wins over a look's own Dock style, and a look never changes the Dock unless
  * the person picked one, so the floating Dock stays the default experience.
@@ -328,6 +340,16 @@ export function applyChoices(base: LensConfig, choices: SetupChoices, version: s
   if (choices.desktopRow !== undefined) next = { ...next, func: { ...next.func, desktopRow: choices.desktopRow } };
   if (choices.features) next = applyFeatures(next, choices.features);
   return markSeen(next, version);
+}
+
+/** What a first Finish starts on other apps' windows without a pick, for the Done page: Lens has its
+ *  frames and buttons on by default. `after`: the config Finish writes. */
+export function describeWindows(after: LensConfig, choices: SetupChoices): string[] {
+  const buttons = windowButtonsOf(after);
+  return [
+    ...(choices.windowButtons || buttons === "native" ? [] : [`Window buttons on your other apps: ${WINDOW_BUTTONS.find((b) => b.id === buttons)?.label}`]),
+    ...(after.windowControls?.frameStyle === "windows" ? [] : ["Window frames on your other apps: Lens's colours"]),
+  ];
 }
 
 /** One line per change Finish makes, for the Done page. */

@@ -36,6 +36,7 @@ Lens restyles other apps' windows: the coloured caption buttons (close / minimis
 | Border colour | Follows accent / theme | works | `theme.rs:69` |
 | Frame style | Rounded / small round / square | works (Win 11 only) | `DWMWA_WINDOW_CORNER_PREFERENCE` |
 | Border on/off | `frame_border_enabled` | works | |
+| Windows' own frames | `frame_style: "windows"`: Lens touches a window only where a window rule or the active border asks. Skipping the first setup leaves this | works | `win_dwm_engine::does`, `frames_tests` |
 | Restore on quit / Remove all | Reset DWM attributes | works | change registry, #76 |
 
 ### 3. Snap and tiling

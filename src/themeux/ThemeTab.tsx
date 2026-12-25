@@ -199,6 +199,12 @@ function isLightHex(hex: string): boolean {
   return 0.299 * r + 0.587 * g + 0.114 * b > 160;
 }
 
+/** Windows 10 has no frame colours or borders, only dark or light title bars. */
+const WINDOWS_10_FRAMES = [
+  { id: "theme", label: "Dark or light, like your theme" },
+  { id: "windows", label: BORDER_LABEL.windows },
+];
+
 /* ---------- hero preview ---------- */
 
 const HeroPreview: React.FC<{ config: LensConfig; accent: string; pack?: ThemePack }> = ({ config, accent, pack }) => {
@@ -213,7 +219,7 @@ const HeroPreview: React.FC<{ config: LensConfig; accent: string; pack?: ThemePa
   const border =
     frame === "none"
       ? "1px solid transparent"
-      : frame === "obsidian-hairline" || accent.toUpperCase() === "#FAFAFA"
+      : frame === "obsidian-hairline" || frame === "windows" || accent.toUpperCase() === "#FAFAFA"
         ? "1px solid rgb(var(--lens-ink) / 0.18)"
         : `1px solid ${accent}`;
   return (
@@ -648,23 +654,20 @@ export const ThemeTab: React.FC<Props> = ({ config, winTheme, updateConfig, onAp
     : null;
 
   const noFrameColours = !!winTheme.osFeatures && !winTheme.osFeatures.frameColors;
+  const frame = wc.frameStyle ?? "obsidian-hairline";
+  const setFrame = (id: string) => updateConfig({ ...config, windowControls: { ...wc, frameStyle: id, frameBorderEnabled: id !== "none" } });
 
   const rowBody = (id: RowId): React.ReactNode => {
     switch (id) {
       case "frames":
         return (
           <>
-            <div
-              style={noFrameColours ? { opacity: 0.45, pointerEvents: "none" } : undefined}
-              aria-disabled={noFrameColours || undefined}
-            >
-              <Chips
-                label={noFrameColours ? "Border (needs Windows 11)" : "Border"}
-                value={wc.frameStyle ?? "obsidian-hairline"}
-                options={FRAME_STYLES.map((f) => ({ id: f.id, label: BORDER_LABEL[f.id] ?? f.label }))}
-                onChange={(id) => updateConfig({ ...config, windowControls: { ...wc, frameStyle: id, frameBorderEnabled: id !== "none" } })}
-              />
-            </div>
+            <Chips
+              label={noFrameColours ? "Title bars (borders need Windows 11)" : "Border"}
+              value={noFrameColours && frame !== "windows" ? "theme" : frame}
+              options={noFrameColours ? WINDOWS_10_FRAMES : FRAME_STYLES.map((f) => ({ id: f.id, label: BORDER_LABEL[f.id] ?? f.label }))}
+              onChange={(id) => setFrame(id !== "theme" ? id : frame === "windows" ? "obsidian-hairline" : frame)}
+            />
             <Chips
               label="Button style"
               value={wc.style}
