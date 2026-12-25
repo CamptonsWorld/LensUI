@@ -200,7 +200,7 @@ fn nothing_waits_for_ever() {
     let (t, now) = run(&mut s, &mut d, 0, 90_000);
     assert_eq!((t.end, now), (Some(End::Late), 60_000));
     // Something only to be seen is over after its moment, or as soon as it is pressed.
-    let glance = || Showing::glance(FILE, false, 0, 3_000);
+    let glance = || Showing::glance(FILE.rect, false, 0, 3_000);
     assert_eq!(run(&mut glance(), &mut Desk::new(), 0, 9_000).0.end, Some(End::Seen));
     let (mut s, mut d) = (glance(), Desk::new());
     assert_eq!(press(&mut s, &mut d, "File", 400).end, Some(End::Seen));
@@ -209,8 +209,26 @@ fn nothing_waits_for_ever() {
 }
 
 #[test]
+fn what_is_only_pointed_out_is_not_used_by_a_look_at_it() {
+    let plain = State::default();
+    // A menu, a tick box with its tick, a tab that is the open one, a list that is open.
+    for state in [State { open: Some(false), ..plain }, State { on: Some(true), ..plain }, State { selected: true, ..plain }, State { open: Some(true), focused: true, ..plain }] {
+        let (mut s, mut d) = (Showing::glance(FILE.rect, false, 0, 3_000), Desk::new());
+        d.things.insert("File", Thing { state, ..FILE });
+        let (t, now) = run(&mut s, &mut d, 0, 9_000);
+        assert_eq!(t.end, Some(End::Seen));
+        assert!(now >= 3_000, "{state:?}: the ring was gone after {now} ms");
+    }
+    // Used by its keys meanwhile, it needs no ring.
+    let (mut s, mut d) = (Showing::glance(FILE.rect, false, 0, 3_000), Desk::new());
+    run(&mut s, &mut d, 0, 800);
+    d.things.insert("File", Thing { state: State { open: Some(true), ..plain }, ..FILE });
+    assert!(run(&mut s, &mut d, 840, 9_000).1 < 1_400);
+}
+
+#[test]
 fn a_ring_that_took_a_while_to_come_up_is_seen_for_as_long_as_any() {
-    let (mut s, mut d) = (Showing::glance(FILE, false, 0, 3_000), Desk::new());
+    let (mut s, mut d) = (Showing::glance(FILE.rect, false, 0, 3_000), Desk::new());
     assert_eq!(run(&mut s, &mut d, 0, 2_900).0.end, None);
     s.seen_from(2_900);
     let (t, now) = run(&mut s, &mut d, 2_920, 9_000);

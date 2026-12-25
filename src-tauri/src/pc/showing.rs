@@ -376,7 +376,7 @@ impl Showing {
         Showing {
             way,
             at: 0,
-            used: Used::new(thing.state, thing.types, held),
+            used: Used::new(Some(thing.state), thing.types, held),
             rect: thing.rect,
             seen: true,
             frame: None,
@@ -392,9 +392,10 @@ impl Showing {
         }
     }
 
-    /// Something that is only pointed out for a moment.
-    pub fn glance(thing: Thing, held: bool, now: u64, ms: u64) -> Showing {
-        Showing { glance: true, ..Showing::new(thing, Vec::new(), held, now, ms) }
+    /// Something that is only pointed out for a moment. Nobody needs to know how it is before: the first look tells.
+    pub fn glance(rect: [i32; 4], held: bool, now: u64, ms: u64) -> Showing {
+        let thing = Thing { rect, state: State::default(), types: false };
+        Showing { glance: true, used: Used::new(None, false, held), ..Showing::new(thing, Vec::new(), held, now, ms) }
     }
 
     /// Nobody could see it until now. What is only up for a moment has that moment from here.
@@ -431,7 +432,7 @@ impl Showing {
 
     fn turn(&mut self, to: usize, thing: Thing, held: bool, now: u64) -> Tick {
         self.at = to;
-        self.used = Used::new(thing.state, thing.types, held);
+        self.used = Used::new(Some(thing.state), thing.types, held);
         (self.rect, self.seen, self.opening, self.gone, self.pressed) = (thing.rect, true, None, None, None);
         (self.looked, self.fresh) = (now, now);
         Tick { turned: Some(to), ..self.ring() }

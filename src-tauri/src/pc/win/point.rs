@@ -503,9 +503,8 @@ impl Point {
         }
         // The buttons in the corner that Windows or the app itself draws.
         let caption = elems[i + 1..].iter().take(2).any(|x| x.kind == "title bar") && e.kind == "button";
-        let rect = e.rect;
         let about = self.about(&all[i], e, app, caption);
-        let eyes = Watch::new(self, win, What::Elem(all[i].clone()), rect);
+        let eyes = Watch::of(self, win, &all[i], &elems[i], false);
         Ok(self.glance(about, eyes, said))
     }
 
@@ -513,7 +512,7 @@ impl Point {
     fn glance<'a>(&'a self, about: About, eyes: Watch<'a>, said: &str) -> Out<'a> {
         let rect = about.elem.rect;
         let news = ShowNews { name: about.name(), kind: about.elem.kind.into(), app: about.app.clone(), at: Some(rect), ..self.news(ShowHow::On, about.words_after(said)) };
-        let show = Showing::glance(Thing { rect, state: show::State::default(), types: false }, false, self.now(), showing::glance_ms(&news.words));
+        let show = Showing::glance(rect, false, self.now(), showing::glance_ms(&news.words));
         Out { news, ring: Some((show, eyes)) }
     }
 
@@ -539,7 +538,7 @@ impl Point {
         };
         let rect = frame_of(h);
         let news = ShowNews { name: owner.app.clone(), kind: "window".into(), app: place, at: Some(rect), ..self.news(ShowHow::On, owner.words()) };
-        let show = Showing::glance(Thing { rect, state: show::State::default(), types: false }, false, self.now(), showing::glance_ms(&news.words));
+        let show = Showing::glance(rect, false, self.now(), showing::glance_ms(&news.words));
         Ok(Out { news, ring: Some((show, Watch::new(self, win, What::Window, rect))) })
     }
 
@@ -653,8 +652,7 @@ impl Point {
 
     /// Puts the ring on a control, and its window in front when something covers it.
     fn up_with<'a>(&'a self, want: &Want, win: Win, ui: &IUIAutomationElement, e: &Elem, mut news: ShowNews, way: Vec<String>, glance: bool) -> Out<'a> {
-        let mut eyes = Watch::new(self, win, What::Elem(ui.clone()), e.rect);
-        eyes.types = model::editable(e) && !e.password;
+        let mut eyes = Watch::of(self, win, ui, e, model::editable(e) && !e.password);
         if !eyes.shows(&e.rect) {
             crate::win_windows::bring_forward(eyes.win.hwnd as isize);
             let began = Instant::now();
@@ -664,13 +662,16 @@ impl Point {
         }
         let (rect, state) = match eyes.look() {
             Sight::Here { rect, state } => (rect, state),
-            _ => (e.rect, show::State::default()),
+            _ => match eyes.last {
+                Sight::Here { rect, state } => (rect, state),
+                _ => (e.rect, show::State::default()),
+            },
         };
         news.at = Some(rect);
         let thing = Thing { rect, state, types: eyes.types };
         // What was pressed until now was the question.
         let held = eyes.hand().down;
-        let show = if glance { Showing::glance(thing, held, self.now(), showing::glance_ms(&news.words)) } else { Showing::new(thing, way, held, self.now(), want.wait.as_millis() as u64) };
+        let show = if glance { Showing::glance(rect, held, self.now(), showing::glance_ms(&news.words)) } else { Showing::new(thing, way, held, self.now(), want.wait.as_millis() as u64) };
         Out { news, ring: Some((show, eyes)) }
     }
 
@@ -682,7 +683,8 @@ impl Point {
         let spot = |at: POINT| (at.x, at.y);
         let mut now = Pointing::new(spot(cursor()), self.now());
         let mut eyes: Option<Watch> = None;
-        let mut state = show::State::default();
+        // How it was at the last look at it.
+        let mut state: Option<show::State> = None;
         // What there is to say about a spot with nothing to ring, for as long as the pointer rests there.
         let (mut aside, mut app): (Option<((i32, i32), String)>, String) = (None, String::new());
         let (mut step, mut looked) = (0, Instant::now());
@@ -705,10 +707,7 @@ impl Point {
                             news = ShowNews { id: self.id, how: if step == 1 { ShowHow::On } else { ShowHow::Next }, ..found };
                             self.stage.tell(&news);
                         }
-                        if let Sight::Here { state: s, .. } = watch.last {
-                            state = s;
-                        }
-                        (eyes, looked) = (Some(watch), Instant::now());
+                        (eyes, looked, state) = (Some(watch), Instant::now(), None);
                     }
                     Ok(Out { news, .. }) => aside = Some((spot(at), news.words)),
                     Err(why) => aside = Some((spot(at), why)),
@@ -720,8 +719,7 @@ impl Point {
                 match (e.window(), e.look()) {
                     (Frame::Open(_), Sight::Here { rect, state: s }) => {
                         now.moved(Some(rect), self.now());
-                        if s != state {
-                            state = s;
+                        if state.replace(s).is_some_and(|was| was != s) {
                             now.changed();
                         }
                     }
@@ -854,6 +852,13 @@ impl<'a> Watch<'a> {
         let main = hwnd(win.hwnd);
         let pick = if unsafe { GetSystemMetrics(SM_SWAPBUTTON) } != 0 { 0x02 } else { 0x01 };
         Watch { p, pids: pids(main), main, win, on, types: false, last: Sight::Here { rect, state: show::State::default() }, pick }
+    }
+
+    /// `e`: how `ui` was a moment ago, for when its app is too busy to say how it is now.
+    fn of(p: &'a Point, win: Win, ui: &IUIAutomationElement, e: &Elem, types: bool) -> Watch<'a> {
+        let mut w = Watch { types, ..Watch::new(p, win, What::Elem(ui.clone()), e.rect) };
+        w.last = Sight::Here { rect: e.rect, state: w.state(e, ui) };
+        w
     }
 
     fn mine(&self, h: HWND) -> bool {

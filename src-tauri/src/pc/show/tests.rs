@@ -473,7 +473,7 @@ fn what_everyday_buttons_do_is_short_plain_and_only_there_once() {
 
 #[test]
 fn a_press_counts_once_the_button_is_let_go_on_it() {
-    let new = || Used::new(State::default(), false, false);
+    let new = || Used::new(Some(State::default()), false, false);
     let mut u = new();
     assert!(!u.mouse(false, false, true), "the pointer rests on it");
     assert!(!u.mouse(true, true, true), "down");
@@ -489,7 +489,7 @@ fn a_press_counts_once_the_button_is_let_go_on_it() {
     assert!(u.mouse(false, true, true));
     assert!(!new().mouse(false, true, false));
     // Held already when it was shown: that was for something else.
-    let mut u = Used::new(State::default(), false, true);
+    let mut u = Used::new(Some(State::default()), false, true);
     assert!(!u.mouse(true, true, true) && !u.mouse(false, false, true));
     assert!(!u.mouse(true, true, true) && u.mouse(false, false, true), "the next one counts");
 }
@@ -497,30 +497,30 @@ fn a_press_counts_once_the_button_is_let_go_on_it() {
 #[test]
 fn used_with_the_keyboard_or_from_somewhere_else_counts_too() {
     let was = State { on: Some(false), open: Some(false), ..State::default() };
-    let mut u = Used::new(was, false, false);
+    let mut u = Used::new(Some(was), false, false);
     assert!(!u.look(was, 0));
     assert!(!u.look(State { focused: true, ..was }, 10), "the keyboard is on it, no more");
     assert!(u.look(State { on: Some(true), ..was }, 20));
-    assert!(Used::new(was, false, false).look(State { open: Some(true), ..was }, 0));
-    assert!(Used::new(State::default(), false, false).look(State { selected: true, ..State::default() }, 0));
+    assert!(Used::new(Some(was), false, false).look(State { open: Some(true), ..was }, 0));
+    assert!(Used::new(Some(State::default()), false, false).look(State { selected: true, ..State::default() }, 0));
     let on = State { selected: true, ..State::default() };
-    assert!(!Used::new(on, false, false).look(State::default(), 0), "another tab was opened: that isn't this one");
+    assert!(!Used::new(Some(on), false, false).look(State::default(), 0), "another tab was opened: that isn't this one");
 }
 
 #[test]
 fn a_field_is_done_once_something_is_typed_in_it_and_the_typing_stops() {
     let at = |text, focused| State { text, focused, ..State::default() };
-    let mut u = Used::new(at(1, false), true, false);
+    let mut u = Used::new(Some(at(1, false)), true, false);
     assert!(!u.mouse(true, true, true) && !u.mouse(false, false, true), "a click is only the start");
     assert!(!u.look(at(1, true), 0));
     assert!(!u.look(at(2, true), 100) && !u.look(at(3, true), 900));
     assert!(!u.look(at(3, true), 2000), "still at it");
     assert!(u.look(at(3, true), 900 + TYPED));
     // Tab to the next field: done at once.
-    let mut u = Used::new(at(1, false), true, false);
+    let mut u = Used::new(Some(at(1, false)), true, false);
     assert!(!u.look(at(2, true), 100) && u.look(at(2, false), 150));
     // Typed and taken out again: nothing is in it.
-    let mut u = Used::new(at(1, false), true, false);
+    let mut u = Used::new(Some(at(1, false)), true, false);
     assert!(!u.look(at(2, true), 100) && !u.look(at(1, true), 200) && !u.look(at(1, false), 9000));
 }
 

@@ -182,3 +182,11 @@ Tests without Windows had passed. The try found these, each fixed with a test th
   The time starts when the ring is drawn now.
 - **It held up its wand in place of pointing**, because the AI was at work. While the person has a step to do, it points.
 - **It didn't go home after an AI's last step.** Its talk box closes when the keyboard goes to another window. The step was over before that happened, so nothing closed it.
+
+### And the second
+
+- **"What's this?" on a menu or a tick box ringed it for a blink.** A ring goes once its thing was used, which Lens tells by how the thing is: open, ticked, picked.
+  For something that is only pointed out it began with nothing known, so the first look at a menu that is closed already counted as a change. The first look is what
+  it is held against now.
+- **The rest failed because of the test tool, not Lens.** Playwright tells every page that it has the keyboard, so its talk box stayed open after a press in Notepad.
+  The try attaches without that now, so the pages know what they know on everyone's PC.

@@ -213,11 +213,14 @@ const PAGE = "Lens Buddy on the desktop";
 /** How far down its window Buddy's middle is. Lower down there is a gap between its legs. */
 const BODY = 0.66;
 let failed = 1;
+let animated = true; // Windows' animations, before this
 try {
   console.log(`dev server: ${await serve()}`);
   console.log(`screen: ${JSON.stringify(await d("res 1600 1000"))}`);
+  // GitHub's PC has them off. Nearly everyone has them on, and what it does without them is tried in "goes".
+  ({ was: animated } = await d("animations on"));
   const t0 = Date.now();
-  s = await startLens();
+  s = await startLens({ asItIs: true });
   console.log(`DevTools answered after ${Date.now() - t0} ms`);
   const dock = await page(s, "dock", 90000);
   // The windows Lens starts with: the Dock, the Top Bar and what they need. Its log says when they
@@ -788,11 +791,6 @@ try {
   });
 
   await part("goes", "it comes to your pointer, sits on the Dock and goes down with it, comes along with you, walks there and back, and stops when it is told to", async () => {
-    // This PC has Windows' animations off, and then it is there at once. Everyone who has them on sees it walk.
-    // Not asked of its page, which Playwright tells that they are on.
-    const { was: animated } = await d("animations on");
-    await sleep(1500);
-    note(`Windows' animations were ${animated ? "on" : "off"}`);
     const ways = await hear(desk, "lens://buddy/desk-way");
     const place = async () => ((w) => ({ x: w.x, y: w.y, middle: w.x + w.w / 2, foot: w.y + w.h }))(await d(`win ${PAGE}`));
     const near = (a, b, by = 3) => Math.abs(a - b) <= by;
@@ -906,7 +904,7 @@ try {
     await tells("come here and wave")();
     await until("it is there at once", place, (p) => Math.abs(p.middle - 900) < 230 && p.y < 420 && p.foot > 420, 3000);
     if ((await ways.read()).length !== told) throw new Error("it was told of a way with Windows' animations off");
-    if (animated) await d("animations on");
+    await d("animations on");
     await d("move 800 80");
     await ways.stop();
   });
@@ -936,8 +934,6 @@ try {
   });
 
   await part("shows", "it shows things in other apps: what is under the pointer, where a command is in Notepad's menus with a ring round each press, \"Press it for me\", and the steps of an AI", async () => {
-    // It walks there, as it does for everyone who has Windows' animations on.
-    const { was: animated } = await d("animations on");
     await invoke(dock, "buddy_desk_film", { on: true });
     await d("notepad close").catch(() => {});
     await d("notepad normal");
@@ -952,6 +948,8 @@ try {
       } catch (e) {
         wrong.push(`${what}: ${String(e?.message || e).slice(0, 400)}`);
         note(`WRONG: ${wrong.at(-1)}`);
+        const told = (await news.read().catch(() => [])).slice(-4).map(({ at, payload: p }) => `${at} ${p.how} "${p.name}"`);
+        note(`told last: ${told.join(", ")}; the ring by the program: ${JSON.stringify(await invoke(dock, "presence_ring").catch(() => null))?.slice(0, 300)}; in front: ${await fg()}`);
         await desktop(`shows-wrong-${wrong.length}`).catch(() => {});
       }
       // Nothing of it may be in the way of the next one: a menu that is open, a ring, or its talk box.
@@ -1048,6 +1046,9 @@ try {
           const { ms: up } = await until(`the ring is round ${what}`, ring, (r) => near(r, is.at), first ? 12000 : 3000, 20);
           if (first) note(`the first ring was up after another ${up} ms`);
           first = false;
+          // For as long as it takes to read, also round what has a state of its own, such as a menu.
+          await sleep(900);
+          if (!near(await ring(), is.at)) throw new Error(`the ring round ${what} went again at once`);
         }
       }
       const whose = await invoke(dock, "pc_show", { say: "whose window is this?", typed: false, need: "any" });
@@ -1181,7 +1182,6 @@ try {
     } else note("no steps of an AI tried: there is no Claude Code on this PC");
 
     await news.stop();
-    if (!animated) await d("animations off");
     await d("move 800 80");
     if (wrong.length) throw new Error(wrong.join("\n      "));
   });
@@ -1444,6 +1444,7 @@ try {
   if (s) console.log(s.logs.join("").slice(-4000));
 } finally {
   if (s) await quit(s).catch(() => {});
+  if (!animated) await d("animations off").catch(() => {});
   writeFileSync(join(outDir, "buddy.json"), JSON.stringify({ results, notes }, null, 2));
   console.log(`\n[buddy] ${results.filter((r) => r.ok).length} of ${results.length} hold`);
   d.close();

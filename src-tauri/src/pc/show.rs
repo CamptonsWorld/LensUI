@@ -1171,7 +1171,8 @@ const TYPED: u64 = 1_400;
 /// Tells when the person has used the thing they were shown.
 #[derive(Debug, Clone)]
 pub struct Used {
-    was: State,
+    /// None: the first look tells how it is.
+    was: Option<State>,
     /// It is something to type in: pressing it is only the start.
     types: bool,
     down: bool,
@@ -1183,8 +1184,8 @@ pub struct Used {
 
 impl Used {
     /// `down`: a mouse button is held already.
-    pub fn new(was: State, types: bool, down: bool) -> Used {
-        Used { was, types, down, armed: false, text: was.text, typed: None }
+    pub fn new(was: Option<State>, types: bool, down: bool) -> Used {
+        Used { was, types, down, armed: false, text: was.map_or(0, |w| w.text), typed: None }
     }
 
     /// One look at the mouse. `tapped`: its button went down and up again since the last look. True once the button
@@ -1204,13 +1205,17 @@ impl Used {
 
     /// One look at the thing itself, at `now` in ms. True once it was used in some other way, or has been typed in.
     pub fn look(&mut self, s: State, now: u64) -> bool {
+        let Some(was) = self.was else {
+            (self.was, self.text) = (Some(s), s.text);
+            return false;
+        };
         if self.types {
             if s.text != self.text {
                 (self.text, self.typed) = (s.text, Some(now));
             }
-            return self.typed.is_some_and(|at| s.text != self.was.text && (now.saturating_sub(at) >= TYPED || !s.focused));
+            return self.typed.is_some_and(|at| s.text != was.text && (now.saturating_sub(at) >= TYPED || !s.focused));
         }
-        s.on != self.was.on || s.open != self.was.open || (s.selected && !self.was.selected)
+        s.on != was.on || s.open != was.open || (s.selected && !was.selected)
     }
 }
 

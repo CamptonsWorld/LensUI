@@ -175,8 +175,9 @@ that starts a stretch, sitting down, a high five by a real click and by its key,
 it and there and back, a seat on a Dock that slides away, a full screen app, screenshots, called by name from
 search), what is under the pointer and where a command is in Notepad's menus, held against what Windows says about
 them, what it costs, and the real Claude Code with a stand-in for Claude behind it (`tools/e2e/claude-api.mjs`,
-no sign-in). It runs on a push to a release branch that changes Buddy, the program or the try-out, compiles
-nothing (about 12 minutes), and Lens Live never waits for it. That program has no
+no sign-in). Playwright leaves the pages as they are (`startLens({ asItIs: true })`), so each knows which window
+has the keyboard and whether Windows' animations are on. It runs on a push to a release branch that changes Buddy,
+the program or the try-out, compiles nothing (about 15 minutes), and Lens Live never waits for it. That program has no
 DevTools port, and GitHub's PC no camera or microphone, so the script changes wry's argument string in a copy of
 it, and Chromium plays a test picture and a beep instead. The pictures are in the log too:
 `node tools/e2e/pictures.mjs <log> <folder>` takes them out.
