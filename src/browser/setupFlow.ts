@@ -169,6 +169,7 @@ export const PASSWORD_EXPORTS: { app: string; where: string }[] = [
 export const SENDS: { what: string; to: string; when: string }[] = [
   { what: "Ad and tracker lists (EasyList, EasyPrivacy)", to: "easylist.to", when: "Once a week, only while blocking is on" },
   { what: "Site icons", to: "the site you visited", when: "Once per site, refreshed monthly; off with Site icons" },
+  { what: "Unsafe-site check (the address of a page or download)", to: "Microsoft", when: "When you open one; off with Warn about unsafe sites and downloads" },
   { what: "Update check", to: "github.com (Lens releases)", when: "As set in Settings › About; same as the rest of Lens" },
 ];
 

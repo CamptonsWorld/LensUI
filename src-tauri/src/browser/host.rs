@@ -22,6 +22,8 @@ use super::store;
 
 pub const FRAME_LABEL: &str = "browser";
 pub const UI_LABEL: &str = "browser-ui";
+/// Said when something would open a page in a locked space.
+const LOCKED_SPACE: &str = "This space is locked. Unlock it first.";
 /// The Glance preview borrows a tab id for its webview and its per-tab notes.
 const GLANCE_ID: &str = "glance";
 pub const EVT_STATE: &str = "lens://browser/state";
@@ -101,7 +103,8 @@ pub const MARKS_SCRIPT: &str = include_str!("../../../extensions/browser/src/con
 
 pub fn marks_bootstrap() -> String {
     format!(
-        "window.__LENS_MARKS_HOST = {{ settings: {{ on: true, adapters: [\"x\", \"youtube\", \"github\", \"reddit\", \"hn\", \"media\", \"images\", \"models\", \"code\", \"files\"] }} }};\n{MARKS_LOGIC}\n{MARKS_SCRIPT}"
+        "window.__LENS_MARKS_HOST = {{ settings: {{ on: true, adapters: [\"x\", \"youtube\", \"github\", \"reddit\", \"hn\", \"media\", \"images\", \"models\", \"code\", \"files\"] }}, key: {:?} }};\n{MARKS_LOGIC}\n{MARKS_SCRIPT}",
+        super::learn::page_key()
     )
 }
 
@@ -174,7 +177,9 @@ static RT: OnceLock<Mutex<Runtime>> = OnceLock::new();
 
 pub fn rt() -> MutexGuard<'static, Runtime> {
     RT.get_or_init(|| {
-        let state = store::load_state_from(&store::state_path());
+        let mut state = store::load_state_from(&store::state_path());
+        // A new space never gets the folder (cookies, sign-ins) an earlier one left behind.
+        state.next_id = state.next_id.max(super::profiles::first_free_id(&super::profiles::root()));
         super::permissions::publish(&state.site_permissions);
         super::blocklist::publish(state.settings.block_trackers, &state.settings.blocking_allow);
         super::prefs::publish(&state.settings.prefs);
@@ -530,8 +535,9 @@ fn forget_tab(tab_id: &str) {
 /// Keeps the webview just made for a tab, unless the tab was closed while it was being made
 /// (creating one takes tens to hundreds of ms): then it comes back to be closed. It used to be
 /// kept anyway, a page left loaded and playing with no tab to reach it until the window closed.
-pub(super) fn adopt<V>(views: &mut HashMap<String, V>, state: &mut BrowserState, tab_id: &str, view: V) -> Option<V> {
-    match state.tab_mut(tab_id) {
+/// The same goes for a tab whose space was locked meanwhile (`locked`).
+pub(super) fn adopt<V>(views: &mut HashMap<String, V>, state: &mut BrowserState, tab_id: &str, locked: bool, view: V) -> Option<V> {
+    match state.tab_mut(tab_id).filter(|_| !locked) {
         Some(t) => {
             t.life = TabLife::Live;
             views.insert(tab_id.to_string(), view);
@@ -556,12 +562,29 @@ pub(super) fn failed_out_of_sight<V>(views: &mut HashMap<String, V>, state: &mut
     Some(dead)
 }
 
-/// WebView2's switches for tab pages when `LENS_BENCH_CDP` names a port: the engine's usual ones
-/// (what Tauri passes when nothing is set) plus a DevTools port. None otherwise, so ordinary runs
-/// keep Tauri's defaults byte for byte.
-pub fn bench_browser_args(port: Option<&str>) -> Option<String> {
-    let port: u16 = port?.trim().parse().ok().filter(|p| *p >= 1024)?;
-    Some(format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"))
+/// WebView2's switches for pages in a space's folder: what wry passes when nothing is set, except
+/// that the unsafe-site check stays available. Settings › Privacy turns that check on and off in
+/// each page (prefs.rs `win::apply`), which does nothing while the engine runs without it.
+const SPACE_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI --autoplay-policy=no-user-gesture-required";
+
+/// The switches for every page in a space's folder, plus a DevTools port when `LENS_BENCH_CDP`
+/// names one. WebView2 refuses a second page in one folder whose switches differ (0x8007139F), so
+/// they never depend on a setting: nothing here may change while Lens runs.
+pub fn space_browser_args(bench_port: Option<&str>) -> String {
+    match bench_port.and_then(|p| p.trim().parse::<u16>().ok()).filter(|p| *p >= 1024) {
+        Some(port) => format!("{SPACE_ARGS} --remote-debugging-port={port}"),
+        None => SPACE_ARGS.to_string(),
+    }
+}
+
+/// The start of every webview that runs in a space's folder (a tab, the link preview, the blank
+/// page that clears a space). The only place that names the folder, so the switches always match.
+/// A pop-up needs none: it runs in the engine of the page that opened it (popup.rs).
+fn space_webview(label: String, url: tauri::Url, profile: &str) -> WebviewBuilder<tauri::Wry> {
+    // The head-to-head test against Chrome (tools/perf/vs-chrome.mjs) reads pages over the
+    // DevTools protocol, the same way it reads Chrome. Only when Lens was started for it.
+    let args = space_browser_args(std::env::var("LENS_BENCH_CDP").ok().as_deref());
+    WebviewBuilder::new(label, WebviewUrl::External(url)).data_directory(store::profile_dir(profile)).additional_browser_args(&args)
 }
 
 fn view_label(tab_id: &str) -> String {
@@ -578,14 +601,7 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
     let app_dl = app.clone();
     let marks_on = rt().state.settings.page_marks;
     let prefs = rt().state.settings.prefs.clone();
-    let mut builder = WebviewBuilder::new(view_label(&tab.id), WebviewUrl::External(url))
-        .data_directory(store::profile_dir(profile))
-        .initialization_script(page_agent_script());
-    // The head-to-head test against Chrome (tools/perf/vs-chrome.mjs) reads pages over the
-    // DevTools protocol, the same way it reads Chrome. Only when Lens was started for it.
-    if let Some(args) = bench_browser_args(std::env::var("LENS_BENCH_CDP").ok().as_deref()) {
-        builder = builder.additional_browser_args(&args);
-    }
+    let mut builder = space_webview(view_label(&tab.id), url, profile).initialization_script(page_agent_script());
     if marks_on {
         builder = builder.initialization_script(&marks_bootstrap());
     }
@@ -879,6 +895,16 @@ pub fn placements(state: &BrowserState, vp: Viewport) -> Vec<(String, Viewport)>
     }
 }
 
+/// What the content area shows: the placements, or nothing while the space in front is locked. A
+/// locked space's pages are not made at all, so no site runs behind the lock screen; unlocking
+/// lays the window out again and the page opens then.
+pub fn shown(state: &BrowserState, unlocked: &std::collections::HashSet<String>, vp: Viewport) -> Vec<(String, Viewport)> {
+    if state.front_locked(unlocked) {
+        return vec![];
+    }
+    placements(state, vp)
+}
+
 /// One layout at a time. Two passes used to overlap (the address bar's Enter and the new-tab
 /// page closing both ask for one): the second tried to create the same tab's webview again,
 /// failed on the duplicate label and returned early, and the first then hid the new page with the
@@ -899,9 +925,10 @@ struct Plan {
 fn plan() -> Option<Plan> {
     let r = rt();
     let window = r.window.clone()?;
-    let locked = r.state.spaces.iter().any(|s| s.id == r.state.active_space && s.locked && !r.unlocked.contains(&s.id));
-    let place = placements(&r.state, r.viewport);
-    let full = r.full_tab.clone().filter(|t| r.views.contains_key(t));
+    let locked = r.state.front_locked(&r.unlocked);
+    let place = shown(&r.state, &r.unlocked, r.viewport);
+    // A locked space shows nothing, full screen or not.
+    let full = r.full_tab.clone().filter(|t| !locked && r.views.contains_key(t));
     let normal = Plan { window, vp: r.viewport, overlay: r.overlay, locked, place };
     // The window's size comes from the main thread, which may itself be waiting for this lock:
     // asking with it held freezes Lens. Let go first, and ask only when a page is full screen.
@@ -952,7 +979,7 @@ pub fn layout(app: &AppHandle) -> Result<(), String> {
     let mut spawn_err = None;
     for (tab, profile) in need_spawn {
         let at = first.place.iter().find(|(id, _)| *id == tab.id).map(|(_, v)| *v).unwrap_or(first.vp);
-        let hidden = rt().overlay || first.locked;
+        let hidden = rt().overlay;
         let started = std::time::Instant::now();
         match spawn_view(app, &first.window, &tab, &profile, at, hidden) {
             Ok(view) => {
@@ -961,7 +988,8 @@ pub fn layout(app: &AppHandle) -> Result<(), String> {
                 let orphan = {
                     let mut r = rt();
                     let r = &mut *r;
-                    adopt(&mut r.views, &mut r.state, &tab.id, view)
+                    let locked = r.state.tab_locked(&tab.id, &r.unlocked);
+                    adopt(&mut r.views, &mut r.state, &tab.id, locked, view)
                 };
                 if let Some(view) = orphan {
                     let _ = view.close();
@@ -1002,7 +1030,7 @@ pub fn layout(app: &AppHandle) -> Result<(), String> {
     // Move and size before showing, so a page never flashes at its old place.
     for (id, view) in views {
         match place.iter().find(|(p, _)| *p == id) {
-            Some((_, at)) if !overlay && glance.is_none() && !locked => {
+            Some((_, at)) if !overlay && glance.is_none() => {
                 // A frozen tab gets its memory back before it shows (showing resumes it).
                 super::freeze::thaw(&id, &view);
                 let _ = view.set_position(LogicalPosition::new(at.x, at.y));
@@ -1197,6 +1225,7 @@ pub fn start_maintenance(app: AppHandle) {
                 let _ = store::save_history_to(&store::history_path(), &h);
             }
             super::auto_pip::forget_if_closed(&app);
+            super::profiles::sweep_removed();
             if !ids.is_empty() {
                 sleep_tabs(&app, &ids);
             }
@@ -1215,6 +1244,9 @@ pub fn open_glance(app: &AppHandle, url: &str) -> Result<(), String> {
     let (window, vp, profile) = {
         let r = rt();
         let w = r.window.clone().ok_or("Lens Browser isn't open.")?;
+        if r.state.front_locked(&r.unlocked) {
+            return Err(LOCKED_SPACE.into());
+        }
         let p = r.state.spaces.iter().find(|s| s.id == r.state.active_space).map(|s| s.profile.clone()).unwrap_or_else(|| "default".into());
         (w, r.viewport, p)
     };
@@ -1242,7 +1274,16 @@ pub fn open_glance(app: &AppHandle, url: &str) -> Result<(), String> {
         volume: 100,
     };
     let view = spawn_view(app, &window, &tab, &profile, vp, false)?;
-    rt().glance = Some((url.to_string(), view));
+    let locked = {
+        let mut r = rt();
+        r.glance = Some((url.to_string(), view));
+        r.state.front_locked(&r.unlocked)
+    };
+    // Locked while the preview was being made.
+    if locked {
+        close_glance();
+        return Err(LOCKED_SPACE.into());
+    }
     layout(app)
 }
 
@@ -1254,6 +1295,96 @@ pub fn close_glance() {
         super::secure::gone(GLANCE_ID);
         super::blocklist::tab_gone(GLANCE_ID);
     }
+}
+
+/// What "Clear browsing data" did in each space (cookies, cache, saved passwords and forms).
+#[derive(Debug, Clone, Default, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ClearedSpaces {
+    /// How many spaces are clear now.
+    pub spaces: usize,
+    /// Names of the locked spaces, left as they are until the person unlocks them.
+    pub locked: Vec<String>,
+    /// Names of the spaces the engine didn't clear.
+    pub missed: Vec<String>,
+}
+
+/// How the engine data of one space is reached.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ClearBy {
+    /// Through this tab's page, which is open.
+    Page(String),
+    /// No page is open there: through a blank one.
+    Blank,
+    /// Never opened, so there is nothing to clear.
+    Nothing,
+    Locked,
+}
+
+/// Every space, and how to clear it. `live`: the tab has a page open. `used`: the space's folder
+/// is on disk.
+pub fn clear_plan(state: &BrowserState, unlocked: &std::collections::HashSet<String>, live: impl Fn(&str) -> bool, used: impl Fn(&str) -> bool) -> Vec<(super::model::Space, ClearBy)> {
+    let by = |s: &super::model::Space| {
+        if state.space_locked(&s.id, unlocked) {
+            return ClearBy::Locked;
+        }
+        match state.tabs.iter().find(|t| t.space_id == s.id && live(&t.id)) {
+            Some(t) => ClearBy::Page(t.id.clone()),
+            None if used(&s.profile) => ClearBy::Blank,
+            None => ClearBy::Nothing,
+        }
+    };
+    state.spaces.iter().map(|s| (s.clone(), by(s))).collect()
+}
+
+/// Clears engine data in every space, open or not, and waits for the engine each time. Never on
+/// the main thread (the engine answers there).
+pub fn clear_spaces(kinds: super::prefs::ClearKinds, since_ms: u64) -> ClearedSpaces {
+    let (plan, window) = {
+        let r = rt();
+        (clear_plan(&r.state, &r.unlocked, |t| r.views.contains_key(t), |p| store::profile_dir(p).is_dir()), r.window.clone())
+    };
+    let mut out = ClearedSpaces::default();
+    for (space, by) in plan {
+        let page = match &by {
+            ClearBy::Locked => {
+                out.locked.push(space.name);
+                continue;
+            }
+            ClearBy::Nothing => {
+                out.spaces += 1;
+                continue;
+            }
+            ClearBy::Page(tab) => rt().views.get(tab).cloned(),
+            ClearBy::Blank => None,
+        };
+        let done = match (page, &window) {
+            (Some(view), _) => super::prefs::win::clear(&view, kinds, since_ms),
+            // Also when the tab was closed since the plan was made.
+            (None, Some(w)) => clear_through_blank(w, &space.profile, kinds, since_ms),
+            (None, None) => false,
+        };
+        if done {
+            out.spaces += 1;
+        } else {
+            out.missed.push(space.name);
+        }
+    }
+    out
+}
+
+/// Clears a space with no page open, through a blank page off screen that closes again. No site
+/// loads.
+fn clear_through_blank(window: &Window, profile: &str, kinds: super::prefs::ClearKinds, since_ms: u64) -> bool {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    let Ok(blank) = "about:blank".parse::<tauri::Url>() else { return false };
+    let label = view_label(&format!("clear-{}", NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
+    let builder = space_webview(label, blank, profile).focused(false);
+    let Ok(view) = window.add_child(builder, LogicalPosition::new(-20000.0, 0.0), LogicalSize::new(1.0, 1.0)) else { return false };
+    let _ = view.hide();
+    let done = super::prefs::win::clear(&view, kinds, since_ms);
+    let _ = view.close();
+    done
 }
 
 pub fn close_view(tab_id: &str) {
@@ -1404,12 +1535,39 @@ mod tests {
 
     #[test]
     fn bench_port_only_when_asked() {
-        assert_eq!(bench_browser_args(None), None);
-        assert_eq!(bench_browser_args(Some("")), None);
-        assert_eq!(bench_browser_args(Some("80")), None, "privileged ports are refused");
-        assert_eq!(bench_browser_args(Some("x")), None);
-        let a = bench_browser_args(Some("9340")).unwrap();
-        assert!(a.ends_with("--remote-debugging-port=9340") && a.contains("msSmartScreenProtection"));
+        for no in [None, Some(""), Some("80"), Some("x")] {
+            assert_eq!(space_browser_args(no), SPACE_ARGS, "{no:?}: privileged and unreadable ports are refused");
+        }
+        assert_eq!(space_browser_args(Some("9340")), format!("{SPACE_ARGS} --remote-debugging-port=9340"));
+    }
+
+    #[test]
+    fn pages_keep_the_unsafe_site_check_available() {
+        let a = space_browser_args(None);
+        assert!(!a.contains("msSmartScreenProtection"), "the switch in Settings needs it: {a}");
+        // Everything else stays as wry has it.
+        assert!(a.contains("msWebOOUI,msPdfOOUI") && a.contains("--autoplay-policy=no-user-gesture-required"));
+    }
+
+    #[test]
+    fn one_function_names_a_spaces_folder_for_every_webview() {
+        // WebView2 refuses pages in one folder with different switches, so no webview may pick the
+        // folder without going through `space_webview`.
+        let mut stack = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
+        let needle = concat!(".data_", "directory(");
+        let mut found = vec![];
+        while let Some(dir) = stack.pop() {
+            for path in std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.path()) {
+                if path.is_dir() {
+                    stack.push(path);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    let text = std::fs::read_to_string(&path).unwrap();
+                    found.extend(text.lines().filter(|l| l.contains(needle)).map(|l| (path.file_name().unwrap().to_string_lossy().into_owned(), l.trim().to_string())));
+                }
+            }
+        }
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].0 == "host.rs" && found[0].1.contains(".additional_browser_args("), "{found:?}");
     }
 
     #[test]
@@ -1441,6 +1599,55 @@ mod tests {
         // Activating the right side keeps the same arrangement.
         st.activate(&b, 4).unwrap();
         assert_eq!(placements(&st, vp)[0].0, a);
+    }
+
+    /// Two spaces with a page each: ("Personal" and its tab, "Work" and its tab). Work is locked.
+    fn with_locked_work() -> (BrowserState, String, String, String) {
+        let mut st = BrowserState::default();
+        let home = st.open_tab("https://home.test", None, None, 1).unwrap();
+        let work = st.add_space("Work");
+        let desk = st.open_tab("https://desk.test", Some(&work), None, 2).unwrap();
+        st.spaces.iter_mut().find(|s| s.id == work).unwrap().locked = true;
+        (st, work, home, desk)
+    }
+
+    #[test]
+    fn a_locked_space_shows_no_page_until_it_is_unlocked() {
+        let vp = Viewport { x: 0.0, y: 0.0, w: 1000.0, h: 700.0 };
+        let (mut st, work, home, desk) = with_locked_work();
+        let mut unlocked = std::collections::HashSet::new();
+        // As it is right after locking, and when Lens starts with that space in front.
+        assert!(shown(&st, &unlocked, vp).is_empty());
+        let mate = st.open_tab("https://mate.test", Some(&work), None, 3).unwrap();
+        st.split_with(&desk, &mate).unwrap();
+        assert!(shown(&st, &unlocked, vp).is_empty(), "a split makes no page either");
+        // With the new-tab page in front there is no tab, but the space is still locked.
+        st.active_tab = None;
+        assert!(st.front_locked(&unlocked));
+        // Another space is not affected.
+        st.activate(&home, 4).unwrap();
+        assert_eq!(shown(&st, &unlocked, vp), vec![(home, vp)]);
+        // Unlocked: the same tabs come back.
+        st.activate(&desk, 5).unwrap();
+        unlocked.insert(work);
+        assert_eq!(shown(&st, &unlocked, vp).len(), 2);
+    }
+
+    #[test]
+    fn clearing_covers_every_space_and_names_the_locked_ones() {
+        let (mut st, work, home, _) = with_locked_work();
+        st.add_space("Asleep");
+        st.add_space("Never opened");
+        let used = |p: &str| p != st.spaces[3].profile;
+        let by = |unlocked: &std::collections::HashSet<String>| clear_plan(&st, unlocked, |t| t == home, used).into_iter().map(|(s, b)| (s.name, b)).collect::<Vec<_>>();
+        let mut unlocked = std::collections::HashSet::new();
+        let plan = by(&unlocked);
+        assert_eq!(plan[0], ("Personal".into(), ClearBy::Page(home.clone())));
+        assert_eq!(plan[1], ("Work".into(), ClearBy::Locked));
+        assert_eq!(plan[2], ("Asleep".into(), ClearBy::Blank));
+        assert_eq!(plan[3], ("Never opened".into(), ClearBy::Nothing));
+        unlocked.insert(work);
+        assert_eq!(by(&unlocked)[1].1, ClearBy::Blank);
     }
 
     #[test]
@@ -1506,12 +1713,16 @@ mod tests {
         let a = st.open_tab("https://a.test", None, None, 1).unwrap();
         let b = st.open_tab("https://b.test", None, None, 2).unwrap();
         let mut views: HashMap<String, u8> = HashMap::new();
-        assert_eq!(adopt(&mut views, &mut st, &a, 1), None);
+        assert_eq!(adopt(&mut views, &mut st, &a, false, 1), None);
         assert!(views.contains_key(&a) && st.tab(&a).unwrap().life == TabLife::Live);
         // Closed (Ctrl+W right after Ctrl+T) before WebView2 had finished making its page.
         st.close_tab(&b);
-        assert_eq!(adopt(&mut views, &mut st, &b, 2), Some(2), "handed back to be closed");
+        assert_eq!(adopt(&mut views, &mut st, &b, false, 2), Some(2), "handed back to be closed");
         assert!(!views.contains_key(&b), "no page left running without a tab");
+        // Its space was locked meanwhile: the page goes, the tab stays.
+        let c = st.open_tab("https://c.test", None, None, 3).unwrap();
+        assert_eq!(adopt(&mut views, &mut st, &c, true, 3), Some(3));
+        assert!(!views.contains_key(&c) && st.tab(&c).is_some());
     }
 
     #[test]
@@ -1567,7 +1778,7 @@ mod tests {
     #[test]
     fn page_agent_is_bundled_and_hardened() {
         assert!(PAGE_AGENT.contains("configurable: false"));
-        assert!(PAGE_AGENT.contains("attachShadow({ mode: \"closed\" })"));
+        assert!(PAGE_AGENT.contains("{ __proto__: null, mode: \"closed\" }"));
         assert!(PAGE_AGENT.contains("Lens never types passwords"));
     }
 }

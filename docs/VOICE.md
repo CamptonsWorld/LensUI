@@ -27,6 +27,7 @@ Skip setup leaves the manual path fields in Settings › Voice for people who wa
 | Mic capture (WASAPI shared, Windows converts to 16 kHz mono) | `voice/capture.rs` | CI compile |
 | whisper-server process, multipart request, response parsing | `voice/whisper.rs` | 3 tests |
 | Windows glue: window actions, monitor move, lock, UIA focus/IsPassword (150 ms worker), token elevation, SendInput Unicode typing, Ctrl+V, mic-in-use (CapabilityAccessManager), mics/TTS via PowerShell | `voice/winops.rs` | 1 test plus CI compile |
+| Showing the conversation window and the HUD; when to try the microphone again | `voice/view.rs`, `voice/mic_retry.rs` | 6 tests |
 | Runtime: hotkeys, capture lifecycle, watchdog, live words, executing commands, undo stack | `voice/mod.rs` | (pure parts above) |
 | Settings (`%APPDATA%\LensUI\voice.json`) | `voice/config.rs` | 3 tests |
 | Commands | `commands/voice.rs` | generated types |
@@ -86,7 +87,7 @@ When voice is active, the **Dock itself becomes the voice capture module**. The 
   // at the end of the pill, every style:
   <DockMicButton size={Math.min(40, pillHeight - 16)} live={vd.live} />
   ```
-  - **Room above the pill:** the approval card sits above it, so give the Dock window room there while `vd.morph.stage === "confirm"` (the same way the search drawer does) and include it in the click-through region (the `lib.rs` click-through patch in DOCK_STYLES.md).
+  - **Yes and No take clicks:** the approval card sits above the pill, so `DockSurface.tsx` reports it as the Dock's open flyout and the pointer over it counts as over the Dock.
   - **Split style:** mount the voice UI in the app pill; the system pill stays as it is.
 - **Bench:** `voice::bench::partial_to_action` (ignored; Windows plus whisper.cpp) streams each fixture in 350 ms steps and prints early-fire p50/p95 after end of speech next to the final-pass path (700 ms silence plus one pass). It asserts early p95 < 700 ms. **Not run on hardware yet.** On this sandbox, deciding on a partial (grammar plus rules) takes well under 1 ms (`early::tests::deciding_is_cheap` asserts < 5 ms).
 
@@ -95,7 +96,9 @@ When voice is active, the **Dock itself becomes the voice capture module**. The 
 An optional large panel or full-screen view for spoken Q&A (Settings › Voice › Conversation view: Off / Panel / Full screen; default Panel).
 
 - **Opening it:** say "let's talk" / "conversation mode", or ask a question by voice while the view isn't Off.
-- **Closing it:** say "that's all" / "end the conversation", press **Esc**, or click ✕.
+- **Closing it:** say "that's all" / "end the conversation", press **Esc**, or click ✕. It also ends by itself after 60 seconds with nobody speaking (not while Lens is working out an answer or reading it aloud).
+- **The window goes with the microphone** (`voice/view.rs`). Lens shows it before the microphone opens for the conversation, on the display with the pointer, clear of the Top Bar and Dock and without taking the keyboard. The status line reads "Listening" for as long as the microphone is open. When the window can't be shown, or can't be seen any more (another virtual desktop, a game or full-screen app over it, its page went down), the conversation ends and the microphone closes.
+- **Pauses:** the lock screen, calls, games, full-screen apps and mute close the microphone here as they do for the wake phrase, and the status line says why. It opens again when the pause is over, if the 60 seconds aren't.
 - **Layout:**
   - top: "Lens is speaking · 1:01" with a coloured status dot;
   - the question in muted text;
@@ -110,7 +113,7 @@ An optional large panel or full-screen view for spoken Q&A (Settings › Voice �
   - Speaking over Lens stops the answer and starts listening. While Lens speaks, the VAD needs speech 8 dB louder, so Lens's own voice doesn't trigger it.
 - **Reduced motion:** the aurora is a still band and the whole answer shows at once (no word animation).
 - **Commands:** `voice_converse(on)`, `voice_say(text) -> id`, `voice_stop_speaking()`. The state event gains `conversation`, `conversation_view` and `speaking`; `lens://voice/apply` gains `conversation { open }`, and `ask` gets `{ conversation: true }`.
-- **Window snippet:** add a `conversation` window (`index.html?surface=conversation`, transparent, decorations off, always on top, skipTaskbar, hidden). For "panel" size it 480×800 centred on the Lens monitor; for "fullscreen" size it to the monitor. Show it when the state event says `conversation: true`; the surface hides itself on close. Add it to `capabilities/default.json`.
+- **Window:** `conversation` (built hidden, `tauri.conf.json`). `voice::start_conversation` shows it and the state machine's `ConversationOver` hides it; the page never does either itself, it follows `conversation` in the state event. "Panel" is 520×820 with the card centred in it; "Full screen" is the whole display.
 - **Not verified:** that `SpeakProgress` events reach PowerShell's event queue promptly on every Windows build (it's the documented pattern; the estimate covers the gap), and echo levels on laptop speakers (barge-in margin).
 
 ## Contract
@@ -217,9 +220,12 @@ Say "Lens, …" (wake mode) or hold the key (push-to-talk). Fillers ("um", "plea
   - utterances: 15 s push-to-talk, 6 s wake
   - thinking: 10 s
   - unanswered confirmations: denied after 8 s
+  - a quiet conversation: over after 60 s
+- **Questions settle:** yes, no, no answer in time, Esc, and saying something else instead all end the question, in the Dock and in the voice HUD. Something else said is taken as a new command, and the question is dropped without doing anything.
 - **Low confidence:** below 0.6 confidence (recogniser times grammar), Lens asks "Did you mean …?", and yes runs it.
 - **Silence and noise:** Whisper's silence hallucinations ("Thank you.", "[BLANK_AUDIO]") never become commands.
-- **Watchdog:** a mic that stops delivering frames for 2 s is restarted, up to 3 times. After an error, Lens waits 5 s before retrying (no tight retry loop).
+- **Watchdog:** a mic that stops delivering frames for 2 s is restarted, up to 3 times.
+- **No microphone** (`voice/mic_retry.rs`): Lens says so once, then tries again quietly after 5 s, 30 s and every 2 minutes. Pressing the key, the microphone test, picking another microphone and turning voice on try it at once, and say so again if it still fails. Settings › Voice shows the error for as long as it lasts.
 - **Threads:** mic, recognition and commands each run on their own threads. UI Automation has a 150 ms limit. No lock is held across recognition or command execution.
 
 ## Wiring left for the integrator
@@ -238,13 +244,7 @@ Say "Lens, …" (wake mode) or hold the key (push-to-talk). Fillers ("um", "plea
 
 **Snippets to apply:**
 
-1. **HUD window** (`tauri.conf.json` › `app.windows`, or build it lazily like the other surfaces):
-   ```json
-   { "label": "voicehud", "url": "index.html?surface=voicehud", "transparent": true, "decorations": false,
-     "alwaysOnTop": true, "skipTaskbar": true, "focus": false, "resizable": false, "visible": false,
-     "shadow": false, "width": 480, "height": 560 }
-   ```
-   Add `"voicehud"` to `capabilities/default.json` › `windows`. Position it centred above the Dock (or under the Top Bar when `hud_position == "top"`) on the Lens monitor, using `win_monitors::dock_rect` / `topbar_rect`. Show and hide it from `voice::emit_state`: visible unless `phase` is `off` or `idle` and no result is pending. Simplest: in `app/setup.rs`, listen to `lens://voice/state` and `lens://voice/result` and call the same show/hide helper the other surfaces use. Keep it click-through-free (it has buttons) but never focus-stealing (`focus: false`, `WS_EX_NOACTIVATE` as for the Dock).
+1. **HUD window:** done. `voicehud` shows only while no Dock can show voice (the Dock is hidden, or its page is down), the conversation window isn't open, and there is something to say: speech for Lens, a question, or a result for a few seconds. It never shows over a game or a full-screen app. It sits above the Dock's place, or under the Top Bar when `hud_position` is `top`, and only its card takes clicks (`voice::sync_hud`, `voice/view.rs`, `app/notices.rs`).
 2. **Mic indicator** (`TopBarSurface.tsx`, system icons; or `DockSystemArea` for taskbar styles):
    ```tsx
    import { MicIndicator } from "../voice/VoiceHud";
@@ -261,7 +261,7 @@ Say "Lens, …" (wake mode) or hold the key (push-to-talk). Fillers ("um", "plea
    ```
 4. **Settings:** mount `<VoiceCard />` (from `src/components/VoiceCard.tsx`) in the **AI & Command** tab, above `AiCard`. Add the `voice` settings page id to `SETTINGS_PAGES` in `ai/intent.rs` if you want "open voice settings".
 5. **`lens://voice/apply`** handlers (Lens Command / Shelf owner):
-   - `help`: the HUD already opens its help sheet; nothing needed.
+   - `help`: the HUD opens its help sheet, which shows when the HUD does. While the Dock shows voice, nothing shows the list yet.
    - `shelf_open` → open the Shelf drawer.
    - `shelf_add_selection` → `selection_to_shelf` (feature/shelf-command).
    - `shelf_clear` → `shelf_clear(active shelf)`. Voice has already confirmed.

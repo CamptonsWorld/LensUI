@@ -7,6 +7,7 @@
 import { readFile, mkdir, copyFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { busyPage, tryAgain } from "./busy-page.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const shots = join(here, "shots");
@@ -14,7 +15,10 @@ await mkdir(shots, { recursive: true });
 const pw = await import(process.env.PARITY_PLAYWRIGHT ? pathToFileURL(process.env.PARITY_PLAYWRIGHT).href : "playwright");
 const chromium = pw.chromium ?? pw.default?.chromium;
 const src = join(here, "../../../src-tauri/src/browser");
-const tabScript = [await readFile(join(src, "magic_snip.js"), "utf8"), await readFile(join(src, "page_menu.js"), "utf8"), await readFile(join(src, "page_agent.js"), "utf8")].join("\n");
+// The key Lens writes into the tab script and sends with what only Lens may ask for.
+const KEY = "parity-key";
+const agentJs = (await readFile(join(src, "page_agent.js"), "utf8")).replace('"" /*__LENS_LEARN_KEY__*/', JSON.stringify(KEY));
+const tabScript = [await readFile(join(src, "magic_snip.js"), "utf8"), await readFile(join(src, "page_menu.js"), "utf8"), agentJs].join("\n");
 
 // A "photo" (an SVG, served from the fake site like any picture).
 const PHOTO = `<svg xmlns="http://www.w3.org/2000/svg" width="280" height="180" viewBox="0 0 280 180"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc4f5"/><stop offset="1" stop-color="#f7d9a8"/></linearGradient></defs><rect width="280" height="180" fill="url(#s)"/><circle cx="215" cy="48" r="22" fill="#fff3b0"/><path d="M0 140 L70 90 L120 125 L180 70 L280 135 L280 180 L0 180 Z" fill="#3d6b4f"/><ellipse cx="110" cy="150" rx="46" ry="18" fill="#e08a3c"/><circle cx="148" cy="138" r="16" fill="#e08a3c"/><path d="M138 126 l4 -12 l6 10 M152 124 l6 -10 l3 12" fill="#e08a3c"/></svg>`;
@@ -69,7 +73,7 @@ await page.goto("https://magic.test/");
 await page.waitForTimeout(200);
 
 let nonce = 1;
-const agent = async (cmd) => JSON.parse(await page.evaluate(([n, c]) => window.__lensAgent.run(n, JSON.stringify(c)), [nonce++, cmd])).data;
+const agent = async (cmd) => JSON.parse(await page.evaluate(([n, c]) => window.__lensAgent.run(n, c), [nonce++, JSON.stringify({ key: KEY, learnKey: KEY, ...cmd })])).data;
 const status = () => agent({ op: "magicStatus" });
 const events = () => agent({ op: "events" });
 const hasMenu = () => page.evaluate(() => !!document.querySelector("lens-menu"));
@@ -306,6 +310,34 @@ for (const c of cases) {
   const s = await status();
   check(`reading an area on a 4,000-paragraph page takes ${s.senseMs} ms (budget 150)`, s.senseMs < 150, String(s.senseMs));
   await reset();
+}
+
+// 14. Lens acts on what the person presses, nothing else: a page that changes everything it can
+// neither opens the flyout, nor runs a row, nor gets hold of one.
+{
+  await ctx.route("https://magic.test/busy", (route) => route.fulfill({ status: 200, contentType: "text/html", body: `<!DOCTYPE html><title>Busy</title><p style="margin:40px;width:400px;font:16px/1.5 Arial"><a href="https://lens.example/guide">the Lens guide</a> says how it works.</p><script>(${busyPage})()</script>` }));
+  await page.goto("https://magic.test/busy");
+  await page.waitForTimeout(200);
+  const b = await box("a");
+  await hold(b.x + 10, b.y + b.height / 2);
+  const open = await status();
+  await page.evaluate(() => {
+    const host = document.querySelector("lens-magic");
+    host.click();
+    for (const key of ["1", "Enter"]) host.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, composed: true }));
+  });
+  const choices = async () => (await events()).filter((e) => e.action !== "focus");
+  const made = await choices();
+  check("the flyout runs only what a person presses", open.open && (await status()).open && made.length === 0, JSON.stringify(made));
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(100);
+  const got = await choices();
+  check("a real key sends Lens the row it was on, once", got.length === 1 && got[0].action === "magic:open_link" && got[0].magic.kind === "link", JSON.stringify(got));
+  const saw = await page.evaluate(tryAgain);
+  const again = await choices();
+  check("none of the flyout's nodes or choices pass through the page", saw.length === 0 && again.length === 0, `${saw.join(", ")} ${JSON.stringify(again)}`);
 }
 
 check("no page errors", errors.length === 0, errors.join(" | "));

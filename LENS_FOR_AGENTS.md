@@ -292,6 +292,9 @@ Update this page in the same PR when you add or change a surface, a Settings pag
 
 **Abilities log.** One dated line per new thing an agent can do, with the tier it runs in (No AI · this PC · the person's AI) and where it lives. Newest first.
 
+- 2026-12-25 (0.7.7): tabs in a locked Lens Browser space aren't listed, and every `lens_browser_*` call about them answers "I can't access that" until the person unlocks the space (No AI). Say so: only they can unlock it. docs/CLAUDE_CONTROL.md, `browser/agent_control.rs`.
+- 2026-12-25 (0.7.7): a voice conversation always shows its window, ends after a minute with nobody speaking, and stops listening while the PC is locked, in a call, in a game or behind a full-screen app. docs/VOICE.md, `voice/view.rs`.
+- 2026-12-25 (0.7.7): backups hold every settings file in docs/ROBUSTNESS.md §3 and never keys, passwords, the Shelf, clipboard history or Lens Browser's data (No AI). After a restore, Restart Lens finishes it. Settings › Help & Feedback › Back up, `win_backup.rs`.
 - 2026-12-22 (0.7.6, behind `LENS_SAVE_RUN=1`, on in Lens Live): Save as routine (No AI) under a finished Lens Magic run keeps the steps that worked as a routine the person can run again by name. Only the person can save, change or delete one; no tool does it. docs/LENS_MAGIC.md, `ai/saved_run.rs`.
 - 2026-12-22 (0.7.6): Pause agents (No AI) holds every agent until the person resumes; `Ctrl+Alt+Pause` now pauses and resumes, and Esc stays Stop. Undo (No AI) for what a Lens Magic run or a connected app's desktop tool changed, one step or all of it. docs/PRESENCE.md, docs/CLAUDE_CONTROL.md, `presence/pause.rs`, `control/undo.rs`.
 - 2026-12-22 (0.7.6): a game opened from a Dock, directly or through Steam or Epic, goes to the clicked screen, and a minimised one comes back there (No AI). A game in exclusive full screen stays put, and its resolution is its own setting. Not yet tried with a real game. `src-tauri/src/app/launch_screen.rs`.

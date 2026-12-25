@@ -16,6 +16,10 @@ export interface ConvState {
   synced: boolean;
   caption: string;
   muted: boolean;
+  /** The microphone is open right now. */
+  micOpen: boolean;
+  /** Why listening is paused ("In a call"), or null. */
+  paused: string | null;
   aiRequest: string | null;
 }
 
@@ -29,6 +33,8 @@ export const INITIAL_CONV: ConvState = {
   synced: false,
   caption: "",
   muted: false,
+  micOpen: false,
+  paused: null,
   aiRequest: null,
 };
 
@@ -37,6 +43,7 @@ export type ConvAction =
   | { kind: "close" }
   | { kind: "listening" }
   | { kind: "muted"; muted: boolean }
+  | { kind: "mic"; open: boolean; paused: string | null }
   | { kind: "question"; text: string }
   | { kind: "request"; id: string }
   | { kind: "delta"; id: string; text: string }
@@ -57,6 +64,8 @@ export function reduceConv(s: ConvState, a: ConvAction): ConvState {
       return { ...s, status: s.status === "speaking" ? "listening" : s.status === "thinking" ? s.status : "listening" };
     case "muted":
       return { ...s, muted: a.muted };
+    case "mic":
+      return s.micOpen === a.open && s.paused === a.paused ? s : { ...s, micOpen: a.open, paused: a.paused };
     case "question":
       return { ...s, question: a.text, answer: "", caption: "", spokenWord: -1, synced: false, status: "thinking", aiRequest: null };
     case "request":
@@ -113,9 +122,27 @@ export function formatElapsed(ms: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
+/**
+ * What the page does when Lens says whether a conversation is on. `closing`: the person closed it
+ * here a moment ago and Lens hasn't answered yet.
+ */
+export function followLens(on: boolean | undefined, open: boolean, closing: boolean): "open" | "shut" | null {
+  if (on === false) return open ? "shut" : null;
+  return on && !open && !closing ? "open" : null;
+}
+
+/** What the view shows: between questions the microphone is still open, and it says so. */
+export function shownStatus(s: ConvState): ConvStatus {
+  if (s.status === "idle" && s.micOpen) return "listening";
+  if (s.status === "listening" && s.paused) return "idle";
+  return s.status;
+}
+
 export function statusLabel(s: ConvState): string {
   if (s.muted && s.status !== "speaking") return "Mic muted";
-  switch (s.status) {
+  const status = shownStatus(s);
+  if (s.paused && status === "idle") return `Voice paused: ${s.paused}`;
+  switch (status) {
     case "speaking":
       return "Lens is speaking";
     case "thinking":

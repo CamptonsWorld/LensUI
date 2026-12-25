@@ -282,7 +282,8 @@ pub trait Desktop: Stores {
     fn browser(&self, _call: &super::browser::BrowserCall) -> Result<Value, String> {
         Err(super::browser::NO_BROWSER.into())
     }
-    /// Address and Space of a browser tab (the active tab when `tab` is None).
+    /// Address and Space of a browser tab (the active tab when `tab` is None). None as well for a
+    /// tab in a locked space; `browser` refuses the call itself.
     fn browser_tab(&self, _tab: Option<&str>) -> Option<(String, Option<String>)> {
         None
     }

@@ -276,8 +276,8 @@ impl EnginePrefs {
     }
 }
 
-/// What "Clear browsing data" can clear. The engine kinds go to every live space; history,
-/// downloads and permissions are Lens's own lists.
+/// What "Clear browsing data" can clear. The engine kinds go to every space (`host::clear_spaces`);
+/// history, downloads and permissions are Lens's own lists.
 #[derive(Debug, Clone, Copy, Default, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ClearKinds {
@@ -346,6 +346,8 @@ pub mod win {
                 if let Ok(s6) = s.cast::<ICoreWebView2Settings6>() {
                     let _ = unsafe { s6.SetIsSwipeNavigationEnabled(p.swipe_nav) };
                 }
+                // Works because the engine starts with the check available (host.rs `SPACE_ARGS`).
+                // From the page's next navigation; the check runs while any page of the space asks.
                 if let Ok(s8) = s.cast::<ICoreWebView2Settings8>() {
                     let _ = unsafe { s8.SetIsReputationCheckingRequired(p.safe_browsing) };
                 }
@@ -364,8 +366,13 @@ pub mod win {
         });
     }
 
-    /// Clears engine data in this tab's space since `since_ms` (0 = all time).
-    pub fn clear(view: &Webview, kinds: ClearKinds, since_ms: u64) {
+    /// The longest Lens waits for the engine to clear one space (a big cache takes seconds).
+    const CLEAR_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
+
+    /// Clears engine data in this page's space since `since_ms` (0 = all time) and waits for the
+    /// engine's answer. True only when it says the data is gone. Never on the main thread: the
+    /// answer arrives there.
+    pub fn clear(view: &Webview, kinds: ClearKinds, since_ms: u64) -> bool {
         let mut k = 0i32;
         if kinds.cookies {
             k |= COREWEBVIEW2_BROWSING_DATA_KINDS_ALL_SITE.0;
@@ -386,18 +393,24 @@ pub mod win {
             k |= COREWEBVIEW2_BROWSING_DATA_KINDS_GENERAL_AUTOFILL.0;
         }
         if k == 0 {
-            return;
+            return true;
         }
         let start = since_ms as f64 / 1000.0;
         let end = super::super::host::now() as f64 / 1000.0 + 60.0;
-        let _ = view.with_webview(move |pv| {
+        // Every early return below drops `tx`, which ends the wait at once.
+        let (tx, rx) = std::sync::mpsc::channel::<bool>();
+        let asked = view.with_webview(move |pv| {
             let Ok(core) = (unsafe { pv.controller().CoreWebView2() }) else { return };
             let Ok(c13) = core.cast::<ICoreWebView2_13>() else { return };
             let Ok(profile) = (unsafe { c13.Profile() }) else { return };
             let Ok(p2) = profile.cast::<ICoreWebView2Profile2>() else { return };
-            let done = ClearBrowsingDataCompletedHandler::create(Box::new(|_hr| Ok(())));
+            let done = ClearBrowsingDataCompletedHandler::create(Box::new(move |hr| {
+                let _ = tx.send(hr.is_ok());
+                Ok(())
+            }));
             let _ = unsafe { p2.ClearBrowsingDataInTimeRange(COREWEBVIEW2_BROWSING_DATA_KINDS(k), start, end, &done) };
         });
+        asked.is_ok() && rx.recv_timeout(CLEAR_WAIT).unwrap_or(false)
     }
 }
 
@@ -406,7 +419,9 @@ pub mod win {
     use super::{ClearKinds, EnginePrefs};
     use tauri::Webview;
     pub fn apply(_view: &Webview, _p: EnginePrefs) {}
-    pub fn clear(_view: &Webview, _kinds: ClearKinds, _since_ms: u64) {}
+    pub fn clear(_view: &Webview, _kinds: ClearKinds, _since_ms: u64) -> bool {
+        false
+    }
 }
 
 /// Windows' own file dialogs for Downloads (pick a folder, save a file as).

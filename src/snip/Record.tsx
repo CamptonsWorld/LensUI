@@ -9,7 +9,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { RecordState } from "./api";
 import { EVT, on, snipRecordAgain, snipRecordGetFfmpeg, snipRecordOpen, snipRecordState, snipRecordStop, snipRecordTrim } from "./api";
 import { failLine, logFail, quiet } from "../failsafe/calls";
-import { barWidth, recClock, trimRange } from "./recordModel";
+import { barWidth, recClock, resultLine, trimRange } from "./recordModel";
 
 
 export const RecBorder: React.FC = () => <div className="snip-root snip-rec-border" aria-hidden />;
@@ -63,13 +63,18 @@ export const RecBar: React.FC<{ demo?: RecordState }> = ({ demo }) => {
   }, [width, demo, st]);
 
   const stop = async () => {
+    let failed = "";
     try {
-      const s = await snipRecordStop();
-      setSt(s);
+      await snipRecordStop();
       void tauriWindow.getCurrentWindow().show().catch(logFail("Snip", "show the recording bar"));
     } catch (e) {
-      setMsg(String(e));
+      failed = failLine("Snip", "stop the recording", e);
     }
+    // What Lens says now, so the bar never counts on after a failed Stop, or shows an old result
+    // over a newer recording.
+    const s = await snipRecordState().catch(logFail("Snip", "read the recording state"));
+    if (s) setSt(s);
+    setMsg(failed);
   };
 
   const open = async (reveal: boolean) => {
@@ -126,10 +131,14 @@ export const RecBar: React.FC<{ demo?: RecordState }> = ({ demo }) => {
       <div className="snip-root snip-recbar" role="toolbar" aria-label="Recording">
         <span className="snip-recdot" aria-hidden />
         <span aria-live="off" className="snip-rectime">{recClock(demo ? st.elapsedMs : now - startedAt)}</span>
-        <span className={`snip-recmic${st.mic ? "" : " off"}`} data-tip={st.mic || note || "No sound"}>
-          {st.mic ? <Mic size={13} /> : <MicOff size={13} />}
-          <span className="snip-rec-text">{st.mic ? "Mic on" : note || "No sound"}</span>
-        </span>
+        {msg ? (
+          <span className="snip-rec-text" role="alert">{msg}</span>
+        ) : (
+          <span className={`snip-recmic${st.mic ? "" : " off"}`} data-tip={st.mic || note || "No sound"}>
+            {st.mic ? <Mic size={13} /> : <MicOff size={13} />}
+            <span className="snip-rec-text">{st.mic ? "Mic on" : note || "No sound"}</span>
+          </span>
+        )}
         <span className="grow" />
         <button type="button" className="snip-btn danger" data-weight="heavy" onClick={stop} aria-label="Stop recording">
           <Square size={13} fill="currentColor" /> Stop
@@ -137,9 +146,9 @@ export const RecBar: React.FC<{ demo?: RecordState }> = ({ demo }) => {
       </div>
     );
   }
-  const isMp4 = !!st.path?.toLowerCase().endsWith(".mp4");
+  const canTrim = !!st.path?.toLowerCase().endsWith(".mp4") && st.elapsedMs > 0;
   return (
-    <div className="snip-root snip-recbar" role="status" aria-label="Recording saved">
+    <div className="snip-root snip-recbar" role="status" aria-label={st.path ? "Recording saved" : "Recording"}>
       {trim ? (
         <>
           <input className="snip-input" style={{ width: 64, height: 28 }} aria-label="Start (seconds)" value={trim.start} onChange={(e) => setTrim({ ...trim, start: e.target.value })} />
@@ -159,7 +168,7 @@ export const RecBar: React.FC<{ demo?: RecordState }> = ({ demo }) => {
               }
               try {
                 const out = await snipRecordTrim(st.path!, range.start, range.end);
-                setSt({ ...st, path: out });
+                setSt({ ...st, path: out, elapsedMs: Math.round((range.end - range.start) * 1000) });
                 setMsg(`Saved ${fileName(out)}`);
                 setTrim(null);
               } catch (e) {
@@ -175,15 +184,19 @@ export const RecBar: React.FC<{ demo?: RecordState }> = ({ demo }) => {
         </>
       ) : (
         <>
-          <span className="snip-rec-text" data-tip={st.path ?? undefined}>{msg || `Saved · ${recClock(st.elapsedMs)} · ${fileName(st.path)}`}</span>
+          <span className="snip-rec-text" data-tip={st.path ?? undefined}>{msg || resultLine(st, fileName(st.path))}</span>
           <span className="grow" />
-          <button type="button" className="snip-btn" data-weight="medium" aria-label="Play the recording" onClick={() => void open(false)}>
-            <Play size={13} /> Open
-          </button>
-          <button type="button" className="snip-btn icon" data-weight="medium" aria-label="Show in folder" data-tip="Show in folder" onClick={() => void open(true)}>
-            <FolderOpen size={13} />
-          </button>
-          {isMp4 ? (
+          {st.path ? (
+            <>
+              <button type="button" className="snip-btn" data-weight="medium" aria-label="Play the recording" onClick={() => void open(false)}>
+                <Play size={13} /> Open
+              </button>
+              <button type="button" className="snip-btn icon" data-weight="medium" aria-label="Show in folder" data-tip="Show in folder" onClick={() => void open(true)}>
+                <FolderOpen size={13} />
+              </button>
+            </>
+          ) : null}
+          {canTrim ? (
             <button type="button" className="snip-btn icon" data-weight="medium" aria-label="Trim" data-tip="Trim" onClick={() => setTrim({ start: "0", end: (st.elapsedMs / 1000).toFixed(1) })}>
               <Scissors size={13} />
             </button>

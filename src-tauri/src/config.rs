@@ -1065,18 +1065,8 @@ static UNREAD_CONFIG: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicB
 /// Reads config.json, trying again for about a second when the error may pass (antivirus or
 /// a backup tool holding the file at start-up). Missing and not-text errors come back at once.
 fn read_config_text(path: &Path) -> std::io::Result<String> {
-    let mut last = None;
-    for attempt in 0..5 {
-        match fs::read_to_string(path) {
-            Ok(text) => return Ok(text),
-            Err(e) if matches!(e.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::InvalidData) => return Err(e),
-            Err(e) => last = Some(e),
-        }
-        if attempt < 4 {
-            std::thread::sleep(std::time::Duration::from_millis(200));
-        }
-    }
-    Err(last.unwrap_or_else(|| std::io::Error::other("config.json could not be read")))
+    use crate::keep::file::{read_patiently, LOAD_TRIES};
+    String::from_utf8(read_patiently(path, LOAD_TRIES)?).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
 }
 
 /// `doc` as settings when a newer Lens wrote it (its `configVersion` is above this build's), else

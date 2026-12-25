@@ -2,10 +2,14 @@
 //! transcription). Lens builds the arguments; ffmpeg runs as a child process with no console, and
 //! stops cleanly when Lens writes `q` to its stdin.
 //!
+//! The video is written in finished parts (a fragmented MP4), so the file plays up to its last part
+//! however ffmpeg or Lens ends. After Stop, an ordinary copy with its index in front takes its place.
+//!
 //! The recording border is drawn *outside* the captured rect, so it never appears in the video.
 //! GIFs are made after recording with a two-pass palette for clean colours.
 
 use super::geom::Rect;
+use std::time::Duration;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RecordOptions {
@@ -31,6 +35,12 @@ fn crf(quality: &str) -> &'static str {
     }
 }
 
+/// Frames between two key frames: x264's own 250, or 8 seconds' worth at low frame rates. A part of
+/// the file ends at each key frame, so this is also the most a sudden end can cost.
+fn key_frames_every(fps: u32) -> u32 {
+    (fps * 8).min(250)
+}
+
 /// Arguments for recording to an MP4 at `out`.
 pub fn record_args(o: &RecordOptions, out: &str) -> Vec<String> {
     let r = even(&o.rect);
@@ -54,12 +64,163 @@ pub fn record_args(o: &RecordOptions, out: &str) -> Vec<String> {
     // 17-20 fps with "ultrafast").
     a.extend(["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-crf"].iter().map(|s| s.to_string()));
     a.push(crf(&o.quality).into());
+    a.extend(["-g".into(), key_frames_every(o.fps.clamp(5, 60)).to_string()]);
     if has_mic {
         // aresample stretches the audio to the video clock, so the voice stays in sync on long takes.
         a.extend(["-af", "aresample=async=1000:first_pts=0", "-c:a", "aac", "-b:a", "128k"].iter().map(|s| s.to_string()));
     }
-    a.extend(["-movflags".into(), "+faststart".into(), out.into()]);
+    // The index goes first and each part carries its own, so the file plays without a clean end.
+    // Every part is handed to Windows as soon as it is whole: without that, the file ended in the
+    // middle of one after a kill (checked with ffmpeg 6.1, 7.1 and 8.1).
+    a.extend(["-movflags", "+frag_keyframe+empty_moov+default_base_moof", "-flush_packets", "1"].iter().map(|s| s.to_string()));
+    a.push(out.into());
     a
+}
+
+/// Arguments to copy a recording into an ordinary MP4 with its index in front, without re-encoding.
+/// `out` has a name of its own (see [`unfinished_copy`]), so the format is said out loud.
+pub fn copy_args(input: &str, out: &str) -> Vec<String> {
+    ["-hide_banner", "-loglevel", "error", "-y", "-i", input, "-map", "0", "-c", "copy", "-movflags", "+faststart", "-f", "mp4", out]
+        .iter()
+        .map(|s| s.to_string())
+        .collect()
+}
+
+/// Arguments that make ffmpeg describe a file on stderr. It writes nothing.
+pub fn describe_args(input: &str) -> Vec<String> {
+    vec!["-hide_banner".into(), "-i".into(), input.into()]
+}
+
+/// What is really in a recorded file.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Contents {
+    /// It opens, and plays for this many ms.
+    Plays(u64),
+    /// It isn't there, or it is only the start of a file with no picture in it.
+    Nothing,
+    /// ffmpeg couldn't open it.
+    Unreadable,
+    /// ffmpeg couldn't be asked.
+    Unknown,
+}
+
+/// What a file holds, from what ffmpeg says about it. Only a file ffmpeg opened and found empty is
+/// `Nothing`: one that is locked for a moment may still hold a recording.
+pub fn read_contents(stderr: &str) -> Contents {
+    if let Some(ms) = parse_length_ms(stderr) {
+        Contents::Plays(ms)
+    } else if stderr.contains("Duration: N/A") || stderr.contains("moov atom not found") {
+        Contents::Nothing
+    } else {
+        Contents::Unreadable
+    }
+}
+
+/// How long a file plays, from ffmpeg's "Duration: 01:02:03.45, start: …" line.
+fn parse_length_ms(stderr: &str) -> Option<u64> {
+    let line = stderr.lines().find_map(|l| l.trim_start().strip_prefix("Duration: "))?;
+    let mut parts = line.split(',').next()?.trim().split(':');
+    let hours: u64 = parts.next()?.parse().ok()?;
+    let minutes: u64 = parts.next()?.parse().ok()?;
+    let seconds: f64 = parts.next()?.parse().ok()?;
+    let ms = (hours * 60 + minutes) * 60_000 + (seconds * 1000.0).round() as u64;
+    (ms > 0).then_some(ms)
+}
+
+/// Whether the copy holds all of the recording. ffmpeg can report success for a copy that stopped
+/// at a damaged spot, and such a copy must never take the recording's place.
+pub fn copy_is_whole(recording_ms: u64, copy_ms: u64) -> bool {
+    copy_ms + 500 >= recording_ms
+}
+
+/// Where the ordinary copy is made: beside the recording, under a name no player picks up.
+pub fn unfinished_copy(recording: &std::path::Path) -> std::path::PathBuf {
+    recording.with_extension("mp4.part")
+}
+
+/// Whether a file name is one [`unfinished_copy`] gives a Lens recording.
+pub fn is_unfinished_copy(name: &str) -> bool {
+    name.starts_with("Lens Recording ") && name.ends_with(".mp4.part")
+}
+
+/// How long Lens waits for ffmpeg to close the file. While the file grows it is still being
+/// written (a slow or busy disk), so the wait goes on, up to `limit`.
+#[derive(Debug, Clone, Copy)]
+pub struct StopWait {
+    /// How much longer the microphone runs first, so the last words aren't cut off.
+    pub voice_tail: Duration,
+    /// Give up after this long without the file growing.
+    pub quiet: Duration,
+    pub limit: Duration,
+    /// End ffmpeg after that. Quit leaves it to finish while the rest is put back: it was asked to
+    /// close, and it ends with Lens at the latest (`failsafe::job`).
+    pub then_end_it: bool,
+}
+
+pub const STOP_WAIT: StopWait = StopWait {
+    voice_tail: Duration::from_millis(1200),
+    quiet: Duration::from_secs(10),
+    limit: Duration::from_secs(120),
+    then_end_it: true,
+};
+
+/// Quit gives every step 2.5 s together (`power::TOGETHER_LIMIT`), and the file is safe already.
+pub const QUIT_WAIT: StopWait = StopWait {
+    voice_tail: Duration::ZERO,
+    quiet: Duration::from_millis(1500),
+    limit: Duration::from_millis(1500),
+    then_end_it: false,
+};
+
+impl StopWait {
+    /// Whether to go on waiting, `waited` after Stop, when the file last grew at `grew` (after Stop).
+    pub fn goes_on(&self, waited: Duration, grew: Duration) -> bool {
+        waited < self.limit && waited.saturating_sub(grew) < self.quiet
+    }
+}
+
+/// How a recording came to its end.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum End {
+    /// Stop was pressed and ffmpeg closed the file.
+    Stopped,
+    /// Stop was pressed, but ffmpeg didn't close the file in time.
+    Stuck,
+    /// ffmpeg ended before Stop.
+    ByItself,
+}
+
+/// Why ffmpeg ended by itself, in plain words, when its last lines say.
+fn early_reason(stderr: &str) -> Option<&'static str> {
+    let said = stderr.to_ascii_lowercase();
+    if said.contains("no space left on device") {
+        Some("the disk is full")
+    } else if said.contains("failed to capture image") {
+        Some("Windows hid the screen")
+    } else {
+        None
+    }
+}
+
+/// What the bar says about a recording that is on the disk and plays. "Saved" alone only when it
+/// holds everything up to Stop.
+pub fn saved_message(end: End, stderr: &str) -> String {
+    match (end, early_reason(stderr)) {
+        (End::Stopped, None) => "Saved".into(),
+        (End::Stopped, Some(why)) => format!("The end may be missing: {why}."),
+        (End::Stuck, _) => "The end may be missing.".into(),
+        (End::ByItself, why) => format!("Stopped early: {}.", why.unwrap_or("the recorder closed")),
+    }
+}
+
+/// What the bar says when there is no recording to open.
+pub fn nothing_saved_message(stderr: &str) -> String {
+    match (early_reason(stderr), last_error_line(stderr)) {
+        (Some("the disk is full"), _) => "Nothing was saved: the disk is full. Free some space and record again.".into(),
+        (Some(why), _) => format!("Nothing was saved: {why}. Try recording again."),
+        (None, Some(line)) => format!("Nothing was saved. The recorder said: {line}"),
+        (None, None) => "Nothing was saved. Try recording again.".into(),
+    }
 }
 
 /// Arguments to cut `[start, end)` seconds out of a recording without re-encoding.
@@ -182,6 +343,83 @@ mod tests {
         assert!(s.contains("-crf 23"));
         assert!(!s.contains("dshow"));
         assert!(s.ends_with("out.mp4"));
+    }
+
+    #[test]
+    fn the_file_plays_without_a_clean_end() {
+        let mut o = RecordOptions { rect: Rect::new(0, 0, 100, 100), fps: 30, quality: "balanced".into(), mic: String::new(), draw_cursor: true };
+        let s = record_args(&o, "x.mp4").join(" ");
+        assert!(s.ends_with("-movflags +frag_keyframe+empty_moov+default_base_moof -flush_packets 1 x.mp4"), "{s}");
+        assert!(!s.contains("faststart"), "the index is never left for the end");
+        // A key frame (and with it a finished part) at least every 8 seconds or so, at any rate.
+        assert!(s.contains("-g 240 "));
+        o.fps = 60;
+        assert!(record_args(&o, "x.mp4").join(" ").contains("-g 250 "));
+        o.fps = 1;
+        assert!(record_args(&o, "x.mp4").join(" ").contains("-g 40 "));
+    }
+
+    #[test]
+    fn the_copy_has_its_index_in_front_and_a_name_of_its_own() {
+        let path = std::path::Path::new("Lens Recording 2026-12-23 at 10.20.11.mp4");
+        let part = unfinished_copy(path);
+        assert_eq!(part.to_str(), Some("Lens Recording 2026-12-23 at 10.20.11.mp4.part"));
+        assert_eq!(part.with_extension("").to_str(), path.to_str(), "and it leads back to the recording");
+        let s = copy_args("a.mp4", "a.mp4.part").join(" ");
+        assert!(s.contains("-i a.mp4 -map 0 -c copy -movflags +faststart -f mp4 a.mp4.part"), "{s}");
+        assert!(is_unfinished_copy("Lens Recording 2026-12-23 at 10.20.11.mp4.part"));
+        for other in ["Lens Recording 2026-12-23 at 10.20.11.mp4", "Holiday.mp4.part", "Lens Recording 1.part"] {
+            assert!(!is_unfinished_copy(other), "{other}");
+        }
+    }
+
+    #[test]
+    fn only_a_whole_copy_takes_the_place_of_the_recording() {
+        assert!(copy_is_whole(10_070, 10_070));
+        assert!(copy_is_whole(10_070, 9_700), "sound and picture end a little apart");
+        assert!(copy_is_whole(10_070, 10_120));
+        assert!(!copy_is_whole(10_070, 6_100), "a copy that stopped at a damaged spot");
+    }
+
+    #[test]
+    fn reads_what_a_file_holds_from_ffmpeg() {
+        let said = "Input #0, mov,mp4,m4a,3gp,3g2,mj2, from 'x.mp4':\n  Metadata:\n    encoder         : Lavf61.7.100\n  Duration: 01:02:03.45, start: 0.000000, bitrate: 2784 kb/s\n  Stream #0:0\nAt least one output file must be specified\n";
+        assert_eq!(read_contents(said), Contents::Plays(3_723_450));
+        assert_eq!(read_contents("  Duration: 00:00:00.03, start: 0.0"), Contents::Plays(30));
+        assert_eq!(read_contents("  Duration: N/A, bitrate: N/A\n"), Contents::Nothing, "the start of a file and nothing in it");
+        assert_eq!(read_contents("[in#0 @ 0x1] moov atom not found\nError opening input files: Invalid data found when processing input\n"), Contents::Nothing);
+        // Not empty as far as anyone knows, so the file is kept.
+        assert_eq!(read_contents("[in#0 @ 0x1] Error opening input: Permission denied\n"), Contents::Unreadable);
+        assert_eq!(read_contents("  Duration: 00:00:00.00, start: 0.0"), Contents::Unreadable);
+    }
+
+    #[test]
+    fn stop_waits_while_the_file_grows_and_quit_does_not() {
+        let s = Duration::from_secs;
+        assert!(STOP_WAIT.goes_on(s(9), s(0)), "more than the closing of an ordinary file needs");
+        assert!(!STOP_WAIT.goes_on(s(10), s(0)), "nothing written for 10 s: ffmpeg is stuck");
+        assert!(STOP_WAIT.goes_on(s(60), s(58)), "a slow disk that is still being written to");
+        assert!(!STOP_WAIT.goes_on(s(120), s(119)), "but never for ever");
+        assert!(QUIT_WAIT.goes_on(Duration::from_millis(900), s(0)));
+        assert!(!QUIT_WAIT.goes_on(s(2), s(2)), "Quit goes on even while the file grows");
+        assert!(QUIT_WAIT.voice_tail + QUIT_WAIT.limit <= Duration::from_millis(1500));
+        assert!(!QUIT_WAIT.then_end_it, "and lets ffmpeg finish closing the file meanwhile");
+    }
+
+    #[test]
+    fn an_early_end_is_said_in_plain_words() {
+        let full = "[vost#0:0/libx264 @ 0x1] Error submitting a packet to the muxer: No space left on device\n[out#0/mp4 @ 0x2] Error closing file: No space left on device\n";
+        let hidden = "[gdigrab @ 0x1] Failed to capture image (error 5)\n[in#0/gdigrab @ 0x2] Error during demuxing: I/O error\n";
+        assert_eq!(saved_message(End::Stopped, ""), "Saved");
+        assert_eq!(saved_message(End::ByItself, full), "Stopped early: the disk is full.");
+        assert_eq!(saved_message(End::ByItself, hidden), "Stopped early: Windows hid the screen.");
+        assert_eq!(saved_message(End::ByItself, ""), "Stopped early: the recorder closed.");
+        assert_eq!(saved_message(End::Stuck, ""), "The end may be missing.");
+        assert_eq!(saved_message(End::Stopped, full), "The end may be missing: the disk is full.", "it filled up while closing the file");
+        assert_eq!(nothing_saved_message(full), "Nothing was saved: the disk is full. Free some space and record again.");
+        assert_eq!(nothing_saved_message(hidden), "Nothing was saved: Windows hid the screen. Try recording again.");
+        assert_eq!(nothing_saved_message("[x @ 0x1] Something odd\n"), "Nothing was saved. The recorder said: Something odd");
+        assert_eq!(nothing_saved_message(""), "Nothing was saved. Try recording again.");
     }
 
     #[test]

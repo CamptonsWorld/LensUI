@@ -21,6 +21,9 @@ import { INITIAL_HUD, reduceHud, type HudButton } from "./hudState";
 import { earconFor, playEarcon } from "./sounds";
 import { logFail, quiet } from "../failsafe/calls";
 
+/** The command list stays long enough to read (voice/view.rs keeps the window up as long). */
+const HELP_MS = 20_000;
+
 export function useVoiceHud() {
   const [state, dispatch] = useReducer(reduceHud, INITIAL_HUD);
   const [commands, setCommands] = useState<VoiceCommandInfo[]>([]);
@@ -55,9 +58,9 @@ export function useVoiceHud() {
   useEffect(() => {
     const r = state.result;
     if (!r || r.status === "confirm" || r.status === "suggest" || state.phase === "listening" || state.phase === "thinking") return;
-    const t = window.setTimeout(() => dispatch({ kind: "dismiss" }), r.undo ? 6000 : r.status === "done" ? 2200 : 4000);
+    const t = window.setTimeout(() => dispatch({ kind: "dismiss" }), state.help ? HELP_MS : r.undo ? 6000 : r.status === "done" ? 2200 : 4000);
     return () => window.clearTimeout(t);
-  }, [state.result, state.phase]);
+  }, [state.result, state.phase, state.help]);
 
   const onButton = (b: HudButton) => {
     if (b === "yes" || b === "no") voiceAnswer(b === "yes").catch(logFail("Voice", "send your answer"));

@@ -25,7 +25,7 @@ import { layoutOf, setLayout, type LayoutPrefs } from "../layout";
 import { pinChoices, pinsShown } from "../LayoutPanel";
 import {
   ARCHIVE_AFTER, AWAKE_AT_MOST, CLEAR_RANGES, ENGINES, EXTRAS, PANES, PERMISSION_LABELS, SLEEP_AFTER, STARTUP, TRACKING, ZOOMS,
-  cleanExt, customEngine, daysLabel, matches, minutesLabel, rangeStart, startupUrl, type Extra, type PaneId, type Patch,
+  cleanExt, clearedLine, customEngine, daysLabel, matches, minutesLabel, rangeStart, startupUrl, type Extra, type PaneId, type Patch,
   LEARN_DENSITY, LEARN_LANGS, LEARN_LEVELS, LEARN_LOOKS, TO_LANGS, TRANSLATE_ENGINES, TRANSLATE_LAYOUTS, TRANSLATE_MODES, learnSite,
 } from "./panes";
 import { languageName, learnCsv } from "../learn";
@@ -575,12 +575,20 @@ function ClearData(p: SettingsPageProps & { onDone(): void }) {
   const [range, setRange] = useState("hour");
   const [kinds, setKinds] = useState<ClearKinds>({ history: true, cookies: false, cache: true });
   const [busy, setBusy] = useState(false);
+  // A space that still has its data: said here, with the form still open to try again.
+  const [note, setNote] = useState("");
   const any = CLEAR_ITEMS.some((i) => kinds[i.key]);
   const run = () => {
     if (!p.live) return p.onDone();
     setBusy(true);
+    setNote("");
     void clearData(kinds, rangeStart(range))
-      .then(() => { p.flash("Cleared."); p.onDone(); })
+      .then((r) => {
+        const line = clearedLine(r, kinds);
+        if (r.locked.length || r.missed.length) return setNote(line);
+        p.flash(line);
+        p.onDone();
+      })
       .catch((e) => p.flash(String(e)))
       .finally(() => setBusy(false));
   };
@@ -596,7 +604,8 @@ function ClearData(p: SettingsPageProps & { onDone(): void }) {
           <span className="lbs-row-text"><span className="lbs-row-label">{i.label}</span><span className="lbs-row-sub">{i.sub}</span></span>
         </label>
       ))}
-      <span className="lbs-row-sub">Cookies, cache, passwords and form entries clear in every space that has a tab open.</span>
+      <span className="lbs-row-sub">Cookies, cache, passwords and form entries clear in every space. Locked spaces stay as they are.</span>
+      {note ? <span className="lbs-row-sub" role="status">{note}</span> : null}
       <div className="lbs-inline">
         <Btn primary disabled={!any || busy} onClick={run}>{busy ? "Clearing…" : "Clear"}</Btn>
         <Btn onClick={p.onDone}>Cancel</Btn>

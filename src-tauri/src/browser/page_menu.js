@@ -14,6 +14,14 @@
   "use strict";
   if (root.LensPageMenu) return;
 
+  // The rows are the same whatever a page has changed about arrays and objects: lists grow with
+  // `put` and are walked by index, and a row is frozen and inherits nothing.
+  const define = Object.defineProperty;
+  const freeze = Object.freeze;
+  const put = (list, ...items) => {
+    for (let i = 0; i < items.length; i++) define(list, list.length, { __proto__: null, value: items[i], writable: true, enumerable: true, configurable: true });
+  };
+
   const ELLIPSIS = "\u2026";
   const clip = (s, n) => {
     const t = String(s || "").replace(/\s+/g, " ").trim();
@@ -38,12 +46,12 @@
     const image = facts.image && facts.image.src ? { src: String(facts.image.src), alt: String(facts.image.alt || "") } : null;
     const video = facts.video ? { paused: !!facts.video.paused, muted: !!facts.video.muted, loop: !!facts.video.loop } : null;
     const kinds = [];
-    if (field) kinds.push("field");
-    else if (selection) kinds.push("selection");
-    if (image) kinds.push("image");
-    if (video && !field) kinds.push("video");
-    if (link && !field) kinds.push("link");
-    if (!kinds.length) kinds.push("page");
+    if (field) put(kinds, "field");
+    else if (selection) put(kinds, "selection");
+    if (image) put(kinds, "image");
+    if (video && !field) put(kinds, "video");
+    if (link && !field) put(kinds, "link");
+    if (!kinds.length) put(kinds, "page");
     return {
       kinds,
       selection,
@@ -71,7 +79,7 @@
 
   // A row: { id, label, icon, kbd?, disabled?, run: "page" | "lens" }. "page" rows run in the tab;
   // "lens" rows go to Lens through the event queue.
-  const row = (id, label, icon, run, extra) => Object.assign({ id, label, icon, run }, extra || {});
+  const row = (id, label, icon, run, extra) => freeze({ __proto__: null, id, label, icon, run, ...extra });
 
   /** flags: { ai (AI helper on), transcripts (video transcripts on), lens (Lens section on) } */
   function build(ctx, flags) {
@@ -81,96 +89,110 @@
     const lensOn = fl.lens !== false;
     const groups = [];
     const lens = [];
-    const has = (k) => ctx.kinds.indexOf(k) >= 0;
+    const has = (k) => {
+      for (let i = 0; i < ctx.kinds.length; i++) if (ctx.kinds[i] === k) return true;
+      return false;
+    };
 
     if (has("field")) {
       const fd = ctx.field;
       const ro = fd.readOnly;
       const g1 = [];
-      if (!ro) g1.push(row("undo", "Undo", "undo", "page", { kbd: "Ctrl+Z", disabled: !fd.canUndo }), row("redo", "Redo", "redo", "page", { kbd: "Ctrl+Y", disabled: !fd.canRedo }));
+      if (!ro) put(g1, row("undo", "Undo", "undo", "page", { kbd: "Ctrl+Z", disabled: !fd.canUndo }), row("redo", "Redo", "redo", "page", { kbd: "Ctrl+Y", disabled: !fd.canRedo }));
       const g2 = [];
-      if (!ro && !fd.password) g2.push(row("cut", "Cut", "scissors", "page", { kbd: "Ctrl+X", disabled: !fd.hasSelection }));
-      if (!fd.password) g2.push(row("copy", "Copy", "copy", "page", { kbd: "Ctrl+C", disabled: !fd.hasSelection }));
-      if (!ro) g2.push(row("paste", "Paste", "clipboard", "lens", { kbd: "Ctrl+V" }));
-      if (!ro && !fd.password && fd.pasteGo) g2.push(row("paste_go", fd.pasteGo === "go" ? "Paste and go" : "Paste and search", "clipboard", "lens", { kbd: "Ctrl+Shift+V" }));
-      g2.push(row("select_all", "Select all", "select", "page", { kbd: "Ctrl+A" }));
-      if (g1.length) groups.push(g1);
-      groups.push(g2);
+      if (!ro && !fd.password) put(g2, row("cut", "Cut", "scissors", "page", { kbd: "Ctrl+X", disabled: !fd.hasSelection }));
+      if (!fd.password) put(g2, row("copy", "Copy", "copy", "page", { kbd: "Ctrl+C", disabled: !fd.hasSelection }));
+      if (!ro) put(g2, row("paste", "Paste", "clipboard", "lens", { kbd: "Ctrl+V" }));
+      if (!ro && !fd.password && fd.pasteGo) put(g2, row("paste_go", fd.pasteGo === "go" ? "Paste and go" : "Paste and search", "clipboard", "lens", { kbd: "Ctrl+Shift+V" }));
+      put(g2, row("select_all", "Select all", "select", "page", { kbd: "Ctrl+A" }));
+      if (g1.length) put(groups, g1);
+      put(groups, g2);
       if (ai && fd.hasSelection && !fd.password) {
-        if (!ro) lens.push(row("rewrite", "Rewrite", "pen", "lens"));
-        lens.push(row("translate", "Translate", "languages", "lens"), row("explain", "Explain simply", "book", "lens"));
+        if (!ro) put(lens, row("rewrite", "Rewrite", "pen", "lens"));
+        put(lens, row("translate", "Translate", "languages", "lens"), row("explain", "Explain simply", "book", "lens"));
       }
     }
 
     if (has("selection")) {
       // "Copy link to highlight": a link that opens this page at these words, marked (text fragments).
-      const highlight = isWeb(ctx.url) ? [row("copy_link_highlight", "Copy link to highlight", "highlight", "page")] : [];
-      groups.push([
-        row("copy", "Copy", "copy", "page", { kbd: "Ctrl+C" }),
-        ...highlight,
-        row("search_web", "Search the web for \u201c" + clip(ctx.selection, 20) + "\u201d", "search", "lens"),
-      ]);
-      if (ai) lens.push(row("ask", "Ask about this", "message", "lens"), row("explain", "Explain simply", "book", "lens"), row("translate", "Translate", "languages", "lens"), row("summarise", "Summarise", "sparkles", "lens"));
-      lens.push(row("shelf_add", "Add to Shelf", "shelf", "lens"), row("copy_markdown", "Copy as Markdown", "file-text", "lens"));
+      const g = [row("copy", "Copy", "copy", "page", { kbd: "Ctrl+C" })];
+      if (isWeb(ctx.url)) put(g, row("copy_link_highlight", "Copy link to highlight", "highlight", "page"));
+      put(g, row("search_web", "Search the web for \u201c" + clip(ctx.selection, 20) + "\u201d", "search", "lens"));
+      put(groups, g);
+      if (ai) put(lens, row("ask", "Ask about this", "message", "lens"), row("explain", "Explain simply", "book", "lens"), row("translate", "Translate", "languages", "lens"), row("summarise", "Summarise", "sparkles", "lens"));
+      put(lens, row("shelf_add", "Add to Shelf", "shelf", "lens"), row("copy_markdown", "Copy as Markdown", "file-text", "lens"));
     }
 
     if (has("image")) {
       const web = isWeb(ctx.image.src);
       const g = [];
-      if (web) g.push(row("open_image_tab", "Open image in new tab", "external", "lens"), row("save_image", "Save image as" + ELLIPSIS, "download", "lens"));
-      g.push(row("copy_image", "Copy image", "image", "lens"));
-      if (web) g.push(row("copy_image_url", "Copy image address", "link", "page"));
-      groups.push(g);
-      if (web && !has("field")) lens.push(row("shelf_image", "Add image to Shelf", "shelf", "lens"));
+      if (web) put(g, row("open_image_tab", "Open image in new tab", "external", "lens"), row("save_image", "Save image as" + ELLIPSIS, "download", "lens"));
+      put(g, row("copy_image", "Copy image", "image", "lens"));
+      if (web) put(g, row("copy_image_url", "Copy image address", "link", "page"));
+      put(groups, g);
+      if (web && !has("field")) put(lens, row("shelf_image", "Add image to Shelf", "shelf", "lens"));
     }
 
     if (has("video")) {
       const v = ctx.video;
-      groups.push([
+      put(groups, [
         row("video_play", v.paused ? "Play" : "Pause", v.paused ? "play" : "pause", "page"),
         row("video_mute", v.muted ? "Unmute" : "Mute", v.muted ? "volume" : "mute", "page"),
         row("video_loop", v.loop ? "Stop looping" : "Loop", "repeat", "page"),
         row("pip", "Picture in picture", "pip", "page"),
       ]);
-      if (ai && transcripts) lens.push(row("transcribe", "Transcribe video", "captions", "lens"));
-      if (transcripts && ctx.isYouTube) lens.push(row("yt_transcript", "YouTube transcript", "captions", "lens"));
+      if (ai && transcripts) put(lens, row("transcribe", "Transcribe video", "captions", "lens"));
+      if (transcripts && ctx.isYouTube) put(lens, row("yt_transcript", "YouTube transcript", "captions", "lens"));
     }
 
     if (has("link")) {
       const web = isWeb(ctx.link.url);
       const g = [];
-      if (web) g.push(row("open_link_tab", "Open link in new tab", "external", "lens"), row("open_link_split", "Open link in split view", "split", "lens"));
-      g.push(row("copy_link", "Copy link address", "link", "page"));
-      if (web) g.push(row("save_link", "Save link as" + ELLIPSIS, "download", "lens"));
-      groups.push(g);
+      if (web) put(g, row("open_link_tab", "Open link in new tab", "external", "lens"), row("open_link_split", "Open link in split view", "split", "lens"));
+      put(g, row("copy_link", "Copy link address", "link", "page"));
+      if (web) put(g, row("save_link", "Save link as" + ELLIPSIS, "download", "lens"));
+      put(groups, g);
       if (web) {
-        lens.push(row("glance", "Peek at link", "eye", "lens"));
-        if (!has("selection") && !has("image")) lens.push(row("shelf_link", "Add link to Shelf", "shelf", "lens"));
+        put(lens, row("glance", "Peek at link", "eye", "lens"));
+        if (!has("selection") && !has("image")) put(lens, row("shelf_link", "Add link to Shelf", "shelf", "lens"));
       }
     }
 
     if (has("page")) {
-      groups.push([
+      put(groups, [
         row("back", "Back", "arrow-left", "lens", { kbd: "Alt+\u2190", disabled: !ctx.canBack }),
         row("forward", "Forward", "arrow-right", "lens", { kbd: "Alt+\u2192", disabled: !ctx.canForward }),
         row("reload", "Reload", "reload", "lens", { kbd: "Ctrl+R" }),
       ]);
-      groups.push([
+      const g = [
         row("find", "Find on page" + ELLIPSIS, "search", "lens", { kbd: "Ctrl+F" }),
         row("print", "Print" + ELLIPSIS, "printer", "page", { kbd: "Ctrl+P" }),
         row("copy_page_link", "Copy page link", "link", "page"),
-        ...(isWeb(ctx.url) ? [row("qr_code", "QR code for this page", "qr", "lens")] : []),
-      ]);
-      if (ai) lens.push(row("ask", "Ask about this page", "message", "lens"), row("summarise", "Summarise page", "sparkles", "lens"), row("translate", "Translate page", "languages", "lens"), row("extract", "Extract" + ELLIPSIS, "table", "lens"));
-      lens.push(row("shelf_add", "Add page to Shelf", "shelf", "lens"), row("copy_markdown", "Copy as Markdown", "file-text", "lens"));
-      if (ai) lens.push(row("context_add", "Copy into context", "pin", "lens"));
+      ];
+      if (isWeb(ctx.url)) put(g, row("qr_code", "QR code for this page", "qr", "lens"));
+      put(groups, g);
+      if (ai) put(lens, row("ask", "Ask about this page", "message", "lens"), row("summarise", "Summarise page", "sparkles", "lens"), row("translate", "Translate page", "languages", "lens"), row("extract", "Extract" + ELLIPSIS, "table", "lens"));
+      put(lens, row("shelf_add", "Add page to Shelf", "shelf", "lens"), row("copy_markdown", "Copy as Markdown", "file-text", "lens"));
+      if (ai) put(lens, row("context_add", "Copy into context", "pin", "lens"));
     }
 
     // One row per id: the first wins (an image in a link keeps the image's rows first).
-    const seen = {};
-    const once = (r) => (seen[r.id] ? false : (seen[r.id] = true));
-    const out = groups.map((g) => g.filter(once)).filter((g) => g.length);
-    const lensRows = lensOn && !(ctx.field && ctx.field.password) ? lens.filter(once) : [];
+    const seen = { __proto__: null };
+    const once = (list) => {
+      const kept = [];
+      for (let i = 0; i < list.length; i++) {
+        if (seen[list[i].id]) continue;
+        seen[list[i].id] = true;
+        put(kept, list[i]);
+      }
+      return kept;
+    };
+    const out = [];
+    for (let i = 0; i < groups.length; i++) {
+      const g = once(groups[i]);
+      if (g.length) put(out, g);
+    }
+    const lensRows = lensOn && !(ctx.field && ctx.field.password) ? once(lens) : [];
     return { title: TITLES[ctx.kinds[0]] || "Page", groups: out, lens: lensRows };
   }
 

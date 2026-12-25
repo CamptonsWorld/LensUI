@@ -6,7 +6,7 @@
 
 use crate::app::page_share::LensArgs;
 use crate::app::fastwin::FastWin as _;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -22,6 +22,7 @@ use crate::snip::geom::{self, Monitor, Rect};
 use crate::snip::history::SnipEntry;
 use crate::snip::ocr::OcrResult;
 use crate::snip::recent::{self, RecentTarget};
+use crate::snip::record::Contents;
 use crate::snip::redact::{self, Suggestion};
 use crate::snip::overlay::{Mode, Pick, Target};
 use crate::snip::service::{self, Snip, WindowInfo};
@@ -272,7 +273,7 @@ pub(crate) fn restore_print_screen() {
 
 pub(crate) fn shutdown() {
     apply_print_screen(false);
-    let _ = stop_recording();
+    leave_recording();
 }
 
 #[tauri::command(async)]
@@ -1618,6 +1619,33 @@ fn recording() -> &'static Mutex<Option<Recording>> {
     R.get_or_init(|| Mutex::new(None))
 }
 
+/// How the last recording ended, for a bar that asks after the event has passed.
+fn last_result() -> &'static Mutex<Option<RecordState>> {
+    static R: std::sync::OnceLock<Mutex<Option<RecordState>>> = std::sync::OnceLock::new();
+    R.get_or_init(|| Mutex::new(None))
+}
+
+/// Set while Quit waits for the copy or GIF of a finished recording to let go.
+static LEAVING: AtomicBool = AtomicBool::new(false);
+/// How many finished recordings are being copied or turned into a GIF right now.
+static FINISHING: AtomicUsize = AtomicUsize::new(0);
+
+/// Counts one of [`FINISHING`] for as long as it lives.
+struct Finishing;
+
+impl Finishing {
+    fn begin() -> Finishing {
+        FINISHING.fetch_add(1, Ordering::SeqCst);
+        Finishing
+    }
+}
+
+impl Drop for Finishing {
+    fn drop(&mut self) {
+        FINISHING.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 /// The area the person last picked to record, so "Record again" after getting ffmpeg doesn't make
 /// them pick it twice.
 fn last_record_rect() -> &'static Mutex<Option<Rect>> {
@@ -1709,6 +1737,7 @@ pub(crate) fn snip_record_start(app: AppHandle, rect: Rect) -> Result<RecordStat
             return Err("Already recording.".into());
         }
         *last_record_rect().lock().unwrap_or_else(|e| e.into_inner()) = Some(rect);
+        *last_result().lock().unwrap_or_else(|e| e.into_inner()) = None;
         let Some(ff) = ffmpeg() else {
             // No ffmpeg yet: the bar offers the verified download instead of a dead end.
             drop(slot);
@@ -1729,6 +1758,7 @@ pub(crate) fn snip_record_start(app: AppHandle, rect: Rect) -> Result<RecordStat
             std::path::PathBuf::from(&s.save_dir)
         };
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        sweep_unfinished_copies(&dir);
         let stem = template::expand(
             "Lens Recording {date} at {time}",
             &template::Vars {
@@ -1769,16 +1799,18 @@ pub(crate) fn snip_record_start(app: AppHandle, rect: Rect) -> Result<RecordStat
             note = "No microphone found".into();
         }
         let ripples = s.record_click_highlight && click_ripples(&app, true);
+        let started_ms = service::now_ms();
         *slot = Some(Recording {
             child,
             path: path.clone(),
-            started_ms: service::now_ms(),
+            started_ms,
             format: s.record_format.clone(),
             fps: s.record_fps,
             mic: mic.clone(),
             ripples,
         });
         drop(slot);
+        watch_recording(app.clone(), started_ms);
         snip_close(app.clone());
         let frame_app = app.clone();
         if app.run_on_main_thread(move || open_record_frame(&frame_app, &rect)).is_err() {
@@ -1890,99 +1922,226 @@ fn exclude_from_capture(hwnd: i64) {
     }
 }
 
-struct Stopped {
-    path: std::path::PathBuf,
-    ms: u64,
-    format: String,
-    fps: u32,
-    mic: Option<String>,
-    ripples: bool,
+fn take_recording() -> Option<Recording> {
+    recording().lock().unwrap_or_else(|e| e.into_inner()).take()
 }
 
-fn stop_recording() -> Option<Stopped> {
-    let rec = recording()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .take()?;
-    let Recording {
-        mut child,
-        path,
-        started_ms,
-        format,
-        fps,
-        mic,
-        ripples,
-    } = rec;
+fn file_size(path: &std::path::Path) -> u64 {
+    std::fs::metadata(path).map(|m| m.len()).unwrap_or(0)
+}
+
+/// Asks ffmpeg to close the file and waits for it, or notes that it had ended already. Whatever
+/// happens here, the file plays up to its last finished part.
+fn end_ffmpeg(rec: &mut Recording, wait: record::StopWait) -> record::End {
+    if matches!(rec.child.try_wait(), Ok(Some(_))) {
+        return record::End::ByItself;
+    }
     // ffmpeg drops the microphone audio it still has buffered when told to quit, which cut the
     // last second of the voice (CAMPTOP, Dec 14): keep recording a moment longer first.
-    if mic.is_some() {
-        std::thread::sleep(Duration::from_millis(1200));
+    if rec.mic.is_some() {
+        std::thread::sleep(wait.voice_tail);
     }
-    if let Some(stdin) = child.stdin.as_mut() {
+    if let Some(stdin) = rec.child.stdin.as_mut() {
         use std::io::Write;
         let _ = stdin.write_all(b"q");
         let _ = stdin.flush();
     }
-    let deadline = std::time::Instant::now() + Duration::from_secs(8);
+    let asked = Instant::now();
+    let (mut size, mut grew) = (file_size(&rec.path), Duration::ZERO);
     loop {
-        match child.try_wait() {
-            Ok(Some(_)) => break,
-            Ok(None) if std::time::Instant::now() < deadline => {
-                std::thread::sleep(Duration::from_millis(50))
+        match rec.child.try_wait() {
+            Ok(Some(_)) => return record::End::Stopped,
+            Ok(None) if wait.goes_on(asked.elapsed(), grew) => std::thread::sleep(Duration::from_millis(50)),
+            _ => {
+                if wait.then_end_it {
+                    let _ = rec.child.kill();
+                    let _ = rec.child.wait();
+                }
+                return record::End::Stuck;
             }
+        }
+        let now = file_size(&rec.path);
+        if now != size {
+            (size, grew) = (now, asked.elapsed());
+        }
+    }
+}
+
+/// Quit: closes the recording without holding Quit up. It is an MP4 that plays as it is, so the
+/// ordinary copy (or the GIF) isn't made, and one being made is dropped.
+fn leave_recording() {
+    LEAVING.store(true, Ordering::SeqCst);
+    if let Some(mut rec) = take_recording() {
+        end_ffmpeg(&mut rec, record::QUIT_WAIT);
+    }
+    let until = Instant::now() + Duration::from_millis(500);
+    while FINISHING.load(Ordering::SeqCst) > 0 && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    LEAVING.store(false, Ordering::SeqCst); // an update that couldn't start leaves this Lens running
+}
+
+/// Runs ffmpeg on a finished recording: whether it worked, and what it wrote on stderr. `None`
+/// when it couldn't start, took longer than `limit`, or Lens is quitting.
+fn run_ffmpeg(ff: &str, args: &[String], limit: Duration) -> Option<(bool, String)> {
+    let mut child = hidden(std::process::Command::new(ff).args(args))
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .ok()?;
+    crate::failsafe::job::adopt(&child);
+    // Read on a thread of its own: a full pipe would hold ffmpeg up.
+    let stderr = child.stderr.take();
+    let reader = std::thread::spawn(move || {
+        let mut said = Vec::new();
+        if let Some(mut e) = stderr {
+            let _ = std::io::Read::read_to_end(&mut e, &mut said);
+        }
+        String::from_utf8_lossy(&said).into_owned()
+    });
+    let started = Instant::now();
+    let ended = loop {
+        match child.try_wait() {
+            Ok(Some(st)) => break Some(st.success()),
+            Ok(None) if started.elapsed() < limit && !LEAVING.load(Ordering::SeqCst) => std::thread::sleep(Duration::from_millis(30)),
             _ => {
                 let _ = child.kill();
                 let _ = child.wait();
-                break;
+                break None;
             }
         }
+    };
+    let said = reader.join().unwrap_or_default();
+    ended.map(|ok| (ok, said))
+}
+
+fn contents(ff: Option<&str>, path: &std::path::Path) -> Contents {
+    if file_size(path) == 0 {
+        return Contents::Nothing;
     }
-    Some(Stopped { path, ms: service::now_ms().saturating_sub(started_ms), format, fps, mic, ripples })
+    // ffmpeg always ends "At least one output file must be specified" here: only what it says counts.
+    match ff.and_then(|ff| run_ffmpeg(ff, &record::describe_args(&path.display().to_string()), Duration::from_secs(20))) {
+        Some((_, said)) => record::read_contents(&said),
+        None => Contents::Unknown,
+    }
+}
+
+/// How long the ordinary copy may take. The recording already plays, so nobody waits longer than
+/// this for a file that only opens a little faster.
+const COPY_LIMIT: Duration = Duration::from_secs(30);
+
+/// Turns the recording at `path` (`ms` long) into the GIF that was asked for, or into an ordinary
+/// MP4 with its index in front. The recording stays as it is unless the new file is whole.
+fn finished_file(ff: &str, path: std::path::PathBuf, ms: u64, gif_fps: Option<u32>) -> std::path::PathBuf {
+    let _busy = Finishing::begin();
+    if let Some(fps) = gif_fps {
+        let gif = path.with_extension("gif");
+        let args = record::gif_args(&path.display().to_string(), fps.min(15), 960, &gif.display().to_string());
+        if matches!(run_ffmpeg(ff, &args, Duration::MAX), Some((true, _))) && file_size(&gif) > 0 {
+            let _ = std::fs::remove_file(&path);
+            return gif;
+        }
+        let _ = std::fs::remove_file(&gif);
+    }
+    let copy = record::unfinished_copy(&path);
+    let args = record::copy_args(&path.display().to_string(), &copy.display().to_string());
+    let swapped = matches!(run_ffmpeg(ff, &args, COPY_LIMIT), Some((true, _)))
+        && matches!(contents(Some(ff), &copy), Contents::Plays(n) if record::copy_is_whole(ms, n))
+        // On the disk before it takes the recording's place, so a power cut can't cost both.
+        && std::fs::OpenOptions::new().write(true).open(&copy).and_then(|f| f.sync_all()).is_ok()
+        && std::fs::rename(&copy, &path).is_ok();
+    if !swapped {
+        let _ = std::fs::remove_file(&copy);
+        eprintln!("[Lens Snip] no ordinary copy of the recording was made; the file stays as it was recorded.");
+    }
+    path
+}
+
+/// Clears copies left by a Lens that ended while it made one. Only ever beside the recording they
+/// were made from.
+fn sweep_unfinished_copies(dir: &std::path::Path) {
+    if FINISHING.load(Ordering::SeqCst) > 0 {
+        return;
+    }
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let copy = entry.path();
+        if record::is_unfinished_copy(&entry.file_name().to_string_lossy()) && copy.with_extension("").is_file() {
+            let _ = std::fs::remove_file(copy);
+        }
+    }
+}
+
+/// Tells the bar about a recording that is over. Not once a newer one runs: the bar is that one's.
+fn publish_result(app: &AppHandle, st: &RecordState) {
+    if recording().lock().unwrap_or_else(|e| e.into_inner()).is_some() {
+        return;
+    }
+    *last_result().lock().unwrap_or_else(|e| e.into_inner()) = Some(st.clone());
+    let _ = app.emit(EVT_RECORD, st);
+}
+
+/// Everything after a recording, whoever ended it: the border and ripples go, the file is made
+/// ready, and the bar hears what is really in it.
+fn finish_recording(app: &AppHandle, mut rec: Recording) -> RecordState {
+    if let Some(w) = app.get_webview_window("snip-rec") {
+        let _ = w.hide();
+    }
+    publish_result(app, &RecordState { message: "Saving…".into(), ..RecordState::idle() });
+    let end = end_ffmpeg(&mut rec, record::STOP_WAIT);
+    let clock_ms = service::now_ms().saturating_sub(rec.started_ms);
+    let Recording { path, format, fps, mic, ripples, .. } = rec;
+    if ripples {
+        click_ripples(app, false);
+    }
+    let said = std::fs::read_to_string(record_log()).unwrap_or_default();
+    if end != record::End::Stopped {
+        eprintln!("[Lens Snip] recording ended ({end:?}): {}", record::last_error_line(&said).unwrap_or_default());
+    }
+    let ff = ffmpeg();
+    let (path, elapsed_ms, message) = match (contents(ff.as_deref(), &path), ff) {
+        (Contents::Plays(ms), Some(ff)) => {
+            let path = finished_file(&ff, path, ms, (format == "gif").then_some(fps));
+            (Some(path), ms, record::saved_message(end, &said))
+        }
+        // Only the start of a file (about 1 KB): nothing in it to keep.
+        (Contents::Nothing, _) if file_size(&path) < 64 * 1024 => {
+            let _ = std::fs::remove_file(&path);
+            (None, 0, record::nothing_saved_message(&said))
+        }
+        (Contents::Nothing | Contents::Unreadable, _) => (Some(path), 0, "This recording may not open. Try recording again.".to_string()),
+        _ => (Some(path), clock_ms, record::saved_message(end, &said)),
+    };
+    let st = RecordState { recording: false, elapsed_ms, path: path.map(|p| p.display().to_string()), message, mic, needs_ffmpeg: false };
+    publish_result(app, &st);
+    st
+}
+
+/// Notices when ffmpeg ends before Stop (a full disk, a screen Windows won't show any more), so the
+/// bar never counts on for a recording that is over.
+fn watch_recording(app: AppHandle, started_ms: u64) {
+    let _ = std::thread::Builder::new().name("lens-snip-record".into()).spawn(move || loop {
+        std::thread::sleep(Duration::from_secs(1));
+        let mut slot = recording().lock().unwrap_or_else(|e| e.into_inner());
+        let over = match slot.as_mut() {
+            Some(r) if r.started_ms == started_ms => matches!(r.child.try_wait(), Ok(Some(_))),
+            _ => return, // stopped, or a newer recording with a watcher of its own
+        };
+        let ended = if over { slot.take() } else { None };
+        drop(slot);
+        if let Some(rec) = ended {
+            finish_recording(&app, rec);
+            return;
+        }
+    });
 }
 
 #[tauri::command(async)]
 pub(crate) fn snip_record_stop(app: AppHandle) -> Result<RecordState, String> {
-    crate::blocking::block_here(|| {
-        if let Some(w) = app.get_webview_window("snip-rec") {
-            let _ = w.hide();
-        }
-        let Stopped { mut path, ms, format, fps, mic, ripples } = stop_recording().ok_or("Not recording.")?;
-        if ripples {
-            click_ripples(&app, false);
-        }
-        if !path.exists() {
-            let said = std::fs::read_to_string(record_log()).unwrap_or_default();
-            return Err(match record::last_error_line(&said) {
-                Some(l) => format!("ffmpeg didn't write a recording: {l}"),
-                None => "ffmpeg didn't write a recording.".into(),
-            });
-        }
-        if format == "gif" {
-            if let Some(ff) = ffmpeg() {
-                let gif = path.with_extension("gif");
-                let st = hidden(std::process::Command::new(ff).args(record::gif_args(
-                    &path.display().to_string(),
-                    fps.min(15),
-                    960,
-                    &gif.display().to_string(),
-                )))
-                .status();
-                if matches!(st, Ok(s) if s.success()) && gif.exists() {
-                    let _ = std::fs::remove_file(&path);
-                    path = gif;
-                }
-            }
-        }
-        let st = RecordState {
-            recording: false,
-            elapsed_ms: ms,
-            path: Some(path.display().to_string()),
-            message: "Saved".into(),
-            mic,
-            needs_ffmpeg: false,
-        };
-        let _ = app.emit(EVT_RECORD, &st);
-        Ok(st)
+    crate::blocking::block_here(|| match take_recording() {
+        Some(rec) => Ok(finish_recording(&app, rec)),
+        // It ended by itself a moment ago, or is being saved already: that is the answer.
+        None => last_result().lock().unwrap_or_else(|e| e.into_inner()).clone().ok_or_else(|| "Not recording.".to_string()),
     })
 }
 
@@ -1996,13 +2155,20 @@ pub(crate) fn recbar_fit(left: i32, old_w: u32, width: f64, scale: f64) -> Optio
     Some((left + (old_w as i32 - next as i32) / 2, next))
 }
 
-/// Resizes the recording bar to `width` (96-dpi px) and keeps it centred, in one native step, so it
-/// never draws at the new size in the old place.
+/// Pure: `left`, moved when a bar `width` wide would leave the screen from `min` to `max`.
+pub(crate) fn recbar_on_screen(left: i32, width: u32, min: i32, max: i32) -> i32 {
+    left.min(max - width as i32).max(min)
+}
+
+/// Resizes the recording bar to `width` (96-dpi px) and keeps it centred (or on its screen, beside
+/// an edge), in one native step, so it never draws at the new size in the old place.
 #[tauri::command]
 pub(crate) fn snip_recbar_resize_cmd(app: AppHandle, width: f64) {
     let Some(w) = app.get_webview_window("snip-recbar") else { return };
     let (Ok(pos), Ok(size), Ok(scale)) = (w.fast_outer_position(), w.fast_inner_size(), w.fast_scale_factor()) else { return };
     if let Some((x, nw)) = recbar_fit(pos.x, size.width, width, scale) {
+        let (cx, cy) = (pos.x + size.width as i32 / 2, pos.y + size.height as i32 / 2);
+        let x = geom::monitor_at(&monitors(), cx, cy).map_or(x, |m| recbar_on_screen(x, nw, m.rect.x, m.rect.x + m.rect.w));
         crate::app::place::place_window(&w, x, pos.y, nw, size.height);
     }
 }
@@ -2019,7 +2185,10 @@ pub(crate) fn snip_record_state() -> RecordState {
             mic: r.mic.clone(),
             needs_ffmpeg: false,
         },
-        None => RecordState { needs_ffmpeg: ffmpeg().is_none() && last_record_rect().lock().map(|r| r.is_some()).unwrap_or(false), ..RecordState::idle() },
+        None => last_result().lock().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or_else(|| RecordState {
+            needs_ffmpeg: ffmpeg().is_none() && last_record_rect().lock().map(|r| r.is_some()).unwrap_or(false),
+            ..RecordState::idle()
+        }),
     }
 }
 
@@ -2206,8 +2375,41 @@ mod overlay_guard_tests {
 }
 
 #[cfg(test)]
+mod recording_file_tests {
+    use super::{finished_file, sweep_unfinished_copies};
+
+    /// One test on purpose: the sweep waits for any copy being made, wherever it is.
+    #[test]
+    fn a_recording_is_only_ever_replaced_by_a_whole_file() {
+        let dir = std::env::temp_dir().join(format!("lens-snip-files-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = |name: &str| {
+            let p = dir.join(name);
+            std::fs::write(&p, name).unwrap();
+            p
+        };
+        // ffmpeg can't do the copy or the GIF: the recording is left exactly as it was.
+        let take = file("Lens Recording 2026-12-23 at 10.20.11.mp4");
+        for gif in [None, Some(30)] {
+            assert_eq!(finished_file("no-such-ffmpeg", take.clone(), 5_000, gif), take);
+            assert_eq!(std::fs::read(&take).unwrap(), b"Lens Recording 2026-12-23 at 10.20.11.mp4");
+            assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "and nothing half-made stays beside it");
+        }
+        // A copy an earlier Lens left goes, but only beside its recording, and nothing else does.
+        let left = file("Lens Recording 2026-12-23 at 10.20.11.mp4.part");
+        let alone = file("Lens Recording 2026-12-22 at 09.00.00.mp4.part");
+        let other = file("Holiday.mp4.part");
+        file("Holiday.mp4");
+        sweep_unfinished_copies(&dir);
+        assert!(!left.exists() && take.exists() && alone.exists() && other.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
 mod recbar_fit_tests {
-    use super::recbar_fit;
+    use super::{recbar_fit, recbar_on_screen};
 
     #[test]
     fn the_bar_keeps_its_centre_and_skips_tiny_changes() {
@@ -2216,5 +2418,13 @@ mod recbar_fit_tests {
         // At 175 %: 470 css px = 823 physical; 300 css = 525 physical, centre held.
         assert_eq!(recbar_fit(500, 823, 300.0, 1.75), Some((649, 525)));
         assert_eq!(recbar_fit(500, 470, 470.6, 1.0), None, "under 2 px is left alone");
+    }
+
+    #[test]
+    fn a_wider_bar_stays_on_its_screen() {
+        assert_eq!(recbar_on_screen(925, 620, 0, 1920), 925, "room on both sides");
+        assert_eq!(recbar_on_screen(1500, 620, 0, 1920), 1300, "beside the right edge");
+        assert_eq!(recbar_on_screen(-2000, 620, -1920, 0), -1920, "a screen to the left of the main one");
+        assert_eq!(recbar_on_screen(100, 900, 0, 800), 0, "wider than the screen: its start shows");
     }
 }

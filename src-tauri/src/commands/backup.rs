@@ -43,12 +43,72 @@ pub(crate) fn import_backup_cmd(
             // The bell, Calendar and Settings follow this event (src/hooks/useDnd.ts).
             let _ = app.emit("lens://dnd-changed", dnd);
         }
-        let cfg = config::replace(config::load_config_for_run());
-        apply_theme_to_system(&cfg, true);
-        position_dock_and_bars(&app, &cfg);
-        let _ = app.emit("lens://config-updated", &*cfg);
+        reload_restored(&app, &report.restored);
+        // The same way in as a change in Settings, so every restored switch is acted on.
+        crate::commands::theme::apply_config(&app, config::load_config_for_run());
         Ok(report)
     })
+}
+
+/// Reads one settings file of the data folder.
+fn stored<T: for<'de> serde::Deserialize<'de>>(name: &str) -> Result<T, String> {
+    crate::feeds::read_json(&config::config_dir().join(name)).ok_or_else(|| "it can't be read".to_string())
+}
+
+/// Some settings stay in memory while Lens runs. Each one that was restored is read again here,
+/// so the next change made in Lens builds on it instead of saving the old settings over it. The
+/// other restored files are read from disk whenever they are needed.
+fn reload_restored(app: &AppHandle, restored: &[String]) {
+    for name in restored {
+        let done = match name.as_str() {
+            "window-rules.json" => stored(name).and_then(set_window_rules_cmd).map(|_| ()),
+            "window-styling.json" => stored(name).and_then(crate::commands::rules::set_window_styling_cmd).map(|_| ()),
+            "wallpaper.json" => {
+                crate::commands::wallpaper::sync_wallpaper_soon(app);
+                Ok(())
+            }
+            "music.json" => crate::music::set_config(crate::keep::load(&config::config_dir().join(name))).map(|_| ()),
+            "voice.json" => crate::voice::apply(crate::voice::config::VoiceConfig::load(), false),
+            "presence.json" => crate::presence::set_config(crate::presence::load_config()).map(|_| ()),
+            "clip/settings.json" => {
+                crate::clip::service::replace_settings(crate::keep::load(&crate::clip::service::settings_path()));
+                Ok(())
+            }
+            "feeds/settings.json" | "feeds/sources.json" | "feeds/messages.json" => reload_feeds(name),
+            _ => Ok(()),
+        };
+        if let Err(e) = done {
+            eprintln!("[Lens Backup] {name} is restored, but Lens still uses the old one until it restarts: {e}");
+        }
+    }
+}
+
+fn reload_feeds(name: &str) -> Result<(), String> {
+    let busy = |_| "Feeds are busy.".to_string();
+    match name {
+        "feeds/settings.json" => {
+            let settings: crate::feeds::FeedsSettings = stored(name)?;
+            crate::feeds::state().lock().map_err(busy)?.settings = settings.sanitize();
+        }
+        "feeds/sources.json" => {
+            let sources: Vec<crate::feeds::SourceCfg> = stored(name)?;
+            crate::feeds::state().lock().map_err(busy)?.sources = sources;
+        }
+        _ => {
+            let settings: crate::messages::MessagesSettings = stored(name)?;
+            let mut st = crate::messages::state().lock().map_err(|_| "Messages are busy.".to_string())?;
+            st.settings = settings.sanitize();
+            st.prune_spaces();
+        }
+    }
+    Ok(())
+}
+
+/// Restart Lens, offered after a restore: windows that are already open and features that start
+/// with Lens pick up the restored settings then. The same restart as the tray icon's.
+#[tauri::command]
+pub(crate) fn restart_after_restore_cmd(app: AppHandle) {
+    crate::app::fresh_start::restart_by_hand(&app);
 }
 
 #[tauri::command]

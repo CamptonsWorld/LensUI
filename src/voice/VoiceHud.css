@@ -3,8 +3,10 @@
 .lv-hud {
   --lv-accent: var(--lens-accent, #fafafa);
   position: fixed;
-  left: 50%;
-  translate: -50% 0;
+  /* Centred without a transform, so the card's layout box is where it is drawn (useNoticeArea). */
+  left: 0;
+  right: 0;
+  margin-inline: auto;
   display: flex;
   flex-direction: column;
   align-items: center;

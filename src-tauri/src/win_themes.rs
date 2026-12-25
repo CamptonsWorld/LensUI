@@ -80,7 +80,7 @@ pub fn save_theme_file(name: &str, json: &str) -> Result<String, String> {
     }
     let path = theme_path(name)?;
     let pretty = serde_json::to_string_pretty(&value).map_err(|e| e.to_string())?;
-    fs::write(&path, pretty).map_err(|e| e.to_string())?;
+    crate::win_backup::write_atomic(&path, pretty.as_bytes())?;
     Ok(path.to_string_lossy().to_string())
 }
 

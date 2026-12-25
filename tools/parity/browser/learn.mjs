@@ -66,7 +66,7 @@ page.on("pageerror", (e) => errors.push(e.message));
 let nonce = 1;
 const raw = async (cmd) => JSON.parse(await page.evaluate(([n, c]) => window.__lensAgent.run(n, JSON.stringify(c)), [nonce++, cmd])).data;
 // As Lens sends them: with the key.
-const agent = (cmd) => raw(cmd.op === "menu" ? { ...cmd, learnKey: KEY, learn: cmd.learn && { ...cmd.learn, words: cmd.learn.on ? cmd.learn.words : null } } : cmd.op === "learn" ? { ...cmd, key: KEY } : cmd);
+const agent = (cmd) => raw(cmd.op === "menu" ? { ...cmd, learnKey: KEY, learn: cmd.learn && { ...cmd.learn, words: cmd.learn.on ? cmd.learn.words : null } } : cmd.op === "learn" || cmd.op === "events" ? { ...cmd, key: KEY } : cmd);
 const checks = [];
 const check = (name, ok, detail = "") => {
   checks.push({ name, ok });

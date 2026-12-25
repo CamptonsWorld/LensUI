@@ -1,6 +1,7 @@
 // Drives conversation mode: voice events (heard, ask, state, levels, speech progress) and the
 // AI answer stream, then speaks the answer with word progress. Esc closes; talking over Lens
-// stops it (barge-in is handled by the backend, which then reports `interrupted`).
+// stops it (barge-in is handled by the backend, which then reports `interrupted`). The backend
+// decides whether a conversation is on, and shows and hides the window: this page follows it.
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
@@ -17,9 +18,9 @@ import {
   type VoiceSpeechEvent,
   type VoiceStateEvent,
 } from "./contract";
-import { INITIAL_CONV, captionFrom, estimateWordMs, reduceConv, shouldTick, words } from "./convoState";
+import { INITIAL_CONV, captionFrom, estimateWordMs, followLens, reduceConv, shouldTick, words } from "./convoState";
 import { LEVEL_BARS } from "./hudState";
-import { logFail, quiet } from "../failsafe/calls";
+import { logFail, quiet, retryOnce } from "../failsafe/calls";
 
 export function prefersReducedMotion(): boolean {
   const root = typeof document !== "undefined" ? document.documentElement.dataset.motion : "";
@@ -31,7 +32,7 @@ export function prefersReducedMotion(): boolean {
 /** How long to wait for Windows speech to report a word before revealing by estimate. */
 export const SPEECH_WAIT_MS = 1500;
 
-export function useConversation(onHide?: () => void) {
+export function useConversation() {
   const [state, dispatch] = useReducer(reduceConv, INITIAL_CONV);
   const [levels, setLevels] = useState<number[]>(Array(LEVEL_BARS).fill(0));
   const [view, setView] = useState<"panel" | "fullscreen">("panel");
@@ -42,6 +43,10 @@ export function useConversation(onHide?: () => void) {
   // The answer and request id as they stream (state lags a render behind the events).
   const answerBuf = useRef("");
   const reqId = useRef<string | null>(null);
+  // Counts conversations, so an answer that comes back after its own was closed is dropped.
+  const talk = useRef(0);
+  // Closed here; the backend's "it's over" is on its way.
+  const closing = useRef(false);
   // Set by the one speech listener below when Windows reports a spoken word. `speak` used to add
   // a listener of its own each time and only removed it 1.5 s later, so every interruption inside
   // that window left one behind for good (B-120).
@@ -77,23 +82,36 @@ export function useConversation(onHide?: () => void) {
     reqId.current = null;
     dispatch({ kind: "question", text });
     if (source) dispatch({ kind: "caption", text: captionFrom({ source }) });
+    const mine = talk.current;
     try {
       const id = await aiAsk({ prompt: text, context: {}, allow_tools: true });
+      if (mine !== talk.current) {
+        aiCancel(id).catch(logFail("Voice", "stop the answer"));
+        return;
+      }
       reqId.current = id;
       dispatch({ kind: "request", id });
     } catch (e) {
-      dispatch({ kind: "say", text: String(e) });
+      if (mine === talk.current) dispatch({ kind: "say", text: String(e) });
     }
   }, []);
 
-  const close = useCallback(() => {
+  /** The conversation is over: drops its answer and clears the page. */
+  const shut = useCallback(() => {
     window.clearTimeout(estimateTimer.current);
-    if (st.current.aiRequest) aiCancel(st.current.aiRequest).catch(logFail("Voice", "stop the answer"));
-    voiceStopSpeaking().catch(logFail("Voice", "stop speaking"));
-    voiceConverse(false).catch(logFail("Voice", "end the conversation"));
+    if (reqId.current) aiCancel(reqId.current).catch(logFail("Voice", "stop the answer"));
+    talk.current += 1;
+    reqId.current = null;
     dispatch({ kind: "close" });
-    onHide?.();
-  }, [onHide]);
+  }, []);
+
+  const close = useCallback(() => {
+    closing.current = true;
+    void retryOnce(() => voiceConverse(false), "Voice", "end the conversation").then((ok) => {
+      if (!ok) closing.current = false; // still on: the next state event shows it again
+    });
+    shut();
+  }, [shut]);
 
   const stop = useCallback(() => {
     window.clearTimeout(estimateTimer.current);
@@ -116,7 +134,11 @@ export function useConversation(onHide?: () => void) {
       listen<VoiceStateEvent>(VOICE_EVENTS.state, (e) => {
         const p = e.payload;
         if (p.conversation_view === "fullscreen" || p.conversation_view === "panel") setView(p.conversation_view);
-        if (p.conversation && !st.current.open) dispatch({ kind: "open", at: Date.now() });
+        const next = followLens(p.conversation, st.current.open, closing.current);
+        if (p.conversation === false) closing.current = false;
+        if (next === "shut") shut();
+        else if (next === "open") dispatch({ kind: "open", at: Date.now() });
+        dispatch({ kind: "mic", open: p.listening, paused: p.paused_reason });
         if (p.muted !== st.current.muted) dispatch({ kind: "muted", muted: p.muted });
         if (p.phase === "listening" && !p.by_ptt) dispatch({ kind: "listening" });
         if (p.phase === "listening" && p.by_ptt) dispatch({ kind: "listening" });
@@ -181,7 +203,15 @@ export function useConversation(onHide?: () => void) {
       window.removeEventListener("keydown", onKey);
       window.clearTimeout(estimateTimer.current);
     };
-  }, [ask, close, speak]);
+  }, [ask, close, shut, speak]);
+
+  // Without this page nothing shows that Lens is listening, so the conversation ends with it.
+  useEffect(
+    () => () => {
+      if (st.current.open) void retryOnce(() => voiceConverse(false), "Voice", "end the conversation");
+    },
+    [],
+  );
 
   // The elapsed-time clock runs only while a conversation is open; a closed (hidden) window
   // does not re-render once a second.

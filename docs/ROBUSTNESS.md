@@ -99,14 +99,24 @@ interpolation and fallback.
 
 ## 3. Backup, restore and config migration
 
-`src-tauri/src/win_backup.rs`. One `.lensbackup` JSON file holds an allow-list: `config.json`,
-`window-rules.json`, `AGENTS.md`, `themes/*.lenstheme`, the Do Not Disturb flag, and only on request
-`training/macros.json` + `training/dpo_pairs.jsonl`. **Never included:** `agents.json` (MCP/agent registry,
-may hold API keys), notification history, clipboard, folder-icon backups. Every JSON value is scrubbed of
-keys containing apikey / token / secret / password / bearer / authorization / credential / cookie, both on
-export and on import. Restore validates everything first, copies the current files to
+`src-tauri/src/win_backup.rs`. One `.lensbackup` JSON file holds an allow-list: `config.json`, the settings
+files in `STORES` (window rules and styling, wallpaper choice and library, widgets, desktop widgets, music, Lens
+Magic, slash commands, right-click menu, clipper, clipboard and Snip settings, voice, agent presence, night light,
+feeds, messages, Lens Apps, Guide progress, updates), `AGENTS.md`, `themes/*.lenstheme`, pointers, checklist
+results, the Do Not Disturb flag, and only on request `training/macros.json` + `training/dpo_pairs.jsonl`.
+**Never included:** `agents.json` (MCP/agent registry, may hold API keys), anything sealed for this Windows
+account (sign-ins, the Shelf, clipboard history), permissions given on this PC, living notes, histories, pictures
+and Lens Browser's data. The test `every_file_lens_keeps_is_decided` fails until a new settings file is put in
+one list or the other. Folders, microphones and program paths stay out too, and a restore keeps this PC's.
+
+Export drops every key containing apikey / token / secret / password / bearer / authorization / credential /
+cookie, and takes keys, tokens and passwords out of texts and web addresses; import drops those keys as well.
+Restore validates everything first, copies the current files to
 `%APPDATA%\LensUI\backups\pre-restore-<ms>\`, writes atomically, accepts only allow-listed names (theme names
 reduced to a safe stem, so `themes/../../x` becomes `themes/x.lenstheme`), refuses backups from a newer Lens.
+Then `commands/backup.rs` reads the restored files again and applies them like a change in Settings, and the card
+offers **Restart Lens** for the few that only take hold at start-up. Backups are saved in the Documents folder
+Windows shows (`FOLDERID_Documents`), which may be in OneDrive.
 
 Config migration: `CURRENT_CONFIG_VERSION = 2`, `migrate_config_value()` runs a chain of steps
 (`MIGRATIONS[i]` upgrades i+1 → i+2). v1→v2 adds `configVersion`, clamps opacity 0.4–1, roundness 0–20,

@@ -4,6 +4,7 @@
 //! `win_dwm_engine::apply_opacity_to_hwnd` every time a window is styled. With no rules the
 //! engine behaves exactly as it did before this module existed.
 
+use crate::keep::file::{self, Copies, Rule};
 use serde::{Deserialize, Serialize};
 use std::sync::{OnceLock, RwLock};
 
@@ -471,12 +472,11 @@ fn rules_path() -> std::path::PathBuf {
     crate::config::config_dir().join("window-rules.json")
 }
 
+/// How `window-rules.json` is kept (keep::file).
+const RULES_FILE: Rule = Rule { copies: Copies::Earlier, what: Some("your window rules") };
+
 fn load_from_disk() -> Vec<WindowRule> {
-    std::fs::read_to_string(rules_path())
-        .ok()
-        .and_then(|text| serde_json::from_str::<Vec<WindowRule>>(&text).ok())
-        .map(sanitize_rules)
-        .unwrap_or_default()
+    sanitize_rules(file::load_json(&rules_path(), RULES_FILE))
 }
 
 fn store() -> &'static RwLock<Vec<WindowRule>> {
@@ -490,11 +490,11 @@ pub fn get_window_rules() -> Vec<WindowRule> {
 /// Replaces the rule set, saves it, and returns the cleaned rules that are now in force.
 pub fn set_window_rules(rules: Vec<WindowRule>) -> Result<Vec<WindowRule>, String> {
     let clean = sanitize_rules(rules);
-    let dir = crate::config::config_dir();
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    // Read first, so a file that can't be read yet is known and never saved over.
+    let store = store();
     let json = serde_json::to_string_pretty(&clean).map_err(|e| e.to_string())?;
-    crate::win_backup::write_atomic(&rules_path(), json.as_bytes())?;
-    if let Ok(mut guard) = store().write() {
+    file::save(&rules_path(), RULES_FILE, json.as_bytes())?;
+    if let Ok(mut guard) = store.write() {
         *guard = clean.clone();
     }
     Ok(clean)

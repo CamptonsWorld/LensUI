@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PREF_DEFAULTS, pref, type BrowserSettings, type BrowserView } from "../browser/api";
-import { CLEAR_RANGES, PANES, cleanExt, customEngine, matches, paneFor, rangeStart, startupUrl, type PaneId } from "../browser/settings/panes";
+import { CLEAR_RANGES, PANES, cleanExt, clearedLine, customEngine, matches, paneFor, rangeStart, startupUrl, type PaneId } from "../browser/settings/panes";
 import { PasswordsImport, SPACE_COLOURS, SettingsPage } from "../browser/settings/SettingsPage";
 import { SettingsNav } from "../browser/settings/SettingsNav";
 
@@ -131,6 +131,26 @@ describe("controls", () => {
     expect(rangeStart("hour", now)).toBe(now - 3600_000);
     expect(rangeStart("all", now)).toBe(0);
     expect(CLEAR_RANGES.at(-1)!.label).toBe("All time");
+  });
+
+  test("clearing names every space that still has its data", () => {
+    const cookies = { cookies: true };
+    expect(clearedLine({ spaces: 3, locked: [], missed: [] }, cookies)).toBe("Cleared.");
+    // Only Lens's own lists were picked: no space is involved.
+    expect(clearedLine({ spaces: 0, locked: [], missed: [] }, { downloads: true })).toBe("Cleared.");
+    expect(clearedLine({ spaces: 2, locked: ["Work"], missed: [] }, cookies)).toBe("Cleared, except in Work. Unlock Work, then clear again.");
+    expect(clearedLine({ spaces: 1, locked: [], missed: ["Home", "Kids"] }, cookies)).toBe("Cleared, except in Home and Kids. Open a tab in Home and Kids, then clear again.");
+    expect(clearedLine({ spaces: 1, locked: ["Work"], missed: ["Home"] }, cookies)).toBe("Cleared, except in Work and Home. Unlock Work, open a tab in Home, then clear again.");
+    // Nothing went: never "Cleared". History is Lens's own list too, so with it something did.
+    expect(clearedLine({ spaces: 0, locked: ["Work"], missed: [] }, cookies)).toBe("Nothing was cleared in Work. Unlock Work, then clear again.");
+    expect(clearedLine({ spaces: 0, locked: ["Work"], missed: [] }, { ...cookies, history: true })).toStartWith("Cleared, except in Work.");
+  });
+
+  test("Lens's own chat gets nothing about the tabs of a locked space", () => {
+    const surface = readFileSync(join(root, "src/browser/BrowserSurface.tsx"), "utf8");
+    const panel = surface.slice(surface.indexOf("<AgentPanel"), surface.indexOf("onApplyTabPlan="));
+    expect(panel).toContain("acting={tab && !locked ?");
+    expect(panel).toContain("tabs={s && !locked ?");
   });
 
   test("settings saved before a field existed read its default", () => {

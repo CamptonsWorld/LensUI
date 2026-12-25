@@ -56,6 +56,12 @@ That is one case of a wider pattern. Each one below is a way a choice was lost b
   - `keep::load::<T>(path)`: a missing file is the defaults; a value this build can't use resets
     only that value (the same per-value repair `config.json` has, `failsafe/config_check.rs`);
     a file that isn't JSON is copied aside as `<name>.unreadable-<ms>` before defaults are used.
+  - Since 0.7.7 both sit on **`src-tauri/src/keep/file.rs`**, one rule for every store that moves to
+    it (Lens Browser's state, window rules, notifications, timers, clipboard history and the Shelf
+    use it directly). Only "no such file" means defaults. Any other read error is tried again for
+    about a second, and the file is not saved over until it has been read. A damaged file is set
+    aside under a name of its own and the last good copy (`<name>.bak`) is used, with one line to
+    the person. Lists a person clears either write that copy with every save or keep none.
   - `keep::save(path, &value)`: written beside the file and renamed over it; keys on disk that
     this build doesn't know are kept. "Doesn't know" means the key isn't in `T::default()`.
     Objects whose default is empty (maps like `perScreen`, blobs like `sceneOptions`) belong to the
@@ -149,7 +155,7 @@ is on disk now.
 
 | Finding | Evidence | Fix | Wave |
 |---|---|---|---|
-| Backups leave out the wallpaper, wallpaper library, music, Magic, widgets and desktop widgets, so moving PCs loses the desktop | `win_backup.rs` `build_backup` | A store registry (name, path, version, in backup) that `keep` and backup both read; restore learns the new files | 2 |
+| Backups leave out the wallpaper, wallpaper library, music, Magic, widgets and desktop widgets, so moving PCs loses the desktop | `win_backup.rs` `build_backup` | **Fixed in 0.7.7**: `win_backup::STORES` lists the settings files a backup holds, restore puts them back and Lens reads them again (test `every_file_lens_keeps_is_decided`) | 2 |
 | Backup export failed outright on a config from a newer Lens | `build_backup` called `migrate_config_value(cfg)?` | **Fixed in wave 1**: exported as it is, with its own version (test `a_backup_after_a_dev_build_still_exports`) | 1 |
 | Sanitize on load turns "can't show" into "erased": a newer `fit`, `screens`, per-screen `show`, `fps`, or widget kind is reset and then saved | `win_wallpaper.rs` `sanitize_settings`, `desktop_widgets.rs` `sanitize_items`; `keep_unknown` guards unknown keys, not unknown values | Merge patches into the raw disk document; sanitize only the patched fields and the returned view; carry unknown list items through | 2 |
 | Six frontend callers save the wallpaper as a whole copy | `WallpaperCard.tsx`, `PlaygroundCard.tsx`, `LivingThemesRow.tsx`, `studio/backdrop/apply.ts`, `SetupWizard.tsx`, `wallpapers/api.ts` | `patch_wallpaper_settings_cmd` over a generic `keep::patch`, like `configPatch.ts` | 2 |
@@ -193,8 +199,8 @@ hold, and restore says what it couldn't use and that it kept it; after an update
   export it; wallpaper scene fallback with `recentScenes`; upgrade tests; ratchet; this plan.
 - [ ] **Wave 2:** `keep::update` and `keep::patch` under one lock; `patch_wallpaper_settings_cmd`
   for the six frontend callers, Setup and the control plane (L7); stored vs shown values in the
-  sanitizers (L8); refuse oversized `sceneOptions`; a store registry that feeds backup (wallpaper,
-  music, Magic, widgets into `.lensbackup`); persisted migration notices; `keep` repairs reach the
+  sanitizers (L8); refuse oversized `sceneOptions`; ~~a store registry that feeds backup (wallpaper,
+  music, Magic, widgets into `.lensbackup`)~~ (done in 0.7.7); persisted migration notices; `keep` repairs reach the
   one-time notice; the rest of the ratchet; golden fixtures of real data folders from each release
   plus the dev "space" case, including a newer to older to newer round trip.
 - [ ] **Wave 3:** Backdrop Lab presets and other lasting `localStorage` choices move to disk with a

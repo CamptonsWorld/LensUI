@@ -29,12 +29,23 @@ Lens Browser window ("browser")                    one native window
   parity job runs it against a deliberately hostile page.
 * **Spaces = profiles.** Each space has its own WebView2 user-data folder under
   `%APPDATA%\LensUI\browser\profiles\space-<id>\`, separate from Lens and from your main browser.
+  Every webview on that folder starts through `space_webview` (`browser/host.rs`), because WebView2
+  refuses pages whose arguments differ there. Removing a space deletes its folder once the engine
+  has let go of it, and a new space never gets an old one's id (`browser/profiles.rs`).
+* **Locked spaces.** Locking a space closes its pages, and Lens makes none for it, at start either,
+  until you unlock it; then its page opens again. AI apps and Lens's own chat get nothing from its
+  tabs: no titles, no addresses, and every `lens_browser_*` call about them answers "I can't access
+  that".
+* **Clear browsing data** covers every space, with or without a tab open (through a blank page that
+  closes again). Locked spaces are left as they are, and the answer names any space not cleared.
 * **Sleeping tabs.** Every 30 s the host closes the webviews of tabs that should sleep (idle
   longer than the setting, or beyond "tabs awake at most"; never the active tab or one playing
   sound) and keeps URL, title, zoom and scroll. Activating a sleeping tab recreates it and
   restores the scroll position. On start only the active tab loads.
 * **Files.** `state.json` (spaces, folders, tabs, bookmarks, settings), `history.json`. Writes are
-  atomic; an unreadable file is moved aside, never overwritten.
+  atomic and flushed to disk. A damaged file is set aside, never overwritten, and Lens opens the
+  last good copy (`state.json.bak`) and says so once. A file it can't read right now is tried again
+  for about a second and never saved over. History keeps no copy, so clearing it clears all of it.
 
 ### Honest limits
 
@@ -108,6 +119,7 @@ this, and nothing else (no telemetry, no history, no page text):
 |---|---|---|---|
 | Ad and tracker filter lists (EasyList, EasyPrivacy) | easylist.to | Once a week, only while "Lens blocks ads and trackers" is on; a failed download waits 6 hours | Settings › Lens Browser › Lens blocks ads and trackers |
 | Site icons | the site you visited (its `/favicon.ico` or its own icon on the same site) | Once per site, refreshed after 30 days | Settings › Lens Browser › Site icons |
+| Unsafe-site check (the address of a page or download), made by the WebView2 engine | Microsoft (SmartScreen) | When you open one, while "Warn about unsafe sites and downloads" is on (the default) | Settings › Privacy › Warn about unsafe sites and downloads |
 | Update check | github.com (Lens releases) | As set in Settings › About, for all of Lens | Settings › About |
 | Search suggestions (what you type in the address bar) | the search engine you picked, at its suggest address | As you type, only while "Search suggestions as you type" is on (off by default) | Settings › Lens Browser › Search suggestions as you type |
 

@@ -6,6 +6,7 @@
 //! The empty part must never be felt: the page reports the box its cards fill
 //! (`notice_area_cmd`), and while a notice is up a small loop lets every click outside that box
 //! through to the app underneath. Both sit in the bottom-right corner, the toasts above the card.
+//! The voice HUD (voice/view.rs places and shows it) lets clicks through the same way.
 
 use crate::app::fastwin::FastWin as _;
 use crate::*;
@@ -14,7 +15,8 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 
 const TOASTS: &str = "notifications";
 const APPROVAL: &str = "approval";
-const LABELS: [&str; 2] = [TOASTS, APPROVAL];
+pub(crate) const VOICE_HUD: &str = "voicehud";
+const LABELS: [&str; 3] = [TOASTS, APPROVAL, VOICE_HUD];
 
 /// Window sizes in logical px. The page pads its cards by 18 px on the right and
 /// bottom (`--notice-pad`), which is also the room their shadow has.

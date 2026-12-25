@@ -137,7 +137,7 @@ Every card and option in Lens Settings, grouped by tab. Each line is where to fi
 - **Safety** — What Lens changes on this PC, what it never touches, and the ways back to plain Windows.
 - **Safety net** — It stopped answering several times in a row. Last problem.
   Options: is paused, Held off by features.json, Settings repaired at start-up, Errors contained.
-- **Back up & restore** — Saves your settings, themes, window rules and agent rules to one .lensbackup file in Documents. Saved keys and tokens are always left out.
+- **Back up & restore** — Saves your settings, themes and rules to one .lensbackup file in Documents. Passwords, keys, pictures, living notes, the Shelf, clipboard history and Lens Browser data stay out.
   Options: Include workflow recordings and training data, Remove all Lens changes, Uninstall Lens completely.
 - **Tester hub**
 

@@ -151,7 +151,7 @@ fn is_token_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '=' | '/' | '+')
 }
 
-fn redact_token_prefixes(s: &str) -> String {
+pub(crate) fn redact_token_prefixes(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut i = 0;
     while i < s.len() {

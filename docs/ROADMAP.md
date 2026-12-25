@@ -12,7 +12,7 @@ carries everything planned for 0.6 (0.6 was never released on its own) plus the 
 Lens Chat, Lens Pets and the performance work. New installs update from releases only. From
 0.7.2 the installers are code-signed; Lens is new, so Windows may still show a warning: choose **More info › Run anyway**.
 0.7.6 helps Lens recover from crashes and freezes, keeps it running through a full disk or low
-memory, and adds Pause agents and Undo.
+memory, and adds Pause agents and Undo. 0.7.7 adds fuller backups and keeps locked spaces private.
 The plan is [docs/plans/release-0.7.md](./plans/release-0.7.md); what landed is in
 [CHANGELOG.md](../CHANGELOG.md).
 

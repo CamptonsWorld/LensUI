@@ -87,6 +87,32 @@ describe("voice HUD", () => {
     expect(asking.result?.status).toBe("confirm");
   });
 
+  test("a settled question goes, whatever settled it", () => {
+    const asking = run([st("thinking"), st("confirming"), res("confirm", { label: "Close Notepad?" })]);
+    expect(hudView(asking).tone).toBe("ask");
+    // While the answer is heard and worked out, the question stays.
+    expect(run([st("listening"), st("thinking"), st("confirming")], asking).result?.label).toBe("Close Notepad?");
+    for (const phase of ["idle", "done", "error", "muted", "paused", "off"] as const) {
+      expect(run([st("thinking"), st(phase)], asking).result).toBeNull();
+    }
+    expect(run([res("info", { label: "Cancelled" })], asking).result?.label).toBe("Cancelled");
+  });
+
+  test("speech that isn't for Lens never shows, and never clears what does", () => {
+    const done = run([st("thinking"), res("done", { label: "Minimise the window", undo: "Restore the window" }), st("done"), st("idle")]);
+    const heard = run([st("listening", { armed: false }), st("thinking", { armed: false })], done);
+    expect(heard.result?.label).toBe("Minimise the window");
+    expect(hudView(heard).tone).toBe("ok");
+    expect(hudView(run([st("idle"), st("listening", { armed: false })])).visible).toBe(false);
+    // The moment "Lens" is heard, it shows.
+    expect(hudView(run([st("listening", { armed: true })], heard)).tone).toBe("listening");
+  });
+
+  test("the command list closes when a new command starts", () => {
+    const help = run([st("idle"), res("done", { command: "help", label: "Voice commands" })]);
+    expect(run([st("listening")], help).help).toBe(false);
+  });
+
   test("waveform heights", () => {
     expect(waveHeights([0, 1, 0.5])).toEqual([3, 22, 15]);
     expect(waveHeights([-1, 2])).toEqual([3, 22]);
@@ -130,7 +156,7 @@ describe("voice settings helpers", () => {
   });
 });
 
-import { INITIAL_CONV, auroraBars, captionFrom, estimateWordMs, formatElapsed, isSpoken, reduceConv, statusLabel, words, type ConvAction } from "../voice/convoState";
+import { INITIAL_CONV, auroraBars, captionFrom, estimateWordMs, formatElapsed, isSpoken, followLens, reduceConv, shownStatus, statusLabel, words, type ConvAction } from "../voice/convoState";
 
 const conv = (a: ConvAction[]) => a.reduce(reduceConv, INITIAL_CONV);
 
@@ -177,6 +203,33 @@ describe("conversation mode", () => {
     expect(s.open).toBe(false);
     expect(s.question).toBe("");
     expect(s.muted).toBe(true);
+  });
+
+  test("the view says the microphone is open for as long as it is", () => {
+    const answered: ConvAction[] = [{ kind: "open", at: 0 }, { kind: "question", text: "x" }, { kind: "say", text: "y" }, { kind: "spoken", interrupted: false }];
+    const between = conv([...answered, { kind: "mic", open: true, paused: null }]);
+    expect(between.status).toBe("idle");
+    expect(shownStatus(between)).toBe("listening");
+    expect(statusLabel(between)).toBe("Listening");
+    // A call, a game or the lock screen closes it, and the view says why.
+    const call = reduceConv(between, { kind: "mic", open: false, paused: "In a call" });
+    expect(shownStatus(call)).toBe("idle");
+    expect(statusLabel(call)).toBe("Voice paused: In a call");
+    expect(statusLabel(conv([{ kind: "open", at: 0 }, { kind: "mic", open: false, paused: "In a call" }]))).toBe("Voice paused: In a call");
+    // No microphone at all: it doesn't say it listens.
+    expect(statusLabel(conv(answered))).toBe("Ready");
+    // Nothing changed: no new state, so a hidden page doesn't draw again.
+    expect(reduceConv(call, { kind: "mic", open: false, paused: "In a call" })).toBe(call);
+  });
+
+  test("the page opens and closes with the conversation", () => {
+    expect(followLens(true, false, false)).toBe("open");
+    expect(followLens(false, true, false)).toBe("shut");
+    expect(followLens(true, true, false)).toBeNull();
+    expect(followLens(false, false, false)).toBeNull();
+    // Closed here, and Lens is still on its way to closing it: it doesn't come back up.
+    expect(followLens(true, false, true)).toBeNull();
+    expect(followLens(undefined, false, false)).toBeNull();
   });
 
   test("words match the backend's whitespace split", () => {
@@ -250,6 +303,34 @@ describe("dock morph", () => {
     const e = morph([vstate("listening"), vres("failed", { message: "Didn't catch that" }, 100)]);
     expect(e.stage).toBe("error");
     expect(reduceMorph(e, { kind: "tick", now: 100 + 2200 }).stage).toBe("idle");
+  });
+
+  test("a settled question lets go of the Dock, whatever settled it", () => {
+    const asking = morph([vstate("listening"), vstate("thinking"), vstate("confirming"), vres("confirm", { label: "Close Notepad?" })]);
+    expect(asking.stage).toBe("confirm");
+    // The answer is heard and worked out: the question stays until it is settled.
+    const answering = [vstate("listening"), { kind: "heard", payload: { text: "no", partial: false } } as MorphAction, vstate("thinking")].reduce(reduceMorph, asking);
+    expect(answering.stage).toBe("confirm");
+    // "No" by voice or by button, and no answer in time.
+    expect(reduceMorph(answering, vres("info", { label: "Cancelled", message: "Cancelled." })).stage).toBe("idle");
+    // Voice moved on without a word about it.
+    for (const phase of ["idle", "done", "error", "muted", "paused", "off"] as const) {
+      expect(reduceMorph(answering, vstate(phase)).stage).toBe("idle");
+    }
+    // "Yes": the command's own result takes over.
+    expect(reduceMorph(answering, vres("done", { label: "Close Notepad" })).stage).toBe("recognised");
+    expect(reduceMorph(asking, { kind: "dismiss" }).stage).toBe("idle");
+    // A hint ("Hold the key while you speak") leaves an open question open.
+    expect(reduceMorph(asking, vres("hint", { label: "Hold the key while you speak" })).stage).toBe("confirm");
+    expect(reduceMorph(asking, vstate("confirming")).stage).toBe("confirm");
+  });
+
+  test("the question's Yes and No take clicks on every Dock", async () => {
+    const read = (p: string) => Bun.file(new URL(`../../${p}`, import.meta.url)).text();
+    // The page reports the card as its open flyout, and the pointer over that counts as over the Dock.
+    expect(await read("src/surfaces/DockSurface.tsx")).toContain('.dock-launcher-drawer, .vdk-approve"');
+    expect(await read("src-tauri/src/app/watcher.rs")).toContain("!dock_visible || !(cursor_over_pill || cursor_over_dock_window)");
+    expect(await read("src-tauri/src/app/extra_docks.rs")).toContain("!vis || !(over_pill || on_flyout)");
   });
 
   test("cancel paths: release-to-cancel, mute, and unarmed wake speech", () => {

@@ -15,6 +15,56 @@ export interface WhatsNewRelease {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    "version": "0.7.7",
+    "date": "2026-12-25",
+    "sections": [
+      {
+        "title": "Changed",
+        "items": [
+          "Setting up a newer Lens keeps your settings",
+          "Backups hold more of your Lens",
+          "A voice conversation always shows its window",
+          "Locked spaces stay shut",
+          "Clear browsing data covers every space"
+        ],
+        "details": [
+          "Run a new setup over an older Lens and your settings, and what Lens changed in Windows, stay. It no longer asks you to uninstall first.",
+          "They now include your wallpaper choice, widgets, music, feeds, voice, Lens Snip, Lens Apps settings, and Lens Magic's routines and skills. Restore brings back your window rules too, then offers a…",
+          "Ask by voice and the window opens before Lens listens. It ends after a minute with nobody speaking, and stops listening while your PC is locked, in a call, in a game or behind a full-screen app.…",
+          "A locked space in Lens Browser opens no page until you unlock it, and AI apps and Lens Magic get nothing from its tabs, not even their titles.",
+          "It clears spaces with no open tab too, and names any space it couldn't clear. Removing a space also deletes its cookies and sign-ins from your PC."
+        ]
+      },
+      {
+        "title": "Fixed",
+        "items": [
+          "Lens Browser's menus follow your hand",
+          "Warn about unsafe sites and downloads works",
+          "Save link and Save image work where you're signed in",
+          "Long recordings survive",
+          "A damaged file no longer costs you your tabs or settings",
+          "Lens waits for a busy settings file",
+          "Voice questions always end",
+          "One message about a missing microphone",
+          "Uninstall Lens completely leaves nothing behind",
+          "Lens Live closes only Lens"
+        ],
+        "details": [
+          "The right-click menu, Magic and Lens's buttons on a page respond to your press or key. Paste works while Lens Browser is in front.",
+          "Microsoft SmartScreen now checks the pages and downloads you open in Lens Browser. Turn it off in Lens Browser's Settings › Privacy.",
+          "The saved file is also marked as coming from the internet, so Windows and Office check it before it opens.",
+          "Lens Snip writes the video in finished parts, so it plays even if Lens or your PC stops halfway. If a recording ends early, the bar says why and how much was saved. Not yet checked on a real PC.",
+          "Lens opens the last good copy of your tabs, bookmarks, window rules, clipboard history, Shelf and timers, and tells you once.",
+          "When another program holds one as Lens starts, Lens tries again for a moment and never saves over what it couldn't read.",
+          "Yes, no or silence gives you the Dock back, and the Yes and No buttons above it take your click.",
+          "Lens says it once instead of every few seconds, and tries again when you press the key.",
+          "It used to leave a small settings file and a registry key.",
+          "Starting it no longer ends the Claude app's Lens tools or another program."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.7.6",
     "date": "2026-12-23",
     "sections": [

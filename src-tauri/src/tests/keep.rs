@@ -119,6 +119,37 @@ fn a_file_that_is_not_json_is_kept_aside_before_defaults() {
 }
 
 #[test]
+fn a_damaged_settings_file_comes_back_from_its_last_good_copy() {
+    let path = scratch("copy", "wallpaper.json");
+    std::fs::write(&path, serde_json::to_vec(&wallpaper_from_0_5_0()).unwrap()).unwrap();
+    load::<WallpaperSettings>(&path);
+    std::fs::write(&path, b"").unwrap();
+    assert_eq!(load::<WallpaperSettings>(&path).file, "lake.jpg");
+    assert_eq!(std::fs::read(&path).unwrap(), serde_json::to_vec(&wallpaper_from_0_5_0()).unwrap(), "the file is whole again");
+}
+
+#[test]
+fn settings_that_cannot_be_read_are_never_saved_over() {
+    let path = scratch("held", "wallpaper.json");
+    // A folder in the file's place: it can't be read, and that isn't "no such file".
+    std::fs::create_dir(&path).unwrap();
+    let mut s = load::<WallpaperSettings>(&path);
+    assert!(s.file.is_empty(), "defaults for now");
+    s.dim = 30;
+    assert!(save(&path, &s).is_err());
+    std::fs::remove_dir(&path).unwrap();
+    std::fs::write(&path, serde_json::to_vec(&wallpaper_from_0_5_0()).unwrap()).unwrap();
+    assert!(save(&path, &s).is_err(), "these settings never held what the file does");
+    // Once a load has read it, everything is back and saves go through.
+    let mut s = load::<WallpaperSettings>(&path);
+    assert_eq!(s.file, "lake.jpg");
+    s.dim = 30;
+    save(&path, &s).unwrap();
+    let back = load::<WallpaperSettings>(&path);
+    assert_eq!((back.dim, back.file.as_str()), (30, "lake.jpg"));
+}
+
+#[test]
 fn magic_settings_and_magic_routines_share_their_file_without_erasing_each_other() {
     let path = scratch("magic", "magic.json");
     let store = crate::ai::magic::MagicStore { version: 1, ..Default::default() };
@@ -209,27 +240,21 @@ fn keep_unknown_only_adds_keys_the_schema_lacks() {
 
 /// Ratchet: settings files that still load "read it, or silently start over" (any parse error
 /// resets the whole file and the next save writes the loss). The list may only shrink: move a
-/// store to `keep::load` / `keep::save` and delete its line. A new file with the pattern fails.
+/// store to `keep::load` / `keep::save` (or `keep::file`, for a list) and delete its line. A new
+/// file with the pattern fails.
 const NOT_YET_KEPT: &[&str] = &[
     "app/desktop_folder.rs",
     "backdrop_migration.rs",
     "browser/icons.rs",
     "commands/apps.rs",
     "commands/browser.rs",
-    "commands/coreapps.rs",
     "failsafe/boot.rs",
     "icon_room/mod.rs",
     "mission/commands.rs",
     "mobile/devices.rs",
     "music/history.rs",
-    "shelf/clipper.rs",
-    "snip/service.rs",
     "syssettings/mod.rs",
-    "win_notifications.rs",
     "win_plugins.rs",
-    "win_rules.rs",
-    "win_search.rs",
-    "win_training.rs",
 ];
 
 fn read_or_start_over(src: &str) -> bool {

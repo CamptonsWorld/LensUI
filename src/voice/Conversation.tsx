@@ -4,7 +4,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Mic, MicOff, Square, X } from "lucide-react";
-import { auroraBars, formatElapsed, isSpoken, statusLabel, words, type ConvState } from "./convoState";
+import { auroraBars, formatElapsed, isSpoken, shownStatus, statusLabel, words, type ConvState } from "./convoState";
 import "./Conversation.css";
 import { fillStyle } from "../ui/motion";
 
@@ -57,12 +57,13 @@ export function Aurora({ status, levels, reducedMotion, frozenT }: { status: Con
 
 export function Conversation({ state, view, levels, elapsedMs, reducedMotion, onMute, onStop, onClose, frozenT }: ConversationProps) {
   const ws = words(state.answer);
+  const status = shownStatus(state);
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     closeRef.current?.focus({ preventScroll: true });
   }, []);
   return (
-    <div className={`lc lc-${view}`} data-status={state.status} role="dialog" aria-label="Conversation with Lens" aria-modal={view === "fullscreen"}>
+    <div className={`lc lc-${view}`} data-status={status} role="dialog" aria-label="Conversation with Lens" aria-modal={view === "fullscreen"}>
       <div className="lc-inner">
         <div className="lc-status" role="status">
           <span className="lc-dot" aria-hidden="true" />
@@ -83,14 +84,14 @@ export function Conversation({ state, view, levels, elapsedMs, reducedMotion, on
             </p>
           ) : state.status === "thinking" ? (
             <p className="lc-answer lc-placeholder">Thinking…</p>
-          ) : state.status === "listening" && !state.question ? (
+          ) : status === "listening" && !state.question ? (
             <p className="lc-answer lc-placeholder">{state.muted ? "Your mic is muted." : "Go ahead, I'm listening."}</p>
           ) : null}
           {state.caption && <p className="lc-caption">{state.caption}</p>}
         </div>
       </div>
 
-      <Aurora status={state.status} levels={levels} reducedMotion={reducedMotion} frozenT={frozenT} />
+      <Aurora status={status} levels={levels} reducedMotion={reducedMotion} frozenT={frozenT} />
 
       <div className="lc-controls">
         <button type="button" className={`lc-btn ${state.muted ? "on" : ""}`} aria-pressed={state.muted} aria-label={state.muted ? "Unmute mic" : "Mute mic"} onClick={onMute}>

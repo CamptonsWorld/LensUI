@@ -3,21 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { ChangeInfo } from "../types/generated";
 import { removeAllPreview } from "../safety/model";
 import { oops } from "../ui/oops";
-
-interface BackupSummary {
-  files: string[];
-  secretsRemoved: number;
-  includesTraining: boolean;
-  configVersion: number;
-}
-
-interface RestoreReport {
-  restored: string[];
-  skipped: string[];
-  previousSavedTo: string;
-  dnd: boolean | null;
-  migratedFromVersion: number | null;
-}
+import { restoredLine, savedLine, type BackupSummary, type RestoreReport } from "./backupText";
 
 interface UninstallStep {
   step: string;
@@ -36,6 +22,8 @@ export const BackupRestoreCard: React.FC = () => {
   const [restorePath, setRestorePath] = useState("");
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Some restored settings only take hold when Lens starts, so a restore offers the restart.
+  const [offerRestart, setOfferRestart] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [confirmText, setConfirmText] = useState("");
   const [deleteData, setDeleteData] = useState(false);
@@ -68,16 +56,12 @@ export const BackupRestoreCard: React.FC = () => {
 
   const exportBackup = async () => {
     setBusy(true);
+    setOfferRestart(false);
     try {
       const res = await invoke<{ path: string; summary: BackupSummary }>("export_backup_cmd", {
         includeTraining,
       });
-      setStatus(
-        `Saved ${res.summary.files.length} item(s) to ${res.path}` +
-          (res.summary.secretsRemoved > 0
-            ? ` (${res.summary.secretsRemoved} saved key(s) or token(s) left out).`
-            : ".")
-      );
+      setStatus(savedLine(res.path, res.summary));
     } catch (e) {
       setStatus(`Couldn't save the backup: ${String(e)}`);
     } finally {
@@ -89,15 +73,14 @@ export const BackupRestoreCard: React.FC = () => {
     const path = restorePath.trim().replace(/^"|"$/g, "");
     if (!path) return;
     setBusy(true);
+    setOfferRestart(false);
     try {
       const rep = await invoke<RestoreReport>("import_backup_cmd", {
         path,
         restoreTraining: includeTraining,
       });
-      setStatus(
-        `Restored ${rep.restored.length} item(s). Your previous settings were kept in ${rep.previousSavedTo}.` +
-          (rep.skipped.length ? ` Skipped: ${rep.skipped.join(", ")}.` : "")
-      );
+      setStatus(restoredLine(rep));
+      setOfferRestart(rep.restored.length > 0);
     } catch (e) {
       setStatus(`Couldn't restore: ${String(e)}`);
     } finally {
@@ -123,8 +106,8 @@ export const BackupRestoreCard: React.FC = () => {
     <div className="cc-card">
       <div className="cc-label">Back up &amp; restore</div>
       <div className="cc-desc">
-        Saves your settings, themes, window rules and agent rules to one .lensbackup file in Documents. Saved
-        keys and tokens are always left out.
+        Saves your settings, themes and rules to one .lensbackup file in Documents. Passwords, keys, pictures,
+        living notes, the Shelf, clipboard history and Lens Browser data stay out.
       </div>
 
       <div className="cc-row">
@@ -175,6 +158,13 @@ export const BackupRestoreCard: React.FC = () => {
       {status && (
         <div className="cc-desc" role="status">
           {status}
+        </div>
+      )}
+      {offerRestart && (
+        <div>
+          <button data-weight="medium" type="button" className="cc-btn" onClick={() => invoke("restart_after_restore_cmd").catch(oops("restart Lens"))}>
+            Restart Lens
+          </button>
         </div>
       )}
 

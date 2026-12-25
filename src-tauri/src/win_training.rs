@@ -1,4 +1,5 @@
 use crate::config::config_dir;
+use crate::keep::file::{self, Copies, Rule};
 use serde::{Deserialize, Serialize};
 use std::fs::{self, OpenOptions};
 use std::io::Write;
@@ -88,11 +89,14 @@ pub fn record_dpo_pair(
 }
 
 pub fn load_macros() -> Vec<WorkflowMacro> {
-    let path = macros_file_path();
-    fs::read_to_string(&path)
-        .ok()
-        .and_then(|s| serde_json::from_str::<Vec<WorkflowMacro>>(&s).ok())
-        .unwrap_or_default()
+    file::load_json(&macros_file_path(), MACROS_FILE)
+}
+
+/// How `macros.json` is kept (keep::file).
+const MACROS_FILE: Rule = Rule { copies: Copies::Earlier, what: Some("your macros") };
+
+fn save_macros(list: &[WorkflowMacro]) -> Result<(), String> {
+    file::save(&macros_file_path(), MACROS_FILE, &serde_json::to_vec_pretty(list).map_err(|e| e.to_string())?)
 }
 
 pub fn save_workflow_macro(item: WorkflowMacro) -> Result<Vec<WorkflowMacro>, String> {
@@ -102,18 +106,14 @@ pub fn save_workflow_macro(item: WorkflowMacro) -> Result<Vec<WorkflowMacro>, St
     } else {
         list.insert(0, item);
     }
-    let path = macros_file_path();
-    let json = serde_json::to_string_pretty(&list).map_err(|e| e.to_string())?;
-    fs::write(&path, json).map_err(|e| e.to_string())?;
+    save_macros(&list)?;
     Ok(list)
 }
 
 pub fn delete_workflow_macro(id: &str) -> Result<Vec<WorkflowMacro>, String> {
     let mut list = load_macros();
     list.retain(|m| m.id != id);
-    let path = macros_file_path();
-    let json = serde_json::to_string_pretty(&list).map_err(|e| e.to_string())?;
-    fs::write(&path, json).map_err(|e| e.to_string())?;
+    save_macros(&list)?;
     Ok(list)
 }
 

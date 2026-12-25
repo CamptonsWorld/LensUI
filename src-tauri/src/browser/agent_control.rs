@@ -9,9 +9,12 @@
 //!   ask about runs only when Lens Control already showed the card for it (submits always do);
 //!   otherwise the caller is told to submit it so the person sees it.
 //! * Sign-ins stay in Lens: no cookie, password or session ever leaves through these calls.
+//! * A locked space stays with the person: `reachable` refuses every call about its tabs, and
+//!   their titles and addresses are left out (`tabs_value`, `tab_info`).
 //!
 //! Runs on Lens Control's worker threads, never on the main thread (page replies need it).
 
+use std::collections::HashSet;
 use std::time::Duration;
 
 use serde_json::{json, Value};
@@ -19,31 +22,65 @@ use tauri::AppHandle;
 
 use super::gating::{self, Capabilities, PageAction, Risk, Target};
 use super::host::{self, rt};
-use super::model::{classify_address, Address};
+use super::model::{classify_address, Address, BrowserState};
 use crate::control::browser::{BrowserCall, PageAct};
 
-/// Address and Space name of a tab (the active one when `tab` is None).
+/// Why a call about a tab in a locked space is refused. Lens Control answers it the way it
+/// answers a banking page or a private Space: "I can't access that", nothing read.
+pub const LOCKED: &str = "That tab is in a locked space, so Lens keeps it to itself until you unlock it.";
+
+/// The one check every call passes before anything else happens: Err while the tab it is about
+/// (the active one when it names none) sits in a locked space, or a new tab would open in one.
+/// `unlocked`: the spaces unlocked this session.
+pub fn reachable(state: &BrowserState, unlocked: &HashSet<String>, call: &BrowserCall) -> Result<(), String> {
+    let tab = match call {
+        // The list leaves locked spaces out by itself.
+        BrowserCall::Tabs => return Ok(()),
+        // Opens in the tab in front, or in a new one in the same space.
+        BrowserCall::Navigate { .. } => &None,
+        BrowserCall::Read { tab, .. }
+        | BrowserCall::Screenshot { tab }
+        | BrowserCall::Transcript { tab, .. }
+        | BrowserCall::Act { tab, .. }
+        | BrowserCall::Reload { tab, .. }
+        | BrowserCall::Console { tab, .. }
+        | BrowserCall::Split { tab, .. } => tab,
+    };
+    let locked = match tab {
+        Some(id) => state.tab_locked(id, unlocked),
+        None => state.front_locked(unlocked),
+    };
+    if locked { Err(LOCKED.into()) } else { Ok(()) }
+}
+
+/// Address and Space name of a tab (the active one when `tab` is None). Nothing for a tab in a
+/// locked space: its address stays out of the card, the activity list and the answer.
 pub fn tab_info(tab: Option<&str>) -> Option<(String, Option<String>)> {
     let r = rt();
-    let id = tab.map(str::to_string).or_else(|| r.state.active_tab.clone())?;
-    let t = r.state.tab(&id)?;
-    let space = r.state.spaces.iter().find(|s| s.id == t.space_id).map(|s| s.name.clone());
+    info_of(&r.state, &r.unlocked, tab)
+}
+
+fn info_of(state: &BrowserState, unlocked: &HashSet<String>, tab: Option<&str>) -> Option<(String, Option<String>)> {
+    let t = state.tab(tab.or(state.active_tab.as_deref())?).filter(|t| !state.space_locked(&t.space_id, unlocked))?;
+    let space = state.spaces.iter().find(|s| s.id == t.space_id).map(|s| s.name.clone());
     Some((t.url.clone(), space))
 }
 
 /// The tabs list for `lens_browser_tabs` (the caller filters it with the memory policy).
 pub fn tabs_value() -> Value {
     let r = rt();
-    let space_name = |id: &str| r.state.spaces.iter().find(|s| s.id == id).map(|s| s.name.clone()).unwrap_or_default();
-    let locked: Vec<&str> = r.state.spaces.iter().filter(|s| s.locked && !r.unlocked.contains(&s.id)).map(|s| s.id.as_str()).collect();
-    let tabs: Vec<Value> = r
-        .state
+    tabs_of(&r.state, &r.unlocked)
+}
+
+fn tabs_of(state: &BrowserState, unlocked: &HashSet<String>) -> Value {
+    let space_name = |id: &str| state.spaces.iter().find(|s| s.id == id).map(|s| s.name.clone()).unwrap_or_default();
+    let tabs: Vec<Value> = state
         .tabs
         .iter()
-        .filter(|t| t.archived_ms.is_none() && !locked.contains(&t.space_id.as_str()))
-        .map(|t| json!({ "id": t.id, "title": t.title, "url": t.url, "space": space_name(&t.space_id), "active": r.state.active_tab.as_deref() == Some(t.id.as_str()), "asleep": t.life == super::model::TabLife::Sleeping }))
+        .filter(|t| t.archived_ms.is_none() && !state.space_locked(&t.space_id, unlocked))
+        .map(|t| json!({ "id": t.id, "title": t.title, "url": t.url, "space": space_name(&t.space_id), "active": state.active_tab.as_deref() == Some(t.id.as_str()), "asleep": t.life == super::model::TabLife::Sleeping }))
         .collect();
-    let spaces: Vec<Value> = r.state.spaces.iter().filter(|s| !locked.contains(&s.id.as_str())).map(|s| json!({ "id": s.id, "name": s.name })).collect();
+    let spaces: Vec<Value> = state.spaces.iter().filter(|s| !state.space_locked(&s.id, unlocked)).map(|s| json!({ "id": s.id, "name": s.name })).collect();
     json!({ "spaces": spaces, "tabs": tabs })
 }
 
@@ -88,6 +125,10 @@ fn untrusted(app: &AppHandle, url: &str, text: &str) -> String {
 }
 
 pub fn run(app: &AppHandle, call: &BrowserCall) -> Result<Value, String> {
+    {
+        let r = rt();
+        reachable(&r.state, &r.unlocked, call)?;
+    }
     match call {
         BrowserCall::Tabs => Ok(tabs_value()),
         BrowserCall::Read { tab, mode } => {
@@ -380,6 +421,62 @@ mod tests {
         assert_eq!(page_crop((100, 50), (108, 81), (264.0, 52.0, 900.0, 700.0), 1.0), (272, 83, 900, 700));
         assert_eq!(page_crop((100, 50), (108, 81), (264.0, 52.0, 900.0, 700.0), 1.5), (404, 109, 1350, 1050));
         assert_eq!(page_crop((0, 0), (0, 0), (0.0, 0.0, 0.0, 0.0), f64::NAN), (0, 0, 1, 1));
+    }
+
+    #[test]
+    fn nothing_in_a_locked_space_reaches_an_agent() {
+        let mut st = BrowserState::default();
+        let home = st.open_tab("https://home.test/", None, None, 1).unwrap();
+        let work = st.add_space("Work");
+        let desk = st.open_tab("https://desk.test/plan", Some(&work), None, 2).unwrap();
+        st.tab_mut(&desk).unwrap().title = "The plan".into();
+        st.spaces.iter_mut().find(|s| s.id == work).unwrap().locked = true;
+        // Every call that is about a page, on `tab`.
+        let calls = |tab: Option<&str>| {
+            let tab = tab.map(str::to_string);
+            vec![
+                BrowserCall::Read { tab: tab.clone(), mode: "readable".into() },
+                BrowserCall::Screenshot { tab: tab.clone() },
+                BrowserCall::Transcript { tab: tab.clone(), lang: None },
+                BrowserCall::Act { tab: tab.clone(), element: 1, act: PageAct::Click },
+                BrowserCall::Reload { tab: tab.clone(), hard: false },
+                BrowserCall::Console { tab: tab.clone(), limit: 50, errors_only: false },
+                BrowserCall::Split { tab, input: "https://new.test".into() },
+            ]
+        };
+        let go = |new_tab| BrowserCall::Navigate { input: "https://new.test".into(), new_tab };
+        let mut unlocked = HashSet::new();
+
+        // Work is in front: "the current tab", named or not, and a new tab beside it.
+        for call in calls(None).into_iter().chain(calls(Some(&desk))).chain([go(false), go(true)]) {
+            assert_eq!(reachable(&st, &unlocked, &call), Err(LOCKED.into()), "{call:?}");
+        }
+        for call in calls(Some(&home)) {
+            assert_eq!(reachable(&st, &unlocked, &call), Ok(()), "{call:?}");
+        }
+        assert_eq!(info_of(&st, &unlocked, None), None);
+        assert_eq!(info_of(&st, &unlocked, Some(&desk)), None);
+        assert_eq!(info_of(&st, &unlocked, Some(&home)), Some(("https://home.test/".into(), Some("Personal".into()))));
+        assert_eq!(reachable(&st, &unlocked, &BrowserCall::Tabs), Ok(()));
+        let listed = tabs_of(&st, &unlocked).to_string();
+        assert!(listed.contains("home.test") && !listed.contains("desk.test") && !listed.contains("The plan") && !listed.contains("Work"), "{listed}");
+
+        // The new-tab page in front of a locked space is still that space.
+        st.active_tab = None;
+        assert!(reachable(&st, &unlocked, &go(true)).is_err());
+
+        // Another space in front: only the locked space's own tabs are refused.
+        st.activate(&home, 3).unwrap();
+        for call in calls(None).into_iter().chain([go(false)]) {
+            assert_eq!(reachable(&st, &unlocked, &call), Ok(()), "{call:?}");
+        }
+        assert!(calls(Some(&desk)).iter().all(|c| reachable(&st, &unlocked, c).is_err()));
+
+        // Unlocked by the person: everything is back.
+        unlocked.insert(work);
+        assert!(calls(Some(&desk)).iter().all(|c| reachable(&st, &unlocked, c).is_ok()));
+        assert_eq!(info_of(&st, &unlocked, Some(&desk)), Some(("https://desk.test/plan".into(), Some("Work".into()))));
+        assert!(tabs_of(&st, &unlocked).to_string().contains("The plan"));
     }
 
     #[test]

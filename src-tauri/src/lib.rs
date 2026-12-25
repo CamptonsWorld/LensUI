@@ -913,6 +913,7 @@ pub fn run() {
             commands::wallpapers::wallpapers_reveal_cmd,
             commands::backup::export_backup_cmd,
             commands::backup::import_backup_cmd,
+            commands::backup::restart_after_restore_cmd,
             commands::backup::latest_auto_backup_cmd,
             commands::backup::remove_all_lens_changes_cmd,
             commands::backup::uninstall_lens_completely_cmd,

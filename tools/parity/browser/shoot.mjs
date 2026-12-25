@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { readFile, mkdir, writeFile, copyFile } from "node:fs/promises";
 import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { busyPage, tryAgain } from "./busy-page.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, "out");
@@ -345,7 +346,8 @@ const check = (name, ok, detail = "") => { checks.push({ name, ok, detail }); co
   const page = await ctx.newPage();
   const errs = [];
   page.on("pageerror", (e) => errs.push(e.message));
-  const run = (nonce, cmd) => page.evaluate(([n, c]) => JSON.parse(window.__lensAgent.run(n, JSON.stringify(c))), [nonce, cmd]);
+  // As Lens sends it: with the key build.mjs filled in.
+  const run = async (nonce, cmd) => JSON.parse(await page.evaluate(([n, c]) => window.__lensAgent.run(n, c), [nonce, JSON.stringify({ key: "parity-key", learnKey: "parity-key", ...cmd })]));
   const status = async (n) => (await run(n, { op: "siteStatus" })).data;
   await page.goto("https://www.youtube.com/watch?v=x");
   await page.waitForTimeout(200);
@@ -414,6 +416,36 @@ const check = (name, ok, detail = "") => { checks.push({ name, ok, detail }); co
   await page.mouse.move(100, 520);
   await page.waitForTimeout(450);
   check("site buttons: no key over a thumbnail-sized video", !(await status(11)).video, "");
+  // Lens acts on what the person presses, nothing else: a page that changes everything it can and
+  // holds on to Lens's own nodes still can't press a button for them.
+  const picks = async (n) => (await run(n, { op: "events" })).data.filter((e) => e.action !== "focus").map((e) => e.action);
+  await page.addInitScript(`if (location.hash === "#busy") (${busyPage})();`);
+  await page.goto("https://www.youtube.com/watch?v=x#busy");
+  await page.waitForTimeout(300);
+  await page.evaluate(() => { const h = document.querySelector("lens-yt-orb"); h.click(); h.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown" })); });
+  await page.evaluate(tryAgain);
+  await page.waitForTimeout(150);
+  check("site buttons: only a press opens the orb's list", !(await status(60)).youtube.open);
+  yo = await openList(61);
+  await page.evaluate(tryAgain);
+  check("site buttons: only a press picks from it", (await status(63)).youtube.open && (await picks(64)).length === 0);
+  const pick = yo.rows.find((r) => r.id === "yt_transcript_download");
+  await page.mouse.click(pick.x, pick.y);
+  await page.waitForTimeout(100);
+  const first = await picks(65);
+  await page.evaluate(tryAgain);
+  check("site buttons: a real press on that page picks once", first.join() === "yt_transcript_download" && (await picks(66)).length === 0, first.join());
+  await page.goto("https://x.com/home#busy");
+  await page.waitForTimeout(200);
+  await page.hover('[data-testid="tweetText"]');
+  await page.waitForTimeout(200);
+  await page.evaluate(tryAgain);
+  check("site buttons: only a press works the post bar", (await picks(67)).length === 0);
+  const copy = (await status(68)).post.buttons.find((b) => b.id === "post_summarize");
+  await page.mouse.click(copy.x, copy.y);
+  const second = await picks(69);
+  await page.evaluate(tryAgain);
+  check("site buttons: a real press on the post bar counts once", second.join() === "post_summarize" && (await picks(70)).length === 0, second.join());
   check("site buttons: no page errors", errs.length === 0, errs.join(" | "));
   await ctx.close();
 }

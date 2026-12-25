@@ -65,6 +65,10 @@ pub enum Input {
     Typed,
     /// Conversation mode on/off: while on, speech needs no wake phrase or key.
     Converse(bool),
+    /// Lens is working out an answer or reading it aloud: the conversation is not quiet.
+    Answering,
+    /// The open question was let go of (the person said something else instead of yes or no).
+    DropQuestion,
     /// A safe, complete command was recognised from the partial transcript and speech has
     /// ended: act on it now instead of waiting for the final recognition pass.
     EarlyFire(String),
@@ -90,6 +94,8 @@ pub enum Effect {
     HintMuted,
     /// Tell the user the press was too short.
     HintTooShort,
+    /// Conversation mode ended: asked for, quiet for too long, or voice was turned off.
+    ConversationOver,
 }
 
 #[derive(Debug, Clone)]
@@ -111,6 +117,8 @@ pub struct Timing {
     pub error_ms: u64,
     /// Longest Thinking before giving up (recogniser stuck).
     pub max_thinking_ms: u64,
+    /// Conversation mode ends by itself after this long with nobody speaking.
+    pub converse_quiet_ms: u64,
 }
 
 impl Default for Timing {
@@ -125,6 +133,7 @@ impl Default for Timing {
             done_ms: 1_600,
             error_ms: 2_500,
             max_thinking_ms: 10_000,
+            converse_quiet_ms: 60_000,
         }
     }
 }
@@ -149,6 +158,8 @@ pub struct Machine {
     confirm_pending: bool,
     /// Conversation mode: follow-ups and barge-in without the wake phrase.
     conversation: bool,
+    /// When the person last said something to Lens, or Lens was last busy answering.
+    active_at: u64,
 }
 
 impl Machine {
@@ -167,6 +178,7 @@ impl Machine {
             muted: false,
             confirm_pending: false,
             conversation: false,
+            active_at: 0,
         }
     }
 
@@ -187,8 +199,17 @@ impl Machine {
         }
     }
 
-    fn wake_listening_allowed(&self) -> bool {
-        (matches!(self.activation, Activation::Wake | Activation::Both) && !self.paused || self.conversation) && !self.muted
+    /// The microphone may stay open for speech nobody pressed a key for: the wake phrase or
+    /// conversation mode, and never while voice is paused or muted.
+    pub fn listens_hands_free(&self) -> bool {
+        (matches!(self.activation, Activation::Wake | Activation::Both) || self.conversation) && !self.paused && !self.muted
+    }
+
+    fn end_conversation(&mut self, fx: &mut Vec<Effect>) {
+        if self.conversation {
+            self.conversation = false;
+            fx.push(Effect::ConversationOver);
+        }
     }
 
     pub fn in_conversation(&self) -> bool {
@@ -197,10 +218,6 @@ impl Machine {
 
     pub fn is_confirming(&self) -> bool {
         self.confirm_pending
-    }
-
-    pub fn is_paused(&self) -> bool {
-        self.paused
     }
 
     pub fn is_muted(&self) -> bool {
@@ -241,6 +258,7 @@ impl Machine {
                     fx.push(Deny);
                     self.confirm_pending = false;
                 }
+                self.end_conversation(&mut fx);
                 self.ptt_down_at = None;
                 self.go(Phase::Off, now);
             }
@@ -269,6 +287,7 @@ impl Machine {
                 }
                 self.ptt_down_at = Some(now);
                 self.by_ptt = true;
+                self.active_at = now;
                 fx.push(StartCapture);
                 self.go(Phase::Listening, now);
             }
@@ -296,9 +315,8 @@ impl Machine {
             }
             Input::SpeechStart => {
                 // Wake-mode utterance (or the yes/no for a pending confirmation).
-                let can = self.wake_listening_allowed() || (self.confirm_pending && !self.muted);
-                let ready = matches!(self.phase, Phase::Idle | Phase::Confirming | Phase::Done | Phase::Error)
-                    || self.phase == Phase::Paused && self.conversation;
+                let can = self.listens_hands_free() || (self.confirm_pending && !self.muted);
+                let ready = matches!(self.phase, Phase::Idle | Phase::Confirming | Phase::Done | Phase::Error);
                 if can && ready {
                     self.by_ptt = false;
                     fx.push(StartCapture);
@@ -332,6 +350,7 @@ impl Machine {
                     }
                 }
                 self.last_transcript = Some((t, now));
+                self.active_at = now;
                 fx.push(Interpret(text));
             }
             Input::NeedsConfirm => {
@@ -409,17 +428,27 @@ impl Machine {
                 if self.phase == Phase::Listening && !self.confirm_pending {
                     self.ptt_down_at = None;
                     self.last_transcript = Some((text.trim().to_lowercase(), now));
+                    self.active_at = now;
                     fx.push(StopAndDiscard);
                     fx.push(Interpret(text));
                     self.go(Phase::Thinking, now);
                 }
             }
-            Input::Converse(on) => {
-                self.conversation = on;
-                if !on && self.phase == Phase::Listening && !self.by_ptt {
+            Input::Converse(true) => {
+                self.conversation = true;
+                self.active_at = now;
+            }
+            Input::Converse(false) => {
+                if self.phase == Phase::Listening && !self.by_ptt {
                     fx.push(StopAndDiscard);
                     self.go(self.rest_phase(), now);
                 }
+                self.end_conversation(&mut fx);
+            }
+            Input::Answering => self.active_at = now,
+            Input::DropQuestion => {
+                // The phase stays: what was said instead is being worked on.
+                self.confirm_pending = false;
             }
             Input::Typed => {
                 match self.phase {
@@ -429,6 +458,7 @@ impl Machine {
                 }
                 self.ptt_down_at = None;
                 self.by_ptt = true;
+                self.active_at = now;
                 self.go(Phase::Thinking, now);
             }
             Input::Tick => {
@@ -454,6 +484,12 @@ impl Machine {
                     Phase::Done if age >= self.timing.done_ms => self.go(self.rest_phase(), now),
                     Phase::Error if age >= self.timing.error_ms => self.go(self.rest_phase(), now),
                     _ => {}
+                }
+                // Nobody has spoken for a while: stop listening rather than keep the microphone
+                // open in an empty room. Never in the middle of a sentence, a command or a question.
+                let busy = matches!(self.phase, Phase::Listening | Phase::Thinking | Phase::Confirming);
+                if self.conversation && !busy && now.saturating_sub(self.active_at) >= self.timing.converse_quiet_ms {
+                    self.end_conversation(&mut fx);
                 }
             }
         }
@@ -614,8 +650,7 @@ mod tests {
         let mut m = on(Activation::PushToTalk, PttStyle::Hold);
         // Push-to-talk only: speech alone does nothing…
         assert_eq!(m.step(Input::SpeechStart, 0), vec![]);
-        // …until conversation mode is on, even while paused for fullscreen.
-        m.step(Input::Pause, 10);
+        // …until conversation mode is on.
         m.step(Input::Converse(true), 20);
         assert_eq!(m.step(Input::SpeechStart, 100), vec![StartCapture]);
         assert_eq!(m.step(Input::SpeechEnd, 900), vec![StopAndRecognise]);
@@ -624,12 +659,109 @@ mod tests {
         // A follow-up question (or barging in over the spoken answer) starts a new utterance.
         assert_eq!(m.step(Input::SpeechStart, 1500), vec![StartCapture]);
         // Leaving conversation mode drops a speech-started utterance.
-        assert_eq!(m.step(Input::Converse(false), 1600), vec![StopAndDiscard]);
+        assert_eq!(m.step(Input::Converse(false), 1600), vec![StopAndDiscard, ConversationOver]);
+        assert_eq!(m.step(Input::Converse(false), 1650), vec![], "it ends once");
         assert_eq!(m.step(Input::SpeechStart, 1700), vec![]);
         // Muted means no listening even in conversation mode.
         m.step(Input::Converse(true), 1800);
         m.step(Input::Mute, 1900);
         assert_eq!(m.step(Input::SpeechStart, 2000), vec![]);
+    }
+
+    #[test]
+    fn a_pause_closes_the_microphone_in_a_conversation_too() {
+        for activation in [Activation::PushToTalk, Activation::Wake, Activation::Both] {
+            let mut m = on(activation, PttStyle::Hold);
+            m.step(Input::Converse(true), 0);
+            assert!(m.listens_hands_free());
+            m.step(Input::SpeechStart, 100);
+            // The screen locks (or a call or a game starts) while someone is speaking.
+            assert_eq!(m.step(Input::Pause, 200), vec![StopAndDiscard]);
+            assert!(!m.listens_hands_free());
+            assert_eq!(m.step(Input::SpeechStart, 300), vec![]);
+            // The conversation carries on where it was once the pause is over.
+            m.step(Input::Resume, 400);
+            assert!(m.listens_hands_free());
+            // Started during a pause: nothing listens until the pause ends.
+            m.step(Input::Converse(false), 500);
+            m.step(Input::Pause, 600);
+            m.step(Input::Converse(true), 700);
+            assert!(!m.listens_hands_free());
+        }
+    }
+
+    #[test]
+    fn a_quiet_conversation_ends_by_itself() {
+        let quiet = Timing::default().converse_quiet_ms;
+        let mut m = on(Activation::PushToTalk, PttStyle::Hold);
+        m.step(Input::Converse(true), 1_000);
+        assert_eq!(m.step(Input::Tick, 1_000 + quiet - 1), vec![]);
+        assert!(m.in_conversation());
+        assert_eq!(m.step(Input::Tick, 1_000 + quiet), vec![ConversationOver]);
+        assert!(!m.in_conversation() && !m.listens_hands_free());
+        assert_eq!(m.step(Input::Tick, 2_000 + quiet), vec![], "it ends once");
+
+        // Something said to Lens starts the wait again; a noise with no words in it does not.
+        m.step(Input::Converse(true), 100_000);
+        m.step(Input::SpeechStart, 140_000);
+        m.step(Input::SpeechEnd, 141_000);
+        m.step(Input::Transcript("what time is it".into()), 141_500);
+        m.step(Input::ActionDone, 141_600);
+        assert_eq!(m.step(Input::Tick, 100_000 + quiet), vec![]);
+        m.step(Input::SpeechStart, 180_000);
+        m.step(Input::SpeechEnd, 180_500);
+        m.step(Input::Transcript(String::new()), 180_900);
+        assert_eq!(m.step(Input::Tick, 141_500 + quiet), vec![ConversationOver]);
+    }
+
+    #[test]
+    fn a_conversation_does_not_end_while_lens_answers_or_someone_speaks() {
+        let quiet = Timing::default().converse_quiet_ms;
+        let mut m = on(Activation::PushToTalk, PttStyle::Hold);
+        m.step(Input::Converse(true), 0);
+        // A long answer: worked out, then read aloud.
+        for t in (0..quiet * 3).step_by(100) {
+            m.step(Input::Answering, t);
+            assert_eq!(m.step(Input::Tick, t), vec![]);
+        }
+        let end = quiet * 3 - 100;
+        // The wait counts from the end of the answer, and never cuts a sentence off.
+        m.step(Input::SpeechStart, end + quiet - 50);
+        assert_eq!(m.step(Input::Tick, end + quiet), vec![]);
+        assert!(m.in_conversation());
+    }
+
+    #[test]
+    fn turning_voice_off_ends_the_conversation() {
+        let mut m = on(Activation::PushToTalk, PttStyle::Hold);
+        m.step(Input::Converse(true), 0);
+        assert_eq!(m.step(Input::Disable, 100), vec![ConversationOver]);
+        // Turned on again: push-to-talk only, as set.
+        m.step(Input::Enable, 200);
+        assert!(!m.in_conversation() && !m.listens_hands_free());
+        // It can't start while voice is off.
+        m.step(Input::Disable, 300);
+        m.step(Input::Converse(true), 400);
+        assert!(!m.in_conversation());
+    }
+
+    #[test]
+    fn a_dropped_question_lets_the_next_command_finish() {
+        let mut m = on(Activation::Wake, PttStyle::Hold);
+        m.step(Input::SpeechStart, 0);
+        m.step(Input::SpeechEnd, 100);
+        m.step(Input::Transcript("close notepad".into()), 200);
+        m.step(Input::NeedsConfirm, 250);
+        // Something else is said instead of yes or no.
+        m.step(Input::SpeechStart, 1000);
+        m.step(Input::SpeechEnd, 1300);
+        m.step(Input::Transcript("dark mode".into()), 1400);
+        assert_eq!(m.step(Input::DropQuestion, 1410), vec![]);
+        assert!(!m.is_confirming());
+        m.step(Input::ActionDone, 1500);
+        assert_eq!(m.phase, Phase::Done);
+        m.step(Input::Tick, 5000);
+        assert_eq!(m.phase, Phase::Idle);
     }
 
     #[test]

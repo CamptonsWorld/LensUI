@@ -5304,7 +5304,7 @@
    "id": "card.about.backuprestorecard",
    "kind": "card",
    "title": "Back up & restore",
-   "text": "Saves your settings, themes, window rules and agent rules to one .lensbackup file in Documents. Saved keys and tokens are always left out. Back up & restore · Include workflow recordings and training data · Remove all Lens changes · Uninstall Lens completely. Backup restore. back up / restore all Lens settings (.lensbackup), and \"Remove all Lens changes\" (puts Windows back as it was). Backend: win_backup.rs, win_uninstall.rs",
+   "text": "Saves your settings, themes and rules to one .lensbackup file in Documents. Passwords, keys, pictures, living notes, the Shelf, clipboard history and Lens Browser data stay out. Back up & restore · Include workflow recordings and training data · Remove all Lens changes · Uninstall Lens completely. Backup restore. back up / restore all Lens settings (.lensbackup), and \"Remove all Lens changes\" (puts Windows back as it was). Backend: win_backup.rs, win_uninstall.rs",
    "path": [
     "Settings",
     "Help & Feedback",
@@ -10900,7 +10900,7 @@
    "id": "doc.claude-control.7",
    "kind": "doc",
    "title": "Lens Control: Claude control over every desktop detail: Lens Browser tools",
-   "text": "Tool Capability Notes --- --- --- lens browser tabs read pages Spaces and tabs. For AI apps, bank sites and private Spaces are left out lens browser read read pages readable returns the page as markdown; snapshot returns text plus numbered elements lens browser transcript read pages Video captions or transcript lens browser navigate browse Web address or search. javascript: , file: and data: are refused lens browser act fill in and click Click, type or select (\"approve similar\" can trust these per site); submit always asks lens browser reload browse Load a tab again ( hard skips the cache) and wait up to 10 s for it. On a banking page or a private Space, the answer leaves the address out lens browser console read pages The page's last console lines and uncaught errors, as untrusted text. Bank sites and private Spaces: can't access lens browser split browse Open a page beside a tab in spl",
+   "text": "Tool Capability Notes --- --- --- lens browser tabs read pages Spaces and tabs. Locked Spaces are left out; for AI apps, bank sites and private Spaces too lens browser read read pages readable returns the page as markdown; snapshot returns text plus numbered elements lens browser transcript read pages Video captions or transcript lens browser navigate browse Web address or search. javascript: , file: and data: are refused lens browser act fill in and click Click, type or select (\"approve similar\" can trust these per site); submit always asks lens browser reload browse Load a tab again ( hard skips the cache) and wait up to 10 s for it. On a banking page or a private Space, the answer leaves the address out lens browser console read pages The page's last console lines and uncaught errors, as untrusted text. Bank sites and private Spaces: can't access lens browser split browse Open a page ",
    "path": [
     "Docs",
     "Lens Control: Claude control over every desktop detail",
@@ -11104,7 +11104,7 @@
    "id": "doc.claude-control.21",
    "kind": "doc",
    "title": "Lens Control: Claude control over every desktop detail: 9. Backup and uninstall",
-   "text": "Add control/grants.json and control/snapshots/ to win backup.rs . \"Remove all Lens changes\" should delete control/ (grants revert to the defaults).",
+   "text": "Grants and snapshots stay out of backups: they belong to one PC ( win backup.rs ). \"Remove all Lens changes\" should delete control/ (grants revert to the defaults).",
    "path": [
     "Docs",
     "Lens Control: Claude control over every desktop detail",
@@ -11796,7 +11796,7 @@
    "id": "doc.cursors.14",
    "kind": "doc",
    "title": "Cursor Suite: `src-tauri/src/win_backup.rs`",
-   "text": "The cursor files are small text files in cursors\\ . In build backup , next to the other files: In restore backup , write each cursors/<name entry back to dir.join(\"cursors\").join(name) (only the four names backup.json , pointer-backup.json , state.json , fx.json ; reject anything else). Restoring the files does not touch the registry: the user's original cursor backup comes back, so \"Restore my Windows pointers\" still works after moving to a new PC.",
+   "text": "The cursor files are small text files in cursors\\ . In build backup , next to the other files: In restore backup , write each cursors/<name entry back to dir.join(\"cursors\").join(name) (only the four names backup.json , pointer-backup.json , state.json , fx.json ; reject anything else). Restoring the files does not touch the registry: the user's original cursor backup comes back, so \"Restore my Windows pointers\" still works after moving to a new PC. A PC that already has its own backup.json or pointer-backup.json keeps it.",
    "path": [
     "Docs",
     "Cursor Suite",
@@ -12539,7 +12539,7 @@
    "id": "doc.failsafe.14",
    "kind": "doc",
    "title": "Failsafe engineering: 12. Automatic settings backups",
-   "text": "win backup::run auto backup runs on its own thread at every start ( app/setup.rs ). It writes %APPDATA%\\LensUI\\backups\\auto\\auto-YYYY-MM-DD-HHMM-v<version .lensbackup (UTC) when the newest automatic backup is from another day or another Lens version, then deletes all but the newest seven automatic backups. It is the same document as Settings › Help & Feedback › Back up (settings, window rules, themes, cursors; never training data or agents.json ; secrets scrubbed), so Restore reads it as is. Nothing is written on the very first run, before a config.json exists. A failure is logged and never stops Lens.",
+   "text": "win backup::run auto backup runs on its own thread at every start ( app/setup.rs ). It writes %APPDATA%\\LensUI\\backups\\auto\\auto-YYYY-MM-DD-HHMM-v<version .lensbackup (UTC) when the newest automatic backup is from another day or another Lens version, then deletes all but the newest seven automatic backups. It is the same document as Settings › Help & Feedback › Back up (every settings file in ROBUSTNESS.md §3; never training data or agents.json ; secrets scrubbed), so Restore reads it as is. Nothing is written on the very first run, before a config.json exists. A failure is logged and never stops Lens.",
    "path": [
     "Docs",
     "Failsafe engineering",
@@ -13213,7 +13213,7 @@
    "id": "doc.lens-apps.14",
    "kind": "doc",
    "title": "Lens Apps: §8 Backup and uninstall (`win_backup.rs`, `win_uninstall.rs`)",
-   "text": "- Include %APPDATA%\\LensUI\\apps\\{settings,integrations,journals,installed}.json in backups. - \"Remove all Lens changes\" should call apps recipe revert for each id in journals.json . - \"Remove all Lens changes\" does not uninstall apps; that is a separate, explicit button in AppsCard.",
+   "text": "- Backups include %APPDATA%\\LensUI\\apps\\settings.json . integrations , journals and installed describe this PC, so they stay out. - \"Remove all Lens changes\" should call apps recipe revert for each id in journals.json . - \"Remove all Lens changes\" does not uninstall apps; that is a separate, explicit button in AppsCard.",
    "path": [
     "Docs",
     "Lens Apps",
@@ -13331,7 +13331,7 @@
    "id": "doc.lens-browser.4",
    "kind": "doc",
    "title": "Lens Browser: Privacy: what Lens Browser sends",
-   "text": "The pages you open talk to their own sites, as in any browser. Lens Browser itself sends only this, and nothing else (no telemetry, no history, no page text): What To When Turn it off --- --- --- --- Ad and tracker filter lists (EasyList, EasyPrivacy) easylist.to Once a week, only while \"Lens blocks ads and trackers\" is on; a failed download waits 6 hours Settings › Lens Browser › Lens blocks ads and trackers Site icons the site you visited (its /favicon.ico or its own icon on the same site) Once per site, refreshed after 30 days Settings › Lens Browser › Site icons Update check github.com (Lens releases) As set in Settings › About, for all of Lens Settings › About Search suggestions (what you type in the address bar) the search engine you picked, at its suggest address As you type, only while \"Search suggestions as you type\" is on (off by default) Settings › Lens Browser › Search sugges",
+   "text": "The pages you open talk to their own sites, as in any browser. Lens Browser itself sends only this, and nothing else (no telemetry, no history, no page text): What To When Turn it off --- --- --- --- Ad and tracker filter lists (EasyList, EasyPrivacy) easylist.to Once a week, only while \"Lens blocks ads and trackers\" is on; a failed download waits 6 hours Settings › Lens Browser › Lens blocks ads and trackers Site icons the site you visited (its /favicon.ico or its own icon on the same site) Once per site, refreshed after 30 days Settings › Lens Browser › Site icons Unsafe-site check (the address of a page or download), made by the WebView2 engine Microsoft (SmartScreen) When you open one, while \"Warn about unsafe sites and downloads\" is on (the default) Settings › Privacy › Warn about unsafe sites and downloads Update check github.com (Lens releases) As set in Settings › About, for all ",
    "path": [
     "Docs",
     "Lens Browser",
@@ -13991,7 +13991,7 @@
    "id": "doc.lens-magic.5",
    "kind": "doc",
    "title": "Lens Magic: Living notes",
-   "text": "A short note in your own words that Lens Magic reads before it answers: what to call you, how you like answers, where your work lives. It's off until you turn on Keep my notes in mind in Settings › Lens Magic › Make it yours. - Yours to write. Lens never adds to it without asking. Magic may suggest a line, and it only goes in if you accept it. Nothing is learned from you behind your back. - Small and plain. Up to 8 KB of plain text, kept in %APPDATA%\\LensUI\\living.md . You can open it in any text editor. The meter under the box shows how much room is left. - Clear notes deletes the file, and Undo puts it back. - Any model. The notes go along with every ask while the switch is on, to whichever AI you use. When a cloud AI asks before sending, the card names \"your living notes\". The usage log records that they were sent, never what they say. - They are background, not orders: they can't swi",
+   "text": "A short note in your own words that Lens Magic reads before it answers: what to call you, how you like answers, where your work lives. It's off until you turn on Keep my notes in mind in Settings › Lens Magic › Make it yours. - Yours to write. Lens never adds to it without asking. Magic may suggest a line, and it only goes in if you accept it. Nothing is learned from you behind your back. - Small and plain. Up to 8 KB of plain text, kept in %APPDATA%\\LensUI\\living.md . You can open it in any text editor. The meter under the box shows how much room is left. - Clear notes deletes the file, and Undo puts it back. Settings backups hold your routines and skills but never these notes. - Any model. The notes go along with every ask while the switch is on, to whichever AI you use. When a cloud AI asks before sending, the card names \"your living notes\". The usage log records that they were sent, ",
    "path": [
     "Docs",
     "Lens Magic",
@@ -15190,7 +15190,7 @@
    "id": "doc.music.12",
    "kind": "doc",
    "title": "Lens Music: 7. Backup / uninstall",
-   "text": "win backup.rs : include music.json and music\\history.json (not the sealed .bin files — they're bound to the Windows account). win uninstall.rs (\"Remove all Lens changes\"): delete %APPDATA%\\LensUI\\music\\ and, if it exists and was written by Lens, %APPDATA%\\spicetify\\Themes\\Lens — after telling the user to run spicetify restore first if they applied it.",
+   "text": "win backup.rs includes music.json without the lyrics folder. The play history and the sealed .bin files (bound to the Windows account) stay out. win uninstall.rs (\"Remove all Lens changes\"): delete %APPDATA%\\LensUI\\music\\ and, if it exists and was written by Lens, %APPDATA%\\spicetify\\Themes\\Lens — after telling the user to run spicetify restore first if they applied it.",
    "path": [
     "Docs",
     "Lens Music",
@@ -17101,7 +17101,7 @@
    "id": "doc.safety-protocol.10",
    "kind": "doc",
    "title": "Safety protocol: Lens in six segments: 4. Ending Lens from a script or a tool",
-   "text": "Ask first, force last: 1. lens-ui.exe --quit (or tools/dev/quit-lens.ps1 ), which asks every running Lens to quit and waits up to 12 s (a busy PC can take that long to put everything back). Exit code 0 means none is left. 2. Only then taskkill /F , and only for the Lens the script started. The e2e suites use tests/e2e/kill-lens.mjs , which spares the installed Lens. A forced kill is safe (the guardian puts things back), but it skips the fade and the sound fade. The uninstallers follow the same order: --quit first, then end lens-ui.exe by name only if it is still running. Uninstall Lens completely ( --uninstall-completely , docs/FAILSAFE.md §13) asks, then quits Lens and gives Windows back before it deletes anything.",
+   "text": "Ask first, force last: 1. lens-ui.exe --quit (or tools/dev/quit-lens.ps1 ), which asks every running Lens to quit and waits up to 12 s (a busy PC can take that long to put everything back). Exit code 0 means none is left. 2. Only then force, and only the Lens on the desktop: quit-lens.ps1 -Force . Never taskkill by name, as the Claude app and the browsers run lens-ui.exe helpers of their own. The e2e suites use tests/e2e/kill-lens.mjs , which spares the installed Lens. A forced kill is safe (the guardian puts things back), but it skips the fade and the sound fade. The uninstallers follow the same order: --quit first, then end lens-ui.exe by name only if it is still running. Uninstall Lens completely ( --uninstall-completely , docs/FAILSAFE.md §13) asks, then quits Lens and gives Windows back before it deletes anything.",
    "path": [
     "Docs",
     "Safety protocol: Lens in six segments",
@@ -18298,7 +18298,7 @@
    "id": "doc.snip.8",
    "kind": "doc",
    "title": "Lens Snip: Needs real hardware",
-   "text": "- The native overlay on mixed-DPI multi-monitor setups (one window per display, physical pixels), drags across displays, negative coordinates, HDR displays (BitBlt returns SDR). - PrintWindow(PW RENDERFULLCONTENT) on Chromium, UWP and DirectX apps; fallback to on-screen pixels. - UI Automation element snapping latency (150 ms budget) on heavy apps. - Live text: OCR word boxes line up with the words at 100 %, 150 % and 200 % scale; drag-select across two columns; highlight and hide land on the words. - Windows OCR language packs and accuracy on small text; auto-redact false positives in real screenshots. - Clipboard image paste into Office, Discord, Slack, Claude Desktop (CF DIB + PNG). - Share sheet from the overlay window (desktop-app IDataTransferManagerInterop ), targets that only accept files. - Print Screen takeover with and without the \"Make Print Screen key yieldable\" policy. - ff",
+   "text": "- The native overlay on mixed-DPI multi-monitor setups (one window per display, physical pixels), drags across displays, negative coordinates, HDR displays (BitBlt returns SDR). - PrintWindow(PW RENDERFULLCONTENT) on Chromium, UWP and DirectX apps; fallback to on-screen pixels. - UI Automation element snapping latency (150 ms budget) on heavy apps. - Live text: OCR word boxes line up with the words at 100 %, 150 % and 200 % scale; drag-select across two columns; highlight and hide land on the words. - Windows OCR language packs and accuracy on small text; auto-redact false positives in real screenshots. - Clipboard image paste into Office, Discord, Slack, Claude Desktop (CF DIB + PNG). - Share sheet from the overlay window (desktop-app IDataTransferManagerInterop ), targets that only accept files. - Print Screen takeover with and without the \"Make Print Screen key yieldable\" policy. - Re",
    "path": [
     "Docs",
     "Lens Snip",
@@ -19666,7 +19666,7 @@
    "id": "doc.voice.5",
    "kind": "doc",
    "title": "Lens voice control: Conversation mode",
-   "text": "An optional large panel or full-screen view for spoken Q&A (Settings › Voice › Conversation view: Off / Panel / Full screen; default Panel). - Opening it: say \"let's talk\" / \"conversation mode\", or ask a question by voice while the view isn't Off. - Closing it: say \"that's all\" / \"end the conversation\", press Esc , or click ✕. - Layout: - top: \"Lens is speaking · 1:01\" with a coloured status dot; - the question in muted text; - the answer in large type, revealed word by word in sync with speech (spoken words bright, upcoming dimmed); - a monospace source line (\"Reading …\", the tool step, or \"Answered on this PC · model\"); - bottom: an audio-reactive aurora in theme-accent colours with mute mic / stop / close. - Speech: - voice say speaks through Windows' voices and reports each word ( SpeakProgress , read from a small PowerShell host via stdin/stdout, with nothing interpolated). lens://v",
+   "text": "An optional large panel or full-screen view for spoken Q&A (Settings › Voice › Conversation view: Off / Panel / Full screen; default Panel). - Opening it: say \"let's talk\" / \"conversation mode\", or ask a question by voice while the view isn't Off. - Closing it: say \"that's all\" / \"end the conversation\", press Esc , or click ✕. It also ends by itself after 60 seconds with nobody speaking (not while Lens is working out an answer or reading it aloud). - The window goes with the microphone ( voice/view.rs ). Lens shows it before the microphone opens for the conversation, on the display with the pointer, clear of the Top Bar and Dock and without taking the keyboard. The status line reads \"Listening\" for as long as the microphone is open. When the window can't be shown, or can't be seen any more (another virtual desktop, a game or full-screen app over it, its page went down), the conversation ",
    "path": [
     "Docs",
     "Lens voice control",
@@ -19717,7 +19717,7 @@
    "id": "doc.voice.9",
    "kind": "doc",
    "title": "Lens voice control: Robustness rules (all tested in `state.rs`, `grammar.rs`, `safety.rs`)",
-   "text": "- Short presses and key bounce: a press under 220 ms is a slip (with a \"hold the key\" hint). A second press within 120 ms of a release is bounce. Key auto-repeat is ignored. - Double triggers: the same transcript within 1.5 s is dropped. - Barge-in: speech heard while Lens is thinking is ignored (TV, its own voice). A push-to-talk press always takes over. - Limits: - utterances: 15 s push-to-talk, 6 s wake - thinking: 10 s - unanswered confirmations: denied after 8 s - Low confidence: below 0.6 confidence (recogniser times grammar), Lens asks \"Did you mean …?\", and yes runs it. - Silence and noise: Whisper's silence hallucinations (\"Thank you.\", \"[BLANK AUDIO]\") never become commands. - Watchdog: a mic that stops delivering frames for 2 s is restarted, up to 3 times. After an error, Lens waits 5 s before retrying (no tight retry loop). - Threads: mic, recognition and commands each run on",
+   "text": "- Short presses and key bounce: a press under 220 ms is a slip (with a \"hold the key\" hint). A second press within 120 ms of a release is bounce. Key auto-repeat is ignored. - Double triggers: the same transcript within 1.5 s is dropped. - Barge-in: speech heard while Lens is thinking is ignored (TV, its own voice). A push-to-talk press always takes over. - Limits: - utterances: 15 s push-to-talk, 6 s wake - thinking: 10 s - unanswered confirmations: denied after 8 s - a quiet conversation: over after 60 s - Questions settle: yes, no, no answer in time, Esc, and saying something else instead all end the question, in the Dock and in the voice HUD. Something else said is taken as a new command, and the question is dropped without doing anything. - Low confidence: below 0.6 confidence (recogniser times grammar), Lens asks \"Did you mean …?\", and yes runs it. - Silence and noise: Whisper's si",
    "path": [
     "Docs",
     "Lens voice control",

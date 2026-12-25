@@ -171,7 +171,7 @@ Index `catalog.json` (name, pitch, why, category, replaces) so "what tool should
 
 ### §8 Backup and uninstall (`win_backup.rs`, `win_uninstall.rs`)
 
-- Include `%APPDATA%\LensUI\apps\{settings,integrations,journals,installed}.json` in backups.
+- Backups include `%APPDATA%\LensUI\apps\settings.json`. `integrations`, `journals` and `installed` describe this PC, so they stay out.
 - "Remove all Lens changes" should call `apps_recipe_revert` for each id in `journals.json`.
 - "Remove all Lens changes" does **not** uninstall apps; that is a separate, explicit button in AppsCard.
 

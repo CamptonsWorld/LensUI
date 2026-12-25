@@ -2438,7 +2438,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               quick={id === chatView ? quick : null}
               onAwaiting={(n) => setAwaitingBy((m) => (m[id] === n ? m : { ...m, [id]: n }))}
               now={initial?.now}
-              acting={tab ? { tabId: tab.id, url: tab.url, title: tab.title, kept: Math.max(0, view.live.length - 1) } : null}
+              acting={tab && !locked ? { tabId: tab.id, url: tab.url, title: tab.title, kept: Math.max(0, view.live.length - 1) } : null}
               onOpenUrl={(u) => void go(u, true)}
               floatOk={!front}
               onItems={(items) => {
@@ -2455,7 +2455,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               onAttached={(files) => setChatFiles((list) => addFiles(list, files))}
               engine={askEngine}
               onReadAloud={(text) => (ra.available ? ra.start(textSource(text, navigator.language, "Lens")) : flash("Read aloud isn't available on this PC"))}
-              tabs={s ? s.tabs.filter((x) => x.spaceId === s.activeSpace && !x.archivedMs) : []}
+              tabs={s && !locked ? s.tabs.filter((x) => x.spaceId === s.activeSpace && !x.archivedMs) : []}
               folders={s ? s.folders.filter((f) => f.spaceId === s.activeSpace) : []}
               onApplyTabPlan={(p) => applyPlan(p)}
               onTask={() => {

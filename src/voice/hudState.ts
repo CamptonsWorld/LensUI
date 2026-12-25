@@ -51,13 +51,18 @@ export type HudAction =
   | { kind: "help"; open: boolean }
   | { kind: "dismiss" };
 
+/** A result that waits for a yes or a no. */
+const asks = (r: VoiceResultEvent | null) => r?.status === "confirm" || r?.status === "suggest";
+
 export function reduceHud(s: HudState, a: HudAction): HudState {
   switch (a.kind) {
     case "state": {
       const p = a.payload;
+      // Speech that isn't for Lens (wake mode, no "Lens") never shows, as in the Dock.
+      const phase = (p.phase === "listening" || p.phase === "thinking") && p.armed === false ? "idle" : p.phase;
       const next: HudState = {
         ...s,
-        phase: p.phase,
+        phase,
         enabled: p.enabled,
         muted: p.muted,
         listening: p.listening,
@@ -68,13 +73,16 @@ export function reduceHud(s: HudState, a: HudAction): HudState {
         dockUi: !!p.dock_ui,
       };
       // A new utterance starts clean.
-      if (p.phase === "listening" && s.phase !== "listening") {
+      if (phase === "listening" && s.phase !== "listening") {
+        next.help = false;
         next.heard = "";
         next.partial = false;
         next.levels = Array(LEVEL_BARS).fill(0);
-        if (s.result?.status !== "confirm" && s.result?.status !== "suggest") next.result = null;
+        if (!asks(s.result)) next.result = null;
       }
-      if (p.phase === "idle" && s.phase !== "idle") next.levels = Array(LEVEL_BARS).fill(0);
+      if (phase === "idle" && s.phase !== "idle") next.levels = Array(LEVEL_BARS).fill(0);
+      // Voice has moved on, so the question is settled: answered, cancelled or out of time.
+      if (asks(s.result) && phase !== "listening" && phase !== "thinking" && phase !== "confirming") next.result = null;
       return next;
     }
     case "level": {

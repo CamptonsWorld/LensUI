@@ -65,6 +65,7 @@ adds a host that isn't listed there. In short:
 | Downloads you ask for | `github.com`, `objects.githubusercontent.com`, `huggingface.co` | Only after you press Download or Install; files are checked against pinned SHA-256 fingerprints | Nothing beyond the request |
 | Lens Apps | `api.github.com`, `raw.githubusercontent.com`, and winget | When you open Lens Apps or install/update an app | Which app |
 | Ad and tracker blocking in Lens Browser | `easylist.to` | Weekly while blocking is on (on by default), once you've opened Lens Browser | Nothing beyond the request |
+| Unsafe-site check in Lens Browser | Microsoft's SmartScreen service, contacted by the WebView2 engine | When you open a page or download a file, while Warn about unsafe sites and downloads is on (on by default) | The address, and details of the file you download |
 | Websites you open in Lens Browser | the site, and its icon from the same site | When you open them | What any browser sends |
 | Magic Search | `html.duckduckgo.com`, `en.wikipedia.org` | Only when you run a Magic Search | The search text |
 | Search suggestions in Lens Browser | the engine you picked: `duckduckgo.com`, `suggestqueries.google.com`, `api.bing.com`, `search.brave.com`, `ac.ecosia.org` or `www.startpage.com` | Only while Search suggestions as you type is on (off by default). Answers, history and site suggestions stay on this PC | What you type in the address bar |
