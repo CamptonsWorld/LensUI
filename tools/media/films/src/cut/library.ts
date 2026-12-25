@@ -109,7 +109,7 @@ export const S = {
 
   tStudio: { kind: "title", frames: 40, bg: TONE.pink, kicker: "Lens Studio", text: "Make your own wallpaper." } as Slide,
   galaxy: { kind: "galaxy", frames: 60, label: "Particle galaxy", tone: TONE.yellow } as Slide,
-  living: { kind: "living", frames: 66, label: "Follows the real sun", tone: TONE.yellow, painter: "living-city-night", fromIso: "2026-06-21T16:00:00Z", toIso: "2026-06-21T22:30:00Z" } as Slide,
+  living: { kind: "living", frames: 66, label: "Follows the real sun", tone: TONE.yellow, painter: "living-city-night", fromIso: "2026-06-21T18:42:00Z", toIso: "2026-06-21T22:00:00Z", video: "lens/photo-city-dusk.mp4" } as Slide,
 
   end: { kind: "end", frames: 66, site: SITE, line: "Free and open source for Windows." } as Slide,
 };

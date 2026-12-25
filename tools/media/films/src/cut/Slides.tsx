@@ -286,7 +286,12 @@ export const SlideView: React.FC<{ s: Slide }> = ({ s }) => {
         <AbsoluteFill style={base}>
           <Picture>
             <div style={{ position: "absolute", height: "100%", width: tall ? (H * TALL_PICTURE * 16) / 9 : "100%", left: tall ? -((H * TALL_PICTURE * 16) / 9 - W) / 2 : 0 }}>
-              <Living painter={s.painter} fromIso={s.fromIso} toIso={s.toIso} frames={s.frames} />
+              {s.video ? (
+                // The photoreal City Night (photoCity.ts, PR 216), one frame per 3 minutes of a London midsummer dusk.
+                <OffthreadVideo src={staticFile(s.video)} muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              ) : (
+                <Living painter={s.painter} fromIso={s.fromIso} toIso={s.toIso} frames={s.frames} />
+              )}
             </div>
           </Picture>
           <Caption label={s.label} sub="Lens Studio" tone={s.tone} />

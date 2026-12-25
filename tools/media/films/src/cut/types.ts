@@ -14,7 +14,7 @@ export type Slide =
   | { kind: "dock"; frames: number; each: number; styles: { id: string; label: string; r: Region; tall: Region }[]; tone: string; finishes?: string }
   | { kind: "looks"; frames: number; each: number; looks: { id: string; label: string; swatches: string[] }[]; r: Region; tall: Region; label: string; sub: string }
   | { kind: "galaxy"; frames: number; label: string; tone: string }
-  | { kind: "living"; frames: number; label: string; tone: string; painter: string; fromIso: string; toIso: string }
+  | { kind: "living"; frames: number; label: string; tone: string; painter: string; fromIso: string; toIso: string; video?: string }
   | { kind: "magic"; frames: number; tagline: string; subline: string; shot?: string }
   | { kind: "end"; frames: number; site: string; line: string };
 

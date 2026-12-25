@@ -32,7 +32,7 @@ export const CUTS: Cut[] = [
       S.looks,
       t(TONE.yellow, "Your docs."), S.docs,
       t(TONE.orange, "Your apps."), S.photocraft, S.concat,
-      t(TONE.pink, "Your wallpaper."), S.galaxy,
+      t(TONE.pink, "Your wallpaper."), S.galaxy, S.living,
       S.magic, S.end,
     ],
   },
@@ -58,7 +58,7 @@ export const CUTS: Cut[] = [
     about: "9:16 for Shorts, Reels and TikTok: picture on top, caption block below. About 42 s.",
     width: 1080,
     height: 1920,
-    slides: [S.logo, S.dockFast, S.tBrowser, S.newtab, S.paneTop, S.paneChats, S.palette, S.qr, S.looks, S.tDocs, S.docs, S.tApps, S.photocraft, S.magic, S.galaxy, S.end],
+    slides: [S.logo, S.dockFast, S.tBrowser, S.newtab, S.paneTop, S.paneChats, S.palette, S.qr, S.looks, S.tDocs, S.docs, S.tApps, S.photocraft, S.magic, S.galaxy, S.living, S.end],
   },
 ];
 
