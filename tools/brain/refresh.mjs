@@ -15,6 +15,14 @@ const ROOT = process.cwd();
 const OUT = join(ROOT, "docs/brain/generated");
 const CHECK = process.argv.includes("--check");
 const SKIP = new Set(["node_modules", "target", "dist", ".git", "out", "shots", ".cache", "golden", "gen"]);
+/** The files git keeps or would keep. The built website and other ignored files don't count: with them, the
+ *  size table said something else on every PC that had built the site. Without git, every file counts. */
+const KEPT = (() => {
+  try {
+    const out = execSync("git ls-files -z --cached --others --exclude-standard", { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "ignore"] });
+    return new Set(out.split("\0"));
+  } catch { return null; }
+})();
 
 function walk(dir, acc = []) {
   if (!existsSync(dir)) return acc;
@@ -23,7 +31,7 @@ function walk(dir, acc = []) {
     const p = join(dir, name);
     const s = statSync(p);
     if (s.isDirectory()) walk(p, acc);
-    else acc.push(p);
+    else if (!KEPT || KEPT.has(relative(ROOT, p).split(sep).join("/"))) acc.push(p);
   }
   return acc;
 }
