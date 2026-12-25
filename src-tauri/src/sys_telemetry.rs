@@ -729,22 +729,38 @@ pub fn tree_members(pairs: &[(u32, Option<u32>)], root: u32) -> Vec<u32> {
     out
 }
 
-/// (this process, this process and every one it started, how many), in bytes. The others are
-/// WebView2's, which hold most of Lens's memory. Only what is each one's own counts, as Task Manager
-/// shows it: they share most of their pages, and a shared page counted once for every process makes
-/// Lens look several times its size.
+/// (this process, this process with its helpers and the web view that draws it, how many), in
+/// bytes. The web view's processes hold most of Lens's memory. Only what is each one's own counts,
+/// as Task Manager shows it: they share most of their pages, and a shared page counted once for
+/// every process makes Lens look several times its size.
 pub fn lens_process_tree_memory() -> (u64, u64, usize) {
     let all = own_memory();
-    let pairs: Vec<(u32, Option<u32>)> = all.iter().map(|&(pid, parent, _)| (pid, Some(parent))).collect();
     let me = std::process::id();
-    let members = tree_members(&pairs, me);
-    let mem_of = |pid: u32| all.iter().find(|p| p.0 == pid).map_or(0, |p| p.2);
+    let members = lens_members(&all, me);
+    let mem_of = |pid: u32| all.iter().find(|p| p.pid == pid).map_or(0, |p| p.own);
     (mem_of(me), members.iter().map(|&p| mem_of(p)).sum(), members.len())
 }
 
-/// Every process: (pid, its parent, bytes of memory that are its own).
+/// Pure: the processes that are Lens. An app opened from the Dock is Lens's child too, as Windows
+/// counts it, but its memory is not Lens's, nor is that of anything it starts in turn.
+fn lens_members(all: &[Running], root: u32) -> Vec<u32> {
+    let lens = all.iter().find(|p| p.pid == root).map_or("", |p| p.name.as_str());
+    let ours = |p: &&Running| p.name.eq_ignore_ascii_case(lens) || crate::app::renderer::is_webview_renderer_exe(&p.name);
+    let pairs: Vec<(u32, Option<u32>)> = all.iter().filter(ours).map(|p| (p.pid, Some(p.parent))).collect();
+    tree_members(&pairs, root)
+}
+
+/// One process: its program's file name, and the bytes of memory that are its own.
+struct Running {
+    pid: u32,
+    parent: u32,
+    name: String,
+    own: u64,
+}
+
+/// Every process running now.
 #[cfg(windows)]
-fn own_memory() -> Vec<(u32, u32, u64)> {
+fn own_memory() -> Vec<Running> {
     use windows::Wdk::System::SystemInformation::{NtQuerySystemInformation, SystemProcessInformation};
     use windows::Win32::System::WindowsProgramming::SYSTEM_PROCESS_INFORMATION as Process;
     // The list grows while it is asked for, so there is room to spare and more than one try.
@@ -766,7 +782,9 @@ fn own_memory() -> Vec<(u32, u32, u64)> {
             // The size of a process's own pages is the first field Microsoft's header keeps "reserved"
             // (Task Manager's Memory column, since Vista), and `Reserved2` is the parent.
             let own = u64::from_ne_bytes(p.Reserved1[..8].try_into().unwrap_or_default());
-            out.push((p.UniqueProcessId.0 as usize as u32, p.Reserved2 as usize as u32, own));
+            // SAFETY: Windows put the name in the same buffer, which is still here.
+            let name = if p.ImageName.Buffer.is_null() { String::new() } else { String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(p.ImageName.Buffer.0, p.ImageName.Length as usize / 2) }) };
+            out.push(Running { pid: p.UniqueProcessId.0 as usize as u32, parent: p.Reserved2 as usize as u32, name, own });
             if p.NextEntryOffset == 0 {
                 break;
             }
@@ -777,10 +795,16 @@ fn own_memory() -> Vec<(u32, u32, u64)> {
     Vec::new()
 }
 #[cfg(not(windows))]
-fn own_memory() -> Vec<(u32, u32, u64)> {
+fn own_memory() -> Vec<Running> {
     let mut guard = shared_sys().lock().unwrap_or_else(|e| e.into_inner());
     guard.sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
-    guard.sys.processes().iter().map(|(pid, p)| (pid.as_u32(), p.parent().map_or(0, |pp| pp.as_u32()), p.memory())).collect()
+    let running = |(pid, p): (&sysinfo::Pid, &sysinfo::Process)| Running {
+        pid: pid.as_u32(),
+        parent: p.parent().map_or(0, |pp| pp.as_u32()),
+        name: p.name().to_string_lossy().into_owned(),
+        own: p.memory(),
+    };
+    guard.sys.processes().iter().map(running).collect()
 }
 
 /// Writes Lens's memory to the log: 5 minutes after it started, then every hour. `minutes`: how long
@@ -797,6 +821,35 @@ pub(crate) fn log_memory(minutes: u64) {
 #[cfg(test)]
 mod own_memory_tests {
     use super::*;
+
+    #[test]
+    fn an_app_opened_from_lens_is_not_lens() {
+        let p = |pid, parent, name: &str| Running { pid, parent, name: name.into(), own: 0 };
+        let all = [
+            p(10, 4, "explorer.exe"),
+            p(20, 10, "Lens.exe"),
+            p(21, 20, "lens.exe"),           // the guardian
+            p(22, 20, "msedgewebview2.exe"), // the web view, and what it starts
+            p(23, 22, "msedgewebview2.exe"),
+            p(30, 20, "ms-teams.exe"), // opened from the Dock, with a web view of its own
+            p(31, 30, "msedgewebview2.exe"),
+            p(40, 10, "msedgewebview2.exe"), // another app's
+            p(50, 20, "powershell.exe"),
+        ];
+        let mut ours = lens_members(&all, 20);
+        ours.sort_unstable();
+        assert_eq!(ours, [20, 21, 22, 23]);
+    }
+
+    #[test]
+    fn every_process_has_its_name() {
+        let all = own_memory();
+        let me = all.iter().find(|p| p.pid == std::process::id()).expect("this process is in the list");
+        let exe = std::env::current_exe().unwrap();
+        let file = exe.file_name().unwrap().to_string_lossy().to_lowercase();
+        // Linux keeps the first 15 letters of a program's name.
+        assert!(!me.name.is_empty() && file.starts_with(&me.name.to_lowercase()), "{} in {file}", me.name);
+    }
 
     #[test]
     fn lens_is_in_the_list_with_memory_of_its_own() {
