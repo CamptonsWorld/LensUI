@@ -17,9 +17,13 @@ fn downloads() -> Option<PathBuf> {
     crate::desktop_shortcut::known_folder("downloads")
 }
 
+fn unix_ms(t: std::time::SystemTime) -> i64 {
+    t.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
+}
+
 /// When a file was made, in Unix ms. A change of name keeps it.
 fn made(m: &std::fs::Metadata) -> i64 {
-    m.created().or_else(|_| m.modified()).ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as i64)
+    m.created().or_else(|_| m.modified()).map_or(0, unix_ms)
 }
 
 /// The files of a folder with a name `wanted` picks: name, size and when each was made.
@@ -38,19 +42,38 @@ fn files_in(folder: &Path, wanted: impl Fn(&str) -> bool) -> Vec<Coming> {
 /// A file that could be a finished download, by its name.
 fn is_whole(file: &str) -> bool {
     let f = file.to_lowercase();
-    !is_half(file) && !f.ends_with(".tmp") && f != "desktop.ini" && !f.starts_with(['~', '.'])
+    !is_half(file) && !is_scrap(file) && !f.ends_with(".tmp") && f != "desktop.ini" && !f.starts_with(['~', '.'])
 }
 
 /// The finished file `was` became: the name it said, or one made at the very same moment.
 pub(super) fn landed_in(folder: &Path, was: &Coming) -> Option<String> {
-    if let Some(name) = whole_name(&was.file).filter(|n| std::fs::metadata(folder.join(n)).is_ok_and(|m| m.is_file() && m.len() > 0)) {
+    // A download that is cancelled leaves the older file it was going to replace. A minute to spare: Firefox
+    // begins with an empty file of the final name, and Windows gives the whole one the age of that.
+    let new = |name: &str| {
+        let touched = |m: &std::fs::Metadata| m.modified().map_or(0, unix_ms).max(made(m));
+        std::fs::metadata(folder.join(name)).is_ok_and(|m| m.is_file() && m.len() > 0 && touched(&m) > was.made - 60_000)
+    };
+    if let Some(video) = video_of(&was.file) {
+        let its = |file: &str| is_whole(file) && file.rsplit_once('.').is_some_and(|(name, ending)| name == video && MEDIA.contains(&ending));
+        return files_in(folder, its).into_iter().map(|f| f.file).find(|f| new(f));
+    }
+    if let Some(name) = whole_name(&was.file).filter(|n| new(n)) {
         return Some(name);
     }
     files_in(folder, is_whole).into_iter().find(|f| f.size > 0 && f.made == was.made).map(|f| f.file)
 }
 
+/// The pieces of a video count as one file, which goes on growing while its sound comes in.
 pub(super) fn coming_in(folder: &Path) -> Vec<Coming> {
-    files_in(folder, is_half)
+    let mut out: Vec<Coming> = Vec::new();
+    for f in files_in(folder, is_half) {
+        let video = video_of(&f.file);
+        match out.iter_mut().find(|o| video.is_some() && video_of(&o.file) == video) {
+            Some(o) => (o.size, o.made) = (o.size + f.size, o.made.min(f.made)),
+            None => out.push(f),
+        }
+    }
+    out
 }
 
 pub(super) fn arrived_in(folder: &Path, since: i64) -> Option<String> {
@@ -74,7 +97,7 @@ pub(super) fn games_in(libraries: &[PathBuf]) -> Vec<Game> {
         for id in all.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit())) {
             if let Some((name, false)) = game_file(&lib, &id) {
                 if !out.iter().any(|g| g.id == id) {
-                    out.push(Game { id, name });
+                    out.push(Game { id, name, gone: 0 });
                 }
             }
         }

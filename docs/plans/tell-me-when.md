@@ -80,9 +80,13 @@ A sentence is all it should take, and the numbers behind it are Lens's business.
   that one alone, not the window around it.
 - *Downloads.* Chrome, Edge, Brave and Lens Browser write `.crdownload`, Firefox `.part`, Opera `.opdownload`, and
   the name changes when it is done. A half file left over from last week is not a download: it has to have been
-  made today, or be growing. When one goes without a finished file in its place, Lens says it was stopped. One that
-  hasn't grown for ten minutes is told once: "The download has stalled."
-- *Steam* keeps a file for each game that says whether it is whole (`StateFlags`).
+  made today, or be growing. When one goes without a finished file in its place, Lens says it was stopped. An older
+  file of the same name isn't the finished one: it has to be as new as the download. One that hasn't grown for ten
+  minutes is told once: "The download has stalled."
+- *Videos.* yt-dlp, which saves the ones Lens Browser downloads, fetches the picture and the sound in pieces and
+  then joins them. All of that is one download, and it is done when the whole video is there.
+- *Steam* keeps a file for each game that says whether it is whole (`StateFlags`). Steam swaps that file while it
+  works, so a game counts as gone only when two looks in a row don't find it.
 - *The internet* is what Windows itself believes (`INetworkListManager`). Lens asks no server.
 - *After sleep* the first look only takes new readings, so a night asleep isn't "quiet for 20 seconds".
 
@@ -144,7 +148,9 @@ ends" is what people try first, shutting down closes every app anyway, and the a
 
 **Not after a download that was stopped.** Cancelled, broken off, or standing still when the others are done: that
 isn't what they were waiting for. "Lens didn't shut down the PC. The download was stopped. It ended without a
-finished file." A half file that never moved since they asked is an old one, and holds nothing up.
+finished file." With several, Lens says so the moment one is stopped, while they may still be at the PC: "Lens
+won't shut down the PC. A download was stopped. b.zip is still coming in. Ask again to wait for it." A half file
+that never moved since they asked is an old one: it holds nothing up, also when it is cleared away.
 
 **Safety** ([AGENTS.md](../../AGENTS.md) §5)
 

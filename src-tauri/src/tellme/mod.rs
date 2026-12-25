@@ -62,6 +62,9 @@ pub struct Coming {
 pub struct Game {
     pub id: String,
     pub name: String,
+    /// Looks in a row that found nothing about it.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub gone: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -1005,14 +1008,19 @@ impl For {
     fn download(&mut self, pc: &mut dyn Pc, now: i64, joined: bool, asked: &str) -> Look {
         let For::Download { files, games, done, ready, stopped, stalled, since } = self else { return Look::Nothing };
         let coming = pc.coming();
+        // Half files that went and had never moved: old ones that somebody cleared away.
+        let mut old = 0;
         files.retain_mut(|f| {
-            let Some(c) = coming.iter().find(|c| c.made == f.was.made || c.file == f.was.file) else {
+            // A browser's finished file can have a name like a piece of a video.
+            let piece = |file: &str| video_of(file).is_some();
+            let Some(c) = coming.iter().find(|c| (c.made == f.was.made || c.file == f.was.file) && piece(&c.file) == piece(&f.was.file)) else {
                 // Its last step is a change of name, which can fall between two looks.
                 f.gone += 1;
                 match pc.landed(&f.was) {
                     Some(name) => done.push(name),
                     None if f.gone < SURE => return true,
-                    None => *stopped += 1,
+                    None if f.grew => *stopped += 1,
+                    None => old += 1,
                 }
                 return false;
             };
@@ -1023,11 +1031,19 @@ impl For {
             (f.was, f.gone) = (c.clone(), 0);
             true
         });
-        games.retain(|g| match pc.game_ready(&g.id) {
-            Some(false) => true,
+        games.retain_mut(|g| match pc.game_ready(&g.id) {
+            Some(false) => {
+                g.gone = 0;
+                true
+            }
             Some(true) => {
                 ready.push(g.name.clone());
                 false
+            }
+            // Steam writes its file about a game anew every so often.
+            None if g.gone + 1 < SURE => {
+                g.gone += 1;
+                true
             }
             None => {
                 *stopped += 1;
@@ -1035,6 +1051,10 @@ impl For {
             }
         });
         let over = |done: &[String], ready: &[String], stopped: usize| !done.is_empty() || !ready.is_empty() || stopped > 0;
+        if files.is_empty() && games.is_empty() && !over(done, ready, *stopped) {
+            // There was nothing else, so it is what they were waiting for.
+            *stopped = old;
+        }
         if files.is_empty() && games.is_empty() && !over(done, ready, *stopped) {
             // Asked before anything was coming: the next one is meant. A small one is done between
             // two looks.
@@ -1089,6 +1109,23 @@ impl For {
     }
 }
 
+impl For {
+    /// A download was stopped and others are still coming in: what to say of that. Nothing can follow any
+    /// more, however those end.
+    fn cut_short(&self) -> Option<Told> {
+        let For::Download { files, games, stopped: n @ 1.., .. } = self else { return None };
+        let title = if *n == 1 { "A download was stopped".into() } else { format!("{n} downloads were stopped") };
+        let rest = match files.len() + games.len() {
+            1 => {
+                let name = games.first().map(|g| g.name.clone()).or_else(|| files.first().and_then(|f| whole_name(&f.was.file)));
+                format!("{} is still coming in. Ask again to wait for it.", name.unwrap_or_else(|| "Another one".into()))
+            }
+            n => format!("{n} others are still coming in. Ask again to wait for them."),
+        };
+        Some(told(title, rest))
+    }
+}
+
 /// The first three names, and how many more.
 fn short(all: &[String]) -> Vec<String> {
     let mut out: Vec<String> = all.iter().take(3).cloned().collect();
@@ -1122,15 +1159,38 @@ fn closed(pc: &mut dyn Pc, exe: &str, hwnd: Option<i64>, alone: bool, gone: &mut
 /// The endings of a file that is still coming in.
 const HALF: &[&str] = &[".crdownload", ".part", ".partial", ".opdownload", ".download"];
 
+/// The endings of a video or a sound.
+pub const MEDIA: &[&str] = &["mp4", "webm", "mkv", "mov", "m4v", "flv", "3gp", "ts", "m4a", "mp3", "opus", "ogg", "aac"];
+
+/// yt-dlp, which saves a page's video for Lens Browser, fetches the picture and the sound into files of
+/// their own and makes one of them at the end. "Clip.f137.mp4.part", "Clip.f251.webm" and "Clip.temp.mp4"
+/// are all pieces of Clip: this gives back that name, which has no ending yet.
+pub fn video_of(file: &str) -> Option<&str> {
+    let (name, ending) = file.strip_suffix(".part").unwrap_or(file).rsplit_once('.')?;
+    let (video, mark) = name.rsplit_once('.')?;
+    // What comes after the f is the site's own name for it: "137", "hls-audio-128000".
+    let fetched = mark.strip_prefix('f').is_some_and(|id| id.starts_with(|c: char| c.is_ascii_digit()) || ["hls", "dash", "http", "mpd", "audio", "video"].iter().any(|w| id.starts_with(w)));
+    (!video.is_empty() && MEDIA.contains(&ending) && (fetched || mark == "temp")).then_some(video)
+}
+
+/// yt-dlp's own notes, and the bits of a video it is about to add to the rest ("Clip.mp4.part-Frag12.part").
+/// They come and go all the time.
+pub fn is_scrap(file: &str) -> bool {
+    file.contains(".part-Frag") || file.ends_with(".ytdl")
+}
+
 /// Whether a file name is a half-finished download's.
 pub fn is_half(file: &str) -> bool {
     let f = file.to_lowercase();
-    HALF.iter().any(|h| f.ends_with(h) && f.len() > h.len())
+    !is_scrap(file) && (video_of(file).is_some() || HALF.iter().any(|h| f.ends_with(h) && f.len() > h.len()))
 }
 
 /// The name a half-finished file is going to have, where it says: "tool.zip.crdownload" is tool.zip,
 /// "Unconfirmed 5821.crdownload" doesn't say. Firefox puts eight letters in the middle.
 pub fn whole_name(file: &str) -> Option<String> {
+    if let Some(video) = video_of(file) {
+        return Some(video.to_string());
+    }
     let low = file.to_lowercase();
     let end = HALF.iter().find(|h| low.ends_with(**h))?;
     let name = file.get(..file.len() - end.len())?.trim();
@@ -1228,7 +1288,12 @@ impl Wait {
         if self.then.is_empty() {
             return self.reminding(what);
         }
-        Told { title: format!("Lens didn't {}", then::words(&self.then)), body: format!("{}. {}", what.title, what.body), show: what.show }
+        self.not("didn't", what)
+    }
+
+    /// "Lens didn't shut down the PC", and why.
+    fn not(&self, how: &str, why: Told) -> Told {
+        Told { title: format!("Lens {how} {}", then::words(&self.then)), body: format!("{}. {}", why.title, why.body), show: why.show }
     }
 
     /// It would have come too late, so it is only told.
@@ -1398,7 +1463,14 @@ pub fn look(items: &mut Vec<Wait>, pc: &mut dyn Pc, now: i64, ms: i64) -> Vec<Ne
         let asked = format!("You asked {}.", ago(now - w.asked_at));
         if w.due.is_none() {
             let t = match w.what.look(pc, now, ms, &asked) {
-                Look::Nothing => return true,
+                // It is said now, while there may be somebody who can ask for the rest.
+                Look::Nothing => match w.what.cut_short().filter(|_| !w.then.is_empty()) {
+                    Some(t) => {
+                        news.push(News::Say(w.clone(), w.not("won't", t)));
+                        return false;
+                    }
+                    None => return true,
+                },
                 Look::News(t) => {
                     news.push(News::Say(w.clone(), w.reminding(t)));
                     return true;
