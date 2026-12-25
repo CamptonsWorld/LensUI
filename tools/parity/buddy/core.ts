@@ -43,8 +43,10 @@ export async function invoke<T = unknown>(cmd: string, args?: Record<string, unk
     const asked = new URLSearchParams(location.search), desk = asked.get("desk");
     return (desk === null ? null : { on: desk === "1", filmed: false, big: bigNow(), follows: asked.has("follows") }) as T;
   }
-  // Which edge of the screen it peeks out from and how big it is, where a picture asks.
+  // Which edge of the screen it peeks out from and how big it is, where a picture asks. A page that films it says how it is by then, and hears where it can be clicked (__deskHit).
   if (cmd === "buddy_desk_hit") {
+    const now = (window as { __deskHit?: (told: unknown) => unknown }).__deskHit?.(args);
+    if (now) return now as T;
     const side = new URLSearchParams(location.search).get("side");
     return (side || bigNow() !== 1 ? { shown: true, away: false, quiet: false, side, big: bigNow() } : null) as T;
   }

@@ -596,17 +596,35 @@ try {
     }
   });
 
-  await part("size", "it grows and shrinks from its feet when it is asked to", async () => {
-    const at = async () => ((w) => ({ w: w.w, h: w.h, feet: w.y + w.h, middle: w.x + w.w / 2 }))(await d(`win ${PAGE}`));
-    const usual = await at();
-    for (const [say, h, picture] of [["be huge", 624, "desk-huge"], ["go back to your usual size", 440, "desk-usual"]]) {
-      const r = await ask(studio, say);
-      const { last: is } = await until(`"${say}" is done`, at, (w) => w.h === h, 4000);
-      note(`${r.ms} ms  "${say}": ${r.text} ${JSON.stringify(is)}`);
-      await sleep(1200);
-      await desktop(picture);
-      if (Math.abs(is.feet - usual.feet) > 2 || Math.abs(is.middle - usual.middle) > 2) throw new Error(`its feet went from ${usual.middle}, ${usual.feet} to ${is.middle}, ${is.feet}`);
-      if (await desk.evaluate(() => document.querySelector(".dbd").hasAttribute("data-sizing"))) throw new Error("it is still faded out");
+  await part("size", "it grows and shrinks from its feet when it is asked to, and takes a click on any part of it", async () => {
+    // Its soles, not the foot of its window: the room under them grows with it (edge.rs).
+    const at = async () => {
+      const w = await d(`win ${PAGE}`), big = (w.h - 236) / 204;
+      return { x: w.x, y: w.y, w: w.w, h: w.h, big, feet: w.y + w.h - Math.round(8 + 26.3 * big), middle: w.x + w.w / 2 };
+    };
+    const usual = await at(), wrong = [];
+    try {
+      for (const [say, h, picture] of [["be huge", 624, "desk-huge"], ["go back to your usual size", 440, "desk-usual"]]) {
+        const r = await ask(studio, say);
+        const { last: is } = await until(`"${say}" is done`, at, (w) => w.h === h, 4000);
+        note(`${r.ms} ms  "${say}": ${r.text} ${JSON.stringify(is)}`);
+        await sleep(1200);
+        await desktop(picture);
+        if (Math.abs(is.feet - usual.feet) > 2 || Math.abs(is.middle - usual.middle) > 2) wrong.push(`its feet went from ${usual.middle}, ${usual.feet} to ${is.middle}, ${is.feet}`);
+        if (await desk.evaluate(() => document.querySelector(".dbd").hasAttribute("data-sizing"))) wrong.push(`${h} px high it is still faded out`);
+        // From its hat to its shins: the pointer rests there, and a click would reach its page.
+        for (const up of [0.9, 0.7, 0.5, 0.3, 0.2]) {
+          const x = Math.round(is.middle), y = Math.round(is.feet - 152 * is.big * up);
+          await d(`move ${x} ${y}`);
+          await sleep(400);
+          const takes = !(await d(`style ${PAGE}`)).transparent, there = await d(`at ${x} ${y}`);
+          if (!takes || there.title !== PAGE) wrong.push(`${h} px high, ${is.feet - y} px over its soles, ${y - is.y} px under its window's top edge: ${takes ? "it takes the pointer" : "it lets the pointer through"}, and a click reaches ${JSON.stringify(there)}`);
+        }
+      }
+      if (wrong.length) throw new Error(wrong.join(" | "));
+    } finally {
+      await d("move 800 80");
+      await invoke(dock, "buddy_desk_size", { big: 1 });
     }
   });
 
@@ -759,7 +777,11 @@ try {
   });
 
   await part("goes", "it comes to your pointer, sits on the Dock and goes down with it, comes along with you, walks there and back, and stops when it is told to", async () => {
-    if (await desk.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)) throw new Error("Windows' animations are off on this PC, so it never walks");
+    // This PC has Windows' animations off, and then it is there at once. Everyone who has them on sees it walk.
+    // Not asked of its page, which Playwright tells that they are on.
+    const { was: animated } = await d("animations on");
+    await sleep(1500);
+    note(`Windows' animations were ${animated ? "on" : "off"}`);
     const ways = await hear(desk, "lens://buddy/desk-way");
     const place = async () => ((w) => ({ x: w.x, y: w.y, middle: w.x + w.w / 2, foot: w.y + w.h }))(await d(`win ${PAGE}`));
     const near = (a, b, by = 3) => Math.abs(a - b) <= by;
@@ -864,6 +886,16 @@ try {
     const home = await along("put Buddy back in his corner", lens("put Buddy back in his corner"));
     await desktop("goes-home");
     note(`its corner: ${home.x}, ${home.y}`);
+
+    // With them off it is there at once, and does there what it was asked for.
+    await d("animations off");
+    await sleep(1500);
+    await d("move 900 420");
+    const told = (await ways.read()).length;
+    await tells("come here and wave")();
+    await until("it is there at once", place, (p) => Math.abs(p.middle - 900) < 230 && p.y < 420 && p.foot > 420, 3000);
+    if ((await ways.read()).length !== told) throw new Error("it was told of a way with Windows' animations off");
+    if (animated) await d("animations on");
     await d("move 800 80");
     await ways.stop();
   });

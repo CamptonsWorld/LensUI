@@ -41,6 +41,9 @@
 #   type TEXT                   -> types the text with real keys
 #   style TITLE                 -> {"found","visible","transparent","noactivate","topmost","affinity"}
 #                                  (affinity 17: left out of screenshots and recordings)
+#   at X Y                      -> {"title","part","x","y","w","h"} the window a click there reaches, and
+#                                  which part of it: its class and where that is
+#   animations [on|off]         -> {"was":bool} whether Windows' animations are on, and switches them
 #   notepadtext                 -> {"text":".."} what the Notepad in front holds
 #   cpu SECONDS                 -> {"lens":..,"pages":..} percent of one core used meanwhile by Lens
 #                                  and by its web pages
@@ -64,6 +67,26 @@ public static class Desk {
   [DllImport("user32.dll")] public static extern int GetWindowLongW(IntPtr h, int i);
   [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);
   [DllImport("user32.dll")] public static extern bool SystemParametersInfoW(uint a, uint b, out RECT r, uint c);
+  [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] static extern bool Ask(uint a, uint b, out int on, uint c);
+  [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] static extern bool Tell(uint a, uint b, IntPtr on, uint c);
+  /// Windows' own animations, on or off. Every open page hears it when they change.
+  public static bool Animations(string to) {
+    int on; Ask(0x1042, 0, out on, 0);
+    if (to != null) Tell(0x1043, 0, new IntPtr(to == "on" ? 1 : 0), 2);
+    return on != 0;
+  }
+  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
+  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint which);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "GetClassNameW")] static extern int ClassOf(IntPtr h, StringBuilder s, int n);
+  /// The window that a click at this spot reaches: what it is called, and which part of it that is.
+  public static string At(int x, int y) {
+    POINT p; p.X = x; p.Y = y;
+    IntPtr h = WindowFromPoint(p), top = GetAncestor(h, 2);
+    var title = new StringBuilder(200); GetWindowTextW(top, title, 200);
+    var c = new StringBuilder(120); ClassOf(h, c, 120);
+    RECT r; GetWindowRect(h, out r);
+    return "{\"title\":\"" + title.ToString().Replace("\\", "\\\\").Replace("\"", "\\\"") + "\",\"part\":\"" + c + "\",\"x\":" + r.L + ",\"y\":" + r.T + ",\"w\":" + (r.R - r.L) + ",\"h\":" + (r.B - r.T) + "}";
+  }
   public static string Work() { RECT r; SystemParametersInfoW(0x30, 0, out r, 0); return "{\"x\":" + r.L + ",\"y\":" + r.T + ",\"w\":" + (r.R - r.L) + ",\"h\":" + (r.B - r.T) + "}"; }
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
@@ -276,6 +299,8 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
     switch ($a[0]) {
       "screen" { $out = "{`"x`":0,`"y`":0,`"w`":$([Desk]::GetSystemMetrics(0)),`"h`":$([Desk]::GetSystemMetrics(1))}" }
       "work" { $out = [Desk]::Work() }
+      "at" { $out = [Desk]::At([int]$a[1], [int]$a[2]) }
+      "animations" { $was = [Desk]::Animations($(if ($a.Count -gt 1) { $a[1] } else { $null })); $out = '{"was":' + $(if ($was) { "true" } else { "false" }) + '}' }
       "explorer" {
         $before = @(Get-Process explorer -ErrorAction SilentlyContinue).Count
         if ($a[1] -eq "restart" -and $before -gt 0) {
