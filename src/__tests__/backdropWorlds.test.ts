@@ -45,7 +45,7 @@ import {
 import { byItself } from "../studio/backdrop/engine/world-life";
 import { crosses, repeats } from "../studio/backdrop/engine/world-file";
 import { WORLD_VS } from "../studio/backdrop/engine/world-glsl";
-import { carried } from "../studio/backdrop/engine/world-touch";
+import { carried, WorldGrid } from "../studio/backdrop/engine/world-touch";
 import { screenWidth } from "../studio/backdrop/engine/world-view";
 import { findWorlds, worldFor, type WorldCards } from "../studio/backdrop/ui/world-search";
 import { liveSettings } from "../studio/backdrop/apply";
@@ -562,6 +562,50 @@ describe("touching a world", () => {
     const seen = Array.from({ length: 200 }, (_, i) => ({ down: 1 - carried(pose(0.1 * i, (i / 200) * Math.PI * 2).parts, at, [0, 1, 0])[1], busy: touch.busy }));
     expect(Math.max(...seen.map((s) => s.down))).toBeGreaterThan(0.17);
     expect(seen.some((s) => s.busy)).toBe(false);
+  });
+
+  test("what a click would move sets off a little when the pointer comes onto it, once, and comes back", () => {
+    let set = 0;
+    const wrong: string[] = [];
+    for (const w of worlds.filter((_, i) => i % 4 === 0)) {
+      const { header } = w;
+      const { out } = new WorldGrid(w);
+      const height = header.view.distance * Math.max(header.frame[3] - header.frame[1], (header.frame[2] - header.frame[0]) / 1.35);
+      const { touch, pose, over } = start(w);
+      let now = 0;
+      pose(now);
+      header.spots.forEach((spot, n) => {
+        touch.point(null);
+        const still = pose((now += 5)).parts;
+        over(n);
+        pose((now += 0.01));
+        if (touch.over !== spot) return;
+        const most = () => {
+          const { parts } = pose(now);
+          const own = spot.acts.flatMap((a) => ("part" in a && !header.parts[a.part].near && !header.parts[a.part].watch && !header.parts[a.part].with ? [a.part] : []));
+          const corners = own.flatMap((i) => [0, 1, 2].map((k) => ({ i, at: header.parts[i].pivot.map((v, j) => v + (j === k ? out[i] : 0)) as [number, number, number] })));
+          return Math.max(0, ...corners.map(({ i, at }) => Math.hypot(...carried(parts, i, at).map((v, k) => v - carried(still, i, at)[k]))));
+        };
+        now += 0.35;
+        const there = most() / height;
+        if (there > 0.003) set++;
+        now += 0.6;
+        if (there > 0.024 || most() > 1e-4) wrong.push(`${header.id}: ${spot.name}, ${there}`);
+      });
+    }
+    expect(wrong).toEqual([]);
+    // The others only switch a lamp, throw sparks or send something past.
+    expect(set).toBeGreaterThan(270);
+  });
+
+  test("a lamp flickers a little when the pointer comes onto it", () => {
+    const { pose, over } = start();
+    pose(0);
+    over(lamp);
+    pose(0.1);
+    const group = lighthouse.header.spots[lamp].acts.find((a) => a.do === "lamps")!.group;
+    expect(pose(0.55).lamps[group]).toBeWithin(0.75, 0.9);
+    expect(pose(1.1).lamps[group]).toBe(1);
   });
 
   test("it leans a little to the pointer, and no further for a pointer that is off the picture", () => {

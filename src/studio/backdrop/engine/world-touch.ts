@@ -5,12 +5,13 @@
  * world leans a little towards it. Heads turn to it, also when it is on another screen, some come to it
  * (world-follow.ts), and some things answer as soon as it is near: a key goes down, a flower opens. The
  * things a world lists as its spots answer a click: a bell swings, a lamp goes on, a train leaves and
- * comes back. This file works out where everything is at a moment; world.ts draws it.
+ * comes back. With the pointer on one of them, what would move already does, a little. This file works
+ * out where everything is at a moment; world.ts draws it.
  */
 import type { Vec3 } from "./color";
 import { TAU } from "./clock";
 import { add, around, clamp, cross, dot, eased, smooth, unit } from "./vec";
-import { crosses, DISC, DISC_BYTES, repeats, SURFACES, WORLD_LIMITS, type World, type WorldAct, type WorldHeader, type WorldPart, type WorldSpot } from "./world-file";
+import { crosses, DISC, DISC_BYTES, partOf, repeats, SURFACES, WORLD_LIMITS, type World, type WorldAct, type WorldHeader, type WorldPart, type WorldSpot } from "./world-file";
 import { Followers, offSight, type Carrier, type Row } from "./world-follow";
 import { RINGS } from "./world-glsl";
 
@@ -39,6 +40,11 @@ const RING_S = 2.2;
 const PATIENCE_S = 15;
 /** A spot answers again after this long, so clicking fast never makes a lamp flash. */
 const AGAIN_S = 0.4;
+/** What a click would move sets off a little when the pointer comes onto it: how far, as a share of the
+ *  world's height, for how long, and how soon again, in seconds. A lamp grows this much darker or lighter. */
+const STIR = { far: 0.022, lamps: 0.18, seconds: 0.9, again: 2 };
+/** What goes further than this vanishes, so it can't set off a little. */
+const VANISHES = 6;
 /** What is due within this time wants every frame; until then a world's few pictures a second will do. */
 const SOON_S = 0.1;
 /** Where a part is while it isn't there: far below anything that can be seen. */
@@ -48,6 +54,8 @@ const AWAY: Vec3 = [0, -900, 0];
 export class WorldGrid {
   /** About this many cells, however long or tall the world is. */
   private static readonly CELLS = 56 ** 3;
+  /** How far each moving part reaches from its pivot. */
+  readonly out = new Float32Array(WORLD_LIMITS.parts);
   private readonly cells: Uint8Array;
   private readonly cell: number;
   private readonly sides: Vec3;
@@ -58,10 +66,17 @@ export class WorldGrid {
     this.sides = header.size.map((v) => Math.ceil(v / this.cell)) as Vec3;
     this.cells = new Uint8Array(this.sides[0] * this.sides[1] * this.sides[2]);
     const view = new DataView(discs.buffer, discs.byteOffset, discs.byteLength);
+    const place = (o: number, k: number) => (view.getUint16(o + k * 2, true) / 65535) * header.size[k];
     for (let i = 0; i < header.count; i++) {
       const o = i * DISC_BYTES;
+      const part = partOf(discs[o + 14]);
+      if (part !== null && part < header.parts.length) {
+        const [x, y, z] = header.parts[part].pivot;
+        const [low, bottom, back] = header.low;
+        this.out[part] = Math.max(this.out[part], Math.hypot(place(o, 0) + low - x, place(o, 1) + bottom - y, place(o, 2) + back - z));
+      }
       if (discs[o + 14] > DISC.sway && discs[o + 14] !== DISC.glint && discs[o + 14] !== DISC.wave) continue;
-      const at = this.cellAt(...([0, 1, 2].map((k) => Math.min(this.sides[k] - 1, Math.floor(((view.getUint16(o + k * 2, true) / 65535) * header.size[k]) / this.cell))) as Vec3));
+      const at = this.cellAt(...([0, 1, 2].map((k) => Math.min(this.sides[k] - 1, Math.floor(place(o, k) / this.cell))) as Vec3));
       this.cells[at] = SURFACES.indexOf(header.materials[discs[o + 9]].surface) + 1;
     }
   }
@@ -149,6 +164,15 @@ export function actAt(act: Running["act"], t: number): { turn: number; move: num
       return { turn: out, move: out };
     }
   }
+}
+
+/** A little way out, a short wait and back again: the share of it, `t` seconds in. */
+const peek = (t: number): number => actAt({ do: "go", turn: 0, move: STILL, seconds: STIR.seconds, after: 0, part: 0 }, t)?.move ?? 0;
+
+/** The stop after `at` of an act that stays, and whether it goes there round full circle. */
+function nextStop({ turn, move, steps = 1 }: Running["act"], at: number): { to: number; round: boolean } {
+  const to = (at + 1) % (steps + 1);
+  return { to, round: to === 0 && Math.abs(Math.abs(turn) * (steps + 1) - TAU) < 0.01 && move.every((v) => !v) };
 }
 
 /** How far lamps are out, `t` seconds after they went: out at once, on again a little slower. */
@@ -260,6 +284,8 @@ export class WorldTouch {
   /** One of them is on its way there or back because of the pointer. */
   private nearing = false;
   private readonly playedAt = new Map<WorldSpot, number>();
+  /** Spots the pointer came onto: what sets off a little there, which way, how much of it, and since when. */
+  private stirs: { spot: WorldSpot; acts: { act: Running["act"]; way: number }[]; much: number; from: number }[] = [];
   private clock = 0;
   private readonly header: WorldHeader;
   /** This world's place in a row that runs across several screens. */
@@ -386,14 +412,32 @@ export class WorldTouch {
       // Hearts and notes stay upright, whichever way the one looks who they come from.
       turnAndMove(this.thrown, act.burst * 16, STILL, NO_TURN, from && whole ? add(from.place(by.at), by.at, -1) : STILL, null, whole ? undefined : from);
     } else if (act.do === "flip") {
-      const last = act.steps ?? 1;
-      const to = ((this.flipped.get(act)?.to ?? 0) + 1) % (last + 1);
       // What comes round full circle goes on the same way, and not all the way back.
-      const round = to === 0 && Math.abs(Math.abs(act.turn) * (last + 1) - Math.PI * 2) < 0.01 && act.move.every((v) => !v);
-      this.flipped.set(act, { to, was: this.flipAt(act, now) - (round ? last + 1 : 0), from: now });
+      const { to, round } = nextStop(act, this.flipped.get(act)?.to ?? 0);
+      this.flipped.set(act, { to, was: this.flipAt(act, now) - (round ? (act.steps ?? 1) + 1 : 0), from: now });
     } else if (act.do !== "pass" || !this.running.some((r) => r.act === act)) {
       this.running = [...this.running.filter((r) => r.act !== act), { act, from: now }];
     }
+  }
+
+  /** The pointer has come onto a spot: what a click on it moves first sets off a little, all of it by the same share. */
+  private stir(spot: WorldSpot, now: number): void {
+    if (now - (this.playedAt.get(spot) ?? -9) < STIR.again || this.stirs.some((s) => s.spot === spot)) return;
+    const { parts, frame, view, followers = [] } = this.header;
+    const moving = spot.acts.filter((a): a is Running["act"] => "turn" in a && a.do !== "pass" && Math.hypot(...a.move) < VANISHES && !("part" in a && parts[a.part].away));
+    const soonest = Math.min(...moving.map((a) => a.after));
+    const acts = moving.filter((a) => a.after < soonest + 0.3);
+    const out = (act: Running["act"]) => ("part" in act ? this.grid!.out[act.part] : 0.5 + (act.through ? Math.hypot(...add(act.through, followers[act.who].home, -1)) : 0));
+    const far = (act: Running["act"]) => Math.hypot(...act.move) + Math.abs(act.turn) * out(act);
+    const same = (a: Running["act"], b: Running["act"]) => ("part" in a ? "part" in b && a.part === b.part : "who" in b && a.who === b.who);
+    const most = Math.max(0.01, ...acts.map((act) => acts.reduce((sum, a) => (same(act, a) ? sum + far(a) : sum), 0)));
+    const height = view.distance * Math.max(frame[3] - frame[1], (frame[2] - frame[0]) / 1.35);
+    const way = (act: Running["act"]) => {
+      const at = this.flipped.get(act)?.to ?? 0;
+      const next = nextStop(act, at);
+      return act.do !== "flip" || next.round || next.to > at ? 1 : -1;
+    };
+    this.stirs.push({ spot, acts: acts.map((act) => ({ act, way: way(act) })), much: Math.min(0.5, (STIR.far * height) / most), from: now });
   }
 
   private flipAt(act: Running["act"], now: number): number {
@@ -407,7 +451,14 @@ export class WorldTouch {
       const a = actAt(act, now - from);
       return a ? [{ act, turn: a.turn, by: a.move }] : [];
     });
-    return [...running, ...[...this.flipped.keys()].map((act) => ({ act, turn: this.flipAt(act, now), by: this.flipAt(act, now) }))];
+    const stirring = this.stirs.flatMap(({ acts, much, from }) =>
+      acts.flatMap(({ act, way }) => {
+        // What swings or hops does that; the rest goes a little way out, waits and comes back.
+        const a = act.do === "swing" || act.do === "hop" ? actAt({ ...act, seconds: STIR.seconds, holds: 0 }, now - from) : { turn: peek(now - from), move: peek(now - from) };
+        return a ? [{ act, turn: a.turn * way * much, by: a.move * way * much }] : [];
+      }),
+    );
+    return [...running, ...stirring, ...[...this.flipped.keys()].map((act) => ({ act, turn: this.flipAt(act, now), by: this.flipAt(act, now) }))];
   }
 
   /** The turn that makes something at `pivot` look at the pointer, wherever it was carried. */
@@ -476,6 +527,7 @@ export class WorldTouch {
     this.followers.step({ dt: first ? Infinity : since, phase: o.phase, loop: o.loop, row: this.row, time: this.time, pointer: called ? { eye: eye.at, way: this.ray(eye, seen), along: this.along(eye, seen) } : null });
     if (this.at) {
       const { spot, at, hit } = this.find(eye);
+      if (spot && spot !== this.spot && !first) this.stir(spot, now);
       [this.spot, this.spotAt] = [spot, at];
       const way = this.ray(eye);
       // Beside the world the light hangs level with its middle.
@@ -484,15 +536,20 @@ export class WorldTouch {
       this.light = this.light && this.felt > 0.05 ? add(this.light, add(to, this.light, -1), eased(EASE.light, dt)) : to;
       const lastRing = this.rings[this.rings.length - 1];
       if (hit?.surface === "water" && (!lastRing || (now - lastRing.from > 0.4 && Math.hypot(...add(hit.at, lastRing.at, -1)) > 0.3))) this.ring(hit.at, now);
-    }
+    } else this.spot = null;
 
     for (const i of [0, 1]) this.lampsNow[i] = this.switched[i] === null ? o.lamps[i] : this.lampsNow[i] + (this.switched[i]! - this.lampsNow[i]) * eased(EASE.lamps, dt);
     for (const d of this.due.filter((d) => d.at <= now)) this.start(d.act, d.at, o.lamps);
     this.due = this.due.filter((d) => d.at > now);
     this.running = this.running.filter((r) => actAt(r.act, now - r.from));
+    this.stirs = this.stirs.filter((s) => now - s.from < STIR.seconds);
     this.rings = this.rings.filter((r) => now - r.from < RING_S);
     this.dark = this.dark.filter((d) => now - d.from < d.seconds);
-    const lit = (group: 0 | 1) => this.dark.reduce((on, d) => (d.group === group ? on * (1 - outAt(now - d.from, d.seconds)) : on), this.lampsNow[group]);
+    const lit = (group: 0 | 1) => {
+      const flicker = this.stirs.reduce((sum, s) => (s.spot.acts.some((a) => a.do === "lamps" && a.group === group) ? sum + STIR.lamps * peek(now - s.from) : sum), 0);
+      const on = Math.max(0, this.lampsNow[group] + (this.lampsNow[group] > 0.3 ? -flicker : flicker));
+      return this.dark.reduce((on, d) => (d.group === group ? on * (1 - outAt(now - d.from, d.seconds)) : on), on);
+    };
 
     const doing = this.doing(now);
     this.carriers = (header.followers ?? []).map(({ home }, who) => doing.reduce((by, d) => ("who" in d.act && d.act.who === who ? touchedBy(by, home, d) : by), this.followers.carrier(who)));

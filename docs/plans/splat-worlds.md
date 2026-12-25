@@ -62,6 +62,7 @@ Every world has at least three things that answer: a lamp goes on, a train leave
   - Its moving parts, the places to touch it and what it throws go along with it (`with`). A touch can move the whole of it, or send it somewhere for a moment (`send`).
   - They go home once the pointer has gone, or has lain still for 15 seconds. The world then costs as little as any other. With the pointer on another screen they come to that side.
 - **Some go for a stroll while nobody points** (`strolls`). Every half a minute or so the dogs, the mice or the submarine go somewhere else in their box, slowly, and home now and then. Where to comes from the clock alone, so all screens agree, also after one of them was covered for a while. The switch **Things happen by themselves** stops them too.
+- **Everything you can click sets off a little when the pointer comes onto it**: the canoe slips out a hand's width and back, the lid lifts, the lamp flickers. So a person sees what a click would do before they click. No scene has to do anything for that: it is a small share of the touch itself, once each time the pointer arrives.
 - **Some things answer without a click**, as soon as the pointer is near (`near`). A piano key goes down, an owl in its hole opens its eyes, a flower opens, a neon sign lights up. Whoever goes past can set them off as well: the kitten that runs over the keys, or the geese that turn a windmill's sails. While nobody points, that goes at the world's own few pictures a second, like everything else.
 - **In the dark, your pointer can be a torch**, as in the museum after hours (`torch`), with lamps that are out until somebody switches them on (`out`).
 - **Some touches go one step further each time**: a lift goes up a floor with every click, and down again after the last (`steps`). Goals and points are counted that way, on a drum with ten numbers.
@@ -201,7 +202,7 @@ On that day: a section in `docs/BACKDROP_LAB.md`, a line in `docs/network.md` an
 - 2026-12-24: the sky changes with the light. A bright world in front of a night sky looked wrong.
 - 2026-12-24: whoever comes to the pointer goes home after 15 quiet seconds, so a desktop with nobody at the mouse settles down.
 - 2026-12-25: on every line there is somebody to lead from screen to screen, and in some worlds the animals go for a stroll while nobody points. A desktop is looked at more often than it is touched.
-- 2026-12-25: some things answer as soon as the pointer is near, without a click. Most people move the mouse over a desktop and never think of clicking it.
+- 2026-12-25: some things answer as soon as the pointer is near, without a click. Most people move the mouse over a desktop and never think of clicking it. For the same reason, whatever a click would move sets off a little when the pointer comes onto it.
 - Open: photo-real scans stay for step 5, as pixel worlds.
 
 ## Not checked yet
