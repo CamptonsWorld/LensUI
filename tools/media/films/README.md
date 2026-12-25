@@ -6,14 +6,16 @@ orb, the particle galaxy clip, and Lens's own Living Themes painter, which runs 
 Plan and roadmap: [`docs/plans/commercials.md`](../../../docs/plans/commercials.md).
 
 > **Don't publish a cut yet.** A cut may go out only once everything it shows is in the build testers
-> get. Today the film still shows the particle galaxy (not merged yet) and the photoreal City Night
-> (`public/lens/photo-city-dusk.mp4`, drawn by PR 216's renderer, not merged yet), so it breaks "Real Lens only" below. Swap those shots for
+> get. Today the film still shows the particle galaxy (not merged yet). The photoreal City Night
+> (`public/lens/photo-city-dusk.mp4`, drawn by PR 216's renderer) landed on release/0.7.7, so it is fine
+> once that release reaches testers. Until the galaxy ships, a cut that shows it breaks "Real Lens only"
+> below. Swap that shot for
 > today's Lens, or wait until they ship, before any cut goes on the site, the README or social.
 
 ## Licence
 
-The City Night photo is CC0 (Poly Haven, "Joburg Central Sunset"); its credit is in PR 216's
-`public/wallpapers/photo-city/CREDITS.txt`.
+The City Night photo is CC0 (Poly Haven, "Joburg Central Sunset"); its credit is in
+`public/wallpapers/photo-city/CREDITS.txt` (release/0.7.7).
 
 Remotion is not open source. Its licence is free for individuals and for companies of up to 3
 people; a company above that needs a paid company licence (<https://www.remotion.dev/license>).
