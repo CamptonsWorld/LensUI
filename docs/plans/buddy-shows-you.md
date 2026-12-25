@@ -190,3 +190,10 @@ Tests without Windows had passed. The try found these, each fixed with a test th
   it is held against now.
 - **The rest failed because of the test tool, not Lens.** Playwright tells every page that it has the keyboard, so its talk box stayed open after a press in Notepad.
   The try attaches without that now, so the pages know what they know on everyone's PC.
+
+### And the third, with pages that know who has the keyboard
+
+- **A click on it opened its talk box and closed it again at once**, and its menu as well. When its window takes the keyboard, its page is without it for a moment:
+  Windows gives it to the window first, and the window hands it on. The page took that moment for "the keyboard is in another window now". It waits 0.4 s now and
+  looks again (`src/buddy/keyboard.ts`). This had been so since it first came to the desktop, and every try before had missed it, because of what the test tool
+  told the pages. The try also waits before it types now, as someone does who thinks first.

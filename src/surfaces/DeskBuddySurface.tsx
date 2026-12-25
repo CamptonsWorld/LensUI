@@ -17,6 +17,7 @@ import { DeskLife, SIGN_DOWN_LINE, voicePhase, type DeskPc, type DeskSide, type 
 import { DESK_BOX, deskLines, deskSpots, nextSize, sizeOf } from "../buddy/deskSize";
 import { BuddyEngine, LEVEL_FPS } from "../buddy/engine";
 import { useKeptNote } from "../buddy/keepNote";
+import { watchKeyboard } from "../buddy/keyboard";
 import { wayTo } from "../buddy/pointing";
 import { legsOf } from "../buddy/render/body";
 import { standsIn } from "../buddy/render/layout";
@@ -396,21 +397,20 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
       else if (talkNow.current.state.phase !== "idle" || talkNow.current.state.together || talkNow.current.state.ring) talkNow.current.stop();
       else toggle(false);
     };
-    const onBlur = () => {
-      elsewhere.current = true;
-      setMenu(false);
-      putAway();
-    };
-    const onFocus = () => {
-      elsewhere.current = false;
-    };
+    const unwatch = watchKeyboard(
+      () => {
+        elsewhere.current = true;
+        setMenu(false);
+        putAway();
+      },
+      () => {
+        elsewhere.current = false;
+      },
+    );
     window.addEventListener("keydown", onKey);
-    window.addEventListener("blur", onBlur);
-    window.addEventListener("focus", onFocus);
     return () => {
+      unwatch();
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener("blur", onBlur);
-      window.removeEventListener("focus", onFocus);
     };
   }, [toggle, putAway]);
 

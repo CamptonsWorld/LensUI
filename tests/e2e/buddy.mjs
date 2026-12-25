@@ -513,20 +513,43 @@ try {
     await until("it lets clicks through again", () => d(`style ${PAGE}`), (x) => x.transparent, 3000);
   });
 
-  /** Clicks a spot in Buddy's window. A person's pointer gets there before they press, and its window takes the pointer within a sixth of a second. */
-  const clickDesk = async (x, y) => {
-    const w = await d(`win ${PAGE}`), at = `${w.x + Math.round(x)} ${w.y + Math.round(y)}`;
-    await d(`move ${at}`);
+  /** A person's pointer gets there before they press, and Buddy's window takes the pointer within a sixth of a second. */
+  const reach = async (x, y) => {
+    await d(`move ${x} ${y}`);
     await until("it takes the pointer", () => d(`style ${PAGE}`), (s) => !s.transparent, 3000);
-    await d(`click ${at}`);
+  };
+  /** Clicks a spot in Buddy's window. */
+  const clickDesk = async (dx, dy) => {
+    const w = await d(`win ${PAGE}`), x = w.x + Math.round(dx), y = w.y + Math.round(dy);
+    await reach(x, y);
+    await d(`click ${x} ${y}`);
+  };
+  /** Its chest on the screen, wherever that is in its window: it talks over its head or under its feet. */
+  const onIt = async () => {
+    const w = await d(`win ${PAGE}`);
+    const [x, y] = await desk.evaluate(() => ((r) => [(r.x + r.width / 2) * devicePixelRatio, (r.y + r.height * 0.4) * devicePixelRatio])(document.querySelector(".dbd-figure").getBoundingClientRect()));
+    return { x: w.x + Math.round(x), y: w.y + Math.round(y) };
   };
   /** A click on Buddy opens its talk box, and that has the keyboard. */
   const openTalk = async () => {
-    // Its chest, wherever that is in its window: it talks over its head or under its feet.
-    const [x, y] = await desk.evaluate(() => ((r) => [(r.x + r.width / 2) * devicePixelRatio, (r.y + r.height * 0.4) * devicePixelRatio])(document.querySelector(".dbd-figure").getBoundingClientRect()));
-    await clickDesk(x, y);
-    await desk.locator(".bst-talk-box").waitFor({ timeout: 6000 });
-    await until("it has the keyboard", fg, (t) => t === PAGE, 4000);
+    const { x, y } = await onIt();
+    await desk.evaluate(() => {
+      const w = window;
+      w.__keys ??= (["focus", "blur"].forEach((kind) => w.addEventListener(kind, () => w.__keys.push([kind, performance.now()]))), []);
+      w.__keys.length = 0;
+      w.__asked = performance.now();
+    });
+    /** When its page got the keyboard and when it lost it, since just before the click. */
+    const went = () => desk.evaluate(() => window.__keys.map(([kind, at]) => `${kind} ${Math.round(at - window.__asked)}`).join(", ") + `; it ${document.hasFocus() ? "has" : "hasn't"} it now`);
+    try {
+      await reach(x, y);
+      await d(`click ${x} ${y}`);
+      await desk.locator(".bst-talk-box").waitFor({ timeout: 6000 });
+      await until("it has the keyboard", fg, (t) => t === PAGE, 4000);
+    } catch (e) {
+      throw new Error(`${e.message} (the keyboard in its page: ${await went()})`);
+    }
+    return went;
   };
   /** Says something there, with real keys. */
   const typeDesk = async (say) => {
@@ -553,13 +576,31 @@ try {
 
   await part("desk-talk", "a click opens its talk box, real keys go in, and the app gets the keyboard back", async () => {
     const front = await fg();
-    await openTalk();
+    const went = await openTalk();
+    // Someone who thinks first finds it open, and theirs.
+    await sleep(1500);
+    note(`the keyboard in its page: ${await went()}`);
+    if (!(await desk.locator(".bst-talk-box").count())) throw new Error("its talk box closed before a word was typed");
+    if ((await fg()) !== PAGE) throw new Error("it lost the keyboard before a word was typed");
     await typeDesk("what time is it");
     const { last } = await until("its answer", () => desk.evaluate(() => document.querySelector(".bst-bubble.is-reply p")?.textContent ?? ""), Boolean, 10000);
     note(`it said: ${last}`);
     await sleep(900);
     await desktop("desk-talk");
     await closeTalk(front);
+    // Its menu has the keyboard too for as long as it is open, and Escape closes it.
+    const { x, y } = await onIt();
+    await reach(x, y);
+    await d(`rclick ${x} ${y}`);
+    const menu = desk.locator(".dbd-menu");
+    await menu.waitFor({ timeout: 6000 });
+    await sleep(1500);
+    await desktop("desk-menu");
+    if (!(await menu.count())) throw new Error("its menu closed by itself");
+    if ((await fg()) !== PAGE) throw new Error("its menu hasn't got the keyboard");
+    await d("key 27");
+    await until("its menu closes", () => menu.count(), (n) => n === 0, 4000);
+    await until("the app in front before its menu has the keyboard again", fg, (t) => t === front, 5000);
   });
 
   await part("desk-drag", "it can be dragged, and stays where it is put", async () => {

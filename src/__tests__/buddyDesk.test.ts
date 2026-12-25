@@ -23,6 +23,7 @@ const { restoreNote } = await import("../buddy/keepNote");
 const { SETTINGS_KEY, defaultSettings, loadSettings, writeSettings } = await import("../buddy/store");
 const { DESK_BOX, DESK_SIZES, deskSpots, nextSize, sizeOf } = await import("../buddy/deskSize");
 const { putOn, wearNow } = await import("../buddy/wear");
+const { GONE_MS, watchKeyboard } = await import("../buddy/keyboard");
 const { DESK_COPY, deskMenu } = await import("../buddy/studio/model");
 import type { PresenceEvent } from "../presence/types";
 
@@ -700,6 +701,32 @@ describe("the window it stands in", () => {
       expect(at("bottom", false, big)).toBeGreaterThan(204 * big * 0.7);
       expect(at("bottom", true, big)).toBe(8);
     }
+  });
+
+  test("its box stays open while Windows hands it the keyboard, and closes once that is in another window", async () => {
+    let has = true;
+    const said: string[] = [];
+    const page = Object.assign(new EventTarget(), { document: { hasFocus: () => has }, setTimeout: globalThis.setTimeout.bind(globalThis), clearTimeout: globalThis.clearTimeout.bind(globalThis) });
+    const stop = watchKeyboard(() => said.push("gone"), () => said.push("back"), page as never);
+    const goes = (kind: "blur" | "focus") => ((has = kind === "focus"), page.dispatchEvent(new Event(kind)));
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    // A click gives its page the keyboard, the window comes to the front and takes it, and hands it on to the page.
+    for (const kind of ["focus", "blur", "focus"] as const) goes(kind);
+    await wait(GONE_MS + 60);
+    expect(said).toEqual(["back", "back"]);
+    // The page has it again and nothing said so.
+    goes("blur");
+    has = true;
+    await wait(GONE_MS + 60);
+    expect(said).toEqual(["back", "back"]);
+    goes("blur");
+    await wait(GONE_MS + 60);
+    expect(said).toEqual(["back", "back", "gone"]);
+    goes("focus");
+    goes("blur");
+    stop();
+    await wait(GONE_MS + 60);
+    expect(said).toEqual(["back", "back", "gone", "back"]);
   });
 
   test("compiled in only behind the flag, and it asks for no microphone of its own", () => {
