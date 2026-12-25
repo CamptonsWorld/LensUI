@@ -13,6 +13,8 @@ export type { TalkOptions } from "./runner";
 
 export interface Talk {
   state: TalkState;
+  /** The same as of this moment: a question that was only just asked is in it before React has drawn it. */
+  now: () => TalkState;
   /** Says something to the Buddy, as typed. */
   send: (text: string) => void;
   /** Says what the person said to it by name somewhere else in Lens. */
@@ -62,6 +64,7 @@ export function useTalk(engine: BuddyEngine, ports: TalkPorts, options: TalkOpti
   const state = useSyncExternalStore(runner.watch, runner.now, runner.now);
   return {
     state,
+    now: runner.now,
     send: runner.send,
     called: runner.called,
     ready: runner.ready,

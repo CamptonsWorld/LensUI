@@ -163,6 +163,17 @@ describe("in the talk", () => {
     expect(s.asked).toEqual([]);
   });
 
+  test("the page knows which question that was, before React has drawn it", async () => {
+    // Its talk box closes by itself after "follow me", unless something else was asked since.
+    const s = stage(), { go } = s.desk, during: number[] = [];
+    s.desk.go = (...where) => (during.push(s.runner.now().ask), go(...where));
+    await s.say("come here");
+    await s.say("follow me");
+    expect(during).toEqual([1, 2]);
+    expect(s.runner.now().ask).toBe(2);
+    expect(readFileSync("src/surfaces/DeskBuddySurface.tsx", "utf8").match(/const \{ ask \} = talkNow\.current\.now\(\), went = /g)).toHaveLength(2);
+  });
+
   test("what comes after that waits until it is there", async () => {
     const s = stage();
     await s.say("go to the left, then wave");

@@ -239,13 +239,13 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   const there = useRef<(() => void) | null>(null);
   const peek = async (to: DeskSide | null): Promise<boolean> => {
     there.current = null;
-    const went = (await desk?.peek(to)) ?? false;
-    if (went && to) setSent(talkNow.current.state.ask);
+    const { ask } = talkNow.current.now(), went = (await desk?.peek(to)) ?? false;
+    if (went && to) setSent(ask);
     return went;
   };
   const go = async (to: Goal, x?: number, y?: number): Promise<Went | null> => {
     there.current = null;
-    const { ask } = talkNow.current.state, went = (await desk?.go(to, x, y)) ?? null;
+    const { ask } = talkNow.current.now(), went = (await desk?.go(to, x, y)) ?? null;
     if (to === "follow" && went) setSent(ask);
     calledIn.current = went === "waits" ? ask : -1;
     return went;
