@@ -26,15 +26,19 @@ import { candyLand } from "./candy-land";
 import { capsuleHotel } from "./capsule-hotel";
 import { castaway } from "./castaway";
 import { catCafe } from "./cat-cafe";
+import { catPiano } from "./cat-piano";
+import { chainReaction } from "./chain-reaction";
 import { cheeseMoon } from "./cheese-moon";
 import { chessNight } from "./chess-night";
 import { christmasEve } from "./christmas-eve";
+import { circuitCity } from "./circuit-city";
 import { circus } from "./circus";
 import { clawMachine } from "./claw-machine";
 import { clockShop } from "./clock-shop";
 import { clockTower } from "./clock-tower";
 import { cloudCastle } from "./cloud-castle";
 import { cometVillage } from "./comet-village";
+import { comicPage } from "./comic-page";
 import { coralReef } from "./coral-reef";
 import { cornerCafe } from "./corner-cafe";
 import { crystalCave } from "./crystal-cave";
@@ -67,6 +71,7 @@ import { hedgeMaze } from "./hedge-maze";
 import { hillTram } from "./hill-tram";
 import { holidayMarket } from "./holiday-market";
 import { hotSpring } from "./hot-spring";
+import { houseOfCards } from "./house-of-cards";
 import { iceCastle } from "./ice-castle";
 import { iceRink } from "./ice-rink";
 import { icebreaker } from "./icebreaker";
@@ -76,6 +81,7 @@ import { jungleTemple } from "./jungle-temple";
 import { kelpForest } from "./kelp-forest";
 import { kittenCity } from "./kitten-city";
 import { kittensAtPlay } from "./kittens-at-play";
+import { knightAndSnail } from "./knight-and-snail";
 import { knightsTournament } from "./knights-tournament";
 import { knittedVillage } from "./knitted-village";
 import { koiPond } from "./koi-pond";
@@ -99,6 +105,7 @@ import { museum } from "./museum";
 import { mushroomHollow } from "./mushroom-hollow";
 import { musicBox } from "./music-box";
 import { neonBlock } from "./neon-block";
+import { neonYard } from "./neon-yard";
 import { nightBedroom } from "./night-bedroom";
 import { nightTrain } from "./night-train";
 import { noodleAlley } from "./noodle-alley";
@@ -110,6 +117,7 @@ import { oldMap } from "./old-map";
 import { onStage } from "./on-stage";
 import { orchestra } from "./orchestra";
 import { owlPost } from "./owl-post";
+import { owlWood } from "./owl-wood";
 import { paintedCave } from "./painted-cave";
 import { peacockPalace } from "./peacock-palace";
 import { penaltyKick } from "./penalty-kick";
@@ -148,8 +156,10 @@ import { snowCabin } from "./snow-cabin";
 import { snowGlobe } from "./snow-globe";
 import { snowPass } from "./snow-pass";
 import { spaceStation } from "./space-station";
+import { stainedGlass } from "./stained-glass";
 import { starDefender } from "./star-defender";
 import { starFactory } from "./star-factory";
+import { starListeners } from "./star-listeners";
 import { starPictures } from "./star-pictures";
 import { stormShip } from "./storm-ship";
 import { submarine } from "./submarine";
@@ -169,6 +179,7 @@ import { vikingFjord } from "./viking-fjord";
 import { volcano } from "./volcano";
 import { weatherFactory } from "./weather-factory";
 import { westernTown } from "./western-town";
+import { wildGeese } from "./wild-geese";
 import { windmill } from "./windmill";
 import { witchHut } from "./witch-hut";
 import { wizardStudy } from "./wizard-study";
@@ -348,4 +359,15 @@ export const SCENES: Record<string, { scene: () => Scene; cell: number }> = {
   "knitted-village": { scene: knittedVillage, cell: 0.0255 },
   "folded-paper": { scene: foldedPaper, cell: 0.031 },
   "ink-mountains": { scene: inkMountains, cell: 0.0275 },
+  "cat-piano": { scene: catPiano, cell: 0.0245 },
+  "owl-wood": { scene: owlWood, cell: 0.0272 },
+  "neon-yard": { scene: neonYard, cell: 0.025 },
+  "star-listeners": { scene: starListeners, cell: 0.025 },
+  "circuit-city": { scene: circuitCity, cell: 0.025 },
+  "chain-reaction": { scene: chainReaction, cell: 0.025 },
+  "wild-geese": { scene: wildGeese, cell: 0.026 },
+  "house-of-cards": { scene: houseOfCards, cell: 0.026 },
+  "stained-glass": { scene: stainedGlass, cell: 0.0255 },
+  "comic-page": { scene: comicPage, cell: 0.0255 },
+  "knight-and-snail": { scene: knightAndSnail, cell: 0.0265 },
 };

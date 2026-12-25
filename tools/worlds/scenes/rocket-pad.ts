@@ -178,7 +178,7 @@ export function rocketPad(): Scene {
     return out;
   };
   const idle = scene.part({ pivot: N });
-  for (const d of dots("10:00", 0.03, N[0] - 0.285)) scene.disc({ ...d, moves: DISC.part + idle, tone: 1 });
+  for (const d of dots("10:00", 0.03, N[0] - 0.285)) scene.disc({ ...d, part: idle, tone: 1 });
   const count = ["3", "2", "1"].map((c) => burstOf(scene, { speed: 0.001, gravity: 0, seconds: 1.5 }, dots(c, 0.066, N[0] - 0.1).map((d) => ({ ...d, start: 0 }))));
 
   // ── the lagoon: palms, an alligator, a flamingo ──

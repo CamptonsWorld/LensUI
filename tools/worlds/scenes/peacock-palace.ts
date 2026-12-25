@@ -284,7 +284,7 @@ export function peacockPalace(): Scene {
   const kites = ([[-0.72, 2.42, -0.7, red, gold], [1.62, 2.36, -0.6, marble, orange]] as const).map(([x, y, z, a, b], i) => {
     const part = scene.part({ pivot: [x, y - 0.32, z], axis: [0, 0, 1], swing: 0.13, beats: 4 + i, start: i * 0.4 });
     scene.add(shape((px, py, pz) => Math.max(Math.abs(px - x) + Math.abs(py - y) - 0.17, Math.abs(pz - z) - 0.014) * 0.62, [x, y, z], 0.2), (px, py) => ({ mat: (px > x) === (py > y) ? a : b, tone: 1.12 }), { part, shadow: false });
-    for (let k = 0; k < 11; k += 1) scene.disc({ at: [x + 0.03 * Math.sin(k * 1.1), y - 0.19 - k * 0.034, z], faces: [0, 0, 1], r: k % 3 ? 0.013 : 0.03, mat: k % 3 ? marble : b, moves: DISC.part + part });
+    for (let k = 0; k < 11; k += 1) scene.disc({ at: [x + 0.03 * Math.sin(k * 1.1), y - 0.19 - k * 0.034, z], faces: [0, 0, 1], r: k % 3 ? 0.013 : 0.03, mat: k % 3 ? marble : b, part });
     return part;
   });
 

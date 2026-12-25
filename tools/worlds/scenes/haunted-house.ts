@@ -71,7 +71,7 @@ export function hauntedHouse(): Scene {
   scene.put(house, H, { yaw: 0.04 });
   const door = scene.part({ pivot: [H[0] - 0.14, H[1] + 0.3, H[2] + 0.5], axis: [0, 1, 0] });
   scene.add(box(H[0], H[1] + 0.32, H[2] + 0.5, 0.145, 0.315, 0.016), (x, y) => ({ mat: wood, tone: fract((x + 1) / 0.072) < 0.14 ? 0.6 : 0.9 + 0.02 * y }), { part: door });
-  scene.disc({ at: [H[0] + 0.1, H[1] + 0.31, H[2] + 0.525], faces: [0, 0, 1], r: 0.02, mat: kit.mat("brass"), moves: DISC.part + door });
+  scene.disc({ at: [H[0] + 0.1, H[1] + 0.31, H[2] + 0.525], faces: [0, 0, 1], r: 0.02, mat: kit.mat("brass"), part: door });
 
   // ── bare trees with an owl ──
   const bare = (seed: number): Thing => {

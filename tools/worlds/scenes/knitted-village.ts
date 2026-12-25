@@ -1,4 +1,3 @@
-import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { kittenOf, mouseOf, running } from "../animals";
 import { Drawing, PIXEL } from "../drawing";
 import { burstOf, cloud, HEART, pictures } from "../extras";
@@ -27,7 +26,7 @@ function knit(to: Scene | Thing, cloth: Cloth, [u0, u1]: [number, number], [v0, 
     for (let i = -3; i <= 3; i++) for (let k = 0; k < 3; k++) {
       const [u, v] = [u0 + (c + 0.5 + i / 8) * w, v0 + (r + 0.06 + (Math.abs(i) * 1.12 + k * 1.05) / 6) * h];
       if (v > v1 || bare?.(u, v)) continue;
-      to.disc({ ...cloth(u, v), r: 0.0116, mat, tone: k === 2 ? 1.12 : k ? 1.04 : 0.94, light: "skin", ...(o.part !== undefined && { moves: DISC.part + o.part }) });
+      to.disc({ ...cloth(u, v), r: 0.0116, mat, tone: k === 2 ? 1.12 : k ? 1.04 : 0.94, light: "skin", part: o.part });
     }
   }
 }
@@ -126,7 +125,7 @@ export function knittedVillage(): Scene {
   button(15, white, felt, metal).put(scene, CLOCK);
   for (const [hand, long, r] of [["hour", 0.09, 0.0145], ["minute", 0.145, 0.0115]] as const) {
     const part = scene.part({ pivot: [CLOCK[0], CLOCK[1], CLOCK[2] + 0.02], axis: [0, 0, 1], hand });
-    for (let y = -0.02; y < long; y += 0.0125) scene.disc({ at: [CLOCK[0], CLOCK[1] + y, CLOCK[2] + (hand === "hour" ? 0.016 : 0.022)], faces: [0, 0, 1], r, mat: black, moves: DISC.part + part, light: [1, 0.8, 0, 0] });
+    for (let y = -0.02; y < long; y += 0.0125) scene.disc({ at: [CLOCK[0], CLOCK[1] + y, CLOCK[2] + (hand === "hour" ? 0.016 : 0.022)], faces: [0, 0, 1], r, mat: black, part, light: [1, 0.8, 0, 0] });
   }
 
   // ── trees like hats, one of which is one ──
@@ -181,7 +180,7 @@ export function knittedVillage(): Scene {
   const open = scene.part({ pivot: ZIP, shown: [0, 0.14, 0] });
   const lens = (x: number, z: number) => Math.abs(z - ZIP[2]) - 0.2 * (1 - ((x - ZIP[0]) / HALF) ** 2);
   scene.add(shape((x, y, z) => Math.max(lens(x, z) * 0.8, Math.abs(x - ZIP[0]) - HALF, Math.abs(y + 0.11) - 0.02), [ZIP[0], -0.11, ZIP[2]], 0.8), (x, _y, z) => { const d = -lens(x, z); return d < 0.035 ? { mat: red, tone: 0.9 } : d < 0.075 ? (teeth(x, z) ? { mat: white, tone: 1 } : { mat: metal, tone: 0.5 }) : { mat: blue, tone: 0.86 + 0.24 * (fract((x + z * 0.4) / 0.19) < 0.5 ? 1 : 0) }; }, { part: open });
-  for (const [x, z] of [[-0.2, 0.02], [0.2, -0.03]]) for (const [dx, dz, r] of [[0, 0, 0.032], [0.035, 0, 0.026], [-0.035, 0, 0.026], [0.075, 0.02, 0.018], [0.075, -0.02, 0.018]]) scene.disc({ at: [ZIP[0] + x + dx, -0.082, ZIP[2] + z + dz], faces: [0, 1, 0.3], r, mat: orange, moves: DISC.part + open, light: [1, 0.9, 0, 0] });
+  for (const [x, z] of [[-0.2, 0.02], [0.2, -0.03]]) for (const [dx, dz, r] of [[0, 0, 0.032], [0.035, 0, 0.026], [-0.035, 0, 0.026], [0.075, 0.02, 0.018], [0.075, -0.02, 0.018]]) scene.disc({ at: [ZIP[0] + x + dx, -0.082, ZIP[2] + z + dz], faces: [0, 1, 0.3], r, mat: orange, part: open, light: [1, 0.9, 0, 0] });
   const slides = scene.part({ pivot: [ZIP[0] - HALF, 0.05, ZIP[2]] });
   scene.put(new Thing().add(box(0, 0.03, 0, 0.055, 0.03, 0.062, 0.02), mustard).add(box(-0.1, 0.035, 0, 0.055, 0.012, 0.03, 0.01), mustard), [ZIP[0] - HALF, 0.02, ZIP[2]], { part: slides });
 
@@ -213,7 +212,7 @@ export function knittedVillage(): Scene {
 
   // ── a cotton cloud and a button for the Sun, both on threads ──
   const cord = kit.mat("thread", { surface: "snow", gain: 1, glow: 0.9, grain: 0, soft: true });
-  const thread = (x: number, y: number, z: number, to: number, part?: number) => { for (let Y = y; Y < to; Y += 0.0135) scene.disc({ at: [x, Y, z], faces: [0, 0, 1], r: 0.0108, mat: cord, light: [1, 1, 0, 0], ...(part !== undefined && { moves: DISC.part + part }) }); };
+  const thread = (x: number, y: number, z: number, to: number, part?: number) => { for (let Y = y; Y < to; Y += 0.0135) scene.disc({ at: [x, Y, z], faces: [0, 0, 1], r: 0.0108, mat: cord, light: [1, 1, 0, 0], part }); };
   const CLOUD: Vec3 = [0.5, 1.86, -0.5];
   const floats = scene.part({ pivot: [CLOUD[0], 2.9, CLOUD[2]], axis: [0, 0, 1], swing: 0.035, beats: 2 });
   kit.mat("cloud", { surface: "snow", gain: 1.1, glow: 0.4, grain: 0.05, soft: true });

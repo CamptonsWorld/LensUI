@@ -263,7 +263,7 @@ export function river(scene: Scene, kit: Kit, o: BankOptions): Traffic {
   for (let u = -0.32; u < 0.32; u += 0.0125) paddle.disc({ at: [u, -0.3 * u, 0], faces: [0, 0.2, 1], r: 0.0108, mat: made.dark, tone: 1.2 });
   scene.put(paddle, [X, 0.21, Z + 0.155], { part: scene.part({ ...bobs, pivot: [X, 0.21, Z + 0.155], axis: [0, 0, 1], swing: 0.5, beats: 0, with: { who, pace: 4.2 } }) });
   const wake = scene.part({ with: { who, when: "goes" } });
-  for (let k = 0; k < 44; k++) scene.disc({ at: [X + (k % 2 ? 1 : -1) * (0.5 + 0.012 * k * kit.rnd()), 0.022, Z + kit.between(-0.12, 0.13)], faces: [0, 0.8, 0.6], r: kit.between(0.012, 0.024), mat: foam, moves: DISC.part + wake, light: [1, 0.8, 0, 0] });
+  for (let k = 0; k < 44; k++) scene.disc({ at: [X + (k % 2 ? 1 : -1) * (0.5 + 0.012 * k * kit.rnd()), 0.022, Z + kit.between(-0.12, 0.13)], faces: [0, 0.8, 0.6], r: kit.between(0.012, 0.024), mat: foam, part: wake, light: [1, 0.8, 0, 0] });
   const over: Vec3 = [X, -0.12, Z];
   const leaps = scene.part({ pivot: over, axis: [0, 0, 1], shown: [0, CANOE.leap * 2, 0], with: { who } });
   scene.put(trout(made), [over[0], over[1] - CANOE.leap, over[2]], { part: leaps });

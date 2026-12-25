@@ -1,4 +1,3 @@
-import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { dogOf, running, shadeOn } from "../animals";
 import { burstOf, cloud, courses, NOTE, person, pictures } from "../extras";
 import { Kit } from "../kit";
@@ -131,7 +130,7 @@ export function sheepdog(): Scene {
   const K: Vec3 = [2.35, 2.0, -1.5];
   const flies = scene.part({ pivot: [2.35, 1.0, -1.5], axis: [0, 0, 1], swing: 0.09, beats: 4 });
   scene.add(shape((x, y, z) => Math.max((Math.abs(x - K[0]) + Math.abs(y - K[1]) * 0.72 - 0.25) * 0.75, Math.abs(z - K[2]) - 0.018), K, 0.4), (x, y) => ({ mat: x > K[0] === y > K[1] ? red : gold, tone: 1.1 }), { part: flies });
-  for (let k = 0; k < 8; k++) scene.disc({ at: [K[0] + Math.sin(k * 0.9) * 0.05, K[1] - 0.4 - k * 0.075, K[2]], faces: [0, 0, 1], r: k % 2 ? 0.034 : 0.018, mat: k % 2 ? teal : white, moves: DISC.part + flies });
+  for (let k = 0; k < 8; k++) scene.disc({ at: [K[0] + Math.sin(k * 0.9) * 0.05, K[1] - 0.4 - k * 0.075, K[2]], faces: [0, 0, 1], r: k % 2 ? 0.034 : 0.018, mat: k % 2 ? teal : white, part: flies });
   scene.add(pole([K[0] + 0.02, K[1] - 0.95, K[2]], [2.2, fell(2.2, -1.4) + 0.05, -1.4], 0.009), white, { shadow: false });
 
   // ── the dog ──

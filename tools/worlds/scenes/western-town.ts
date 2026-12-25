@@ -1,4 +1,3 @@
-import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { beast, lathe, person } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -105,7 +104,7 @@ export function westernTown(): Scene {
   const W: Vec3 = [-1.72, 0.17, 1.2];
   const weed = scene.part({ pivot: W, axis: [0, 0, 1] });
   const straw = kit.mat("straw", { surface: "light", gain: 0.6, grain: 0.2 });
-  for (let i = 0; i < 130; i++) { const [a, b] = [shadeOf(i, 1) * 6.283, Math.acos(2 * shadeOf(i, 2) - 1)]; const n: Vec3 = [Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)]; const r = 0.1 + 0.07 * shadeOf(i, 3); scene.disc({ at: [W[0] + n[0] * r, W[1] + n[1] * r, W[2] + n[2] * r], faces: n, r: 0.03, mat: straw, tone: 0.7 + 0.5 * shadeOf(i, 4), moves: DISC.part + weed }); }
+  for (let i = 0; i < 130; i++) { const [a, b] = [shadeOf(i, 1) * 6.283, Math.acos(2 * shadeOf(i, 2) - 1)]; const n: Vec3 = [Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)]; const r = 0.1 + 0.07 * shadeOf(i, 3); scene.disc({ at: [W[0] + n[0] * r, W[1] + n[1] * r, W[2] + n[2] * r], faces: n, r: 0.03, mat: straw, tone: 0.7 + 0.5 * shadeOf(i, 4), part: weed }); }
   scene.add(shape((x, y, z) => { const d = flat(flat(x - W[0], y - W[1]), z - W[2]); return Math.max(Math.abs(d - 0.12) - 0.02, 0.12 - Math.abs(noise(x * 11, y * 11, z * 11)) - 0.1) * 0.6; }, W, 0.17), { mat: straw, tone: 0.9 }, { part: weed });
   const V: Vec3 = [S + 0.62, 1.74, face - 0.02];
   const vulture = scene.part({ pivot: [V[0] + 0.3, V[1], V[2] + 0.45], axis: [0, 1, 0] });

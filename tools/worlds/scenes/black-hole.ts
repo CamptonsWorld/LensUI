@@ -36,7 +36,7 @@ export function blackHole(): Scene {
     if (kit.rnd() > 0.34 + 0.66 * arm - 0.35 * u) continue;
     const h = u * 3.9 + 0.7 * (kit.rnd() - 0.5) - 0.45 * arm + 0.25;
     const at = tilt(Math.cos(a) * r, Math.sin(a) * r);
-    scene.disc({ at: [at[0], at[1] + (kit.rnd() - 0.5) * 0.03, at[2]], faces: axis, r: 0.03 + 0.014 * kit.rnd(), mat: heat[clamp(Math.floor(h), 0, 3)], moves: DISC.part + (r < 1.12 ? inner : outer), tone: 0.8 + 0.4 * arm, light: [1, 1, 0, 0] });
+    scene.disc({ at: [at[0], at[1] + (kit.rnd() - 0.5) * 0.03, at[2]], faces: axis, r: 0.03 + 0.014 * kit.rnd(), mat: heat[clamp(Math.floor(h), 0, 3)], part: (r < 1.12 ? inner : outer), tone: 0.8 + 0.4 * arm, light: [1, 1, 0, 0] });
   }
   // Light from behind bends over the top and round below: a thin circle that always faces the eye.
   const facing = (a: number, r: number): Vec3 => { const [c, s] = [Math.cos(a) * r, Math.sin(a) * r]; const p = scene.view.pitch; return [O[0] + Math.cos(0.3) * c - Math.sin(0.3) * Math.sin(p) * s, O[1] + Math.cos(p) * s, O[2] - Math.sin(0.3) * c - Math.cos(0.3) * Math.sin(p) * s]; };

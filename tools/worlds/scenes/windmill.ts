@@ -95,7 +95,7 @@ export function windmill(): Scene {
   scene.put(kit.boat(1.35, { hull: "wood", stripe: "leaf", oars: false }), [1.5, -0.05, 1.38], { yaw: Math.PI / 2, part: barge });
   for (let i = 0; i < 46; i++) {
     const [x, z] = [1.0 + kit.between(0, 0.85), 1.38 + kit.between(-0.17, 0.17)];
-    scene.disc({ at: [x, 0.09 + kit.between(0, 0.08), z], faces: [0, 0.8, 0.5], r: 0.045, mat: colours[Math.floor(shadeOf(i) * 6)], moves: DISC.part + barge });
+    scene.disc({ at: [x, 0.09 + kit.between(0, 0.08), z], faces: [0, 0.8, 0.5], r: 0.045, mat: colours[Math.floor(shadeOf(i) * 6)], part: barge });
   }
   const farmer = scene.part({ pivot: [-0.18, 0, 0.1], axis: [0, 0, 1], swing: 0.05, beats: 3 });
   scene.put(person(kit, { coat: "metal", legs: "dark", hat: "straw", hatMat: colours[1], wave: true }), [-0.58, 0.02, 0.3], { yaw: 0.5, part: farmer });
@@ -129,8 +129,8 @@ export function windmill(): Scene {
     [hand[0] + sx, hand[1] + sy, hand[2] + sz],
     { part: kite }
   );
-  for (let i = 0; i < 100; i++) scene.disc({ at: [hand[0] + (sx * i) / 100, hand[1] + (sy * i) / 100 - 0.1 * Math.sin((i / 100) * Math.PI), hand[2] + (sz * i) / 100], faces: [0, 0.2, 1], r: 0.0095, mat: trim, moves: DISC.part + kite });
-  for (let i = 0; i < 34; i++) scene.disc({ at: [hand[0] + sx + 0.07 * Math.sin(i * 0.45), hand[1] + sy - 0.42 - i * 0.017, hand[2] + sz + 0.09], faces: [0, 0.2, 1], r: i % 6 < 2 ? 0.034 : 0.013, mat: i % 12 < 6 ? red : colours[1], moves: DISC.part + kite });
+  for (let i = 0; i < 100; i++) scene.disc({ at: [hand[0] + (sx * i) / 100, hand[1] + (sy * i) / 100 - 0.1 * Math.sin((i / 100) * Math.PI), hand[2] + (sz * i) / 100], faces: [0, 0.2, 1], r: 0.0095, mat: trim, part: kite });
+  for (let i = 0; i < 34; i++) scene.disc({ at: [hand[0] + sx + 0.07 * Math.sin(i * 0.45), hand[1] + sy - 0.42 - i * 0.017, hand[2] + sz + 0.09], faces: [0, 0.2, 1], r: i % 6 < 2 ? 0.034 : 0.013, mat: i % 12 < 6 ? red : colours[1], part: kite });
   const hoist = (x: number, y: number, z: number): Vec3 => [mill[0] + x * Math.cos(yaw) + z * Math.sin(yaw), mill[1] + y, mill[2] - x * Math.sin(yaw) + z * Math.cos(yaw)];
   scene.add(together(pole(hoist(0.35, 1.3, 0.02), hoist(1.02, 1.36, 0.02), 0.026), pole(hoist(0.42, 1.08, 0.02), hoist(0.8, 1.34, 0.02), 0.018)), wood);
   const sack = scene.part({ pivot: hoist(0.98, 1.36, 0.02), axis: [0, 0, 1] });

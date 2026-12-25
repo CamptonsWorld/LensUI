@@ -151,7 +151,7 @@ export function cometVillage(): Scene {
   for (let i = 0; i < 150; i += 1) {
     const y = 1 - (2 * (i + 0.5)) / 150;
     const [r, a] = [Math.sqrt(1 - y * y), i * 2.39996];
-    if (y > -0.75) scene.disc({ at: [SNOWMAN[0] + Math.cos(a) * r * 0.158, SNOWMAN[1] + 0.535 + y * 0.158, SNOWMAN[2] + Math.sin(a) * r * 0.158], faces: [Math.cos(a) * r, y, Math.sin(a) * r], r: 0.0105, mat: glass, moves: DISC.part + helmet, light: [1, 1, 0, 0] });
+    if (y > -0.75) scene.disc({ at: [SNOWMAN[0] + Math.cos(a) * r * 0.158, SNOWMAN[1] + 0.535 + y * 0.158, SNOWMAN[2] + Math.sin(a) * r * 0.158], faces: [Math.cos(a) * r, y, Math.sin(a) * r], r: 0.0105, mat: glass, part: helmet, light: [1, 1, 0, 0] });
   }
   scene.add(shape((x, y, z) => flat(flat(x - SNOWMAN[0], z - SNOWMAN[2]) - 0.115, y - SNOWMAN[1] - 0.425) - 0.02, [SNOWMAN[0], SNOWMAN[1] + 0.425, SNOWMAN[2]], 0.15), { mat: gold, tone: 1 }, { part: helmet });
 
@@ -234,7 +234,7 @@ export function cometVillage(): Scene {
     const s = i % 2 ? 1 : -1;
     const [u, a] = [Math.floor(i / 2) / 13, i * 2.4];
     const [dx, dy, dz] = [s * 0.224 + Math.cos(a) * 0.02, -0.146 + Math.sin(a) * 0.02, -0.38 - u * 0.2];
-    scene.disc({ at: [BUS[0] + dx * Math.cos(HEAD) + dz * Math.sin(HEAD), BUS[1] + dy, BUS[2] - dx * Math.sin(HEAD) + dz * Math.cos(HEAD)], faces: [0, 0, 1], r: 0.042 * (1 - 0.6 * u), mat: u < 0.4 ? tails[1] : tails[0], moves: DISC.part + bus, light: [1, 1, 0, 0] });
+    scene.disc({ at: [BUS[0] + dx * Math.cos(HEAD) + dz * Math.sin(HEAD), BUS[1] + dy, BUS[2] - dx * Math.sin(HEAD) + dz * Math.cos(HEAD)], faces: [0, 0, 1], r: 0.042 * (1 - 0.6 * u), mat: u < 0.4 ? tails[1] : tails[0], part: bus, light: [1, 1, 0, 0] });
   }
   scene.lamp([BUS[0], BUS[1], BUS[2] + 0.1], { reach: 0.8, power: 0.8, group: 0, halo: 0, part: bus });
   const STOP: Vec3 = [1.2, top(1.2, 1.12) - 0.02, 1.12];

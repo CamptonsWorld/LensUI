@@ -1,4 +1,3 @@
-import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { Drawing, inPixels, looped, PIXEL } from "../drawing";
 import { burstOf, pictures } from "../extras";
 import { Kit } from "../kit";
@@ -68,7 +67,7 @@ export function blueprint(): Scene {
         if (o.gap && ((gone + long * t) / o.gap) % 1 > 0.55) continue;
         const at: Vec3 = [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
         const faces = typeof o.faces === "function" ? o.faces(at) : (o.faces ?? viewer);
-        to.disc({ at, faces, r: o.r ?? 0.0118, mat, light: [1, 1, 0, 0], ...(o.part !== undefined && { moves: DISC.part + o.part }) });
+        to.disc({ at, faces, r: o.r ?? 0.0118, mat, light: [1, 1, 0, 0], part: o.part });
       }
       gone += long;
     }
@@ -117,7 +116,7 @@ export function blueprint(): Scene {
         const there = at(u, a, 0.009);
         if (o.gap && ((gone + (long * k) / n) / o.gap) % 1 > 0.5) continue;
         if (inWindow(there)) continue;
-        scene.disc({ at: there, faces: seen(u, a), r: o.r ?? 0.0118, mat, light: [1, 1, 0, 0], moves: DISC.part + partAt(u, there[1]) });
+        scene.disc({ at: there, faces: seen(u, a), r: o.r ?? 0.0118, mat, light: [1, 1, 0, 0], part: partAt(u, there[1]) });
       }
       gone += long;
     }
@@ -132,7 +131,7 @@ export function blueprint(): Scene {
   const rim = Math.asin(SEAMS.lid / 0.56);
   seam(along(rim, SEAMS.head, SEAMS.tail), white);
   // Rivets on both sides of the seams.
-  for (const u of [SEAMS.head - 0.022, SEAMS.head + 0.022, SEAMS.tail - 0.022, SEAMS.tail + 0.022]) for (let k = 0; k < 40; k++) { const a = (k / 40) * Math.PI * 2; const p = at(u, a, 0.01); if (!inWindow(p)) scene.disc({ at: p, faces: seen(u, a), r: 0.0125, mat: pale, light: [1, 1, 0, 0], moves: DISC.part + partAt(u, p[1]) }); }
+  for (const u of [SEAMS.head - 0.022, SEAMS.head + 0.022, SEAMS.tail - 0.022, SEAMS.tail + 0.022]) for (let k = 0; k < 40; k++) { const a = (k / 40) * Math.PI * 2; const p = at(u, a, 0.01); if (!inWindow(p)) scene.disc({ at: p, faces: seen(u, a), r: 0.0125, mat: pale, light: [1, 1, 0, 0], part: partAt(u, p[1]) }); }
   // A mouth that smiles, and grooves under the chin.
   seam([[0.012, -0.32], [0.06, -0.26], [0.12, -0.2], [0.18, -0.1], [0.215, 0.05], [0.225, 0.16]], white, { r: 0.0135 });
   for (const a of [-0.62, -0.82, -1.04]) seam(along(a, 0.05, 0.27), white);
@@ -164,7 +163,7 @@ export function blueprint(): Scene {
   new Drawing().spot(-10 * PIXEL, 0, 9.4, white).spot(10 * PIXEL, 0, 9.4, white).fill([-6 * PIXEL, -3 * PIXEL], [6 * PIXEL, 3 * PIXEL], white).spot(-10 * PIXEL, 0, 5.6, null).spot(10 * PIXEL, 0, 5.6, null).put(scene, [K[0], K[1] + 0.32, K[2]], { part: key, both: true, light: [1, 1, 0, 0] });
 
   // The works: a hamster runs in a wheel behind a round window, and the wheel turns the gears.
-  for (const r of [0.31, 0.335]) for (let k = 0; k < 160; k++) { const a = (k / 160) * Math.PI * 2; const [x, y] = [W[0] + r * Math.cos(a), W[1] + r * Math.sin(a)]; const u = (x - NOSE) / LONG; const up = (y - HIGH - bend(u)) / thick(u); scene.disc({ at: [x, y, thick(u) * 0.9 * Math.sqrt(Math.max(0, 1 - up * up)) + 0.012], faces: viewer, r: 0.0125, mat: white, light: [1, 1, 0, 0], moves: DISC.part + (y > cut ? lid : tub) }); }
+  for (const r of [0.31, 0.335]) for (let k = 0; k < 160; k++) { const a = (k / 160) * Math.PI * 2; const [x, y] = [W[0] + r * Math.cos(a), W[1] + r * Math.sin(a)]; const u = (x - NOSE) / LONG; const up = (y - HIGH - bend(u)) / thick(u); scene.disc({ at: [x, y, thick(u) * 0.9 * Math.sqrt(Math.max(0, 1 - up * up)) + 0.012], faces: viewer, r: 0.0125, mat: white, light: [1, 1, 0, 0], part: (y > cut ? lid : tub) }); }
   const wheelAt: Vec3 = [W[0], W[1] - 0.01, 0.28];
   const wheel = scene.part({ ...floats, pivot: wheelAt, axis: [0, 0, 1], turns: -8 });
   const spokes = new Drawing().spot(0, 0, 18, white).spot(0, 0, 16.2, deep);

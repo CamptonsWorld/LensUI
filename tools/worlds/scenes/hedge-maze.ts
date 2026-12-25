@@ -80,7 +80,7 @@ export function hedgeMaze(): Scene {
     if (still.dist(...start) > -0.026 || Math.abs(still.dist(...p)) > 0.045) continue;
     found += 1;
     const n = at(a, side);
-    scene.disc({ at: start, faces: top ? [0.1, 1, 0.3] : [n[0], 0.4, n[2]], r: kit.between(0.034, 0.05), mat: [red, red, pink, white][Math.floor(kit.rnd() * 4)], moves: DISC.part + roses, tone: kit.between(0.78, 1), light: [0.7, 0.8, 0.2, 0] });
+    scene.disc({ at: start, faces: top ? [0.1, 1, 0.3] : [n[0], 0.4, n[2]], r: kit.between(0.034, 0.05), mat: [red, red, pink, white][Math.floor(kit.rnd() * 4)], part: roses, tone: kit.between(0.78, 1), light: [0.7, 0.8, 0.2, 0] });
   }
 
   // ── lanterns ──

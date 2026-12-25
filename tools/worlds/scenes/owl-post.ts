@@ -177,7 +177,7 @@ export function owlPost(): Scene {
     .add(together(box(-0.08, 0.125, 0, 0.066, 0.055, 0.06, 0.006)), (x) => (Math.abs(x + 0.08) < 0.012 ? red : { mat: paper, tone: 0.9 }))
     .add(together(box(0.07, 0.112, 0.01, 0.06, 0.042, 0.06, 0.006), box(0.06, 0.185, 0, 0.045, 0.032, 0.045, 0.005)), (_x, y) => ({ mat: y > 0.152 ? red : blue, tone: 1 })), LIFT, { part: basket });
   // Its rope is in two pieces: the one that goes up with it ends in the leaves.
-  for (let y = 0.12; y < 1.36; y += 0.0135) scene.disc({ at: [LIFT[0], LIFT[1] + y, LIFT[2] - 0.06], faces: [0, 0, 1], r: 0.0098, mat: cream, tone: 0.9, moves: y < 0.86 ? DISC.part + basket : DISC.still, light: [1, 0.8, 0, 0] });
+  for (let y = 0.12; y < 1.36; y += 0.0135) scene.disc({ at: [LIFT[0], LIFT[1] + y, LIFT[2] - 0.06], faces: [0, 0, 1], r: 0.0098, mat: cream, tone: 0.9, part: y < 0.86 ? basket : undefined, light: [1, 0.8, 0, 0] });
   const WINCH: Vec3 = [1.88, ground(1.88, -0.66) + 0.2, -0.66];
   const crank = scene.part({ pivot: WINCH, axis: [0, 0, 1] });
   scene.add(together(pole([WINCH[0] - 0.1, WINCH[1] - 0.22, WINCH[2] - 0.04], [WINCH[0], WINCH[1] + 0.03, WINCH[2] - 0.04], 0.021), pole([WINCH[0] + 0.1, WINCH[1] - 0.22, WINCH[2] - 0.04], [WINCH[0], WINCH[1] + 0.03, WINCH[2] - 0.04], 0.021)), { mat: wood, tone: 1.08 });
@@ -215,8 +215,8 @@ export function owlPost(): Scene {
     for (const dx of [-0.045, -0.03, -0.015, 0, 0.015, 0.03, 0.045]) scene.disc({ at: [x + dx, y + 0.112, z + 0.096], faces: [0, 0, 1], r: 0.0115, mat: black, light: [1, 0.8, 0, 0] });
     if (i % 2) for (const dx of [-0.026, -0.009, 0.009, 0.026]) for (const dy of [0, 0.016]) scene.disc({ at: [x + dx, y + 0.12 + dy, z + 0.102], faces: [0, 0, 1], r: 0.0125, mat: paper });
     const F: Vec3 = [x + 0.132, y + 0.06, z + 0.03];
-    for (let k = 0; k < 10; k++) scene.disc({ at: [F[0], F[1] + k * 0.0135, F[2]], faces: [0.2, 0, 1], r: 0.0105, mat: black, tone: 1.6, moves: DISC.part + flags, light: [1, 0.8, 0, 0] });
-    for (let k = 0; k < 5; k++) for (let j = 0; j < 4; j++) scene.disc({ at: [F[0] + 0.012 + k * 0.0135, F[1] + 0.122 - j * 0.0135, F[2] + 0.002], faces: [0.2, 0, 1], r: 0.0108, mat: mat === red ? gold : red, moves: DISC.part + flags, light: [1, 0.8, 0, 0] });
+    for (let k = 0; k < 10; k++) scene.disc({ at: [F[0], F[1] + k * 0.0135, F[2]], faces: [0.2, 0, 1], r: 0.0105, mat: black, tone: 1.6, part: flags, light: [1, 0.8, 0, 0] });
+    for (let k = 0; k < 5; k++) for (let j = 0; j < 4; j++) scene.disc({ at: [F[0] + 0.012 + k * 0.0135, F[1] + 0.122 - j * 0.0135, F[2] + 0.002], faces: [0.2, 0, 1], r: 0.0108, mat: mat === red ? gold : red, part: flags, light: [1, 0.8, 0, 0] });
   });
 
   // ── the express: a snail with a mouse in the saddle, which comes to the pointer in its own time ──

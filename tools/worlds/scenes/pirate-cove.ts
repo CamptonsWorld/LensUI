@@ -1,4 +1,3 @@
-import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { leaning, person, ship } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -75,7 +74,7 @@ export function pirateCove(): Scene {
       const [u, v] = [x - FW * 0.5, FH * 0.56 - y];
       const bone = Math.abs(Math.abs(Math.abs(u) * 0.45 - 0.035) - Math.abs(v + 0.115)) < 0.02 && Math.abs(u) < 0.17;
       const face = (flat(u, v - 0.02) < 0.098 || (Math.abs(u) < 0.055 && v < 0 && v > -0.095)) && !(flat(Math.abs(u) - 0.045, v - 0.015) < 0.03);
-      for (const f of [-1, 1]) scene.disc({ at: [MAST[0] + 0.03 + x, MAST[1] - 0.74 - y, MAST[2] + 0.04 * Math.sin(x * 11)], faces: [-0.3 * Math.cos(x * 11), 0.12, f], r: 0.024, mat: bone || face ? white : black, moves: DISC.part + flag, tone: 1.1 + 0.12 * Math.cos(x * 11) });
+      for (const f of [-1, 1]) scene.disc({ at: [MAST[0] + 0.03 + x, MAST[1] - 0.74 - y, MAST[2] + 0.04 * Math.sin(x * 11)], faces: [-0.3 * Math.cos(x * 11), 0.12, f], r: 0.024, mat: bone || face ? white : black, part: flag, tone: 1.1 + 0.12 * Math.cos(x * 11) });
     }
 
   // Someone has to walk the plank.

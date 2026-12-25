@@ -65,8 +65,8 @@ export function weatherFactory(): Scene {
   scene.add(tipped(ring(COG[0], COG[1], COG[2], 0.2, 0.028), COG, [1, 0, 0], Math.PI / 2), trim);
   scene.add(tipped(cylinder(COG[0], COG[1], COG[2] - 0.018, 0.19, 0.012), COG, [1, 0, 0], Math.PI / 2), { mat: lit, tone: 0.9 });
   const cog = scene.part({ pivot: COG, axis: [0, 0, 1], turns: 3 });
-  for (let a = 0; a < 8; a++) for (let r = 0; r < 0.15; r += 0.021) scene.disc({ at: [COG[0] + Math.cos((a / 8) * Math.PI * 2) * r, COG[1] + Math.sin((a / 8) * Math.PI * 2) * r, COG[2] + 0.014], faces: [0, 0, 1], r: r > 0.12 ? 0.03 : 0.02, mat: dark, moves: DISC.part + cog });
-  for (let a = 0; a < 40; a++) scene.disc({ at: [COG[0] + Math.cos((a / 40) * Math.PI * 2) * 0.105, COG[1] + Math.sin((a / 40) * Math.PI * 2) * 0.105, COG[2] + 0.016], faces: [0, 0, 1], r: 0.019, mat: dark, moves: DISC.part + cog });
+  for (let a = 0; a < 8; a++) for (let r = 0; r < 0.15; r += 0.021) scene.disc({ at: [COG[0] + Math.cos((a / 8) * Math.PI * 2) * r, COG[1] + Math.sin((a / 8) * Math.PI * 2) * r, COG[2] + 0.014], faces: [0, 0, 1], r: r > 0.12 ? 0.03 : 0.02, mat: dark, part: cog });
+  for (let a = 0; a < 40; a++) scene.disc({ at: [COG[0] + Math.cos((a / 40) * Math.PI * 2) * 0.105, COG[1] + Math.sin((a / 40) * Math.PI * 2) * 0.105, COG[2] + 0.016], faces: [0, 0, 1], r: 0.019, mat: dark, part: cog });
 
   const STACK: Vec3 = [-0.68, 0, HALL.z - 0.1];
   scene.add(cone(STACK[0], 1.2, STACK[2], 0.13, 0.095, 0.62), (_x, y) => ({ mat: fract(y / 0.3) < 0.5 ? trim : red, tone: 0.98 }));
@@ -172,7 +172,7 @@ export function weatherFactory(): Scene {
       const u = i / count;
       const a = u * Math.PI * 2 * 7;
       const w = wide * (0.16 + 0.84 * u ** 1.4);
-      for (const side of [0, Math.PI]) scene.disc({ at: [at[0] + Math.cos(a + side) * w, at[1] + u * tall, at[2] + Math.sin(a + side) * w], faces: [Math.cos(a + side), 0.2, Math.sin(a + side)], r, mat: storm, tone: (side ? 0.72 : 1.18) + 0.2 * u, moves: DISC.part + part, light: [1, 0.9, 0, 0] });
+      for (const side of [0, Math.PI]) scene.disc({ at: [at[0] + Math.cos(a + side) * w, at[1] + u * tall, at[2] + Math.sin(a + side) * w], faces: [Math.cos(a + side), 0.2, Math.sin(a + side)], r, mat: storm, tone: (side ? 0.72 : 1.18) + 0.2 * u, part, light: [1, 0.9, 0, 0] });
     }
   };
   const small = scene.part({ pivot: BOTTLE, axis: [0, 1, 0], turns: -11 });
@@ -250,7 +250,7 @@ export function weatherFactory(): Scene {
   for (let i = 0; i <= 46; i++) { const u = i / 46; scene.disc({ at: [mix(LA[0], LB[0], u), LA[1] - 0.05 * Math.sin(Math.PI * u), mix(LA[2], LB[2], u)], faces: [-0.7, 0, 0.7], r: 0.012, mat: dark }); }
   const way: Vec3 = [(LB[0] - LA[0]) / 0.95, 0, (LB[2] - LA[2]) / 0.95];
   const sheets = scene.part({ pivot: [(LA[0] + LB[0]) / 2, 0.58, (LA[2] + LB[2]) / 2], axis: way, swing: 0.07, beats: 5 });
-  for (const [mid, half, tall] of [[0.27, 0.135, 0.36], [0.68, 0.15, 0.3]]) for (let u = mid - half; u <= mid + half; u += 0.0245) for (let y = 0; y < tall + 0.03 * Math.sin(u * 60); y += 0.03) scene.disc({ at: [mix(LA[0], LB[0], u) - 0.018 * Math.sin(u * 40) * (y / tall), 0.575 - y, mix(LA[2], LB[2], u) + 0.018 * Math.sin(u * 40) * (y / tall)], faces: [0.72, 0, 0.7], r: 0.025, mat: grey, tone: 1.05 - 0.3 * fract(u * 6.4), moves: DISC.part + sheets });
+  for (const [mid, half, tall] of [[0.27, 0.135, 0.36], [0.68, 0.15, 0.3]]) for (let u = mid - half; u <= mid + half; u += 0.0245) for (let y = 0; y < tall + 0.03 * Math.sin(u * 60); y += 0.03) scene.disc({ at: [mix(LA[0], LB[0], u) - 0.018 * Math.sin(u * 40) * (y / tall), 0.575 - y, mix(LA[2], LB[2], u) + 0.018 * Math.sin(u * 40) * (y / tall)], faces: [0.72, 0, 0.7], r: 0.025, mat: grey, tone: 1.05 - 0.3 * fract(u * 6.4), part: sheets });
   const mist = burstOf(scene, { speed: 0.4, gravity: -0.03, seconds: 4 }, Array.from({ length: 60 }, (_, i) => { const u = kit.between(0.15, 0.85); return { at: [mix(LA[0], LB[0], u), kit.between(0.2, 0.55), mix(LA[2], LB[2], u)] as Vec3, faces: [Math.sin(i * 2.1) * 0.8 + 0.3, kit.between(-0.1, 0.5), 0.6] as Vec3, r: kit.between(0.05, 0.095), mat: grey, tone: 0.95, start: kit.rnd(), light: [1, 1, 0, 0] as [number, number, number, number] }; }));
 
   // ── the cloud that brings the weather out ──

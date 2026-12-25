@@ -101,7 +101,7 @@ export function penguinBay(): Scene {
   const [grip, tip]: Vec3[] = [[fx - 0.1, fy + 0.2, fz + 0.12], [-1.62, 0.92, 2.22]];
   const rod = scene.part({ pivot: grip, axis: [1, 0, 1], swing: 0.03, beats: 6 });
   scene.add(pole(grip, tip, 0.015), kit.mat("wood"), { part: rod, shadow: false });
-  for (let i = 0; i < 38; i++) scene.disc({ at: [tip[0], tip[1] - i * 0.0225, tip[2]], faces: [0, 0.2, 1], r: 0.007, mat: ink, moves: DISC.part + rod });
+  for (let i = 0; i < 38; i++) scene.disc({ at: [tip[0], tip[1] - i * 0.0225, tip[2]], faces: [0, 0.2, 1], r: 0.007, mat: ink, part: rod });
   scene.add(ellipsoid(tip[0], 0.05, tip[2], 0.045, 0.05, 0.045), (_x, y) => (y > 0.055 ? kit.mat("cloth") : white), { part: rod, shadow: false });
   const catches = scene.part({ pivot: [tip[0] + 0.16, -0.3, tip[2]], axis: [0, 0, 1], shown: [0, 0.8, 0] });
   scene.put(kit.fish(0.34, "roof", "brass"), [tip[0] + 0.16, -0.32, tip[2]], { yaw: 1.3, part: catches });

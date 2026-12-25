@@ -1,4 +1,3 @@
-import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { flag, lathe } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -63,7 +62,7 @@ export function marsRover(): Scene {
   // Dust behind its wheels while it drives.
   const trail = scene.part({ pivot: V, move: [0, 0.025, 0], beats: 40, with: { who: drives, when: "goes" } });
   const haze = kit.mat("haze", { surface: "wall", gain: 1.0, grain: 0.1, soft: true });
-  for (let i = 0; i < 70; i++) { const u = kit.rnd(); scene.disc({ at: local((i % 2 ? 0.29 : -0.29) + kit.between(-0.09, 0.09) * (0.5 + u), 0.02 + 0.2 * u * kit.rnd(), -0.42 - 0.42 * u), faces: [0, 0.6, 1], r: 0.032 * (1.1 - 0.5 * u), mat: haze, moves: DISC.part + trail, light: [1, 0.8, 0.1, 0] }); }
+  for (let i = 0; i < 70; i++) { const u = kit.rnd(); scene.disc({ at: local((i % 2 ? 0.29 : -0.29) + kit.between(-0.09, 0.09) * (0.5 + u), 0.02 + 0.2 * u * kit.rnd(), -0.42 - 0.42 * u), faces: [0, 0.6, 1], r: 0.032 * (1.1 - 0.5 * u), mat: haze, part: trail, light: [1, 0.8, 0.1, 0] }); }
   const drillAt: Vec3 = [0.28, 0, 2.46];
   scene.put(kit.boulder(0.2, 12), [drillAt[0], ground(drillAt[0], drillAt[2]) - 0.02, drillAt[2]]);
 
@@ -125,7 +124,7 @@ export function marsRover(): Scene {
   const U: Vec3 = [2.05, ground(2.05, 0.95), 0.62];
   const E: Vec3 = [-2.18, ground(-2.18, 0.05), 0.05];
   const whirl = scene.part({ pivot: E, turns: 4 });
-  for (let i = 0; i < 620; i++) { const u = i / 620; const a = i * 0.42 + shadeOf(i, 2) * 1.1; const r = (0.05 + 0.26 * u ** 1.4) * (0.8 + 0.35 * shadeOf(i, 1)); scene.disc({ at: [E[0] + Math.cos(a) * r + 0.1 * Math.sin(u * 5), E[1] + 0.03 + u * 1.05, E[2] + Math.sin(a) * r], faces: [Math.cos(a), 0.3, Math.sin(a)], r: 0.03, mat: haze, moves: DISC.part + whirl, tone: 0.85 + 0.25 * shadeOf(i, 3), light: [1, 0.8, 0.1, 0] }); }
+  for (let i = 0; i < 620; i++) { const u = i / 620; const a = i * 0.42 + shadeOf(i, 2) * 1.1; const r = (0.05 + 0.26 * u ** 1.4) * (0.8 + 0.35 * shadeOf(i, 1)); scene.disc({ at: [E[0] + Math.cos(a) * r + 0.1 * Math.sin(u * 5), E[1] + 0.03 + u * 1.05, E[2] + Math.sin(a) * r], faces: [Math.cos(a), 0.3, Math.sin(a)], r: 0.03, mat: haze, part: whirl, tone: 0.85 + 0.25 * shadeOf(i, 3), light: [1, 0.8, 0.1, 0] }); }
   const arch = uneven(shape((x, y, z) => { const p = flat(x - 0.35, (y - 0.02) * 0.9) - 0.5; return Math.hypot(Math.max(Math.abs(p) - 0.05, 0) * 1, z * 0.8) - 0.15 - 0.04 * Math.sin(y * 17); }, [0.35, 0.3, 0], 0.85), 0.07, 3, 5);
   scene.put(new Thing().add(arch, (x, y, z) => ({ mat: Math.sin(y * 24) > 0.4 ? dust : rock, tone: 0.9 + 0.14 * noise(x * 5, y * 5, z * 5) })), [-0.4, ground(-0.2, -1.95), -1.92], { yaw: 0.1 });
   for (let i = 0; i < 17; i++) { const a = i * 2.4 + 0.5; const r = 1.0 + 1.55 * shadeOf(i, 4); const [x, z] = [Math.cos(a) * r, Math.sin(a) * r]; if (inside(x, z) && flat(x - G[0], z - G[2]) > 1.05 && flat(x - pad[0], z - pad[1]) > 0.7 && (Math.abs(x - PLAIN.x) > PLAIN.wide + 0.5 || Math.abs(z - PLAIN.z) > PLAIN.deep + 0.5) && flat(x - A[0], z - A[2]) > 0.4 && flat(x - U[0], z - U[2]) > 0.2) scene.put(kit.boulder(0.06 + 0.1 * shadeOf(i, 9), i + 20), [x, ground(x, z) - 0.01, z]); }

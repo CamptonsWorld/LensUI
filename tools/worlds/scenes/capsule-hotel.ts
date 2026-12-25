@@ -131,10 +131,10 @@ export function capsuleHotel(): Scene {
     .add(sphere(0, -0.29, 0, 0.066), (x, y, z) => (y < -0.33 || (y < -0.29 && Math.abs(x) > 0.045) || z < 0 ? { mat: black, tone: 1.4 } : pale))
     .add(together(capsule([-0.03, -0.05, 0], [-0.03, 0.01, 0], 0.016), capsule([0.03, -0.05, 0], [0.03, 0.01, 0], 0.016)), iron), HANG, { part: vampire });
   for (const s of [-1, 1]) {
-    for (const dy of [0, 0.011]) scene.disc({ at: [HANG[0] + s * 0.025, HANG[1] - 0.302 + dy, HANG[2] + 0.07], faces: [0, 0, 1], r: 0.0105, mat: scarlet, moves: DISC.part + vampire, light: [1, 1, 0, 0] });
-    scene.disc({ at: [HANG[0] + s * 0.013, HANG[1] - 0.252, HANG[2] + 0.068], faces: [0, 0, 1], r: 0.0085, mat: paper, moves: DISC.part + vampire, light: [1, 1, 0, 0] });
+    for (const dy of [0, 0.011]) scene.disc({ at: [HANG[0] + s * 0.025, HANG[1] - 0.302 + dy, HANG[2] + 0.07], faces: [0, 0, 1], r: 0.0105, mat: scarlet, part: vampire, light: [1, 1, 0, 0] });
+    scene.disc({ at: [HANG[0] + s * 0.013, HANG[1] - 0.252, HANG[2] + 0.068], faces: [0, 0, 1], r: 0.0085, mat: paper, part: vampire, light: [1, 1, 0, 0] });
   }
-  for (let i = -2; i <= 2; i++) scene.disc({ at: [HANG[0] + i * 0.01, HANG[1] - 0.262, HANG[2] + 0.067], faces: [0, 0, 1], r: 0.0075, mat: black, moves: DISC.part + vampire, light: [1, 1, 0, 0] });
+  for (let i = -2; i <= 2; i++) scene.disc({ at: [HANG[0] + i * 0.01, HANG[1] - 0.262, HANG[2] + 0.067], faces: [0, 0, 1], r: 0.0075, mat: black, part: vampire, light: [1, 1, 0, 0] });
   const bats = burstOf(scene, { speed: 0.95, gravity: -0.25, seconds: 2.4 }, Array.from({ length: 5 }, (_, n) => n).flatMap((n) => { const a = -2 + n; return BAT.flatMap((row, j) => [...row].flatMap((c, i) => (c === "#" ? [{ at: [HANG[0] + (i - 4) * 0.026 + Math.sin(a) * 0.12, HANG[1] - 0.1 - j * 0.026 + Math.cos(a) * 0.08, HOTEL.front + 0.14] as Vec3, faces: [Math.sin(a), 0.55 + 0.4 * Math.cos(a), 0.15] as Vec3, r: 0.022, mat: black, start: shadeOf(n, 5) * 0.8 }] : []))); }));
 
   const READ = bed(3, 1);
@@ -147,7 +147,7 @@ export function capsuleHotel(): Scene {
   scene.put(new Thing()
     .add(shape((x, y, z) => { const a = Math.atan2(x, z); return Math.max(y > 0.04 ? flat(flat(x, z), y - 0.04) - 0.1 : flat(x, z) - 0.1 - 0.1 * (0.04 - y) * (1 + 0.5 * Math.sin(a * 6)), -0.13 + 0.022 * Math.cos(a * 6) - y) * 0.7; }, [0, 0, 0], 0.22), { mat: paper, tone: 1 }, { shadow: false })
     .add(together(ellipsoid(-0.12, 0.02, 0.05, 0.045, 0.022, 0.024), ellipsoid(0.12, 0.02, 0.05, 0.045, 0.022, 0.024)), paper, { shadow: false }), BOO, { part: ghost });
-  for (const [dx, dy, r] of [[-0.035, 0.05, 0.019], [0.035, 0.05, 0.019], [-0.035, 0.065, 0.016], [0.035, 0.065, 0.016], [0, 0.0, 0.015], [0, -0.012, 0.014]]) scene.disc({ at: [BOO[0] + dx, BOO[1] + dy, BOO[2] + 0.107], faces: [0, 0, 1], r, mat: black, moves: DISC.part + ghost, light: [1, 1, 0, 0] });
+  for (const [dx, dy, r] of [[-0.035, 0.05, 0.019], [0.035, 0.05, 0.019], [-0.035, 0.065, 0.016], [0.035, 0.065, 0.016], [0, 0.0, 0.015], [0, -0.012, 0.014]]) scene.disc({ at: [BOO[0] + dx, BOO[1] + dy, BOO[2] + 0.107], faces: [0, 0, 1], r, mat: black, part: ghost, light: [1, 1, 0, 0] });
 
   // The lobby: a robot at the desk whose head turns to you, a bell, a sofa with a guest who came too late.
   openRoom(scene, { x: HOTEL.x, w: 1.0, high: 0.65, back: -0.92, front: -0.4 }, plum, iron);
@@ -290,8 +290,8 @@ export function capsuleHotel(): Scene {
     .add(together(pole([-0.05, 0.1, 0.05], [-0.17, 0.22, 0.07], 0.034, 0.01), pole([-0.03, 0.1, -0.06], [-0.13, 0.23, -0.08], 0.034, 0.01)), amber)
     .add(together(sphere(0.262, 0.0, 0.05, 0.024), sphere(0.255, 0.0, -0.01, 0.024)), { mat: red, tone: 1.3 })
     .add(tipped(ellipsoid(-0.13, 0.03, 0.12, 0.075, 0.03, 0.014), [-0.13, 0.03, 0.12], [0, 0, 1], 0.6), orange), HEAD, { part: head });
-  for (let i = -4; i <= 4; i++) scene.disc({ at: [HEAD[0] + 0.035 + i * 0.0125, HEAD[1] + 0.03 + 0.0011 * i * i, HEAD[2] + 0.137], faces: [0, 0.2, 1], r: 0.0115, mat: black, moves: DISC.part + head, light: [1, 1, 0, 0] });
-  for (let i = 0; i < 13; i++) scene.disc({ at: [HEAD[0] + 0.1 + i * 0.0135, HEAD[1] - 0.062 + 0.02 * Math.sin(i * 0.36), HEAD[2] + 0.132 - 0.0006 * i * i * 0.6], faces: [0.1, 0, 1], r: 0.0105, mat: black, moves: DISC.part + head, light: [1, 1, 0, 0] });
+  for (let i = -4; i <= 4; i++) scene.disc({ at: [HEAD[0] + 0.035 + i * 0.0125, HEAD[1] + 0.03 + 0.0011 * i * i, HEAD[2] + 0.137], faces: [0, 0.2, 1], r: 0.0115, mat: black, part: head, light: [1, 1, 0, 0] });
+  for (let i = 0; i < 13; i++) scene.disc({ at: [HEAD[0] + 0.1 + i * 0.0135, HEAD[1] - 0.062 + 0.02 * Math.sin(i * 0.36), HEAD[2] + 0.132 - 0.0006 * i * i * 0.6], faces: [0.1, 0, 1], r: 0.0105, mat: black, part: head, light: [1, 1, 0, 0] });
   scene.put(kit.steam(7, 0.02), [HEAD[0] + 0.3, HEAD[1] + 0.03, HEAD[2] + 0.06]);
   // Pillows of the hotel to lie on.
   for (const [x, z, w, mat] of [[-0.9, 1.32, 0.3, pale], [-0.3, 1.38, 0.34, china], [0.3, 1.36, 0.3, pale], [0.72, 1.3, 0.22, pink]] as const) scene.add(box(x, -1.0, z, w, 0.055, 0.13, 0.05), { mat, tone: 0.86 });

@@ -109,7 +109,7 @@ export function starDefender(): Scene {
   const shield = scene.part({ pivot: C });
   const [ARCH, dome] = [0.85, (a: number, up: number) => {
     const way: Vec3 = [Math.cos(a) * Math.cos(up), Math.sin(up), Math.sin(a) * Math.cos(up)];
-    scene.disc({ at: [C[0] + way[0] * ARCH, C[1] + 0.08 + way[1] * ARCH, C[2] + way[2] * ARCH], faces: way, r: 0.0145, mat: beam, moves: DISC.part + shield, light: [1, 1, 0, 0] });
+    scene.disc({ at: [C[0] + way[0] * ARCH, C[1] + 0.08 + way[1] * ARCH, C[2] + way[2] * ARCH], faces: way, r: 0.0145, mat: beam, part: shield, light: [1, 1, 0, 0] });
   }] as const;
   for (let k = 0; k < 10; k++) for (let up = 0; up < Math.PI / 2; up += 0.03) dome((k / 10) * TAU, up);
   for (const up of [0.04, 0.55, 1.02]) for (let a = 0; a < TAU; a += 0.03 / Math.cos(up)) dome(a, up);
@@ -144,7 +144,7 @@ export function starDefender(): Scene {
   }));
   scene.put(craft, S, { part: hull });
   const flame = scene.part({ pivot: [S[0], S[1] - 6 * V, S[2]], move: [0, 0.035, 0], beats: 40, with: { who: ship } });
-  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) scene.disc({ at: [S[0] + s * V * 2, S[1] - (6.1 + i * 0.62) * V, S[2]], faces: [0, 0, 1], r: 0.044 - i * 0.0058, mat: i < 2 ? spark : colours.orange, moves: DISC.part + flame, light: [1, 1, 0, 0] });
+  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) scene.disc({ at: [S[0] + s * V * 2, S[1] - (6.1 + i * 0.62) * V, S[2]], faces: [0, 0, 1], r: 0.044 - i * 0.0058, mat: i < 2 ? spark : colours.orange, part: flame, light: [1, 1, 0, 0] });
 
   // ── the aliens ──
   const fly = ALIENS.map(({ rows, at, mat }, k) => {

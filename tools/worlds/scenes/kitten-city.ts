@@ -1,4 +1,3 @@
-import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { burstOf } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
@@ -74,7 +73,7 @@ export function kittenCity(): Scene {
         const on = shadeOf(j * 7.1 + i * 3.7 + x * 5, side + z * 3) > 0.42;
         for (const dy of [0, 0.02]) {
           const at: Vec3 = side === 0 ? [x + u, 0.095 + j * storey + dy, z + d + 0.006] : [x + side * (w + 0.006), 0.095 + j * storey + dy, z + u];
-          t.disc({ at, faces: side === 0 ? [0, 0, 1] : [side, 0, 0], r: 0.0185, mat: on ? lit : dark, ...(part === undefined ? {} : { moves: DISC.part + part }), light: [0.8, 0.7, 0, 0] });
+          t.disc({ at, faces: side === 0 ? [0, 0, 1] : [side, 0, 0], r: 0.0185, mat: on ? lit : dark, ...(part === undefined ? {} : { part }), light: [0.8, 0.7, 0, 0] });
         }
       }
     }
@@ -123,7 +122,7 @@ export function kittenCity(): Scene {
   const PAW: Vec3 = [0.5, 0.98, Z + 0.62];
   const paw = scene.part({ pivot: SHOULDER, axis: [0.88, 0, -0.47], swing: 0.05, beats: 3 });
   scene.add(melted(0.06, pole(SHOULDER, [0.42, 0.78, Z + 0.4], 0.14, 0.12), pole([0.42, 0.78, Z + 0.4], [PAW[0], PAW[1] - 0.02, PAW[2] - 0.02], 0.12, 0.11), ellipsoid(PAW[0], PAW[1] + 0.05, PAW[2], 0.135, 0.145, 0.105)), (_x, y, z) => (y > 0.88 && z > Z + 0.44 ? { mat: white, tone: 1.03 } : { mat: fract((z + y * 0.4) / 0.15) < 0.33 ? stripe : fur, tone: 1.02 }), { part: paw });
-  const pad = (dx: number, dy: number, r: number) => scene.disc({ at: [PAW[0] + dx, PAW[1] + 0.05 + dy, PAW[2] + 0.112 - 0.5 * (dx * dx + dy * dy)], faces: [dx * 2, dy, 1], r, mat: nose, moves: DISC.part + paw, light: [1, 0.8, 0, 0] });
+  const pad = (dx: number, dy: number, r: number) => scene.disc({ at: [PAW[0] + dx, PAW[1] + 0.05 + dy, PAW[2] + 0.112 - 0.5 * (dx * dx + dy * dy)], faces: [dx * 2, dy, 1], r, mat: nose, part: paw, light: [1, 0.8, 0, 0] });
   for (const [dx, dy, r] of [[0, -0.045, 0.034], [-0.026, -0.052, 0.024], [0.026, -0.052, 0.024], [-0.074, 0.028, 0.023], [-0.026, 0.07, 0.023], [0.028, 0.07, 0.023], [0.076, 0.028, 0.023]]) pad(dx, dy, r);
   // Its tail, up behind the houses on the right.
   const TAIL: Vec3 = [-0.4, 0.2, Z - 0.5];
@@ -153,11 +152,11 @@ export function kittenCity(): Scene {
     for (let i = -4; i <= 4; i++) for (let j = -7; j <= 7; j++) {
       const [u, v] = [i * 0.0145, j * 0.0145];
       if (flat(u / 0.052, v / 0.098) > 1) continue;
-      scene.disc({ at: [E[0] + u, E[1] + v, E[2] + 0.094 - 0.9 * u * u], faces: [0, 0, 1], r: 0.0135, mat: flat(u + 0.018, v - 0.05) < 0.021 ? white : black, moves: DISC.part + pupils, light: [1, 0.9, 0, 0] });
+      scene.disc({ at: [E[0] + u, E[1] + v, E[2] + 0.094 - 0.9 * u * u], faces: [0, 0, 1], r: 0.0135, mat: flat(u + 0.018, v - 0.05) < 0.021 ? white : black, part: pupils, light: [1, 0.9, 0, 0] });
     }
     // Whiskers and the corners of its mouth.
-    for (const up of [0.3, 0.02, -0.26]) for (let k = 0; k < 24; k++) scene.disc({ at: [s * (0.24 + k * 0.0135), H[1] - 0.17 + up * k * 0.008, H[2] + 0.41 - 0.006 * k], faces: [s * 0.3, 0.2, 1], r: 0.0112, mat: white, moves: DISC.part + head, light: [1, 0.9, 0, 0] });
-    for (let k = 0; k <= 9; k++) scene.disc({ at: [s * k * 0.0145, H[1] - 0.196 - 0.045 * Math.sin((k / 9) * Math.PI) - 0.0, H[2] + 0.466 - 0.02 * (k / 9) ** 2], faces: [0, -0.1, 1], r: 0.0125, mat: dark, moves: DISC.part + head, light: [1, 0.9, 0, 0] });
+    for (const up of [0.3, 0.02, -0.26]) for (let k = 0; k < 24; k++) scene.disc({ at: [s * (0.24 + k * 0.0135), H[1] - 0.17 + up * k * 0.008, H[2] + 0.41 - 0.006 * k], faces: [s * 0.3, 0.2, 1], r: 0.0112, mat: white, part: head, light: [1, 0.9, 0, 0] });
+    for (let k = 0; k <= 9; k++) scene.disc({ at: [s * k * 0.0145, H[1] - 0.196 - 0.045 * Math.sin((k / 9) * Math.PI) - 0.0, H[2] + 0.466 - 0.02 * (k / 9) ** 2], faces: [0, -0.1, 1], r: 0.0125, mat: dark, part: head, light: [1, 0.9, 0, 0] });
   }
   scene.add(ellipsoid(0, H[1] - 0.105, H[2] + 0.455, 0.052, 0.034, 0.028), { mat: nose, tone: 1.05 }, { part: head, shadow: false });
 
@@ -238,8 +237,8 @@ export function kittenCity(): Scene {
     const [x, z] = [-1.85 + (k / 33) * 3.7 + kit.between(-0.03, 0.03), 1.2 + 0.24 * shadeOf(k, 5)];
     const h = 0.055 + 0.02 * shadeOf(k, 8);
     const shirt = [red, houses[2], yellow, houses[3], houses[4], white, houses[1]][k % 7];
-    for (const [dy, r, mat] of [[0.02, 0.0165, dark], [h * 0.75, 0.0235, shirt], [h, 0.0225, shirt], [h + 0.035, 0.0185, k % 4 ? houses[0] : kit.mat("wood")], [h + 0.047, 0.0175, [dark, kit.mat("wood"), stripe, dark][k % 4]]] as const) scene.disc({ at: [x, 0.03 + dy, z], faces: [0, 0.15, 1], r, mat, moves: DISC.part + crowd, light: [1, 0.9, 0, 0] });
-    if (k % 5 === 2) for (const dx of [-0.028, 0.028]) for (const dy of [0, 0.02]) scene.disc({ at: [x + dx, 0.03 + h + 0.028 + dy, z], faces: [0, 0.1, 1], r: 0.0115, mat: houses[0], moves: DISC.part + crowd, light: [1, 0.9, 0, 0] });
+    for (const [dy, r, mat] of [[0.02, 0.0165, dark], [h * 0.75, 0.0235, shirt], [h, 0.0225, shirt], [h + 0.035, 0.0185, k % 4 ? houses[0] : kit.mat("wood")], [h + 0.047, 0.0175, [dark, kit.mat("wood"), stripe, dark][k % 4]]] as const) scene.disc({ at: [x, 0.03 + dy, z], faces: [0, 0.15, 1], r, mat, part: crowd, light: [1, 0.9, 0, 0] });
+    if (k % 5 === 2) for (const dx of [-0.028, 0.028]) for (const dy of [0, 0.02]) scene.disc({ at: [x + dx, 0.03 + h + 0.028 + dy, z], faces: [0, 0.1, 1], r: 0.0115, mat: houses[0], part: crowd, light: [1, 0.9, 0, 0] });
   }
   for (const [x, z, s] of [[-2.02, 1.42, 0.32], [-1.5, 1.52, 0.22], [1.42, 1.52, 0.22], [2.03, 1.42, 0.32]]) scene.put(kit.tree(s, s * 0.42, { mat: "leaf" }), [x, 0.03, z]);
   for (const x of [-1.55, -0.5, 0.55, 1.62]) scene.put(kit.lampPost(0.42, { lit: "lit2", post: "iron", reach: 0.8, power: 1 }), [x, 0.03, AVENUE + 0.24], { yaw: Math.PI, size: 0.6 });

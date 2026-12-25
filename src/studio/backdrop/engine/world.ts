@@ -47,6 +47,11 @@ interface Mesh extends Discs {
 /** The light a world stands in, with its weather. */
 type Light = (typeof LIGHTS)[Daylight];
 
+/** The rows of 4 × 4 matrices that say what x, y and z become. The fourth says nothing the shader needs. */
+const threeRows = (matrices: Float32Array): Float32Array => Float32Array.from({ length: (matrices.length / 16) * 12 }, (_, i) => matrices[Math.floor(i / 12) * 16 + (i % 4) * 4 + (Math.floor(i / 4) % 3)]);
+/** One bit for each of the 32 parts from `first` on: somebody carries it (world-touch.ts says so in its matrix). */
+const carriedIn = (parts: Float32Array, first: number): number => Array.from({ length: 32 }, (_, i) => (parts[(first + i) * 16 + 3] > 0.5 ? 2 ** i : 0)).reduce((sum, bit) => sum + bit, 0);
+
 /** Discs of a world nobody has looked at for this many frames are given back to the graphics card. */
 const KEEP_FRAMES = 300;
 
@@ -264,9 +269,10 @@ export class WorldPass {
       materials.set([row + (m.soft ? 16 : 0), m.gain, m.glow, m.group], i * 4);
     });
     gl.uniform4fv(u("uMat"), materials);
-    gl.uniformMatrix4fv(u("uPart"), false, pose.parts);
+    gl.uniformMatrix3x4fv(u("uPart"), false, threeRows(pose.parts));
+    gl.uniform2ui(u("uCarried"), carriedIn(pose.parts, 0), carriedIn(pose.parts, 32));
     gl.uniform4fv(u("uBurst"), pose.bursts);
-    gl.uniformMatrix4fv(u("uThrown"), false, pose.thrown);
+    gl.uniformMatrix3x4fv(u("uThrown"), false, threeRows(pose.thrown));
     gl.uniform1fv(u("uWhole"), Array.from({ length: WORLD_LIMITS.bursts }, (_, i) => (header.bursts[i]?.whole ? 1 : 0)));
     gl.uniform3fv(u("uKey"), header.key);
     gl.uniform2f(u("uDay"), day.key, day.soft);

@@ -189,7 +189,7 @@ export function coralReef(): Scene {
   // Its air comes down from a boat nobody sees.
   for (let i = 0; i < 74; i++) {
     const u = i / 73;
-    scene.disc({ at: [DIVER[0] - 0.02 - 0.42 * u + 0.16 * Math.sin(u * 7), DIVER[1] + 0.7 + u * 2.35, DIVER[2] - 0.1 - 0.5 * u], faces: [0.2, 0.2, 1], r: 0.021, mat: i % 6 < 3 ? red : kit.mat("white"), moves: DISC.part + diver, tone: 0.95 });
+    scene.disc({ at: [DIVER[0] - 0.02 - 0.42 * u + 0.16 * Math.sin(u * 7), DIVER[1] + 0.7 + u * 2.35, DIVER[2] - 0.1 - 0.5 * u], faces: [0.2, 0.2, 1], r: 0.021, mat: i % 6 < 3 ? red : kit.mat("white"), part: diver, tone: 0.95 });
   }
 
   const out = scene.burst({ at: [chest[0], chest[1] + 0.32, chest[2]], count: 70, mat: [kit.mat("splash"), gold, kit.mat("splash")], r: 0.034, speed: 1.1, gravity: -1.1, seconds: 2.4, spread: 0.7, wide: 0.22 });

@@ -120,7 +120,7 @@ export function skyDragon(): Scene {
   const monk = scene.part({ pivot: MONK });
   scene.add(melted(0.05, ellipsoid(MONK[0], MONK[1] + 0.07, MONK[2], 0.17, 0.07, 0.13), ellipsoid(MONK[0], MONK[1] + 0.2, MONK[2] - 0.01, 0.1, 0.13, 0.08)), (x, y, z) => ({ mat: x - MONK[0] + (y - MONK[1]) * 0.9 > 0.13 && z > MONK[2] - 0.05 ? red : gold, tone: 0.98 }), { part: monk });
   scene.add(sphere(MONK[0], MONK[1] + 0.4, MONK[2] + 0.01, 0.085), { mat: kit.mat("skin", { surface: "wood", gain: 1.6, glow: 0.3, grain: 0.03 }), tone: 1 }, { part: monk });
-  for (const s of [-1, 1]) scene.disc({ at: [MONK[0] + s * 0.032, MONK[1] + 0.405, MONK[2] + 0.095], faces: [0, 0, 1], r: 0.013, mat: black, moves: DISC.part + monk, light: [1, 1, 0, 0] });
+  for (const s of [-1, 1]) scene.disc({ at: [MONK[0] + s * 0.032, MONK[1] + 0.405, MONK[2] + 0.095], faces: [0, 0, 1], r: 0.013, mat: black, part: monk, light: [1, 1, 0, 0] });
 
   // ── a nest with a young one in it ──
   const NEST: Vec3 = [1.85, 0.88, 1.03];
@@ -203,7 +203,7 @@ export function skyDragon(): Scene {
   const glows = scene.part({ pivot: [0, 2, 0.34], turns: 8, axis: [0, 0, 1], with: { who: pearl, when: "called" } });
   const shine = kit.mat("pearl", { surface: "light", gain: 1.2, glow: 0.94, grain: 0, soft: true });
   scene.add(sphere(0, 2, 0.34, 0.11), (x, y) => ({ mat: flat(x + 0.03, y - 2.03) < 0.045 ? white : shine, tone: 1.1 }), { part: glows, shadow: false });
-  for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU; for (let j = 0; j < 4; j++) scene.disc({ at: [Math.cos(a + j * 0.22) * (0.13 + j * 0.035), 2 + Math.sin(a + j * 0.22) * (0.13 + j * 0.035), 0.33], faces: [0, 0, 1], r: 0.034 - j * 0.007, mat: j > 1 ? mane : shine, moves: DISC.part + glows, light: [1, 1, 0, 0] }); }
+  for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU; for (let j = 0; j < 4; j++) scene.disc({ at: [Math.cos(a + j * 0.22) * (0.13 + j * 0.035), 2 + Math.sin(a + j * 0.22) * (0.13 + j * 0.035), 0.33], faces: [0, 0, 1], r: 0.034 - j * 0.007, mat: j > 1 ? mane : shine, part: glows, light: [1, 1, 0, 0] }); }
 
   // ── what a touch does ──
   const mouth: Vec3 = [start[0], start[1] - 0.04, start[2] + 0.5];

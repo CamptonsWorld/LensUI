@@ -1,4 +1,3 @@
-import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { flag, person } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -171,7 +170,7 @@ export function puppetTheatre(): Scene {
   const lid = scene.part({ pivot: [TRUNK[0], TRUNK[1] + 0.27, TRUNK[2] - 0.17], axis: [1, 0, 0] });
   scene.add(shape((x, y, z) => Math.max(Math.abs(x - TRUNK[0]) - 0.27, Math.hypot((y - TRUNK[1] - 0.26) * 1.5, z - TRUNK[2]) - 0.18, TRUNK[1] + 0.265 - y) * 0.7, [TRUNK[0], TRUNK[1] + 0.33, TRUNK[2]], 0.34), (x) => ({ mat: Math.abs(fract((x - TRUNK[0]) / 0.26) - 0.5) < 0.09 ? brass : wood, tone: 1.1 }), { part: lid });
   const jack = scene.part({ pivot: [TRUNK[0], TRUNK[1] + 0.3, TRUNK[2]], axis: [0, 0, 1], shown: [0, 0.4, 0] });
-  for (let i = 0; i < 44; i++) { const a = i * 0.72; scene.disc({ at: [TRUNK[0] + Math.cos(a) * 0.05, TRUNK[1] - 0.16 + i * 0.008, TRUNK[2] + Math.sin(a) * 0.05], faces: [Math.cos(a), 0.2, Math.sin(a)], r: 0.018, mat: steel, moves: DISC.part + jack, tone: 1.2, light: [1, 0.9, 0, 0] }); }
+  for (let i = 0; i < 44; i++) { const a = i * 0.72; scene.disc({ at: [TRUNK[0] + Math.cos(a) * 0.05, TRUNK[1] - 0.16 + i * 0.008, TRUNK[2] + Math.sin(a) * 0.05], faces: [Math.cos(a), 0.2, Math.sin(a)], r: 0.018, mat: steel, part: jack, tone: 1.2, light: [1, 0.9, 0, 0] }); }
   scene.put(face(new Thing(), 0.34, (t) => t.add(melted(0.02, sphere(0, 0.4, -0.02, 0.11), capsule([-0.06, 0.45, 0], [-0.17, 0.52, 0], 0.045), capsule([0.06, 0.45, 0], [0.17, 0.52, 0], 0.045)), (x) => ({ mat: x < 0 ? day : pink, tone: 1.1 })).add(together(sphere(-0.2, 0.53, 0, 0.03), sphere(0.2, 0.53, 0, 0.03)), brass)), [TRUNK[0], TRUNK[1] - 0.13, TRUNK[2]], { size: 0.95, part: jack });
 
   // ── lanterns on strings, trees ──

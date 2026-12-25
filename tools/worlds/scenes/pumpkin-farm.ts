@@ -94,7 +94,7 @@ export function pumpkinFarm(): Scene {
   scene.add(melted(0.04, ellipsoid(K[0], K[1] + 0.56, K[2], 0.115, 0.17, 0.09), capsule([K[0] - 0.27, K[1] + 0.67, K[2]], [K[0] + 0.27, K[1] + 0.67, K[2]], 0.05)), (x, y) => (Math.abs(y - K[1] - 0.44) < 0.02 ? wood : fract((x + 5) / 0.09) < 0.5 !== fract((y + 5) / 0.09) < 0.5 ? kit.mat("water") : kit.mat("bloom")), { part: crow });
   scene.add(sphere(K[0], K[1] + 0.85, K[2], 0.1), (x, y, z) => (z > K[2] + 0.06 && (flat(Math.abs(x - K[0]) - 0.035, y - K[1] - 0.87) < 0.016 || (Math.abs(y - K[1] - 0.815) < 0.012 && Math.abs(x - K[0]) < 0.05)) ? black : straw), { part: crow });
   scene.add(together(cylinder(K[0], K[1] + 0.92, K[2], 0.18, 0.014, 0.01), tipped(shape((x, y, z) => Math.max((flat(x - K[0], z - K[2]) + (y - K[1] - 1.16) * 0.42) * 0.9, K[1] + 0.92 - y), [K[0], K[1] + 1.03, K[2]], 0.18), [K[0], K[1] + 0.92, K[2]], [0, 0, 1], 0.2)), brown, { part: crow });
-  for (const s of [-1, 1]) for (let i = 0; i < 9; i++) scene.disc({ at: [K[0] + s * (0.33 + i * 0.012), K[1] + 0.66 - (i % 4) * 0.03, K[2] + 0.03], faces: [s * 0.3, 0, 1], r: 0.026, mat: straw, moves: DISC.part + crow });
+  for (const s of [-1, 1]) for (let i = 0; i < 9; i++) scene.disc({ at: [K[0] + s * (0.33 + i * 0.012), K[1] + 0.66 - (i % 4) * 0.03, K[2] + 0.03], faces: [s * 0.3, 0, 1], r: 0.026, mat: straw, part: crow });
   const flock = [scene.part(), scene.part()];
   const caw = (o = false) => kit.bird(black, black, "brass", { flying: o });
   scene.put(caw(), [K[0] - 0.26, K[1] + 0.7, K[2]], { yaw: 0.5, part: flock[0] });

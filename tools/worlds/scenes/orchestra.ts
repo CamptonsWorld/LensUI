@@ -1,4 +1,3 @@
-import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { burstOf, leaning, person } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -157,7 +156,7 @@ export function orchestra(): Scene {
     .add(melted(0.02, ellipsoid(0, -0.02, 0, 0.055, 0.07, 0.05), sphere(0, 0.065, 0.01, 0.05), sphere(0, 0.055, 0.055, 0.024)), { mat: silver, tone: 1.2 })
     .add(together(...[-1, 1].map((s) => ellipsoid(s * 0.05, 0.12, 0, 0.04, 0.04, 0.016))), (_x, _y, _z, _nx, _ny, nz) => ({ mat: nz > 0.5 ? pink : silver, tone: 1.1 }))
     .add(sphere(0, 0.06, 0.082, 0.013), pink, { shadow: false }), bell, { part: mouse });
-  for (const s of [-1, 1]) scene.disc({ at: [bell[0] + s * 0.022, bell[1] + 0.08, bell[2] + 0.062], faces: [0, 0.2, 1], r: 0.012, mat: hairs[0], moves: DISC.part + mouse });
+  for (const s of [-1, 1]) scene.disc({ at: [bell[0] + s * 0.022, bell[1] + 0.08, bell[2] + 0.062], faces: [0, 0.2, 1], r: 0.012, mat: hairs[0], part: mouse });
   const HORN = seat(54, 1.5);
   scene.put(player(3, { sits: true }), HORN.at, { yaw: HORN.yaw, size: TALL });
   scene.put(new Thing().with(leaning(new Thing().add(ring(0, 0, 0, 0.08, 0.022), { mat: gold, tone: 1.1 }).add(cone(0.06, -0.06, 0, 0.09, 0.02, 0.05), { mat: gold, tone: 1.1 }), [1, 0, 0], 1.2), [0.05, 0.25, 0.14]), HORN.at, { yaw: HORN.yaw, size: TALL });

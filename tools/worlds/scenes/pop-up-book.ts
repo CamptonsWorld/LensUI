@@ -1,4 +1,3 @@
-import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { burstOf, leaning } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
@@ -219,7 +218,7 @@ export function popUpBook(): Scene {
     const doll = Math.min(round(0, 0.45, 0.08)(u, y), Math.max((side - 0.035 - 0.36 * (0.38 - y)) * 0.94, y - 0.39, 0.14 - y), line(0.045, 0.14, 0.05, 0.035, 0.032)(side, y), line(0.02, 0.35, STEP / 2 + 0.02, 0.26, 0.03)(side, y));
     return Math.max(doll, Math.abs(z - DOLLS[2]) - 0.034, Math.abs(x - DOLLS[0]) - (STEP * COUNT) / 2) * 0.85;
   }, [DOLLS[0], 0.27, DOLLS[2]], 0.92), (x, y) => ({ mat: [red, yellow, sea, orange, green][clamp(Math.floor((x - DOLLS[0]) / STEP + COUNT / 2), 0, COUNT - 1)], tone: y > 0.385 ? 1.3 : y < 0.17 && y > 0.135 ? 0.75 : 1.05 }), { part: dance });
-  for (let i = 0; i < COUNT; i += 1) for (const s of [-1, 1]) scene.disc({ at: [DOLLS[0] + (i + 0.5 - COUNT / 2) * STEP + s * 0.028, 0.462, DOLLS[2] + 0.05], faces: [0, 0, 1], r: 0.0145, mat: black, moves: DISC.part + dance });
+  for (let i = 0; i < COUNT; i += 1) for (const s of [-1, 1]) scene.disc({ at: [DOLLS[0] + (i + 0.5 - COUNT / 2) * STEP + s * 0.028, 0.462, DOLLS[2] + 0.05], faces: [0, 0, 1], r: 0.0145, mat: black, part: dance });
 
   // ── cranes folded from paper ──
   const crane = (mat: number): Thing => new Thing()

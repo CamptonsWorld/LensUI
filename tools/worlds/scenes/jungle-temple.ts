@@ -125,7 +125,7 @@ export function jungleTemple(): Scene {
   }
   const knot: Vec3 = [T[0] - 0.9, 1.95, T[2] + 0.33];
   const vine = scene.part({ pivot: knot, axis: [0.35, 0, 1], swing: 0.2, beats: 4 });
-  for (let k = 0; k <= 30; k++) scene.disc({ at: [knot[0] + 0.015 * Math.sin(k), knot[1] - k * 0.031, knot[2]], faces: [k & 1 ? 1 : -1, 0.2, 0.8], r: 0.022, mat: kit.mat("pine"), moves: DISC.part + vine });
+  for (let k = 0; k <= 30; k++) scene.disc({ at: [knot[0] + 0.015 * Math.sin(k), knot[1] - k * 0.031, knot[2]], faces: [k & 1 ? 1 : -1, 0.2, 0.8], r: 0.022, mat: kit.mat("pine"), part: vine });
   const fur = kit.mat("fur", { surface: "roof", gain: 0.72, grain: 0.1 });
   scene.put(
     new Thing()

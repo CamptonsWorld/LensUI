@@ -147,7 +147,7 @@ export function noodleAlley(): Scene {
   for (const s of [-1, 1]) scene.add(sphere(CRAB[0] + s * 0.14, CRAB[1] + 0.41, CRAB[2] + 0.1, 0.082), { mat: paper, tone: 1 }, { shadow: false });
   // Both pupils turn around a point behind the crab, so they stay side by side.
   const peek = scene.part({ pivot: [CRAB[0], CRAB[1] + 0.41, CRAB[2] - 0.42], watch: { front: [0, 0, 1], most: 0.055 } });
-  for (const s of [-1, 1]) for (const [dx, dy, r] of [[0, 0, 0.031], [0.012, 0.012, 0.024], [-0.012, 0.012, 0.024], [0.012, -0.012, 0.024], [-0.012, -0.012, 0.024]]) scene.disc({ at: [CRAB[0] + s * 0.14 + dx, CRAB[1] + 0.41 + dy, CRAB[2] + 0.2], faces: [0, 0.2, 1], r, mat: black, moves: DISC.part + peek, light: [1, 1, 0, 0] });
+  for (const s of [-1, 1]) for (const [dx, dy, r] of [[0, 0, 0.031], [0.012, 0.012, 0.024], [-0.012, 0.012, 0.024], [0.012, -0.012, 0.024], [-0.012, -0.012, 0.024]]) scene.disc({ at: [CRAB[0] + s * 0.14 + dx, CRAB[1] + 0.41 + dy, CRAB[2] + 0.2], faces: [0, 0.2, 1], r, mat: black, part: peek, light: [1, 1, 0, 0] });
 
   // Its door, a tank in the window, a curtain in three strips.
   const SHOP = { x: 1.42, w: 1.12, front: -0.4 };

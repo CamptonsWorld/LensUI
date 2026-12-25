@@ -1,4 +1,3 @@
-import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { burstOf, courses, person, roundTrip } from "../extras";
 import { Kit } from "../kit";
 import { LINE, land } from "../line";
@@ -103,8 +102,8 @@ export function grandStation(): Scene {
   for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; for (const r of i % 3 ? [0.14] : [0.125, 0.14]) dot(TOWER[0] + Math.sin(a) * r, TOWER[1] + Math.cos(a) * r, TOWER[2] + 0.032, black, 0.012); }
   const hands = (["hour", "minute"] as const).map((hand) => scene.part({ pivot: TOWER, axis: [0, 0, 1], hand }));
   for (let r = -0.02; r < 0.125; r += 0.012) {
-    if (r < 0.085) for (const w of [-0.007, 0.007]) scene.disc({ at: [TOWER[0] + w, TOWER[1] + r, TOWER[2] + 0.04], faces: [0, 0.1, 1], r: 0.013, mat: black, moves: DISC.part + hands[0] });
-    scene.disc({ at: [TOWER[0], TOWER[1] + r, TOWER[2] + 0.046], faces: [0, 0.1, 1], r: 0.0115, mat: red, moves: DISC.part + hands[1] });
+    if (r < 0.085) for (const w of [-0.007, 0.007]) scene.disc({ at: [TOWER[0] + w, TOWER[1] + r, TOWER[2] + 0.04], faces: [0, 0.1, 1], r: 0.013, mat: black, part: hands[0] });
+    scene.disc({ at: [TOWER[0], TOWER[1] + r, TOWER[2] + 0.046], faces: [0, 0.1, 1], r: 0.0115, mat: red, part: hands[1] });
   }
   // The town behind it.
   for (const [x, w, h] of [[-4.5, 0.36, 0.8], [-3.72, 0.3, 1.24], [-3.1, 0.26, 1.0], [-2.42, 0.28, 1.34], [1.0, 0.22, 1.12], [1.5, 0.24, 1.38], [2.1, 0.28, 1.08], [2.8, 0.34, 1.3], [3.6, 0.34, 0.9], [4.3, 0.28, 0.66]] as const) {
@@ -158,13 +157,13 @@ export function grandStation(): Scene {
   const flag = scene.part({ pivot: [W[0] + 0.06, UP + 0.22, W[2] + 0.04], axis: [0, 0, 1] });
   scene.add(capsule([W[0] + 0.055, UP + 0.22, W[2] + 0.03], [W[0] + 0.14, UP + 0.15, W[2] + 0.07], 0.018), blue, { part: flag });
   scene.add(pole([W[0] + 0.14, UP + 0.15, W[2] + 0.07], [W[0] + 0.27, UP + 0.07, W[2] + 0.07], 0.009), dark, { part: flag });
-  for (let i = 0; i < 6; i++) for (let j = 0; j < 5; j++) scene.disc({ at: [W[0] + 0.18 + i * 0.018 + j * 0.009, UP + 0.12 - i * 0.011 + j * 0.0165, W[2] + 0.08], faces: [0, 0.1, 1], r: 0.0135, mat: copper, tone: 1.2, moves: DISC.part + flag });
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 5; j++) scene.disc({ at: [W[0] + 0.18 + i * 0.018 + j * 0.009, UP + 0.12 - i * 0.011 + j * 0.0165, W[2] + 0.08], faces: [0, 0.1, 1], r: 0.0135, mat: copper, tone: 1.2, part: flag });
   const B: Vec3 = [-3.02, 0.86, -0.5];
   const board = scene.part({ pivot: B, axis: [1, 0, 0] });
   for (const s of [-1, 1]) scene.add(pole([B[0] + s * 0.38, UP - 0.02, B[2]], [B[0] + s * 0.38, B[1] + 0.2, B[2]], 0.018), iron);
   scene.add(box(B[0], B[1], B[2], 0.35, 0.165, 0.02, 0.008), black, { part: board });
   const trainsTo = [["1101110111000101", "1011110110000111", "1110110011100011", "1111011011000110"], ["1110111100001101", "1101011110000101", "1111101100000111", "1011101111000011"]];
-  for (const [side, rows] of trainsTo.entries()) rows.forEach((row, j) => [...row].forEach((on, i) => { if (on === "1") scene.disc({ at: [B[0] + (side ? -1 : 1) * (-0.3 + i * 0.04), B[1] + (side ? -1 : 1) * (0.112 - j * 0.075), B[2] + (side ? -0.026 : 0.026)], faces: [0, 0, side ? -1 : 1], r: 0.0185, mat: i < 3 ? white : i > 11 ? (j === 1 ? red : copper) : lit, light: [1, 1, 0, 0], moves: DISC.part + board }); }));
+  for (const [side, rows] of trainsTo.entries()) rows.forEach((row, j) => [...row].forEach((on, i) => { if (on === "1") scene.disc({ at: [B[0] + (side ? -1 : 1) * (-0.3 + i * 0.04), B[1] + (side ? -1 : 1) * (0.112 - j * 0.075), B[2] + (side ? -0.026 : 0.026)], faces: [0, 0, side ? -1 : 1], r: 0.0185, mat: i < 3 ? white : i > 11 ? (j === 1 ? red : copper) : lit, light: [1, 1, 0, 0], part: board }); }));
 
   // ── on the platform in front: coffee, suitcases, music, a dog, pigeons ──
   const C: Vec3 = [-3.86, UP, 1.05];

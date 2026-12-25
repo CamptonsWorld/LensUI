@@ -129,7 +129,7 @@ export function stormShip(): Scene {
   rig.add(shape((x, y, z) => Math.max(Math.abs(x) - 0.026, (y - 0.98) * 0.45 - (2.0 - z) * 0.9, 0.72 * (z - 0.9) - (y - 0.78) * 0.9, y - 2.3, 0.9 - z) * 0.6, [0, 1.5, 1.4], 0.95), { mat: sail, tone: 0.92 });
   rig.add(pole([0, 1.0, 1.98], [0, 2.52, 0.86], 0.008), dark).add(cylinder(0, 2.42, -0.05, 0.11, 0.07, 0.01), (_x, y) => ({ mat: wood, tone: fract(y / 0.05) < 0.3 ? 0.7 : 1 }));
   scene.put(rig, [0, 0.06, 0], { yaw: COURSE, part: ship });
-  for (let i = 0; i < 9; i++) for (let j = 0; j < 6; j++) for (const f of [-1, 1]) scene.disc({ at: [0.06 + i * 0.036, 3.04 - j * 0.034 - 0.02 * Math.sin(i * 0.8), 0.03 * Math.sin(i * 0.9)], faces: [-0.3 * Math.cos(i * 0.9), 0.1, f], r: 0.026, mat: kit.mat("black"), moves: DISC.part + colours, tone: 1.2 });
+  for (let i = 0; i < 9; i++) for (let j = 0; j < 6; j++) for (const f of [-1, 1]) scene.disc({ at: [0.06 + i * 0.036, 3.04 - j * 0.034 - 0.02 * Math.sin(i * 0.8), 0.03 * Math.sin(i * 0.9)], faces: [-0.3 * Math.cos(i * 0.9), 0.1, f], r: 0.026, mat: kit.mat("black"), part: colours, tone: 1.2 });
 
   // ── what else is out here: rocks, a broken mast, tentacles ──
   for (const [x, z, r] of [[-2.3, 1.05, 0.3], [-1.95, 1.62, 0.19], [2.15, -1.3, 0.34]]) {

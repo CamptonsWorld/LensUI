@@ -3,7 +3,7 @@
  * over it to the right, and a parade of paper lanterns walks through it to the left. A cat on a scooter
  * comes to the pointer (leads.ts).
  */
-import { DISC, type WorldAct } from "../../src/studio/backdrop/engine/world-file";
+import type { WorldAct } from "../../src/studio/backdrop/engine/world-file";
 import { shadeOf, type Colour, type Kit } from "./kit";
 import { scooterCat } from "./leads";
 import { LINE, land, stage } from "./line";
@@ -297,11 +297,10 @@ export function neonStreet(scene: Scene, kit: Kit, o: StreetOptions): Passers {
 export function picture(t: Thing | Scene, rows: string[], at: Vec3, mats: Record<string, number>, o: { size?: number; n?: number; tone?: number; part?: number } = {}): void {
   const { size = 0.0152, n = 1 } = o;
   const step = size / n;
-  const moves = o.part === undefined ? DISC.still : DISC.part + o.part;
   rows.forEach((row, j) =>
     [...row].forEach((c, i) => {
       if (c === " ") return;
-      for (let k = 0; k < n * n; k++) t.disc({ at: [at[0] + (i - row.length / 2) * size + ((k % n) + 0.5) * step, at[1] + (rows.length / 2 - j) * size - (Math.floor(k / n) + 0.5) * step, at[2]], faces: [0, 0.1, 1], r: step * 0.8, mat: mats[c], tone: o.tone ?? 1, moves, light: [1, 0.4, 0, 0] });
+      for (let k = 0; k < n * n; k++) t.disc({ at: [at[0] + (i - row.length / 2) * size + ((k % n) + 0.5) * step, at[1] + (rows.length / 2 - j) * size - (Math.floor(k / n) + 0.5) * step, at[2]], faces: [0, 0.1, 1], r: step * 0.8, mat: mats[c], tone: o.tone ?? 1, part: o.part, light: [1, 0.4, 0, 0] });
     })
   );
 }

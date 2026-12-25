@@ -1,4 +1,3 @@
-import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { leaper } from "../animals";
 import { burstOf, lathe, person } from "../extras";
 import { Kit } from "../kit";
@@ -45,7 +44,7 @@ export function bonsai(): Scene {
   pads.forEach(([x, y, z, a, b], i) => {
     const puffs = Array.from({ length: 9 }, (_, k) => { const t = k * 2.4; const r = k ? 0.62 : 0; return ellipsoid(x + Math.cos(t) * a * r, y + (k ? 0 : 0.05), z + Math.sin(t) * b * r, a * 0.44, 0.115, b * 0.46); });
     scene.add(uneven(melted(0.05, ...puffs), 0.03, 11, i), (px, py, pz, _nx, ny) => { const s = noise(px * 9 + i, py * 9, pz * 9); return { mat: s > 0.28 ? orange : red, tone: 0.84 + 0.3 * ny + 0.26 * s }; }, { part: crown });
-    for (let k = 0; k < 80; k++) { const t = kit.rnd() * 6.283; const r = Math.sqrt(kit.rnd()); scene.disc({ at: [x + Math.cos(t) * a * r, y + 0.13 - 0.1 * r * r + 0.03 * kit.rnd(), z + Math.sin(t) * b * r], faces: [Math.cos(t) * 0.5, 1, Math.sin(t) * 0.5], r: 0.03, mat: kit.rnd() < 0.35 ? gold : k % 2 ? orange : red, moves: DISC.part + crown, tone: 1.05 }); }
+    for (let k = 0; k < 80; k++) { const t = kit.rnd() * 6.283; const r = Math.sqrt(kit.rnd()); scene.disc({ at: [x + Math.cos(t) * a * r, y + 0.13 - 0.1 * r * r + 0.03 * kit.rnd(), z + Math.sin(t) * b * r], faces: [Math.cos(t) * 0.5, 1, Math.sin(t) * 0.5], r: 0.03, mat: kit.rnd() < 0.35 ? gold : k % 2 ? orange : red, part: crown, tone: 1.05 }); }
   });
   kit.falling(26, [1.5, 0.9], () => 0.03, ["cloth", "brass"], { r: 0.03, height: 2, sway: 0.09, wind: 0.2, times: 1 });
   const leaves = scene.burst({ at: [0.05, 1.75, 0.1], count: 190, mat: [red, orange, gold], r: 0.036, speed: 0.6, gravity: 0.75, seconds: 3, spread: 2.2, up: 0.4, wide: 0.75 });

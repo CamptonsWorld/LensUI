@@ -85,7 +85,7 @@ export function tinyPlanets(): Scene {
     else if (i % 6 === 4) place(field, n, sheep, { yaw: i * 2 });
     else place(field, n, i % 6 === 3 ? kit.pine(0.3, 0.1, {}) : kit.tree(0.27, 0.1, {}), { yaw: i });
   });
-  spread(90).forEach((n, i) => { if (i % 2) scene.disc({ at: on(field, n, 0.008), faces: n, r: 0.016, mat: [red, white, gold][i % 3], moves: DISC.part + field.part }); });
+  spread(90).forEach((n, i) => { if (i % 2) scene.disc({ at: on(field, n, 0.008), faces: n, r: 0.016, mat: [red, white, gold][i % 3], part: field.part }); });
   const KID = on(field, CHILD, -0.01);
   const child = scene.part({ pivot: KID });
   scene.put(new Thing().with(person(kit, { coat: red, legs: "dark", skin, hat: "none", wave: true }), [0, 0, 0]).add(melted(0.02, ellipsoid(0, 0.405, -0.012, 0.064, 0.046, 0.062)), { mat: wood, tone: 0.8 }).add(shape((x, y, z) => Math.max(Math.abs(z + 0.07 + 0.25 * (0.3 - y)) - 0.012, Math.abs(x) - 0.05 - 0.3 * (0.3 - y), y - 0.3, 0.12 - y) * 0.8, [0, 0.2, -0.1], 0.16), { mat: gold, tone: 1 }), KID, { yaw: 0.6, size: 0.62, part: child });

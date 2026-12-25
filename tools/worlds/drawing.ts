@@ -1,4 +1,3 @@
-import { DISC } from "../../src/studio/backdrop/engine/world-file";
 import type { Paint, Scene, Thing } from "./sculpt";
 import { flat, mix, type Vec3 } from "./shapes";
 
@@ -123,12 +122,38 @@ export class Drawing {
     this.each((x, y, paint) => {
       const there = typeof at === "function" ? at(x * size, y * size) : { at: [at[0] + x * size, at[1] + y * size, at[2]] as Vec3, faces: [0, 0, 1] as Vec3 };
       const { mat, tone } = typeof paint === "number" ? { mat: paint, tone: 1 } : { tone: 1, ...paint };
-      const disc = { r: this.cell * size * 0.78, mat, tone, light: o.light ?? "skin", ...(o.part !== undefined && { moves: DISC.part + o.part }) } as const;
+      const disc = { r: this.cell * size * 0.78, mat, tone, light: o.light ?? "skin", part: o.part } as const;
       to.disc({ ...there, ...disc });
       if (o.both) to.disc({ at: there.at.map((v, k) => v - there.faces[k] * 0.006) as Vec3, faces: there.faces.map((v) => -v) as Vec3, ...disc });
     });
   }
 }
+
+/** A drawing in pixels of the finished picture, with a line of ink around every shape. Put it down with `size: PIXEL`. */
+export class Inked extends Drawing {
+  constructor(private readonly ink: Paint, private readonly thin = 1.6) {
+    super(1);
+  }
+
+  /** A shape through these points, round unless it is `sharp`. */
+  form(points: Point[], fill: Brush, o: { sharp?: boolean; line?: number } = {}): this {
+    const around = o.sharp ? [...points, points[0]] : looped(points);
+    return this.area(around, fill).line(around, this.ink, o.line ?? this.thin);
+  }
+
+  ball(x: number, y: number, r: number, fill: Brush, line = this.thin): this {
+    return this.spot(x, y, r + line, this.ink).spot(x, y, r, fill);
+  }
+
+  /** An arm, a leg or a rope: a thick line with ink along both sides. */
+  limb(points: Point[], wide: number | [number, number], fill: Brush, line = this.thin): this {
+    const more = (w: number) => w + line * 2;
+    return this.line(points, this.ink, typeof wide === "number" ? more(wide) : [more(wide[0]), more(wide[1])]).line(points, fill, wide);
+  }
+}
+
+/** Points on an ellipse, all of it or from one angle to another. */
+export const ellipse = (x: number, y: number, a: number, b: number, from = 0, to = Math.PI * 2, n = 26): Point[] => Array.from({ length: n }, (_, i) => { const w = from + ((to - from) * i) / (n - 1); return [x + Math.cos(w) * a, y + Math.sin(w) * b]; });
 
 /** Rows that are the same left and right: only the left half is given, up to and with the middle. */
 export const mirrored = (rows: string[]): string[] => rows.map((r) => r + [...r].reverse().slice(1).join(""));

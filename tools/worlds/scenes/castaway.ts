@@ -1,4 +1,3 @@
-import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { chick, crab } from "../animals";
 import { burstOf, lathe, leaning } from "../extras";
 import { Kit } from "../kit";
@@ -164,7 +163,7 @@ export function castaway(): Scene {
   const TIP: Vec3 = [ROD[0] + 0.3, ROD[1] + 0.58, ROD[2] + 0.58];
   scene.put(kit.boulder(0.09, 4, { mat: "stone" }), ROD, { part: land });
   scene.add(pole([ROD[0], ROD[1] - 0.05, ROD[2]], TIP, 0.02, 0.009), wood, { part: rod });
-  for (let y = TIP[1]; y > -0.2; y -= 0.022) scene.disc({ at: [TIP[0], y, TIP[2] + 0.004], faces: [0, 0.2, 1], r: 0.0085, mat: white, moves: DISC.part + rod });
+  for (let y = TIP[1]; y > -0.2; y -= 0.022) scene.disc({ at: [TIP[0], y, TIP[2] + 0.004], faces: [0, 0.2, 1], r: 0.0085, mat: white, part: rod });
   scene.put(new Thing()
     .add(melted(0.03, capsule([0, 0.02, 0], [0, 0.14, 0], 0.052), ellipsoid(0.055, -0.03, 0, 0.1, 0.045, 0.05)), (_x, y) => ({ mat: y > 0.13 ? red : dark, tone: 1.35 }))
     .add(box(0.045, -0.072, 0, 0.11, 0.012, 0.052, 0.008), black), [TIP[0], -0.36, TIP[2]], { yaw: 0.2, part: rod });

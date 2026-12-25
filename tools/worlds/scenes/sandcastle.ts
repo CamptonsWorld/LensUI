@@ -65,7 +65,7 @@ export function sandcastle(): Scene {
     const near = HIGH - ground(x, z);
     if (near < -0.012) continue;
     const line = near < 0.006 || (near > 0.026 && near < 0.034);
-    scene.disc({ at: [x + kit.between(-0.008, 0.008), DOWN, z + kit.between(-0.008, 0.008)], faces: [0, 1, 0], r: 0.025, mat: line ? foam : water, tone: line ? 1 : 1.0 + 0.16 * noise(x * 2, 1, z * 4), light: [1, 1, 0, 0], moves: DISC.part + tide });
+    scene.disc({ at: [x + kit.between(-0.008, 0.008), DOWN, z + kit.between(-0.008, 0.008)], faces: [0, 1, 0], r: 0.025, mat: line ? foam : water, tone: line ? 1 : 1.0 + 0.16 * noise(x * 2, 1, z * 4), light: [1, 1, 0, 0], part: tide });
   }
 
   // ── the castle: a round wall with towers, and a keep with a ramp round it ──
@@ -242,7 +242,7 @@ export function sandcastle(): Scene {
     const c = along(-0.62);
     const [a, b] = [Math.abs(u - 0.0) / 0.075, (v + 0.0) / 0.075 + 0.1];
     const inHeart = (b < 0.3 ? a + Math.abs(b - 0.3) * 0.95 - 1 : flat(a - 0.48, b - 0.3) - 0.54) < 0;
-    for (const s of [-1, 1]) scene.disc({ at: [c[0] + u * 0.878, c[1] + v, c[2] - u * 0.479], faces: [0.45 * s, 0.2, 0.86 * s], r: 0.02, mat: inHeart ? red : paper, tone: 1.05, light: [1, 1, 0, 0], moves: DISC.part + letter });
+    for (const s of [-1, 1]) scene.disc({ at: [c[0] + u * 0.878, c[1] + v, c[2] - u * 0.479], faces: [0.45 * s, 0.2, 0.86 * s], r: 0.02, mat: inHeart ? red : paper, tone: 1.05, light: [1, 1, 0, 0], part: letter });
   }
   const BA: Vec3 = [-2.04, 0.41, -0.98];
   const ball = scene.part({ pivot: BA, axis: [0.3, 0.9, 0.3] });
@@ -265,7 +265,7 @@ export function sandcastle(): Scene {
   const LONG = Math.hypot(KC[0] - ST[0], KC[1] - ST[1], KC[2] - ST[2]);
   const kite = scene.part({ pivot: ST, axis: [0.15, 0.98, 0.12], swing: 0.3, beats: 1 });
   scene.add(pole([ST[0] - 0.02, -0.1, ST[2]], [ST[0], ST[1] + 0.14, ST[2]], 0.026), wood);
-  const flies = { moves: DISC.part + kite };
+  const flies = { part: kite };
   for (let t = 0.05; t < LONG; t += 0.05) { const s = t / LONG; const sag = -0.16 * Math.sin(s * Math.PI); scene.disc({ at: [mix(ST[0], KC[0], s), mix(ST[1], KC[1], s) + sag, mix(ST[2], KC[2], s)], faces: [0.4, 0.3, 0.86], r: 0.014, mat: white, tone: 1, ...flies }); }
   const side: Vec3 = [0.85, 0.2, -0.46];
   const upward: Vec3 = [-0.28, 0.95, 0.1];

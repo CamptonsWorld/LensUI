@@ -51,7 +51,7 @@ export function rooftopCourt(): Scene {
   scene.add(box(hoop[0], 1.57, -1.17, 0.4, 0.27, 0.022, 0.01), (x, y, _z, _nx, _ny, nz) => { const [u, v] = [Math.abs(x - hoop[0]), y - 1.57]; return u > 0.365 || Math.abs(v) > 0.235 ? red : nz > 0 && u < 0.135 && v > -0.17 && v < 0.05 && (u > 0.105 || v > 0.02 || v < -0.14) ? red : { mat: white, tone: 1.08 }; });
   scene.add(together(ring(hoop[0], hoop[1], hoop[2], 0.125, 0.018), pole([hoop[0], hoop[1], hoop[2] - 0.12], [hoop[0], hoop[1], -1.16], 0.022)), kit.mat("rim", { surface: "roof", gain: 1.15 }));
   const net = scene.part({ pivot: [hoop[0], hoop[1], hoop[2]], axis: [1, 0, 0] });
-  for (let i = 0; i < 18; i++) for (let k = 0; k < 7; k++) { const a = (i / 18) * 6.2832 + (k % 2) * 0.17; const r = 0.122 - 0.007 * k; scene.disc({ at: [hoop[0] + Math.cos(a) * r, hoop[1] - 0.025 - k * 0.03, hoop[2] + Math.sin(a) * r], faces: [Math.cos(a), 0.15, Math.sin(a)], r: 0.011, mat: white, moves: DISC.part + net, tone: 1.1 }); }
+  for (let i = 0; i < 18; i++) for (let k = 0; k < 7; k++) { const a = (i / 18) * 6.2832 + (k % 2) * 0.17; const r = 0.122 - 0.007 * k; scene.disc({ at: [hoop[0] + Math.cos(a) * r, hoop[1] - 0.025 - k * 0.03, hoop[2] + Math.sin(a) * r], faces: [Math.cos(a), 0.15, Math.sin(a)], r: 0.011, mat: white, part: net, tone: 1.1 }); }
 
   // ── players: one shoots, one jumps, two watch from a bench ──
   const player = (coat: "cloth" | "leaf" | "bloom" | "water", up: boolean): Thing =>

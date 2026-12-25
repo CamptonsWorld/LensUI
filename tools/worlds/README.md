@@ -24,7 +24,7 @@ What the files here hold:
 | `sculpt.ts` | The scene, its moving parts, its touches, and the light that is baked into every disc |
 | `skin.ts` | Covers the shapes in discs, close enough together that nothing shows between them |
 | `kit.ts`, `extras.ts`, `animals.ts`, `critters.ts` | Ready-made pieces: ground, sea, trees, houses, lamps, people, weather, animals, and animals that go about like people |
-| `drawing.ts` | A drawing board: lines, curves and filled shapes, one dot for each pixel of the picture |
+| `drawing.ts` | A drawing board: lines, curves and filled shapes, one dot for each pixel of the picture. `Inked` puts a dark line around every shape |
 | `paper.ts` | Folded paper: cranes, mountains, pines, fans |
 | `skies.ts` | The look a world belongs in front of |
 | `line.ts` | What all lines that run across several screens share: how long a place is, where it is seen from, and its land |
@@ -36,7 +36,7 @@ Rules a world keeps:
 - **At least three things to touch**, each named with a verb and a thing, up to six words: "Ring the bell". Use "Switch" for a lamp, and name both moves of a thing that stays where the click left it: "Open or close the shop door". One of them should be big enough to see from across the room.
 - **It says what it is.** `about` is one or two sentences, at most 118 characters, that name what is in the scene. People read it under the world's name, so it doesn't repeat the name, doesn't open with "It", and makes sense without the picture. `words` are only for the search: what else is in it, the season, the weather, other names for the same thing ("subway" for a metro station).
 - **It loops, calmly.** Movement is a whole number of turns in 20 seconds, so the last frame meets the first. If more than 6% of the picture changes in one step, give its sky a loop of 40 seconds. The sky then moves at half speed, and a part can also make half a turn in 20 seconds (`turns: 0.5`).
-- **Up to 110,000 discs, 60,000 of them moving**, 32 materials, 32 moving parts, 24 who come to the pointer, 8 lamps with a halo, 8 bursts, 14 touches and 20 acts in one touch. The build says which limit a scene breaks.
+- **Up to 110,000 discs, 60,000 of them moving**, 32 materials, 48 moving parts, 24 who come to the pointer, 8 lamps with a halo, 8 bursts, 14 touches and 48 acts in one touch. The build says which limit a scene breaks.
 - **Nothing flashes** more than 3 times a second.
 - **It is original.** No characters, brands or readable words that belong to someone else.
 
@@ -62,7 +62,11 @@ Good to know:
 - A room under a roof, or a cave cut open at the front: the front edge of the roof decides how far up the back wall you see. Keep the ceiling high and hang lamps near the front. See `metro-station.ts` and `gem-mine.ts`.
 - Weather and light for one touch, in `extras.ts`: `lightning`, `streak` for a shooting star or a meteor, and `burstOf` for a burst whose discs have places of their own, such as a ring of smoke or a circle in the corn. A shape that should hold together needs a speed near 0.
 - A burst has one clock. Started again while its discs are in the air, they vanish and begin anew. Space repeats by the burst's `seconds`, or take turns with two bursts, as the shower in `bathtub.ts` does.
-- To keep a part out longer, start a second `act.go` after 0.62 of the first one's seconds: one's way back and the other's way out add up to standing still. The prize door in `claw-machine.ts` stays open this way.
+- To keep a part out longer, give its `act.go` a `holds`: so many seconds more before it comes back.
+- **What answers without a click**: `near` on a part. `{ reach: 0.4, move: [0, -0.1, 0] }` presses a key down, `turn` opens a lid, `wakes` starts a pinwheel, and `when` shows a part only while somebody is near, or only while nobody is. `of` lists who else sets it off besides the pointer, and `stays` keeps it that way for a while. See `cat-piano.ts` and `owl-wood.ts`.
+- **A chain**: `route` in `extras.ts` sends a marble from place to place and says when it gets to each, for what it sets off there. See `chain-reaction.ts`.
+- **A scene gets the most pixels** when it is about a third wider than it is high. A wide, flat one is drawn small, to fit.
+- **Flat print**, as in a comic: a material with `gain: 0.02`, `grain: 0` and a `glow` of 0 to 1 has one even colour in every light, the same by day and by night. See `comic-page.ts`.
 - Water that rises: a sheet of loose discs waits under the ground and comes up through the slope, so the shore moves by itself. Give the discs `light: [1, 1, 0, 0]`, or the ground above them leaves them dark. See the tide in `sandcastle.ts`.
 - There and back, facing the way it goes: `roundTrip` in `extras.ts`. A leap out of the water: `leaper` in `animals.ts`.
 - A thing that stands on the ground and drives off leaves its shadow behind. Add it with `{ shadow: false }`.
@@ -71,6 +75,8 @@ Good to know:
 - **A flip book**: `act.show([first, second, third])` puts one of its parts in the place of the one before, and after the last the first is back. Make them all in the same place, two to twelve. In the middle of a small `act.spin` nobody sees the change. See the scroll in `ink-mountains.ts` and the crane in `folded-paper.ts`.
 - **A flat drawing**: `new Drawing()` has a `line`, a `curve`, an `area` and a `fill`, and `put` hangs it up. It stays sharp where paint on a solid gets ragged edges. See `blueprint.ts` and `star-pictures.ts`.
 - **Even colour**: `whole: true` in a material rounds its light to whole tones, with no dots between them. Good for paper, cloth and icons. Keep its `glow` below 0.85, or no tone is left to round to.
+- Loose discs move with a part when you give them one: `scene.disc({ …, part })`.
+- A flat thing that moves, such as a card or a page, needs far fewer discs when its sides are loose discs and only its rim is a solid. See `house-of-cards.ts`.
 - Loose discs that lie on a flat side can take their light from one place of it: `light: { from }`. With `light: "skin"` they take the light of what is behind them.
 - A solid with `shadow: "only"` isn't drawn and only throws its shadow, for things that are made of loose discs.
 - A score or a clock with numbers: `display` in `extras.ts` writes them, and `counter` gives a drum with ten of them that goes on by one. Cut its window out of whatever stands in front of it. See `penalty-kick.ts`.
@@ -101,11 +107,11 @@ A place on a line is a world of its own that fits next to any other place on it 
 
 | `row` | Made by | A place may change | Left for a place |
 |---|---|---|---|
-| `railway` | `railway(scene, kit)` and `land(scene, …)` | `grass`, `roof`, `bloom` | 18 materials, 26 parts |
-| `sea-floor` | `seaway(scene, kit)` and `seabed(scene, kit, …)` | `grass`, `pine`, `roof`, `wood`, `bloom` | 17 materials, 25 parts |
-| `shelf` | `longShelf(scene, kit)` | `rock`, `grass`, `pine`, `water`, `bloom` | 18 materials, 22 parts |
-| `street` | `neonStreet(scene, kit, …)`, `block`, `openRoom` and `skyline` | `grass`, `roof`, `wood`, `pine` | 14 materials, 26 parts |
-| `river` | `river(scene, kit, …)` and `shoal` | `rock`, `roof`, `pine`, `metal` | 13 materials, 22 parts |
+| `railway` | `railway(scene, kit)` and `land(scene, …)` | `grass`, `roof`, `bloom` | 18 materials, 42 parts |
+| `sea-floor` | `seaway(scene, kit)` and `seabed(scene, kit, …)` | `grass`, `pine`, `roof`, `wood`, `bloom` | 17 materials, 41 parts |
+| `shelf` | `longShelf(scene, kit)` | `rock`, `grass`, `pine`, `water`, `bloom` | 18 materials, 38 parts |
+| `street` | `neonStreet(scene, kit, …)`, `block`, `openRoom` and `skyline` | `grass`, `roof`, `wood`, `pine` | 14 materials, 42 parts |
+| `river` | `river(scene, kit, …)` and `shoal` | `rock`, `roof`, `pine`, `metal` | 13 materials, 38 parts |
 
 - Make the scene with the line's `COLOURS`. Only the colours in the table may change, because nothing that passes wears those.
 - The line's own function sets the camera and the sky, and brings the two that pass and the one who comes to the pointer. Call `line.calls(…)` last: it adds their touches, with what else happens when each of the two comes by. `steamAt`, `whaleAt`, `catAt` and the like say when that is.

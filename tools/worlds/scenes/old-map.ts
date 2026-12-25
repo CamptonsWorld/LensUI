@@ -1,4 +1,3 @@
-import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { burstOf, lathe, leaning, pictures } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing, type Painter } from "../sculpt";
@@ -67,7 +66,7 @@ export function oldMap(): Scene {
       const long = flat(c - a, d - b);
       for (; left < long; left += gap) {
         const [x, z] = [mix(a, c, left / long), mix(b, d, left / long)];
-        scene.disc({ at: [x, lie(x, z) + (o.up ?? 0.028), z], faces: [0, 0.8, 0.6], r, mat, tone: o.tone ?? 1, light: [0.9, 0.7, 0.6, 0.4], ...(o.part !== undefined && { moves: DISC.part + o.part }) });
+        scene.disc({ at: [x, lie(x, z) + (o.up ?? 0.028), z], faces: [0, 0.8, 0.6], r, mat, tone: o.tone ?? 1, light: [0.9, 0.7, 0.6, 0.4], part: o.part });
       }
       left -= long;
     }
@@ -258,7 +257,7 @@ export function oldMap(): Scene {
   galleon.add(shape((x, y, z) => Math.max(Math.abs(z) - 0.0165, Math.abs(y - 0.61) - 0.026, x - 0.01, -0.1 - x), [-0.045, 0.61, 0], 0.07), red);
   scene.put(galleon, S, { part: bobs, size: 1.36 });
   const wake = scene.part({ with: { who, when: "goes" } });
-  for (let k = 0; k < 40; k++) scene.disc({ at: [S[0] - 0.36 - 0.4 * (k / 40), 0.055, S[2] + (k % 2 ? 1 : -1) * (0.05 + 0.1 * (k / 40)) + kit.between(-0.012, 0.012)], faces: [0, 0.8, 0.6], r: kit.between(0.014, 0.022), mat: bone, moves: DISC.part + wake, light: [1, 0.8, 0.5, 0.3] });
+  for (let k = 0; k < 40; k++) scene.disc({ at: [S[0] - 0.36 - 0.4 * (k / 40), 0.055, S[2] + (k % 2 ? 1 : -1) * (0.05 + 0.1 * (k / 40)) + kit.between(-0.012, 0.012)], faces: [0, 0.8, 0.6], r: kit.between(0.014, 0.022), mat: bone, part: wake, light: [1, 0.8, 0.5, 0.3] });
   const shots = scene.burst({ who, at: [S[0], 0.13, S[2] + 0.12], count: 80, mat: [bone, iron], r: 0.034, speed: 0.85, gravity: -0.08, seconds: 1.5, spread: 0.36, wide: 0.14, way: [0, 0.25, 1] });
 
   // ── what lies on the map: a candle, an ink pot with its quill, coins and a spyglass ──

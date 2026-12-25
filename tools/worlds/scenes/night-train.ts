@@ -1,4 +1,3 @@
-import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { beast, person, roundTrip, upright } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -69,7 +68,7 @@ export function nightTrain(): Scene {
   scene.lamp([0.9, 0.46, RAIL], { reach: 0.9, power: 1.1, group: 1, halo: 0.5 });
   // Steam from the funnel stands over the place the train waits at, and goes when it goes.
   const steam = kit.mat("steam", { surface: "snow", gain: 0.9, grain: 0.1, soft: true });
-  for (let i = 0; i < 60; i++) scene.disc({ at: [0.57 - (i / 60) ** 2 * 0.75 + kit.between(-0.04, 0.04) * (1 + i / 20), 0.85 + (i / 60) * 0.95, RAIL + kit.between(-0.05, 0.05) * (1 + i / 20)], faces: [-0.2, 0.5, 0.8], r: 0.04 + (i / 60) * 0.07, mat: steam, moves: DISC.part + train, light: [0.95, 0.8, 0.12, 0] });
+  for (let i = 0; i < 60; i++) scene.disc({ at: [0.57 - (i / 60) ** 2 * 0.75 + kit.between(-0.04, 0.04) * (1 + i / 20), 0.85 + (i / 60) * 0.95, RAIL + kit.between(-0.05, 0.05) * (1 + i / 20)], faces: [-0.2, 0.5, 0.8], r: 0.04 + (i / 60) * 0.07, mat: steam, part: train, light: [0.95, 0.8, 0.12, 0] });
 
   // ── the platform and its station ──
   scene.add(box(-1.05, 0.08, -0.36, 1.55, 0.13, 0.42, 0.02), (x, y, z, _nx, ny) => (ny > 0.5 ? { mat: z > -0.02 ? kit.mat("trim") : stone, tone: (z > -0.02 ? 1 : 1.12) + 0.08 * noise(x * 6, 1, z * 6) } : kit.masonry("brick", stone)(x + z, y, x, y, z)));
@@ -81,7 +80,7 @@ export function nightTrain(): Scene {
   for (const s of [-1, 1]) scene.add(shape((x, y, z) => Math.max(flat(x - clock[0], y - clock[1]) - 0.115, Math.abs(z - clock[2] - s * 0.034) - 0.012), clock, 0.14), { mat: white, tone: 1.15 }, { shadow: false });
   for (const [hand, long] of [["hour", 0.06], ["minute", 0.09]] as const) {
     const part = scene.part({ pivot: [clock[0], clock[1], clock[2]], axis: [0, 0, 1], hand });
-    for (let i = 0; i < 5; i++) scene.disc({ at: [clock[0], clock[1] + (long * i) / 4, clock[2] + 0.055], faces: [0, 0, 1], r: 0.013, mat: kit.mat("black"), moves: DISC.part + part, light: [0.2, 0.2, 0, 0] });
+    for (let i = 0; i < 5; i++) scene.disc({ at: [clock[0], clock[1] + (long * i) / 4, clock[2] + 0.055], faces: [0, 0, 1], r: 0.013, mat: kit.mat("black"), part, light: [0.2, 0.2, 0, 0] });
   }
   scene.put(kit.bench(0.24), [-0.65, 0.2, -0.45]);
   const waits = scene.part({ pivot: [-2.2, 0.2, -0.2], axis: [0, 1, 0] });

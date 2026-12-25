@@ -109,7 +109,7 @@ export function fishingHarbour(): Scene {
     A,
     { yaw: 1.05, size: 1.12, part: trawler }
   );
-  for (let i = 0; i < 3; i++) for (let y = 0; y < 3 - i; y++) for (const f of [-1, 1]) scene.disc({ at: [A[0] + 0.07 + i * 0.04, A[1] + 1.2 - y * 0.03 - i * 0.012, A[2] + 0.04], faces: [0, 0.1, f], r: 0.024, mat: yellow, moves: DISC.part + trawler });
+  for (let i = 0; i < 3; i++) for (let y = 0; y < 3 - i; y++) for (const f of [-1, 1]) scene.disc({ at: [A[0] + 0.07 + i * 0.04, A[1] + 1.2 - y * 0.03 - i * 0.012, A[2] + 0.04], faces: [0, 0.1, f], r: 0.024, mat: yellow, part: trawler });
   const puffs = scene.burst({ at: [A[0] - 0.32, 0.9, A[2] - 0.14], count: 60, mat: kit.mat("smoke"), r: 0.055, speed: 0.6, gravity: -0.12, seconds: 1.9, spread: 0.35, wide: 0.02, light: [0.95, 0.7, 0.1, 0] });
   const E: Vec3 = [0.86, 0.0, 0.5];
   const sail = scene.part({ pivot: E, axis: [0.2, 0, 1], swing: 0.07, move: [0, 0.02, 0], beats: 2, start: 2 });

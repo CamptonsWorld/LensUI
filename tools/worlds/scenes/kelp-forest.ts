@@ -194,7 +194,7 @@ export function kelpForest(): Scene {
   const P: Vec3 = [2.3, 1.08, 0.42];
   scene.add(box(P[0], P[1], P[2], 0.2, 0.235, 0.012, 0.004), (x, y) => (Math.abs(x - P[0]) < 0.165 && y > P[1] - 0.145 && y < P[1] + 0.2 ? { mat: violet, tone: 0.86 } : { mat: white, tone: 1.08 }), { part: photo, shadow: false });
   const ICON = ["..##...", ".####..", ".##.###", ".##....", ".###...", "..###..", ".####..", ".###...", "..#....", "..#.#..", "..##..."];
-  ICON.forEach((row, j) => [...row].forEach((c, i) => { if (c === "#") for (const [dx, dy] of [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]]) scene.disc({ at: [P[0] + (i - 3 + dx) * 0.0275, P[1] + 0.17 - (j + dy) * 0.0275, P[2] + 0.018], faces: [0, 0, 1], r: 0.0125, mat: bulb, moves: DISC.part + photo, light: [1, 1, 0, 0] }); }));
+  ICON.forEach((row, j) => [...row].forEach((c, i) => { if (c === "#") for (const [dx, dy] of [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]]) scene.disc({ at: [P[0] + (i - 3 + dx) * 0.0275, P[1] + 0.17 - (j + dy) * 0.0275, P[2] + 0.018], faces: [0, 0, 1], r: 0.0125, mat: bulb, part: photo, light: [1, 1, 0, 0] }); }));
 
   // ── a turtle, two jellyfish and a bottle with a letter ──
   const T: Vec3 = [1.5, 1.24, -0.72];
@@ -214,7 +214,7 @@ export function kelpForest(): Scene {
     scene.add(shape((X, Y, Z) => Math.max(sphere(x, y, z, r).dist(X, Y, Z), y - r * 0.12 - Y - 0.012 * Math.cos(Math.atan2(Z - z, X - x) * 8)), [x, y, z], r), (X, Y, Z) => ({ mat: jelly, tone: Y < y + r * 0.1 ? 0.78 : 0.94 + 0.2 * noise(X * 12, Y * 12, Z * 12) }), { part: jellies, shadow: false });
     for (let k = 0; k < 9; k++) for (let i = 0; i < 26; i++) {
       const [a, u] = [(k / 9) * Math.PI * 2, i / 26];
-      scene.disc({ at: [x + Math.cos(a) * r * 0.62 + 0.03 * Math.sin(u * 8 + k), y - r * 0.1 - u * r * 2.6, z + Math.sin(a) * r * 0.62], faces: [0, 0, 1], r: 0.0165 * (1 - 0.5 * u), mat: jelly, moves: DISC.part + jellies, tone: 0.9 - 0.3 * u, light: [0.9, 0.5, 0, 1] });
+      scene.disc({ at: [x + Math.cos(a) * r * 0.62 + 0.03 * Math.sin(u * 8 + k), y - r * 0.1 - u * r * 2.6, z + Math.sin(a) * r * 0.62], faces: [0, 0, 1], r: 0.0165 * (1 - 0.5 * u), mat: jelly, part: jellies, tone: 0.9 - 0.3 * u, light: [0.9, 0.5, 0, 1] });
     }
     scene.lamp([x, y - r * 0.3, z + 0.1], { reach: 0.75, power: 0.6, halo: r > 0.13 ? 0.3 : 0, group: 1, part: jellies });
   }

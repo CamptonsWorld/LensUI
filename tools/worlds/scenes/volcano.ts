@@ -94,7 +94,7 @@ export function volcano(): Scene {
   scene.put(kit.boat(0.95, { hull: "cloth", stripe: "white" }), [-0.9, 0.02, 2.4], { yaw: Math.PI / 2 + 0.25, part: canoe });
   const fin = scene.part({ turns: -1 });
   scene.add(shape((x, y, z) => Math.max(Math.abs(z - 2.55) - 0.02, (x + 0.1) - 0.09 + y * 0.75, -(x + 0.1) - 0.13 + y * 0.2, y - 0.2), [-0.1, 0.05, 2.55], 0.24), kit.mat("metal"), { part: fin });
-  for (let i = 0; i < 14; i++) scene.disc({ at: [0.02 + i * 0.028, 0.055, 2.55 + (i % 2 ? 1 : -1) * i * 0.011], faces: [0, 1, 0], r: 0.022, mat: kit.mat("foam"), moves: DISC.part + fin, light: [1, 0.9, 0, 0] });
+  for (let i = 0; i < 14; i++) scene.disc({ at: [0.02 + i * 0.028, 0.055, 2.55 + (i % 2 ? 1 : -1) * i * 0.011], faces: [0, 1, 0], r: 0.022, mat: kit.mat("foam"), part: fin, light: [1, 0.9, 0, 0] });
 
   // ── a turtle on the sand, a dancer with a burning staff ──
   const nest = on(-1.62, 1.14, 0.02);
@@ -116,7 +116,7 @@ export function volcano(): Scene {
   for (const side of [-1, 1])
     for (let i = 0; i < 26; i++) {
       const u = kit.rnd();
-      scene.disc({ at: [hand[0] + side * 0.26 + kit.between(-0.035, 0.035) * (1.3 - u), hand[1] - side * 0.05 + u * 0.15 - 0.03, hand[2] + kit.between(-0.03, 0.03)], faces: [0, 0.3, 1], r: 0.034 * (1.2 - 0.6 * u), mat: kit.mat(u < 0.45 ? "ember" : "fire"), moves: DISC.part + staff, light: [1, 1, 0, 1] });
+      scene.disc({ at: [hand[0] + side * 0.26 + kit.between(-0.035, 0.035) * (1.3 - u), hand[1] - side * 0.05 + u * 0.15 - 0.03, hand[2] + kit.between(-0.03, 0.03)], faces: [0, 0.3, 1], r: 0.034 * (1.2 - 0.6 * u), mat: kit.mat(u < 0.45 ? "ember" : "fire"), part: staff, light: [1, 1, 0, 1] });
     }
 
   const at: Vec3 = [PEAK[0], 1.8, PEAK[1]];

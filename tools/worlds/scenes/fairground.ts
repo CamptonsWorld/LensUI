@@ -38,8 +38,8 @@ export function fairground(): Scene {
     const at: Vec3 = [hub[0] + Math.cos(i * 0.5236) * (R + 0.02), hub[1] + Math.sin(i * 0.5236) * (R + 0.02), hub[2]];
     scene.add(ellipsoid(...at, 0.125, 0.125, 0.12), (x, y, z) => (Math.abs(flat(x - at[0], y - at[1]) - 0.075) < 0.02 && z > hub[2] ? white : { mat: pods[i % 6], tone: 1 }), { part: spin });
     // A row of bulbs along each spoke and the rim.
-    for (let k = 1; k <= 5; k++) scene.disc({ at: [hub[0] + Math.cos(i * 0.5236) * R * (k / 5.4), hub[1] + Math.sin(i * 0.5236) * R * (k / 5.4), hub[2] + 0.16], faces: [0, 0, 1], r: 0.02, mat: bulb, moves: DISC.part + spin, light: [1, 1, 1, 0] });
-    for (let k = 1; k <= 3; k++) scene.disc({ at: [hub[0] + Math.cos((i + k / 4) * 0.5236) * R, hub[1] + Math.sin((i + k / 4) * 0.5236) * R, hub[2] + 0.165], faces: [0, 0, 1], r: 0.02, mat: bulb, moves: DISC.part + spin, light: [1, 1, 1, 0] });
+    for (let k = 1; k <= 5; k++) scene.disc({ at: [hub[0] + Math.cos(i * 0.5236) * R * (k / 5.4), hub[1] + Math.sin(i * 0.5236) * R * (k / 5.4), hub[2] + 0.16], faces: [0, 0, 1], r: 0.02, mat: bulb, part: spin, light: [1, 1, 1, 0] });
+    for (let k = 1; k <= 3; k++) scene.disc({ at: [hub[0] + Math.cos((i + k / 4) * 0.5236) * R, hub[1] + Math.sin((i + k / 4) * 0.5236) * R, hub[2] + 0.165], faces: [0, 0, 1], r: 0.02, mat: bulb, part: spin, light: [1, 1, 1, 0] });
   }
   scene.add(shape((x, y, z) => Math.max(flat(x - hub[0], y - hub[1]) - 0.13, Math.abs(z - hub[2]) - 0.21), hub, 0.26), (x, y) => (flat(x - hub[0], y - hub[1]) < 0.07 ? gold : red));
   for (const z of [-0.24, 0.24]) for (const x of [-0.72, 0.72]) scene.add(pole([hub[0] + x, 0, hub[2] + z * 1.5], [hub[0], hub[1], hub[2] + z * 0.8], 0.045, 0.034), metal);
@@ -100,7 +100,7 @@ export function fairground(): Scene {
     const at: Vec3 = [hand[0] + 0.19 * Math.cos(i * 1.2), hand[1] + 0.52 + 0.14 * (i % 3), hand[2] + 0.15 * Math.sin(i * 1.2)];
     const part = i % 3 ? float : away[i / 3];
     scene.add(ellipsoid(at[0], at[1], at[2], 0.105, 0.13, 0.105), pods[i], { part });
-    for (let k = 0; k < 14; k++) scene.disc({ at: [0, 1, 2].map((n) => hand[n] + (at[n] - hand[n]) * (k / 14) * 0.86) as Vec3, faces: [0, 0.3, 1], r: 0.008, mat: white, moves: DISC.part + part });
+    for (let k = 0; k < 14; k++) scene.disc({ at: [0, 1, 2].map((n) => hand[n] + (at[n] - hand[n]) * (k / 14) * 0.86) as Vec3, faces: [0, 0.3, 1], r: 0.008, mat: white, part });
   }
   for (const [x, z, yaw, coat, hat] of [[0.35, 0.85, 2.6, "water", "none"], [0.55, 0.92, 3.2, "bloom", "hood"], [-1.6, 0.6, 3.0, "cloth", "none"], [1.75, 1.35, 1.2, "leaf", "cap"]] as const) scene.put(person(kit, { coat, legs: "iron", hat, hatMat: "wood" }), [x, hill(x, z), z], { yaw });
 

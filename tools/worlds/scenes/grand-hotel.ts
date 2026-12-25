@@ -1,4 +1,3 @@
-import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { burstOf, person, spelt } from "../extras";
 import { Kit, type Colour } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
@@ -227,8 +226,8 @@ export function grandHotel(): Scene {
   const ghost = scene.part({ pivot: [CASE[0], G + 0.25, CASE[2]], axis: [0, 0, 1], shown: [0, 0, 0.42] });
   const spook = kit.mat("spook", { surface: "snow", gain: 1, glow: 0.9 });
   scene.add(shape((x, y, z) => { const [u, v, w] = [x - CASE[0], y - G, z - CASE[2] - 0.02]; return Math.max(Math.hypot(u, Math.max(0, v - 0.27), w * 1.3) - 0.105 - 0.012 * clamp((0.2 - v) * 8, 0, 1) * Math.sin(Math.atan2(w, u) * 6), 0.075 - v) * 0.8; }, [CASE[0], G + 0.2, CASE[2] + 0.02], 0.22), spook, { part: ghost, shadow: false });
-  for (const x of [-0.035, 0.035]) for (let k = 0; k < 4; k++) scene.disc({ at: [CASE[0] + x, G + 0.265 + k * 0.012, CASE[2] + 0.106], faces: [0, 0, 1], r: 0.015, mat: black, moves: DISC.part + ghost, light: [1, 1, 0, 0] });
-  scene.disc({ at: [CASE[0], G + 0.215, CASE[2] + 0.106], faces: [0, 0, 1], r: 0.021, mat: black, moves: DISC.part + ghost, light: [1, 1, 0, 0] });
+  for (const x of [-0.035, 0.035]) for (let k = 0; k < 4; k++) scene.disc({ at: [CASE[0] + x, G + 0.265 + k * 0.012, CASE[2] + 0.106], faces: [0, 0, 1], r: 0.015, mat: black, part: ghost, light: [1, 1, 0, 0] });
+  scene.disc({ at: [CASE[0], G + 0.215, CASE[2] + 0.106], faces: [0, 0, 1], r: 0.021, mat: black, part: ghost, light: [1, 1, 0, 0] });
   picture(-1.2, G + 0.46, 0.12, 0.14, (u, v) => (Math.hypot(u, v - 0.1) < 0.4 ? { mat: skin, tone: 0.8 } : v < -0.2 ? { mat: black } : { mat: wood, tone: 0.6 }));
   for (const x of [-0.034, 0.034]) scene.disc({ at: [-1.2 + x, G + 0.483, BACK + 0.071], faces: [0, 0, 1], r: 0.0135, mat: red, light: [1, 1, 0, 0] });
   for (const [cx, cy, sx, sy] of [[-2.08, TOP - 0.08, 1, -1], [SHAFT_L - 0.06, TOP - 0.08, -1, -1]]) for (let k = 0; k < 5; k++) for (let i = 0; i <= 10; i++) { const a = (k / 4) * (Math.PI / 2); scene.disc({ at: [cx + sx * Math.cos(a) * i * 0.022, cy + sy * Math.sin(a) * i * 0.022, -0.5], faces: [0, 0, 1], r: 0.008, mat: white, light: [0.8, 0.8, 0, 0] }); }

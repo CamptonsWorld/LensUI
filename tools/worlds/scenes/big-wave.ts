@@ -85,7 +85,7 @@ export function bigWave(): Scene {
     const [x, from, long] = [mix(-1.5, 0.5, kit.rnd()), kit.rnd() * Math.PI * 2, kit.between(0.25, 0.7)];
     for (let k = 0; k < 9; k += 1) {
       const a = from + (k / 9) * long;
-      scene.disc({ at: [x + 0.05 * Math.sin(k * 0.7 + i), TUBE_Y + Math.sin(a) * (TUBE - 0.02), TUBE_Z + Math.cos(a) * (TUBE - 0.02)], faces: [0, -Math.sin(a), -Math.cos(a)], r: 0.024, mat: k % 3 ? foam : thin, moves: DISC.part + rolling, light: [0.9, 0.55, 0, 0] });
+      scene.disc({ at: [x + 0.05 * Math.sin(k * 0.7 + i), TUBE_Y + Math.sin(a) * (TUBE - 0.02), TUBE_Z + Math.cos(a) * (TUBE - 0.02)], faces: [0, -Math.sin(a), -Math.cos(a)], r: 0.024, mat: k % 3 ? foam : thin, part: rolling, light: [0.9, 0.55, 0, 0] });
     }
   }
   // The end of the lip comes down as a curtain, and where it lands everything is white.
@@ -119,7 +119,7 @@ export function bigWave(): Scene {
   for (let k = 0; k < 90; k += 1) {
     const back = kit.rnd() ** 0.8;
     const a = steep - 0.16 * back + kit.between(-0.05, 0.05) * (0.5 + 2 * back);
-    scene.disc({ at: [S[0] - 0.25 - 0.95 * back, TUBE_Y + Math.sin(a) * (TUBE - 0.03), TUBE_Z + Math.cos(a) * (TUBE - 0.03)], faces: [0, -Math.sin(a), -Math.cos(a)], r: kit.between(0.018, 0.034), mat: foam, moves: DISC.part + surfer, light: [0.9, 0.7, 0, 0] });
+    scene.disc({ at: [S[0] - 0.25 - 0.95 * back, TUBE_Y + Math.sin(a) * (TUBE - 0.03), TUBE_Z + Math.cos(a) * (TUBE - 0.03)], faces: [0, -Math.sin(a), -Math.cos(a)], r: kit.between(0.018, 0.034), mat: foam, part: surfer, light: [0.9, 0.7, 0, 0] });
   }
   const carve = scene.burst({ at: [S[0] + 0.55, S[1] + 0.34, S[2]], count: 70, mat: [foam, spray], r: 0.034, speed: 1.5, gravity: 2, seconds: 1.3, spread: 0.5, wide: 0.07, way: [-0.5, 1, 0.5] });
 
@@ -135,7 +135,7 @@ export function bigWave(): Scene {
       const head = flat((u - 0.255) / 0.065, v / 0.052) < 1;
       const fin = Math.abs(u - 0.1 + Math.abs(v) * 0.7) < 0.055 && Math.abs(v) > 0.07 && Math.abs(v) < 0.26;
       const tail = Math.abs(u + 0.16 + Math.abs(v) * 0.4) < 0.036 && Math.abs(v) > 0.05 && Math.abs(v) < 0.16;
-      if (shell || head || fin || tail) scene.disc({ at: inWall(u, v), faces: [0, 0.2, 1], r: 0.021, mat: shell && (Math.abs(fract(u / 0.1 + 0.5) - 0.5) > 0.38 || Math.abs(fract(v / 0.09 + 0.5) - 0.5) > 0.4) ? thin : shade, tone: shell ? 1.1 : 0.85, moves: DISC.part + turtle, light: [0.9, 0.6, 0, 0] });
+      if (shell || head || fin || tail) scene.disc({ at: inWall(u, v), faces: [0, 0.2, 1], r: 0.021, mat: shell && (Math.abs(fract(u / 0.1 + 0.5) - 0.5) > 0.38 || Math.abs(fract(v / 0.09 + 0.5) - 0.5) > 0.4) ? thin : shade, tone: shell ? 1.1 : 0.85, part: turtle, light: [0.9, 0.6, 0, 0] });
     }
 
   // ── out on the shoulder: a dolphin, and somebody with a fin ──

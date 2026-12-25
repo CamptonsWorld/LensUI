@@ -6,7 +6,7 @@
  * Moon or the Sun with its shadow, and the lamps with theirs. So Lens only has to draw it.
  */
 import { LIGHTS, type Daylight } from "../../src/studio/backdrop/engine/world-colours";
-import { DISC, DISC_BYTES, WORLD_LIMITS, type Surface, type World, type WorldAct, type WorldAir, type WorldBurst, type WorldFollower, type WorldHeader, type WorldMoves, type WorldPart, type WorldSpot } from "../../src/studio/backdrop/engine/world-file";
+import { DISC, DISC_BYTES, WORLD_LIMITS, moveOf, partOf, type Surface, type World, type WorldAct, type WorldAir, type WorldBurst, type WorldFollower, type WorldHeader, type WorldMoves, type WorldPart, type WorldSpot } from "../../src/studio/backdrop/engine/world-file";
 import { clamp, length, placed, random, turning, unit, type Shape, type Vec3 } from "./shapes";
 import { coverSkin, DISC_SIZE, dot, nearest, type Point, within } from "./skin";
 
@@ -43,6 +43,8 @@ interface LooseDiscIn {
   faces: Vec3;
   r: number;
   mat: number;
+  /** The moving part it goes with, or how it moves by itself (DISC). */
+  part?: number;
   moves?: number;
   start?: number;
   tone?: number;
@@ -167,7 +169,7 @@ interface Disc {
 export type Moves = number | Extract<WorldMoves, { who: number }>;
 
 /** What a touch sets off. Each of these gives one act for `Scene.spot`; `after` waits, in seconds. */
-const moved = (kind: "swing" | "hop" | "spin" | "go" | "flip" | "pass", what: Moves, seconds: number, o: { turn?: number; move?: Vec3; after?: number; steps?: number }): WorldAct => ({ do: kind, ...(typeof what === "number" ? { part: what } : what), turn: o.turn ?? 0, move: o.move ?? [0, 0, 0], seconds, after: o.after ?? 0, ...(o.steps && { steps: o.steps }) });
+const moved = (kind: "swing" | "hop" | "spin" | "go" | "flip" | "pass", what: Moves, seconds: number, o: { turn?: number; move?: Vec3; after?: number; steps?: number; holds?: number }): WorldAct => ({ do: kind, ...(typeof what === "number" ? { part: what } : what), turn: o.turn ?? 0, move: o.move ?? [0, 0, 0], seconds, after: o.after ?? 0, ...(o.steps && { steps: o.steps }), ...(o.holds && { holds: o.holds }) });
 export const act = {
   /** Swings out by `turn` (radians) or `move`, and settles. */
   swing: (what: Moves, seconds: number, o: { turn?: number; move?: Vec3; after?: number }) => moved("swing", what, seconds, o),
@@ -177,8 +179,9 @@ export const act = {
   bow: (what: Moves, seconds: number, move: Vec3, after = 0) => moved("hop", what, seconds, { move, after }),
   /** Turns around `turns` times, faster and then slower. */
   spin: (what: Moves, seconds: number, turns: number, o: { move?: Vec3; after?: number } = {}) => moved("spin", what, seconds, { ...o, turn: Math.round(turns) * Math.PI * 2 }),
-  /** Goes there, waits a little and comes back. */
-  go: (what: Moves, seconds: number, o: { turn?: number; move?: Vec3; after?: number }) => moved("go", what, seconds, o),
+  /** Goes there, waits a little and comes back. With `holds` it waits that many seconds longer: a door that
+   *  stays open, or a domino that lies there until the others are up again. */
+  go: (what: Moves, seconds: number, o: { turn?: number; move?: Vec3; after?: number; holds?: number }) => moved("go", what, seconds, o),
   /** Goes there and stays until the next touch. With `steps`, every touch goes that far again, and after the
    *  last one back to the start: a lift from floor to floor. What only turns, and comes round full circle, goes on the same way. */
   flip: (what: Moves, seconds: number, o: { turn?: number; move?: Vec3; after?: number; steps?: number }) => moved("flip", what, seconds, o),
@@ -269,7 +272,7 @@ export class Scene {
   part(p: Partial<WorldPart> & { shown?: Vec3 } = {}): number {
     this.shown.push(p.shown ?? null);
     const beats = p.beats ?? (p.swing || p.move ? 1 : 0);
-    return this.parts.push({ pivot: p.pivot ?? [0, 0, 0], axis: unit(p.axis ?? [0, 1, 0]), turns: p.turns ?? 0, swing: p.swing ?? 0, move: p.move ?? [0, 0, 0], beats, start: p.start ?? 0, hand: p.hand ?? null, ...(p.away && { away: true }), ...(p.watch && { watch: { front: unit(p.watch.front), most: p.watch.most } }), ...(p.with && { with: p.with }) }) - 1;
+    return this.parts.push({ pivot: p.pivot ?? [0, 0, 0], axis: unit(p.axis ?? [0, 1, 0]), turns: p.turns ?? 0, swing: p.swing ?? 0, move: p.move ?? [0, 0, 0], beats, start: p.start ?? 0, hand: p.hand ?? null, ...(p.away && { away: true }), ...(p.watch && { watch: { front: unit(p.watch.front), most: p.watch.most } }), ...(p.with && { with: p.with }), ...(p.near && { near: p.near }) }) - 1;
   }
 
   /**
@@ -327,7 +330,7 @@ export class Scene {
     const there = move(t, at, o.yaw ?? 0, o.size ?? 1);
     const part = o.part;
     for (const s of there.solids) this.add(s.shape, s.paint, part === undefined ? s.how : { ...s.how, part });
-    for (const d of there.discs) this.disc(part === undefined ? d : { ...d, moves: DISC.part + part });
+    for (const d of there.discs) this.disc(part === undefined ? d : { ...d, part });
     for (const [p, l] of there.lamps) this.lamp(p, part === undefined ? l : { ...l, part });
   }
 
@@ -335,8 +338,8 @@ export class Scene {
     this.solids.push({ ...shape, paint, part: o.part, sway: o.sway, moves: o.moves, shadow: o.shadow ?? true });
   }
 
-  disc(d: LooseDiscIn): void {
-    this.loose.push({ moves: DISC.still, start: 0, tone: 1, ...d });
+  disc({ part, ...d }: LooseDiscIn): void {
+    this.loose.push({ start: 0, tone: 1, ...d, moves: part === undefined ? (d.moves ?? DISC.still) : moveOf(part) });
   }
 
   lamp(at: Vec3, o: LampIn): void {
@@ -360,7 +363,7 @@ interface Stance {
 
 /** The ways a part can stand, by itself over the loop and because of a touch, in steps of about half a radian. */
 function stances(scene: Scene, part: number): Stance[] {
-  const { axis: own, swing, move, turns, hand, watch, with: by } = scene.parts[part];
+  const { axis: own, swing, move, turns, hand, watch, near, with: by } = scene.parts[part];
   const out: Stance[] = [{ axis: own, turn: 0, move: [0, 0, 0] }];
   const reach = (turn: number, by: Vec3, axis = own) => {
     if (!turn && by.every((v) => !v)) return;
@@ -376,6 +379,7 @@ function stances(scene: Scene, part: number): Stance[] {
     const times = act.steps ?? 1;
     (act.do === "swing" || act.do === "pass" ? both : reach)(act.turn * times, act.move.map((v) => v * times) as Vec3);
   }
+  if (near) reach(near.turn ?? 0, near.move ?? [0, 0, 0]);
   if (watch) {
     // Up, down and to both sides.
     const [x, y, z] = watch.front;
@@ -436,8 +440,8 @@ export function sculpt(scene: Scene, { cell, turn: most }: SculptOptions): { wor
   const rnd = random(11);
   const key = unit(scene.key);
   const turn = Math.min(most, scene.turn ?? most);
-  // What only passes through or walks about throws no shadow on the world, and takes none from it: it is lit as if it stood alone.
-  const visits = (part: number | undefined) => part !== undefined && !!(scene.parts[part].away || scene.parts[part].with);
+  // What only passes through, walks about or shows itself now and then throws no shadow on the world, and takes none from it: it is lit as if it stood alone.
+  const visits = (part: number | undefined) => part !== undefined && !!(scene.parts[part].away || scene.parts[part].with || scene.parts[part].near?.when === "near");
   // Parts that take each other's place throw none either: only one of a row is there at a time.
   const inRows = new Set(scene.spots.flatMap((s) => s.acts).flatMap((a) => (a.do === "show" ? a.parts : [])));
   const casts = scene.solids.filter((s) => s.shadow && !visits(s.part) && !inRows.has(s.part ?? -1));
@@ -592,7 +596,7 @@ export function sculpt(scene: Scene, { cell, turn: most }: SculptOptions): { wor
       mat: paint.mat,
       ...inTones(paint.mat, faces, soft * tone, sun * tone),
       lamps: [lamps[0] * tone, lamps[1] * tone],
-      moves: solid.part !== undefined ? DISC.part + solid.part : (solid.moves ?? (solid.sway ? DISC.sway : DISC.still)),
+      moves: solid.part !== undefined ? moveOf(solid.part) : (solid.moves ?? (solid.sway ? DISC.sway : DISC.still)),
       start: solid.sway ? solid.sway(...at) : 0,
     });
   }
@@ -606,7 +610,7 @@ export function sculpt(scene: Scene, { cell, turn: most }: SculptOptions): { wor
   };
   for (const d of scene.loose) {
     const [x, y, z] = d.at;
-    const part = d.moves >= DISC.part && d.moves < DISC.burst ? d.moves - DISC.part : undefined;
+    const part = partOf(d.moves) ?? undefined;
     if ((d.moves === DISC.still || part !== undefined) && !isSeen(d.at, d.faces, part)) continue;
     let [soft, moon, a, b] = Array.isArray(d.light) ? d.light : [1, 1, 0, 0];
     if (d.light === "skin" || (d.light && "from" in d.light)) {
@@ -718,8 +722,9 @@ function frameOf(scene: Scene, discs: Disc[]): WorldHeader["frame"] {
   for (const d of discs) {
     // Rain, smoke and fireflies come and go, so they don't decide how large a world looks.
     if (d.moves >= DISC.fall && d.moves < DISC.part && d.moves !== DISC.glint && d.moves !== DISC.wave && d.moves !== DISC.twinkle) continue;
-    if (d.moves >= DISC.burst) continue;
-    const part = d.moves >= DISC.part ? scene.parts[d.moves - DISC.part] : null;
+    if (d.moves >= DISC.burst && d.moves < DISC.more) continue;
+    const at = partOf(d.moves);
+    const part = at === null ? null : scene.parts[at];
     if (part && (part.away || part.with?.when === "goes" || part.with?.when === "called")) continue;
     const v: Vec3 = [d.at[0] - eye[0], d.at[1] - eye[1], d.at[2] - eye[2]];
     const far = -dot(v, back);

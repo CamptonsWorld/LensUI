@@ -100,7 +100,7 @@ export function cloudCastle(): Scene {
     { yaw: 0.35, size: 1.05 }
   );
   const strings = scene.part({ pivot: [A[0], A[1] + 0.3, A[2]], axis: [Math.cos(0.35), 0, -Math.sin(0.35)] });
-  for (let i = 0; i < 6; i++) for (let y = 0.09; y < 0.54; y += 0.02) { const x = -0.13 + i * 0.05 + 0.04 * (y / 0.5) * (i / 5); scene.disc({ at: [A[0] + Math.cos(0.35) * x * 1.05, A[1] + y * 1.05, A[2] - Math.sin(0.35) * x * 1.05], faces: [0.3, 0.1, 0.9], r: 0.012, mat: white, moves: DISC.part + strings, light: [1, 1, 0, 0] }); }
+  for (let i = 0; i < 6; i++) for (let y = 0.09; y < 0.54; y += 0.02) { const x = -0.13 + i * 0.05 + 0.04 * (y / 0.5) * (i / 5); scene.disc({ at: [A[0] + Math.cos(0.35) * x * 1.05, A[1] + y * 1.05, A[2] - Math.sin(0.35) * x * 1.05], faces: [0.3, 0.1, 0.9], r: 0.012, mat: white, part: strings, light: [1, 1, 0, 0] }); }
   const R: Vec3 = [1.06, 0.04, 1.02];
   scene.put(new Thing().add(without(cylinder(0, 0.11, 0, 0.2, 0.12, 0.02), cylinder(0, 0.18, 0, 0.145, 0.14)), (x, y, z) => ({ mat: stone, tone: fract(y / 0.08) < 0.18 || fract((Math.atan2(z, x) / 6.2832) * 10 + (Math.floor(y / 0.08) & 1) * 0.5) < 0.12 ? 0.75 : 1.05 })).add(cylinder(0, 0.15, 0, 0.145, 0.014), { mat: water, tone: 1.2 }, { moves: DISC.glint }).add(together(pole([-0.17, 0.1, 0], [-0.17, 0.56, 0], 0.02), pole([0.17, 0.1, 0], [0.17, 0.56, 0], 0.02), pole([-0.2, 0.44, 0], [0.24, 0.44, 0], 0.022)), wood).add(shape((x, y, z) => Math.max((y - 0.74 + Math.abs(z) * 0.95) * 0.7, 0.72 - Math.abs(z) * 0.95 - 0.06 - y, 0.5 - y, Math.abs(x) - 0.25), [0, 0.6, 0], 0.34), (x, y, z) => kit.tiles(roof, 0.74 - y, x + z, 0.08)), R, { yaw: 0.3 });
   const bucket = scene.part({ pivot: [R[0], R[1] + 0.24, R[2]], axis: [0, 0, 1], shown: [0, 0.2, 0] });
@@ -110,7 +110,7 @@ export function cloudCastle(): Scene {
   scene.add(pole([S[0] + 0.1, S[1] + 0.12, S[2] + 0.04], [S[0] + 0.26, S[1] + 0.46, S[2] + 0.42], 0.014, 0.009), wood);
   const HOOK: Vec3 = [S[0] + 0.26, S[1] + 0.46, S[2] + 0.42];
   const star = scene.part({ pivot: HOOK, axis: [0, 0, 1], swing: 0.12, beats: 3 });
-  for (let y = 0; y < 0.7; y += 0.03) scene.disc({ at: [HOOK[0], HOOK[1] - y, HOOK[2]], faces: [0.2, 0.1, 0.9], r: 0.011, mat: white, moves: DISC.part + star, light: [1, 1, 0, 0] });
+  for (let y = 0; y < 0.7; y += 0.03) scene.disc({ at: [HOOK[0], HOOK[1] - y, HOOK[2]], faces: [0.2, 0.1, 0.9], r: 0.011, mat: white, part: star, light: [1, 1, 0, 0] });
   const five = (x: number, y: number) => { const a = Math.atan2(x, y); return flat(x, y) - (0.082 + 0.045 * Math.cos(a * 5)); };
   scene.add(shape((x, y, z) => Math.max(five(x - HOOK[0], y - HOOK[1] + 0.76), Math.abs(z - HOOK[2]) - 0.026) * 0.55, [HOOK[0], HOOK[1] - 0.76, HOOK[2]], 0.15), { mat: kit.mat("star", { surface: "light", gain: 0.86, glow: 0.55 }), tone: 1 }, { part: star, shadow: false });
 

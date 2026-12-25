@@ -82,7 +82,7 @@ export function shipInBottle(): Scene {
   const { hull, rig } = ship(kit, { hull: "wood", stripe: "cloth", sail: kit.mat("sail", { surface: "wall", gain: 1.3, glow: 0.16 }), masts: [[-0.95, 2.15, 0.78], [-0.05, 2.62, 1], [0.85, 2.3, 0.85]], guns: [-0.45, 0, 0.45], thick: 1.8, brace: 0.62 });
   scene.put(hull, S, { yaw: COURSE, size: SIZE, part: sails });
   scene.put(rig, S, { yaw: COURSE, size: SIZE, part: sails });
-  for (let i = 0; i < 7; i++) for (let j = 0; j < 4; j++) for (const f of [-1, 1]) scene.disc({ at: [S[0] + 0.03 + i * 0.03, S[1] + 2.66 * SIZE - j * 0.03 - 0.02 * Math.sin(i), S[2] + 0.02 * Math.sin(i * 0.9)], faces: [0.2, 0.1, f], r: 0.022, mat: j === 1 || j === 2 ? white : red, moves: DISC.part + sails, tone: 1.1 });
+  for (let i = 0; i < 7; i++) for (let j = 0; j < 4; j++) for (const f of [-1, 1]) scene.disc({ at: [S[0] + 0.03 + i * 0.03, S[1] + 2.66 * SIZE - j * 0.03 - 0.02 * Math.sin(i), S[2] + 0.02 * Math.sin(i * 0.9)], faces: [0.2, 0.1, f], r: 0.022, mat: j === 1 || j === 2 ? white : red, part: sails, tone: 1.1 });
 
   // ── a lighthouse on a rock, a whale, a gull ──
   const T: Vec3 = [0.72, LEVEL - 0.06, -0.1];

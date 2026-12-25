@@ -192,7 +192,7 @@ export function beaverDam(): Scene {
   const HOOK: Vec3 = [C[0] + 0.8, D.top + 0.2, C[2] + 0.02];
   const hangs = scene.part({ pivot: HOOK, axis: [0, 0, 1], swing: 0.05, beats: 4 });
   scene.put(new Thing().add(tipped(cylinder(0, 0, 0, 0.062, 0.21, 0.008), [0, 0, 0], [0, 0, 1], Math.PI / 2 + 0.08), (x, _y, _z, nx) => (Math.abs(nx) > 0.7 ? { mat: young, tone: 1.1 } : { mat: wood, tone: fract(x / 0.14) < 0.1 ? 0.7 : 1.02 })), HOOK, { part: hangs });
-  for (let y = HOOK[1] + 0.07; y < C[1] + 1.03; y += 0.0135) scene.disc({ at: [HOOK[0], y, HOOK[2]], faces: [0, 0.1, 1], r: 0.0105, mat: cream, moves: DISC.part + hangs, light: [1, 0.8, 0, 0] });
+  for (let y = HOOK[1] + 0.07; y < C[1] + 1.03; y += 0.0135) scene.disc({ at: [HOOK[0], y, HOOK[2]], faces: [0, 0.1, 1], r: 0.0105, mat: cream, part: hangs, light: [1, 0.8, 0, 0] });
   const CRANK: Vec3 = [C[0] + 0.02, C[1] + 0.22, C[2] + 0.1];
   const crank = scene.part({ pivot: CRANK, axis: [0, 0, 1] });
   scene.put(new Thing().add(tipped(cylinder(0, 0, 0, 0.052, 0.05, 0.006), [0, 0, 0], [1, 0, 0], Math.PI / 2), { mat: cream, tone: 0.8 }).add(together(pole([0, 0, 0.06], [0.1, 0.03, 0.06], 0.0165), pole([0.1, 0.03, 0.05], [0.1, 0.03, 0.11], 0.0165)), { mat: black, tone: 1.6 }), CRANK, { part: crank });

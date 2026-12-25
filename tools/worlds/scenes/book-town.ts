@@ -110,8 +110,8 @@ export function bookTown(): Scene {
   for (let k = 0; k < 12; k++) scene.disc({ at: [DIAL[0] + 0.105 * Math.sin((k / 6) * Math.PI), DIAL[1] + 0.105 * Math.cos((k / 6) * Math.PI), DIAL[2] + 0.03], faces: [0, 0, 1], r: k % 3 ? 0.0085 : 0.0125, mat: black });
   const hands = (["hour", "minute"] as const).map((hand) => scene.part({ pivot: DIAL, axis: [0, 0, 1], hand }));
   for (let r = 0; r < 0.1; r += 0.012) {
-    if (r < 0.068) scene.disc({ at: [DIAL[0], DIAL[1] + r, DIAL[2] + 0.034], faces: [0, 0, 1], r: 0.0135, mat: black, moves: DISC.part + hands[0], light: [1, 0.8, 0, 0] });
-    scene.disc({ at: [DIAL[0], DIAL[1] + r, DIAL[2] + 0.04], faces: [0, 0, 1], r: 0.0095, mat: red, moves: DISC.part + hands[1], light: [1, 0.8, 0, 0] });
+    if (r < 0.068) scene.disc({ at: [DIAL[0], DIAL[1] + r, DIAL[2] + 0.034], faces: [0, 0, 1], r: 0.0135, mat: black, part: hands[0], light: [1, 0.8, 0, 0] });
+    scene.disc({ at: [DIAL[0], DIAL[1] + r, DIAL[2] + 0.04], faces: [0, 0, 1], r: 0.0095, mat: red, part: hands[1], light: [1, 0.8, 0, 0] });
   }
   scene.add(together(pole([C.x, C.h, -0.8], [C.x, C.h + 0.1, -0.8], 0.012), sphere(C.x, C.h + 0.12, -0.8, 0.028)), gold);
   const strike = burstOf(scene, { speed: 0.44, gravity: 0, seconds: 1.4 }, [0, 0.28, 0.56].flatMap((start) => Array.from({ length: 24 }, (_, i) => {
@@ -164,7 +164,7 @@ export function bookTown(): Scene {
       const c = rows[Math.floor((1 - v) * rows.length)][Math.floor(u * 14)] ?? ".";
       const paint = colour(c, NIGHT.has(name)) ?? { mat: name === "castle" ? pink : name === "dragon" ? paper : violet, tone: name === "castle" ? 1.1 : 1 };
       const { mat, tone = 1 } = typeof paint === "number" ? { mat: paint } : paint;
-      scene.disc({ at: place(0.04 + u * w, 0.05 + v * h), faces, r: 0.0136, mat, tone, light: [0.95, 0.75, 0.25, 0], ...(part !== undefined && { moves: DISC.part + part }) });
+      scene.disc({ at: place(0.04 + u * w, 0.05 + v * h), faces, r: 0.0136, mat, tone, light: [0.95, 0.75, 0.25, 0], part });
     }
   };
   const back = unit([-out[0], -out[1], -out[2]]);
@@ -177,13 +177,13 @@ export function bookTown(): Scene {
   for (let i = 0; i <= PW / 0.017; i++) for (let j = 0; j <= PH / 0.017; j++) {
     const [u, v] = [i * 0.017, j * 0.017];
     if (u > 0.045 && u < PW - 0.045 && v > 0.055 && v < PH - 0.055) continue;
-    for (const n of [0.05, 0.038]) scene.disc({ at: onPage(u, v, n), faces: n > 0.04 ? out : back, r: 0.013, mat: paper, tone: 0.96, moves: DISC.part + page, light: [0.95, 0.75, 0.25, 0] });
+    for (const n of [0.05, 0.038]) scene.disc({ at: onPage(u, v, n), faces: n > 0.04 ? out : back, r: 0.013, mat: paper, tone: 0.96, part: page, light: [0.95, 0.75, 0.25, 0] });
   }
   // The ribbon runs over the edge of the shelf, and somebody swings on it.
   const R = P[0];
   for (let z = P[2] + 0.1; z < 1.02; z += 0.016) for (const x of [-0.022, 0, 0.022]) scene.disc({ at: [R + x + 0.02 * Math.sin(z * 5), 0.012, z], faces: [0, 1, 0.3], r: 0.0135, mat: red, tone: 0.95 });
   const ribbon = scene.part({ pivot: [R, -0.02, 1.04], axis: [0, 0, 1], swing: 0.1, beats: 5 });
-  for (let y = 0; y < 0.74; y += 0.016) for (const x of [-0.022, 0, 0.022]) scene.disc({ at: [R + x, -y, 1.045], faces: [0, 0, 1], r: 0.0135, mat: red, tone: 1.05, moves: DISC.part + ribbon });
+  for (let y = 0; y < 0.74; y += 0.016) for (const x of [-0.022, 0, 0.022]) scene.disc({ at: [R + x, -y, 1.045], faces: [0, 0, 1], r: 0.0135, mat: red, tone: 1.05, part: ribbon });
   scene.put(mouse(tin, { scarf: gold }), [R + 0.015, -0.84, 1.06], { yaw: 0.2, size: 1.2, part: ribbon });
 
   scene.put(new Thing().add(cylinder(0, 0.08, 0, 0.1, 0.012, 0.004), { mat: board, tone: 1.3 }).add(cylinder(0, 0.008, 0, 0.1, 0.012, 0.004), { mat: board, tone: 1.3 }).add(cylinder(0, 0.044, 0, 0.075, 0.03), (_x, y): Paint => ({ mat: teal, tone: fract(y / 0.014) < 0.4 ? 0.74 : 1 })), [-0.05, 0, 0.04]);
@@ -203,12 +203,12 @@ export function bookTown(): Scene {
   for (let k = 0; k <= 34; k++) {
     const u = k / 34;
     const at: Vec3 = [F[0] + 0.06 + (TIP[0] - F[0] - 0.06) * u, 0.14 + (TIP[1] - 0.14) * (u ** 0.8), F[2] + 0.07 + (TIP[2] - F[2] - 0.07) * u];
-    scene.disc({ at, faces: [0, 0, 1], r: 0.0115, mat: pale, moves: DISC.part + rod });
-    if (u > 0.28 && u < 0.93) for (const s of [-1, 1]) for (const d of [1, 2]) scene.disc({ at: [at[0] - s * d * 0.013, at[1] + s * d * 0.016, at[2]], faces: [0, 0, 1], r: 0.0125, mat: k % 5 === 0 ? tin : pale, tone: 0.95, moves: DISC.part + rod });
+    scene.disc({ at, faces: [0, 0, 1], r: 0.0115, mat: pale, part: rod });
+    if (u > 0.28 && u < 0.93) for (const s of [-1, 1]) for (const d of [1, 2]) scene.disc({ at: [at[0] - s * d * 0.013, at[1] + s * d * 0.016, at[2]], faces: [0, 0, 1], r: 0.0125, mat: k % 5 === 0 ? tin : pale, tone: 0.95, part: rod });
   }
-  for (let y = 0.02; y < TIP[1]; y += 0.017) scene.disc({ at: [TIP[0], y, TIP[2]], faces: [0, 0, 1], r: 0.0065, mat: plain, moves: DISC.part + rod });
+  for (let y = 0.02; y < TIP[1]; y += 0.017) scene.disc({ at: [TIP[0], y, TIP[2]], faces: [0, 0, 1], r: 0.0065, mat: plain, part: rod });
   const A5 = ["..###..", ".##.##.", ".##.##.", ".#####.", "##...##", "##...##", "##...##"];
-  A5.forEach((row, j) => [...row].forEach((c, i) => { if (c === "#") for (const dx of [-0.25, 0.25]) for (const dy of [-0.25, 0.25]) scene.disc({ at: [TIP[0] + (i - 3 + dx) * 0.034, -0.05 - (j + dy) * 0.034, TIP[2] + 0.004], faces: [0, 0, 1], r: 0.0155, mat: red, moves: DISC.part + rod, light: [1, 0.9, 0, 0] }); }));
+  A5.forEach((row, j) => [...row].forEach((c, i) => { if (c === "#") for (const dx of [-0.25, 0.25]) for (const dy of [-0.25, 0.25]) scene.disc({ at: [TIP[0] + (i - 3 + dx) * 0.034, -0.05 - (j + dy) * 0.034, TIP[2] + 0.004], faces: [0, 0, 1], r: 0.0155, mat: red, part: rod, light: [1, 0.9, 0, 0] }); }));
   const plop = scene.burst({ at: [TIP[0], 0.03, TIP[2]], count: 40, mat: ink, r: 0.022, speed: 0.62, gravity: 1.2, seconds: 1.1, spread: 0.6, wide: 0.06 });
 
   // ── three books on their sides: an apple with a lodger, and a café on a reel of thread ──
@@ -233,7 +233,7 @@ export function bookTown(): Scene {
   scene.put(new Thing()
     .add(together(...WORM.slice(1).map((p, i) => capsule(WORM[i], p, 0.036))), (_x, y): Paint => ({ mat: green, tone: fract(y / 0.045) < 0.3 ? 0.8 : 1.16 }))
     .add(sphere(WORM[0][0], WORM[0][1] + 0.02, WORM[0][2] + 0.01, 0.052), { mat: green, tone: 1.16 }), [0, 0, 0], { part: worm });
-  for (const s of [-1, 1]) for (let k = 0; k < 13; k++) scene.disc({ at: [WORM[0][0] + s * 0.027 + 0.021 * Math.cos(k / 2), WORM[0][1] + 0.028 + 0.021 * Math.sin(k / 2), WORM[0][2] + 0.066], faces: [0, 0, 1], r: k === 12 ? 0.0115 : 0.0075, mat: black, moves: DISC.part + worm, light: [1, 1, 0, 0] });
+  for (const s of [-1, 1]) for (let k = 0; k < 13; k++) scene.disc({ at: [WORM[0][0] + s * 0.027 + 0.021 * Math.cos(k / 2), WORM[0][1] + 0.028 + 0.021 * Math.sin(k / 2), WORM[0][2] + 0.066], faces: [0, 0, 1], r: k === 12 ? 0.0115 : 0.0075, mat: black, part: worm, light: [1, 1, 0, 0] });
 
   const K: Vec3 = [Q.x + 0.26, T, Q.z + 0.1];
   scene.put(new Thing()

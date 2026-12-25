@@ -4,7 +4,6 @@
  * the neon street. They come to the pointer from one screen to the next, so every place on a line has the same
  * one with the same touch. Each is made heading for +x, and turns round when it goes the other way.
  */
-import { DISC } from "../../src/studio/backdrop/engine/world-file";
 import { catOf } from "./animals";
 import { critterOf } from "./critters";
 import type { Kit } from "./kit";
@@ -93,7 +92,7 @@ export function redPlane(scene: Scene, kit: Kit, { red, cream, blue, steam }: Pl
   for (let u = 0; u <= 1; u += 0.055) {
     const y = HOME[1] + 0.2 + 0.03 * Math.sin(u * 7);
     const tone = 1.3 - 0.25 * (Math.round(u * 6) % 2);
-    for (const k of [-1, 0, 1]) scene.disc({ at: [HOME[0] - 0.2 - 0.3 * u, y + k * 0.013, HOME[2] + 0.075], faces: [0, 0.2, 1], r: 0.0115, mat: blue, tone, moves: DISC.part + flies, light: EVEN });
+    for (const k of [-1, 0, 1]) scene.disc({ at: [HOME[0] - 0.2 - 0.3 * u, y + k * 0.013, HOME[2] + 0.075], faces: [0, 0.2, 1], r: 0.0115, mat: blue, tone, part: flies, light: EVEN });
   }
   const smoke = scene.part({ with: { who, when: "goes" } });
   for (let k = 0; k < 5; k++) {
@@ -103,13 +102,13 @@ export function redPlane(scene: Scene, kit: Kit, { red, cream, blue, steam }: Pl
       const wide = Math.sqrt(1 - up * up);
       const faces: Vec3 = [Math.cos(i * 2.4) * wide, up, Math.sin(i * 2.4) * wide];
       const at = puff.map((v, axis) => v + faces[axis] * (0.035 + 0.008 * k)) as Vec3;
-      scene.disc({ at, faces, r: 0.022, mat: steam, tone: 0.9 + 0.14 * up, moves: DISC.part + smoke, light: [0.95, up > 0 ? 0.7 : 0.35, 0, 0] });
+      scene.disc({ at, faces, r: 0.022, mat: steam, tone: 0.9 + 0.14 * up, part: smoke, light: [0.95, up > 0 ? 0.7 : 0.35, 0, 0] });
     }
   }
   const NOSE: Vec3 = [HOME[0] + 0.375, HOME[1], HOME[2]];
   const turns = scene.part({ pivot: NOSE, axis: AHEAD, turns: 33, with: { who } });
   for (let u = -1; u <= 1; u += 0.075)
-    for (const dx of [0, 0.012]) scene.disc({ at: [NOSE[0] + dx, NOSE[1] + 0.2 * u, NOSE[2]], faces: [0.5, 0, 1], r: 0.0175, mat: dark, tone: 1.3, moves: DISC.part + turns, light: EVEN });
+    for (const dx of [0, 0.012]) scene.disc({ at: [NOSE[0] + dx, NOSE[1] + 0.2 * u, NOSE[2]], faces: [0.5, 0, 1], r: 0.0175, mat: dark, tone: 1.3, part: turns, light: EVEN });
   return () => scene.spot("Let the fox loop the loop", { who, at: HOME }, 0.42, act.spin({ who, through: [HOME[0], HOME[1] + 0.28, HOME[2]], along: [0, 0, 1] }, 1.7, 1));
 }
 

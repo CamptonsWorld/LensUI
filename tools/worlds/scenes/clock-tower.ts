@@ -81,7 +81,7 @@ export function clockTower(): Scene {
     const axis: Vec3 = [out[0], 0, out[2]];
     for (const [hand, long, r] of [["hour", 0.17, 0.022], ["minute", 0.265, 0.016]] as const) {
       const part = scene.part({ pivot: mid, axis, hand });
-      for (let i = -1; i < 14; i++) scene.disc({ at: [mid[0] + out[0] * (hand === "hour" ? 0.058 : 0.066), CLOCK + (long * i) / 13, mid[2] + out[2] * (hand === "hour" ? 0.058 : 0.066)], faces: axis, r, mat: kit.mat("black"), moves: DISC.part + part, light: [0.25, 0.2, 0, 0] });
+      for (let i = -1; i < 14; i++) scene.disc({ at: [mid[0] + out[0] * (hand === "hour" ? 0.058 : 0.066), CLOCK + (long * i) / 13, mid[2] + out[2] * (hand === "hour" ? 0.058 : 0.066)], faces: axis, r, mat: kit.mat("black"), part, light: [0.25, 0.2, 0, 0] });
     }
   }
   const bell = scene.part({ pivot: [base[0], TOP + 0.68, base[2]], axis: [1, 0, 0] });
@@ -142,7 +142,7 @@ export function clockTower(): Scene {
   [[-0.17, 0.62, 0.02], [0.02, 0.74, -0.08], [0.2, 0.6, 0.03], [-0.04, 0.52, 0.13], [0.12, 0.86, 0.05], [-0.14, 0.86, 0.06]].forEach(([x, y, z], i) => {
     const part = i === 4 ? free : bunch;
     scene.put(new Thing().add(ellipsoid(0, 0, 0, 0.095, 0.112, 0.095), { mat: colours[(i + 2) % 6], tone: 1.1 }).add(sphere(0, -0.118, 0, 0.018), colours[(i + 2) % 6]), [grip[0] + x, grip[1] + y, grip[2] + z], { part });
-    for (let k = 0; k < 22; k++) scene.disc({ at: [grip[0] + (x * k) / 22, grip[1] + ((y - 0.12) * k) / 22, grip[2] + (z * k) / 22], faces: [0, 0.2, 1], r: 0.009, mat: white, moves: DISC.part + part });
+    for (let k = 0; k < 22; k++) scene.disc({ at: [grip[0] + (x * k) / 22, grip[1] + ((y - 0.12) * k) / 22, grip[2] + (z * k) / 22], faces: [0, 0.2, 1], r: 0.009, mat: white, part });
   });
   const lap = scene.part({ pivot: [pool[0], 0, pool[2]] });
   const wheels = together(...[-0.17, 0.17].map((z) => tipped(ring(0, 0.115, z, 0.1, 0.014), [0, 0.115, z], [0, 0, 1], Math.PI / 2)));

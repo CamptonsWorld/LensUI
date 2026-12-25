@@ -1,4 +1,3 @@
-import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { gear, lathe, upright } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing, type Painter } from "../sculpt";
@@ -89,7 +88,7 @@ export function planetModel(): Scene {
     const u = kit.rnd() ** 0.7;
     const a = -0.42 * u;
     const w = 0.055 * (0.35 + u);
-    scene.disc({ at: [C[0] * Math.cos(a) - C[2] * Math.sin(a) + kit.between(-w, w), C[1] + kit.between(-w, w) - 0.1 * u, C[0] * Math.sin(a) + C[2] * Math.cos(a) + kit.between(-w, w)], faces: [0, 0.5, i & 1 ? 1 : -1], r: 0.034 * (1.15 - u * 0.75), mat: i % 3 ? kit.mat("tail", { surface: "water", gain: 1.25, glow: 0.75, soft: true }) : kit.mat("glow"), tone: 1.1 - 0.4 * u, moves: DISC.part + comet, light: [1, 1, 0.6, 0] });
+    scene.disc({ at: [C[0] * Math.cos(a) - C[2] * Math.sin(a) + kit.between(-w, w), C[1] + kit.between(-w, w) - 0.1 * u, C[0] * Math.sin(a) + C[2] * Math.cos(a) + kit.between(-w, w)], faces: [0, 0.5, i & 1 ? 1 : -1], r: 0.034 * (1.15 - u * 0.75), mat: i % 3 ? kit.mat("tail", { surface: "water", gain: 1.25, glow: 0.75, soft: true }) : kit.mat("glow"), tone: 1.1 - 0.4 * u, part: comet, light: [1, 1, 0.6, 0] });
   }
 
   // ── on the table: the crank, books, an open atlas, an hourglass, a candle, the cat ──

@@ -149,7 +149,7 @@ export function desertDiner(): Scene {
   scene.put(waiter, V, { size: 1.05, part: waitress });
   const Q: Vec3 = [2.3, 0.16, 1.7];
   const weed = scene.part({ pivot: Q, axis: [0, 0, 1], swing: 0.12, beats: 1 });
-  for (let i = 0; i < 430; i++) { const y = 1 - (2 * (i + 0.5)) / 430; const a = i * 2.399963; const r = 0.155 * (0.72 + 0.3 * shadeOf(i, 6)); const out = Math.sqrt(1 - y * y); scene.disc({ at: [Q[0] + Math.cos(a) * out * r, Q[1] + y * r, Q[2] + Math.sin(a) * out * r], faces: [Math.cos(a) * out, y, Math.sin(a) * out], r: 0.02, mat: kit.mat("straw", { surface: "light", gain: 0.6, grain: 0.3 }), moves: DISC.part + weed }); }
+  for (let i = 0; i < 430; i++) { const y = 1 - (2 * (i + 0.5)) / 430; const a = i * 2.399963; const r = 0.155 * (0.72 + 0.3 * shadeOf(i, 6)); const out = Math.sqrt(1 - y * y); scene.disc({ at: [Q[0] + Math.cos(a) * out * r, Q[1] + y * r, Q[2] + Math.sin(a) * out * r], faces: [Math.cos(a) * out, y, Math.sin(a) * out], r: 0.02, mat: kit.mat("straw", { surface: "light", gain: 0.6, grain: 0.3 }), part: weed }); }
   scene.put(kit.cat("black", { curled: true }), [P[0] + 0.95, 1.0, P[2] + 0.1], { yaw: 0.4, size: 0.9 });
   scene.put(kit.barrel(0.3), [1.0, 0.02, -0.98]);
 

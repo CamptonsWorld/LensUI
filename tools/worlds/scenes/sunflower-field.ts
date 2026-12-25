@@ -80,7 +80,7 @@ export function sunflowerField(): Scene {
   scene.add(sphere(...SUN, 0.13), { mat: glow, tone: 1 }, { part: shines, shadow: false });
   for (let k = 0; k < 12; k++) {
     const a = (k / 12) * TAU;
-    for (let i = 0; i < (k % 2 ? 3 : 5); i++) scene.disc({ at: [SUN[0] + Math.cos(a) * (0.19 + i * 0.032), SUN[1] + Math.sin(a) * (0.19 + i * 0.032), SUN[2]], faces: [0, 0.1, 1], r: 0.026 - i * 0.002, mat: glow, moves: DISC.part + shines });
+    for (let i = 0; i < (k % 2 ? 3 : 5); i++) scene.disc({ at: [SUN[0] + Math.cos(a) * (0.19 + i * 0.032), SUN[1] + Math.sin(a) * (0.19 + i * 0.032), SUN[2]], faces: [0, 0.1, 1], r: 0.026 - i * 0.002, mat: glow, part: shines });
   }
   scene.lamp(SUN, { reach: 1.6, power: 0.9, group: 0, halo: 0.7, part: shines });
 
@@ -147,9 +147,9 @@ export function sunflowerField(): Scene {
       .add(ellipsoid(0, 0, 0, 0.115, 0.082, 0.082), (x) => ({ mat: fract((x + 1) / 0.062) < 0.45 ? black : gold, tone: 1.05 }))
       .add(sphere(0.115, 0.012, 0, 0.055), black)
       .add(cone(-0.13, 0, 0, 0.012, 0.012, 0.01), black), home, { part: body });
-    for (const s of [-1, 1]) scene.disc({ at: [home[0] + 0.15, home[1] + 0.025, home[2] + s * 0.034], faces: [1, 0.2, s], r: 0.014, mat: white, moves: DISC.part + body });
+    for (const s of [-1, 1]) scene.disc({ at: [home[0] + 0.15, home[1] + 0.025, home[2] + s * 0.034], faces: [1, 0.2, s], r: 0.014, mat: white, part: body });
     const wings = scene.part({ pivot: [home[0], home[1] + 0.06, home[2]], axis: front, swing: 0.6, beats: 40, start: k, with: { who } });
-    for (const s of [-1, 1]) for (const [dx, dy, dz, r] of [[0, 0.04, 0.05, 0.036], [-0.015, 0.075, 0.09, 0.042], [-0.045, 0.055, 0.07, 0.032]]) scene.disc({ at: [home[0] + dx, home[1] + 0.05 + dy, home[2] + s * dz], faces: [0, 1, 0.8], r, mat: kit.mat("wing", { surface: "snow", gain: 1.1, glow: 0.3, soft: true }), moves: DISC.part + wings });
+    for (const s of [-1, 1]) for (const [dx, dy, dz, r] of [[0, 0.04, 0.05, 0.036], [-0.015, 0.075, 0.09, 0.042], [-0.045, 0.055, 0.07, 0.032]]) scene.disc({ at: [home[0] + dx, home[1] + 0.05 + dy, home[2] + s * dz], faces: [0, 1, 0.8], r, mat: kit.mat("wing", { surface: "snow", gain: 1.1, glow: 0.3, soft: true }), part: wings });
   }
   scene.add(together(box(hive[0], 0.13, hive[2], 0.22, 0.02, 0.2), ...[[-0.17, -0.15], [0.17, -0.15], [-0.17, 0.15], [0.17, 0.15]].map(([a, b]) => pole([hive[0] + a, 0, hive[2] + b], [hive[0] + a, 0.13, hive[2] + b], 0.024))), wood);
   scene.add(box(hive[0], 0.3, hive[2], 0.185, 0.15, 0.165, 0.01), (x, y, _z, _nx, _ny, nz) => ({ mat: nz > 0.5 && Math.abs(y - 0.19) < 0.018 && Math.abs(x - hive[0]) < 0.1 ? black : white, tone: Math.abs(y - 0.31) < 0.01 ? 0.72 : 1 }));
@@ -166,7 +166,7 @@ export function sunflowerField(): Scene {
     .add(sphere(0, 1.24, 0.02, 0.125), straw)
     .add(together(cylinder(0, 1.33, 0.02, 0.215, 0.012, 0.01), cone(0, 1.42, 0.02, 0.12, 0.07, 0.09)), (_x, y) => ({ mat: y > 1.34 && y < 1.375 ? red : amber, tone: 1 }))
     .add(together(sphere(-0.045, 1.26, 0.133, 0.017), sphere(0.045, 1.26, 0.133, 0.017), capsule([-0.045, 1.185, 0.125], [0.045, 1.185, 0.125], 0.009)), black), S, { yaw: 0.05, part: dances });
-  for (const s of [-1, 1]) for (let i = 0; i < 9; i++) scene.disc({ at: [S[0] + s * (0.52 + 0.035 * (i % 3)), 1.02 + (Math.floor(i / 3) - 1) * 0.045, S[2] + 0.02], faces: [0, 0.2, 1], r: 0.024, mat: straw, moves: DISC.part + dances });
+  for (const s of [-1, 1]) for (let i = 0; i < 9; i++) scene.disc({ at: [S[0] + s * (0.52 + 0.035 * (i % 3)), 1.02 + (Math.floor(i / 3) - 1) * 0.045, S[2] + 0.02], faces: [0, 0.2, 1], r: 0.024, mat: straw, part: dances });
   const C: Vec3 = [S[0] + 0.36, 1.1, S[2]];
   const flies = scene.part({ pivot: C, swing: 0.2, beats: 2, watch: { front: [0.4, 0, 1], most: 0.9 } });
   scene.put(kit.bird("iron", "iron", "brass"), C, { yaw: 0.4, size: 1.35, part: flies });
@@ -181,7 +181,7 @@ export function sunflowerField(): Scene {
   scene.add(together(pole(wheels[0], crank, 0.017), pole(crank, seat, 0.019), pole(seat, wheels[0], 0.015), pole(seat, bars, 0.019), pole(crank, bars, 0.019), pole(bars, wheels[1], 0.017)), red, { part: bike });
   scene.add(together(ellipsoid(seat[0] - 0.02, seat[1] + 0.05, seat[2], 0.075, 0.025, 0.04), pole([bars[0] - 0.05, bars[1] + 0.08, bars[2] + 0.12], [bars[0] - 0.05, bars[1] + 0.08, bars[2] - 0.12], 0.015), pole(bars, [bars[0] - 0.03, bars[1] + 0.09, bars[2]], 0.015)), dark, { part: bike });
   scene.add(box(B[0] + 0.36, 0.5, B[2], 0.085, 0.07, 0.1, 0.02), (x, y) => ({ mat: straw, tone: fract((x + y) / 0.045) < 0.4 ? 0.76 : 1.1 }), { part: bike });
-  for (let k = 0; k < 9; k++) scene.disc({ at: [B[0] + 0.3 + (k % 3) * 0.055, 0.6 + 0.03 * (k % 2), B[2] - 0.06 + Math.floor(k / 3) * 0.06], faces: [0, 0.6, 1], r: 0.032, mat: [petal, lavender, red][k % 3], moves: DISC.part + bike });
+  for (let k = 0; k < 9; k++) scene.disc({ at: [B[0] + 0.3 + (k % 3) * 0.055, 0.6 + 0.03 * (k % 2), B[2] - 0.06 + Math.floor(k / 3) * 0.06], faces: [0, 0.6, 1], r: 0.032, mat: [petal, lavender, red][k % 3], part: bike });
 
   // ── somebody who waters one more ──
   const P: Vec3 = [0.12, 0, 1.36];

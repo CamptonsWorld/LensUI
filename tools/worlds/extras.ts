@@ -1,9 +1,10 @@
 /** More to set down in a world: people, beasts, crystals, clouds, wheels. Each stands at (0, 0, 0) and faces +z, as in kit.ts. */
-import { DISC, type WorldAct } from "../../src/studio/backdrop/engine/world-file";
+import { DISC, type WorldAct, type WorldFollower } from "../../src/studio/backdrop/engine/world-file";
+import { Followers } from "../../src/studio/backdrop/engine/world-follow";
 import { actAt } from "../../src/studio/backdrop/engine/world-touch";
 import type { Colour, Kit } from "./kit";
 import { act, Thing, type Paint, type Painter, type Scene } from "./sculpt";
-import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, mix, noise, pole, shape, sphere, tipped, together, turning, uneven, unit, type Shape, type Vec3 } from "./shapes";
+import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, length, melted, mix, noise, pole, shape, sphere, tipped, together, turning, uneven, unit, type Shape, type Vec3 } from "./shapes";
 
 /** A thing turned around any line through (0, 0, 0): a mast that leans, a house that stands on a round planet. */
 export function leaning(t: Thing, axis: Vec3, angle: number): Thing {
@@ -216,6 +217,32 @@ export const streak = (scene: Scene, from: Vec3, to: Vec3, mats: number[], o: { 
 /** There and back again, facing the way it goes: it turns round out there, and once more when it is home. */
 export const roundTrip = (part: number, seconds: number, move: Vec3, after = 0): WorldAct[] => [act.go(part, seconds, { move, after }), act.go(part, seconds * 0.79, { turn: Math.PI, after: after + seconds * 0.345 })];
 
+/** The way of a marble, or of anybody who runs from place to place without stopping: one act for every place,
+ *  each a little before it would slow down there. Gives when it is where, for what it sets off on its way. */
+export function route(scene: Scene, who: number, places: Vec3[], after = 0): { acts: WorldAct[]; at: number[] } {
+  const leader = scene.followers[who] as Extract<WorldFollower, { from: unknown }>;
+  const walk = new Followers([{ home: leader.home, from: leader.from, to: leader.to, speed: leader.speed, shy: { near: 0.05 } }]);
+  const acts: WorldAct[] = [];
+  const at: number[] = [];
+  let [t, from] = [0, leader.home];
+  for (const [i, to] of places.entries()) {
+    const long = length(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+    const last = i === places.length - 1;
+    // It aims a little further than it has to go, so it is still fast when it gets there.
+    const aim = last ? to : (to.map((v, k) => v + ((v - from[k]) / long) * 0.24) as Vec3);
+    acts.push(act.send(who, aim, 9, after + t));
+    walk.send(0, aim, 9);
+    for (let gone = 0; gone < long - (last ? 0.03 : 0.005) && t < 20; t += 1 / 120) {
+      walk.step({ dt: 1 / 120, phase: 0, loop: 20, pointer: null });
+      const here = walk.carrier(0).place(leader.home);
+      gone = length(here[0] - from[0], here[1] - from[1], here[2] - from[2]);
+    }
+    at.push(after + t);
+    from = to;
+  }
+  return { acts, at };
+}
+
 /** A flag on a pole, blowing to +x. */
 export function flag(kit: Kit, h: number, mats: Colour[], o: { w?: number; tall?: number } = {}): Thing {
   const t = new Thing().add(pole([0, -0.05, 0], [0, h, 0], 0.018, 0.012), kit.mat("metal")).add(sphere(0, h + 0.015, 0, 0.022), kit.mat("brass"));
@@ -387,7 +414,7 @@ export function display(scene: Scene, text: string, at: Vec3, size: number, mat:
       const [dx, dy] = [(k * 4 + i - 1 + a) * size, (2 - j + b) * size];
       const lean = drum ? drum.turn + dx / drum.r : 0;
       const p: Vec3 = drum ? [at[0] + Math.sin(lean) * drum.r, at[1] + dy, at[2] - drum.r + Math.cos(lean) * drum.r] : [at[0] + dx, at[1] + dy, at[2]];
-      scene.disc({ at: p, faces: [Math.sin(lean), 0, Math.cos(lean)], r: size * 0.36, mat, light: [1, 0.6, 0, 0], ...(drum && { moves: DISC.part + drum.part }) });
+      scene.disc({ at: p, faces: [Math.sin(lean), 0, Math.cos(lean)], r: size * 0.36, mat, light: [1, 0.6, 0, 0], part: drum?.part });
     }
   })));
 }

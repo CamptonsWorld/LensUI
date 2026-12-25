@@ -290,7 +290,7 @@ export function midnightSwamp(): Scene {
   const WISP: Vec3 = [-2.3, 0.86, 0.46];
   const ghost = scene.part({ pivot: [0, WISP[1], 0], axis: [0, 1, 0], move: [0, 0.05, 0], beats: 6 });
   scene.add(melted(0.03, sphere(WISP[0], WISP[1], WISP[2], 0.066), cone(WISP[0], WISP[1] + 0.1, WISP[2], 0.045, 0.006, 0.09)), wisp, { part: ghost, shadow: false });
-  for (let i = 0; i < 12; i++) { const a = i * 0.075 + 0.1; scene.disc({ at: [WISP[0] * Math.cos(a) - WISP[2] * Math.sin(a), WISP[1] + 0.03 * Math.sin(i * 1.7), WISP[2] * Math.cos(a) + WISP[0] * Math.sin(a)], faces: [0.3, 0.2, 1], r: 0.032 * (1 - i / 13), mat: wisp, moves: DISC.part + ghost, light: [1, 1, 0, 0] }); }
+  for (let i = 0; i < 12; i++) { const a = i * 0.075 + 0.1; scene.disc({ at: [WISP[0] * Math.cos(a) - WISP[2] * Math.sin(a), WISP[1] + 0.03 * Math.sin(i * 1.7), WISP[2] * Math.cos(a) + WISP[0] * Math.sin(a)], faces: [0.3, 0.2, 1], r: 0.032 * (1 - i / 13), mat: wisp, part: ghost, light: [1, 1, 0, 0] }); }
   scene.lamp(WISP, { reach: 1.3, power: 1, group: 1, halo: 0.9, part: ghost });
 
   // Reeds round the edge, a mist of fireflies between them.

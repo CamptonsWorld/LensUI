@@ -98,7 +98,7 @@ export function riceTerraces(): Scene {
   const planter = scene.part({ pivot: [F[0], F[1] + 0.12, F[2]], axis: [0, 0, 1], swing: 0.05, beats: 3 });
   scene.put(person(kit, { coat: "bloom", legs: "pine", hat: "straw", hatMat: "wall" }), F, { yaw: Math.PI / 2, part: planter });
   const sprouts = scene.part({ pivot: [F[0] + 0.3, F[1], F[2]], axis: [0, 1, 0], shown: [0, 0.18, 0] });
-  for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) for (let n = 0; n < 5; n++) for (const s of [-1, 1]) scene.disc({ at: [F[0] + 0.17 + i * 0.1 + s * 0.011 * n, F[1] - 0.17 + n * 0.034, F[2] - 0.1 + j * 0.1], faces: [s * 0.5, 0.6, 0.6], r: 0.024, mat: young, moves: DISC.part + sprouts, tone: 0.8 + n * 0.1, light: [1, 0.9, 0, 0] });
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) for (let n = 0; n < 5; n++) for (const s of [-1, 1]) scene.disc({ at: [F[0] + 0.17 + i * 0.1 + s * 0.011 * n, F[1] - 0.17 + n * 0.034, F[2] - 0.1 + j * 0.1], faces: [s * 0.5, 0.6, 0.6], r: 0.024, mat: young, part: sprouts, tone: 0.8 + n * 0.1, light: [1, 0.9, 0, 0] });
   const U: Vec3 = [-1.3, UP + 0.02, 1.16];
   const ducks = scene.part({ pivot: U, axis: [0, 1, 0], move: [0, 0.008, 0], beats: 4 });
   for (let i = 0; i < 4; i++)
@@ -130,13 +130,13 @@ export function riceTerraces(): Scene {
   const HAND: Vec3 = [C[0] + 0.12, C[1] + 0.36, C[2] + 0.02];
   const SKY: Vec3 = [-0.86, 0.82, -0.05];
   const kite = scene.part({ pivot: HAND, axis: unit([SKY[0] + 0.32, SKY[1], SKY[2] + 0.2]), swing: 0.16, beats: 2 });
-  for (let i = 1; i < 34; i++) scene.disc({ at: [HAND[0] + (SKY[0] * i) / 34, HAND[1] + (SKY[1] * i) / 34 - 0.12 * Math.sin((Math.PI * i) / 34), HAND[2] + (SKY[2] * i) / 34], faces: [0.3, 0.3, 0.9], r: 0.013, mat: white, moves: DISC.part + kite, light: [1, 1, 0, 0] });
+  for (let i = 1; i < 34; i++) scene.disc({ at: [HAND[0] + (SKY[0] * i) / 34, HAND[1] + (SKY[1] * i) / 34 - 0.12 * Math.sin((Math.PI * i) / 34), HAND[2] + (SKY[2] * i) / 34], faces: [0.3, 0.3, 0.9], r: 0.013, mat: white, part: kite, light: [1, 1, 0, 0] });
   const at: Vec3 = [HAND[0] + SKY[0], HAND[1] + SKY[1], HAND[2] + SKY[2]];
   scene.add(tipped(shape((x, y, z) => { const [u, v] = [Math.abs(x - at[0]), y - at[1]]; return Math.max(Math.abs(z - at[2]) - 0.014, u * 0.86 + (v > 0.06 ? (v - 0.06) * 1.35 : (0.06 - v) * 0.62) - 0.2) * 0.6; }, at, 0.36), at, [0, 0, 1], -0.35), (x, y) => {
     const [u, v] = [(x - at[0]) * Math.cos(0.35) - (y - at[1]) * Math.sin(0.35), (x - at[0]) * Math.sin(0.35) + (y - at[1]) * Math.cos(0.35)];
     return Math.abs(u) < 0.012 || Math.abs(v - 0.06) < 0.012 ? dark : u * (v - 0.06) > 0 ? red : { mat: gold, tone: 1.5 };
   }, { part: kite });
-  for (let i = 0; i < 16; i++) for (const f of [-1, 1]) scene.disc({ at: [at[0] - 0.08 - i * 0.022 + 0.03 * Math.sin(i * 0.8), at[1] - 0.27 - i * 0.03, at[2]], faces: [0.1, 0.2, f], r: i % 4 === 0 ? 0.034 : 0.015, mat: i % 4 === 0 ? red : white, moves: DISC.part + kite });
+  for (let i = 0; i < 16; i++) for (const f of [-1, 1]) scene.disc({ at: [at[0] - 0.08 - i * 0.022 + 0.03 * Math.sin(i * 0.8), at[1] - 0.27 - i * 0.03, at[2]], faces: [0.1, 0.2, f], r: i % 4 === 0 ? 0.034 : 0.015, mat: i % 4 === 0 ? red : white, part: kite });
 
   for (const [x, z, h] of [[2.2, -1.2, 0.95], [2.12, -1.36, 1.2], [2.22, -1.52, 0.8], [-2.16, -1.45, 1.05], [-2.1, -1.58, 0.85]] as const) {
     const y = top(x, z);

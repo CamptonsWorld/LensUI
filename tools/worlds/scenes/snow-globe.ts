@@ -44,7 +44,7 @@ export function snowGlobe(): Scene {
   const shine = kit.mat("shine", { surface: "snow", gain: 1.1, glow: 0.9, soft: true });
   const onGlass = (a: number, up: number, r: number) => {
     const out: Vec3 = [Math.sin(a) * Math.cos(up), Math.sin(up), Math.cos(a) * Math.cos(up)];
-    scene.disc({ at: [mid[0] + out[0] * R * 1.01, mid[1] + out[1] * R * 1.01, mid[2] + out[2] * R * 1.01], faces: out, r, mat: shine, moves: DISC.part + globe, light: [1, 1, 0, 0] });
+    scene.disc({ at: [mid[0] + out[0] * R * 1.01, mid[1] + out[1] * R * 1.01, mid[2] + out[2] * R * 1.01], faces: out, r, mat: shine, part: globe, light: [1, 1, 0, 0] });
   };
   for (let i = 0; i <= 9; i++) for (let j = 0; j <= 11; j++) if (i !== 4 && i !== 5 && j !== 5 && j !== 6) onGlass(-0.42 + i * 0.03, 0.62 + j * 0.032, 0.03);
   for (let i = 0; i <= 34; i++) if (i < 22 || i > 25) onGlass(1.06, -0.42 + i * 0.022, 0.012 + 0.016 * Math.sin((i / 34) * Math.PI));

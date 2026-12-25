@@ -133,7 +133,7 @@ export function alienGarden(): Scene {
   const floats = [[-1.95, -0.5, 1.35, 0.17, pink], [1.02, -1.18, 1.5, 0.19, teal], [2.02, 0.24, 1.12, 0.15, orange]].map(([x, z, h, r, mat], i) => {
     const at = on(x, z);
     const part = scene.part({ pivot: at, axis: [Math.cos(i), 0, Math.sin(i)], swing: 0.08, move: [0, 0.03, 0], beats: 2 + (i & 1), start: i * 0.3 });
-    for (let y = -0.4; y < h - r * 0.5; y += 0.028) scene.disc({ at: [at[0] + 0.03 * Math.sin(y * 7), at[1] + y, at[2]], faces: [0.2, 0.1, 0.9], r: 0.014, mat: plum, moves: DISC.part + part, tone: 1.5 });
+    for (let y = -0.4; y < h - r * 0.5; y += 0.028) scene.disc({ at: [at[0] + 0.03 * Math.sin(y * 7), at[1] + y, at[2]], faces: [0.2, 0.1, 0.9], r: 0.014, mat: plum, part, tone: 1.5 });
     const bell = kit.mat(`bell ${i}`, { surface: (["cloth", "water", "bloom"] as const)[i], gain: 1.1, glow: 0.45, group: 0, grain: 0.05 });
     void mat;
     scene.put(new Thing().add(shape((px, y, pz) => Math.max(ellipsoid(0, 0, 0, r, r * 1.05, r).dist(px, y, pz), -r * 0.35 - 0.03 * Math.cos(Math.atan2(pz, px) * 7) - y), [0, 0.02, 0], r * 1.1), (px, y, pz) => ({ mat: bell, tone: 0.85 + 0.25 * Math.abs(Math.sin(Math.atan2(pz, px) * 3.5)) + 0.4 * y })).add(together(...[0, 1, 2, 3].map((k) => capsule([Math.cos(k * 1.57) * r * 0.5, -r * 0.3, Math.sin(k * 1.57) * r * 0.5], [Math.cos(k * 1.57 + 0.4) * r * 0.62, -r * 1.35, Math.sin(k * 1.57 + 0.4) * r * 0.62], 0.016))), { mat: bell, tone: 1.2 }).lamp([0, 0, 0.1], { reach: 0.75, power: 0.8, halo: 0.35 }), [at[0], at[1] + h, at[2]], { part });

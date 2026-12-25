@@ -265,7 +265,7 @@ export function hauntedGallery(): Scene {
   }, [G[0], 0.38, G[2]], 0.36), { mat: pale, tone: 1 }, { part: guard });
   scene.add(together(pole([G[0] - 0.12, 0.42, G[2] + 0.04], [G[0] - 0.22, 0.33, G[2] + 0.1], 0.04, 0.03), pole([G[0] + 0.12, 0.42, G[2] + 0.04], [G[0] + 0.24, 0.42, G[2] + 0.12], 0.04, 0.03)), { mat: pale, tone: 1 }, { part: guard });
   scene.add(together(cylinder(G[0], 0.665, G[2] + 0.005, 0.115, 0.035, 0.015), shape((x, y, z) => Math.max(Math.abs(y - 0.638) - 0.01, flat(x - G[0], z - G[2] - 0.07) - 0.105, G[2] + 0.05 - z), [G[0], 0.64, G[2] + 0.12], 0.13)), (x, y, z) => ({ mat: z > G[2] + 0.1 && flat(x - G[0], y - 0.675) < 0.024 ? gold : navy, tone: 1.1 }), { part: guard });
-  for (const s of [-1, 1]) for (const dy of [0, 0.02, 0.036]) scene.disc({ at: [G[0] + s * 0.05, 0.53 + dy, G[2] + 0.15], faces: [s * 0.2, 0, 1], r: 0.0165, mat: black, moves: DISC.part + guard, light: [1, 0.8, 0, 0] });
+  for (const s of [-1, 1]) for (const dy of [0, 0.02, 0.036]) scene.disc({ at: [G[0] + s * 0.05, 0.53 + dy, G[2] + 0.15], faces: [s * 0.2, 0, 1], r: 0.0165, mat: black, part: guard, light: [1, 0.8, 0, 0] });
   scene.add(ellipsoid(G[0], 0.465, G[2] + 0.143, 0.026, 0.032, 0.014), black, { part: guard, shadow: false });
   scene.add(together(box(G[0] + 0.25, 0.3, G[2] + 0.13, 0.042, 0.055, 0.042, 0.008)), (_x, y) => ({ mat: Math.abs(y - 0.3) < 0.036 ? flame : black, tone: 1 }), { part: guard, shadow: false });
   scene.lamp([G[0] + 0.25, 0.3, G[2] + 0.16], { reach: 0.9, power: 0.8, group: 1, halo: 0.6, part: guard });

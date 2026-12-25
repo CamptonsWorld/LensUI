@@ -171,7 +171,7 @@ function nearest({ from, to }: Leader, eye: Vec3, way: Vec3, start: Vec3): Vec3 
 }
 
 /** How far a place is from the line of sight through the pointer. */
-const offSight = ({ eye, way }: Sight, p: Vec3): number => long(cross(add(p, eye, -1), unit(way)));
+export const offSight = ({ eye, way }: Sight, p: Vec3): number => long(cross(add(p, eye, -1), unit(way)));
 
 /** Which side of a box is its longest, or its shortest. */
 function sideOf({ from, to }: Leader, which: "long" | "thin"): number {

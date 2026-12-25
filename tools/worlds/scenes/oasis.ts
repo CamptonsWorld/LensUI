@@ -159,7 +159,7 @@ export function oasis(): Scene {
   for (let i = 0; i < 300; i++) {
     const [u, a] = [(i + 0.5) / 300, i * 0.41];
     const r = (0.05 + 0.3 * u ** 1.4) * (1 + 0.12 * Math.sin(i * 1.9));
-    scene.disc({ at: [swirl[0] + Math.sin(a) * r, swirl[1] - 1.2 + u * 1.02, swirl[2] + Math.cos(a) * r], faces: [Math.sin(a), 0.15, Math.cos(a)], r: 0.03 + 0.028 * u, mat: sand, moves: DISC.part + devil, tone: 0.86 + 0.3 * fract(i * 0.37), light: [1, 0.85, 0, 0] });
+    scene.disc({ at: [swirl[0] + Math.sin(a) * r, swirl[1] - 1.2 + u * 1.02, swirl[2] + Math.cos(a) * r], faces: [Math.sin(a), 0.15, Math.cos(a)], r: 0.03 + 0.028 * u, mat: sand, part: devil, tone: 0.86 + 0.3 * fract(i * 0.37), light: [1, 0.85, 0, 0] });
   }
   const dust = scene.burst({ at: [swirl[0], swirl[1] + 0.02, swirl[2]], count: 80, mat: sand, r: 0.04, speed: 0.7, gravity: 0.7, seconds: 1.8, spread: 1.6, wide: 0.12, up: 0.6 });
   const dates = scene.burst({ at: [2.1, hill(1.95, 0.05) + 1.32, 0.15], count: 30, mat: kit.mat("date", { surface: "wood", gain: 1.2, glow: 0.15 }), r: 0.034, speed: 0.4, gravity: 2.4, seconds: 1.9, spread: 1.2, wide: 0.16, up: 0.2 });

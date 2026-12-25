@@ -157,7 +157,7 @@ export function ufoFarm(): Scene {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * 6.2832 + k;
       const at: Vec3 = [U[0] + Math.cos(a) * r, U[1] - 0.2 - far * long, U[2] + Math.sin(a) * r + 0.12 * far];
-      for (const face of [-1, 1]) scene.disc({ at, faces: [Math.cos(a) * face, 0.6, Math.sin(a) * face], r: 0.017, mat: ray, moves: DISC.part + beam, light: [1, 1, 0, 1] });
+      for (const face of [-1, 1]) scene.disc({ at, faces: [Math.cos(a) * face, 0.6, Math.sin(a) * face], r: 0.017, mat: ray, part: beam, light: [1, 1, 0, 1] });
     }
   }
   scene.lamp([lifted[0], lifted[1] + 0.55, lifted[2]], { reach: 1.05, power: 0.5, group: 1 });

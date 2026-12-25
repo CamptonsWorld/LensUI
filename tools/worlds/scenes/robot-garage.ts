@@ -197,7 +197,7 @@ export function robotGarage(): Scene {
     .add(melted(0.02, ellipsoid(0, 0, 0, 0.1, 0.06, 0.08), sphere(-0.045, -0.045, 0.035, 0.045)), (x, y) => (x + y < -0.1 ? room : { mat: pale, tone: 0.95 }))
     .add(together(pole([-0.05, 0.03, 0], [-0.17, 0.07, 0], 0.012), pole([0.05, 0.03, 0], [0.17, 0.07, 0], 0.012), cylinder(-0.17, 0.085, 0, 0.085, 0.005, 0.002), cylinder(0.17, 0.085, 0, 0.085, 0.005, 0.002)), { mat: iron, tone: 2 }), DRONE, { part: drone });
   const ray = kit.beam(1.05, 0.05, 0.22, { count: 900, group: 1, r: 0.0125 });
-  for (const d of ray.discs) { const [x, y, l] = d.at; const [fx, fy, fz] = [-0.62, -0.62, 0.48]; const n = Math.hypot(fx, fy, fz); scene.disc({ ...d, at: [DRONE[0] + (fx / n) * (l + 0.1) + x * 0.7 + y * 0.35, DRONE[1] + (fy / n) * (l + 0.1) - x * 0.7 + y * 0.35, DRONE[2] + (fz / n) * (l + 0.1) + y * 0.8], moves: DISC.part + drone }); }
+  for (const d of ray.discs) { const [x, y, l] = d.at; const [fx, fy, fz] = [-0.62, -0.62, 0.48]; const n = Math.hypot(fx, fy, fz); scene.disc({ ...d, at: [DRONE[0] + (fx / n) * (l + 0.1) + x * 0.7 + y * 0.35, DRONE[1] + (fy / n) * (l + 0.1) - x * 0.7 + y * 0.35, DRONE[2] + (fz / n) * (l + 0.1) + y * 0.8], part: drone }); }
 
   // ── a post where robots sleep standing up, on a cable ──
   for (const [x, mat, z] of [[3.18, mint, -0.2], [3.5, china, -0.22]] as const) {

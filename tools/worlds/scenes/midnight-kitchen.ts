@@ -91,7 +91,7 @@ export function midnightKitchen(): Scene {
   const fridge = scene.part({ pivot: [F[0] - 0.36, 0, F[2] + 0.33] });
   scene.add(box(F[0], 0.86, F[2] + 0.385, 0.39, 0.84, 0.045, 0.04), (_x, y) => ({ mat: mint, tone: Math.abs(y - 1.2) < 0.012 ? 0.66 : 1.02 }), { part: fridge });
   scene.add(together(capsuleOn([F[0] + 0.3, 1.28, F[2] + 0.46], [F[0] + 0.3, 1.5, F[2] + 0.46]), capsuleOn([F[0] + 0.3, 0.82, F[2] + 0.46], [F[0] + 0.3, 1.1, F[2] + 0.46])), brass, { part: fridge });
-  const magnet = (x: number, y: number, mat: number) => scene.disc({ at: [x, y, F[2] + 0.438], faces: [0, 0, 1], r: 0.032, mat, moves: DISC.part + fridge });
+  const magnet = (x: number, y: number, mat: number) => scene.disc({ at: [x, y, F[2] + 0.438], faces: [0, 0, 1], r: 0.032, mat, part: fridge });
   magnet(F[0] - 0.18, 1.45, red); magnet(F[0] - 0.05, 1.52, cheese); magnet(F[0] - 0.12, 1.34, moonlit);
   scene.add(box(F[0] - 0.12, 0.95, F[2] + 0.434, 0.09, 0.11, 0.005), (x, y) => ({ mat: Math.abs(x - F[0] + 0.12) < 0.05 && Math.abs(y - 0.94) < 0.04 ? cheese : milk, tone: 1 }), { part: fridge });
   scene.lamp([F[0], 1.0, F[2] + 0.5], { reach: 1.5, power: 1.3, group: 1 });
@@ -160,7 +160,7 @@ export function midnightKitchen(): Scene {
   const front = scene.part({ pivot: [HOLE.x - HOLE.r + 0.01, 0, R.back + 0.02] });
   scene.add(shape((x, y, z) => Math.max(y < HOLE.high - HOLE.r ? Math.abs(x - HOLE.x) - HOLE.r + 0.008 : flat(x - HOLE.x, y - HOLE.high + HOLE.r) - HOLE.r + 0.008, 0.005 - y, Math.abs(z - R.back - 0.02) - 0.014), [HOLE.x, 0.15, R.back + 0.02], 0.3), (x) => ({ mat: red, tone: fract((x + 9) / 0.07) < 0.14 ? 0.7 : 1.05 }), { part: front });
   scene.add(sphere(HOLE.x + 0.11, 0.12, R.back + 0.045, 0.016), brass, { part: front });
-  scene.disc({ at: [HOLE.x, 0.21, R.back + 0.038], faces: [0, 0, 1], r: 0.034, mat: cosy, moves: DISC.part + front });
+  scene.disc({ at: [HOLE.x, 0.21, R.back + 0.038], faces: [0, 0, 1], r: 0.034, mat: cosy, part: front });
   scene.add(box(HOLE.x, 0.012, R.back + 0.12, 0.17, 0.012, 0.08), { mat: copper, tone: 0.9 });
   scene.add(together(box(HOLE.x + 0.28, 0.16, R.back + 0.04, 0.045, 0.06, 0.035, 0.01), pole([HOLE.x + 0.28, 0, R.back + 0.04], [HOLE.x + 0.28, 0.12, R.back + 0.04], 0.012)), (_x, y) => ({ mat: y > 0.1 ? moonlit : iron, tone: Math.abs(y - 0.175) < 0.008 ? 0.4 : 1 }));
   scene.lamp([HOLE.x, 0.24, R.back + 0.3], { reach: 0.6, power: 0.6, group: 1 });
@@ -209,9 +209,9 @@ export function midnightKitchen(): Scene {
   for (let k = 0; k < 44; k++) scene.disc({ at: [A[0], A[1] - 0.02 - k * 0.026, A[2]], faces: [0.3, 0.2, 1], r: 0.008, mat: white });
   for (let k = 0; k < 8; k++) {
     const a = (k < 4 ? 0 : Math.PI) + (k % 4) * 0.42 - 0.63;
-    for (const [r, y] of [[0.06, 0.0], [0.09, 0.012], [0.115, -0.015], [0.13, -0.045]]) scene.disc({ at: [A[0] + Math.cos(a) * r, A[1] - 0.14 + y, A[2] + Math.sin(a) * r], faces: [0, 0.2, 1], r: 0.012, mat: coal, moves: DISC.part + spider });
+    for (const [r, y] of [[0.06, 0.0], [0.09, 0.012], [0.115, -0.015], [0.13, -0.045]]) scene.disc({ at: [A[0] + Math.cos(a) * r, A[1] - 0.14 + y, A[2] + Math.sin(a) * r], faces: [0, 0.2, 1], r: 0.012, mat: coal, part: spider });
   }
-  for (const s of [-1, 1]) scene.disc({ at: [A[0] + s * 0.018, A[1] - 0.125, A[2] + 0.045], faces: [0, 0, 1], r: 0.013, mat: milk, moves: DISC.part + spider });
+  for (const s of [-1, 1]) scene.disc({ at: [A[0] + s * 0.018, A[1] - 0.125, A[2] + 0.045], faces: [0, 0, 1], r: 0.013, mat: milk, part: spider });
 
   // ── what they came for ──
   const M: Vec3 = [0.2, 0, 0.46];

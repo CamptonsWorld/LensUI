@@ -62,9 +62,11 @@ Every world has at least three things that answer: a lamp goes on, a train leave
   - Its moving parts, the places to touch it and what it throws go along with it (`with`). A touch can move the whole of it, or send it somewhere for a moment (`send`).
   - They go home once the pointer has gone, or has lain still for 15 seconds. The world then costs as little as any other. With the pointer on another screen they come to that side.
 - **Some go for a stroll while nobody points** (`strolls`). Every half a minute or so the dogs, the mice or the submarine go somewhere else in their box, slowly, and home now and then. Where to comes from the clock alone, so all screens agree, also after one of them was covered for a while. The switch **Things happen by themselves** stops them too.
+- **Some things answer without a click**, as soon as the pointer is near (`near`). A piano key goes down, an owl in its hole opens its eyes, a flower opens, a neon sign lights up. Whoever goes past can set them off as well: the kitten that runs over the keys, or the geese that turn a windmill's sails. While nobody points, that goes at the world's own few pictures a second, like everything else.
 - **In the dark, your pointer can be a torch**, as in the museum after hours (`torch`), with lamps that are out until somebody switches them on (`out`).
 - **Some touches go one step further each time**: a lift goes up a floor with every click, and down again after the last (`steps`). Goals and points are counted that way, on a drum with ten numbers.
 - **Some touches turn a page** (`show`). Parts made in the same place take each other's place, one a touch, and after the last the first is back. On a scroll in Ink mountains a panda appears stroke by stroke; in Folded paper a red square becomes a crane.
+- **One touch can set off a long chain**, up to 48 things one after another. In Chain reaction one kick goes on through dominoes, a marble, a seesaw and a toaster, and each starts when its turn comes.
 - **On the desktop too, without a mouse hook.** The 0.6 rule stands (`docs/plans/backdrops-0.6.md`). One thread looks where the pointer is while a world is on show (`win_desktop_input.rs`, `docs/PLAYGROUND.md`). Lens never keeps a click from Windows, a click on an icon stays the icon's, and Lens doesn't look at all during a game, a full-screen video or a presentation.
 - **Nothing flashes.** A spot answers again after 0.4 s at the earliest, so a lamp can't flash, and nothing larger than a lamp changes brightness more than 3 times a second.
 
@@ -118,7 +120,7 @@ With reduced motion it is one still picture. While the wallpaper is paused (cove
 
 ### Light, weather and seasons
 
-Every world can be shown by night, at dusk and by day. A world that is open to the sky also has a **Weather**: its own, rain, snow, mist, blossom, autumn or fireflies. So 173 scenes become more than a thousand, and no file grows: the weather is made on the PC, from the discs that are there.
+Every world can be shown by night, at dusk and by day. A world that is open to the sky also has a **Weather**: its own, rain, snow, mist, blossom, autumn or fireflies. So 184 scenes become more than a thousand, and no file grows: the weather is made on the PC, from the discs that are there.
 
 - **The sky goes with the light.** Its colours turn to night, dusk or day (`skyColours` in `engine/world-colours.ts`), and rain, snow and mist take colour out of it. In the light it was made for, a world has the sky it was made for. **From the sky** does it the other way round: the look behind the world decides its light.
 
@@ -128,19 +130,19 @@ Every world can be shown by night, at dusk and by day. A world that is open to t
 - **It answers the pointer.** Rain parts around it, petals and leaves are pushed aside, fireflies come to it.
 - **Like outside** is a choice for both the light and the weather (`outside.ts`). The light follows the Sun where the person is, worked out on the PC. The weather is what the Dashboard's Weather widget says, when there is one: Lens asks no site for it that the widget doesn't ask already. Without the widget the season decides: blossom in spring, fireflies on summer evenings, autumn colours in autumn, and snow in winter where winters are cold. The choice stays when another world is picked or takes its turn. The wallpaper's **Follow the time of day** gives a world the light outside as well.
 - **No lightning.** Nothing larger than a lamp may change brightness more than 3 times a second.
-- Rooms, caves, the sea floor and space have no weather. `open` in the list of worlds (`engine/world-file.ts`) says which 100 do.
+- Rooms, caves, the sea floor and space have no weather. `open` in the list of worlds (`engine/world-file.ts`) says which 103 do.
 
 ### Limits every world must pass
 
 `src/__tests__/backdropWorlds.test.ts` and `tools/parity/backdrop/` hold them:
 
-| Limit | Value | The 173 worlds today |
+| Limit | Value | The 184 worlds today |
 |---|---|---|
 | Discs | 110,000 (a file may hold 150,000) | 19,755 to 109,782 |
 | File | 2 MB, about 400 KB packed | at most 1.8 MB, 395 KB packed |
 | Changes in one step | 6% of the picture, in every weather | at most 5.5% (Beaver dam in the rain) |
 | Loop | the last frame meets the first | no difference |
-| Things to touch | at least 3 | 6 to 13, 1,699 in all |
+| Things to touch | at least 3 | 6 to 13, 1,814 in all |
 
 ### Where it is
 
@@ -154,17 +156,17 @@ Every world can be shown by night, at dusk and by day. A world that is open to t
 |---|---|
 | Across screens | Snow pass, Stone viaduct, Grand station, Kelp forest, Sunken galleon, Sea floor station, Book town, Potted jungle, Toy shelf, Noodle alley, Arcade corner, Capsule hotel, Robot garage, Beaver dam, Frog opera, Owl post office |
 | Sea | Lighthouse, Coral reef, Ship in a storm, Penguin bay, Volcano, Fishing harbour, Deep sea, Pirate cove, Longship fjord, Sandcastle, Big wave, Inside the submarine, Sunken city, Castaway, Icebreaker, Old sea map |
-| Country | Windmill, Snowed-in cabin, Blossom shrine, Night train, Oasis, Zen garden, Hot-air balloons, Treehouse, Ski slope, Desert diner, Hot spring, Christmas Eve, Mini golf, Savanna waterhole, Rice terraces, Bee garden, Pyramid, Camp by the lake, Bamboo grove, Pumpkin farm, Ant hill, Garden pond, Peacock palace, Loch monster, Hedge maze, Midnight swamp, Meerkat town, Dog park, Koi pond, Farmyard, Sheepdog, Sunflower field, Painted cave, Ink mountains |
-| Town | Food stall, Clock tower, Corner café, Neon block, Fairground, Holiday market, Rooftop court, Pool day, On stage, Old arcade, Circus, Roller coaster, Sushi bar, Bowling night, Penalty kick, Building site, Fire station, Western town, Metro station, Bookshop in the rain, Puppet theatre, Little airport, Drive-in cinema, Skate park, Canal city, Claw machine, Ice rink, Tailor's shop, Clockmaker's shop, Jazz club, Dragon dance, Orchestra, Hill tram, Museum after hours, Grand hotel, Night of the marigolds, Kitten in the city, Blueprint |
-| Home | Night bedroom, Greenhouse, Snow globe, Chess with the cat, Record player, Breakfast, Fish tank, Pinball, Marble run, Toy race track, Old computer, Ship in a bottle, Handheld game, Bonsai, Music box, Bath time, Doll's house, Toy train, Pop-up book, Under the bed, Ramen baths, Cat café, Kittens at play, Midnight kitchen, Blue china, Knitted village, Folded paper |
-| Fantasy | Dragon keep, Mushroom hollow, Crystal cave, Haunted house, Dinosaur valley, Sky whale, Wizard's study, Jungle temple, Candy land, Robot workshop, Castle in the clouds, Gem mine, Hut on chicken legs, Airship dock, Mountain forge, Knights' tournament, Mouse bakery, Monster lab, Ice castle, Four seasons, Phoenix's nest, Beanstalk, Weather factory, Haunted gallery, Sky dragon |
-| Space | Observatory, Moon base, Space station, Visitors at the farm, Neon planet, Planet model, Mars rover, Alien garden, Black hole, Launch day, Star factory, Tiny planets, Comet village, Cheese moon, Saucer wash, Star defender, Star pictures |
+| Country | Windmill, Snowed-in cabin, Blossom shrine, Night train, Oasis, Zen garden, Hot-air balloons, Treehouse, Ski slope, Desert diner, Hot spring, Christmas Eve, Mini golf, Savanna waterhole, Rice terraces, Bee garden, Pyramid, Camp by the lake, Bamboo grove, Pumpkin farm, Ant hill, Garden pond, Peacock palace, Loch monster, Hedge maze, Midnight swamp, Meerkat town, Dog park, Koi pond, Farmyard, Sheepdog, Sunflower field, Painted cave, Ink mountains, Owl wood, Wild geese |
+| Town | Food stall, Clock tower, Corner café, Neon block, Fairground, Holiday market, Rooftop court, Pool day, On stage, Old arcade, Circus, Roller coaster, Sushi bar, Bowling night, Penalty kick, Building site, Fire station, Western town, Metro station, Bookshop in the rain, Puppet theatre, Little airport, Drive-in cinema, Skate park, Canal city, Claw machine, Ice rink, Tailor's shop, Clockmaker's shop, Jazz club, Dragon dance, Orchestra, Hill tram, Museum after hours, Grand hotel, Night of the marigolds, Kitten in the city, Blueprint, Neon sign yard, Stained glass |
+| Home | Night bedroom, Greenhouse, Snow globe, Chess with the cat, Record player, Breakfast, Fish tank, Pinball, Marble run, Toy race track, Old computer, Ship in a bottle, Handheld game, Bonsai, Music box, Bath time, Doll's house, Toy train, Pop-up book, Under the bed, Ramen baths, Cat café, Kittens at play, Midnight kitchen, Blue china, Knitted village, Folded paper, Cat on the piano, Chain reaction, House of cards |
+| Fantasy | Dragon keep, Mushroom hollow, Crystal cave, Haunted house, Dinosaur valley, Sky whale, Wizard's study, Jungle temple, Candy land, Robot workshop, Castle in the clouds, Gem mine, Hut on chicken legs, Airship dock, Mountain forge, Knights' tournament, Mouse bakery, Monster lab, Ice castle, Four seasons, Phoenix's nest, Beanstalk, Weather factory, Haunted gallery, Sky dragon, Circuit city, Comic page, Knight and snail |
+| Space | Observatory, Moon base, Space station, Visitors at the farm, Neon planet, Planet model, Mars rover, Alien garden, Black hole, Launch day, Star factory, Tiny planets, Comet village, Cheese moon, Saucer wash, Star defender, Star pictures, Listening to the stars |
 
-**Not every world looks like a model on a table.** Some are made like the thing they show: an old sea map, a plate of blue china, paintings on a cave wall, star pictures, a blueprint, a knitted village, folded paper, and mountains in black ink. Keep looking for others: a stained-glass window, a comic, a tapestry.
+**Not every world looks like a model on a table.** Some are made like the thing they show: an old sea map, a plate of blue china, paintings on a cave wall, star pictures, a blueprint, a knitted village, folded paper, mountains in black ink, a stained-glass window, a page of a comic, and the margins of a painted old book. Keep looking for others: a tapestry, a Roman mosaic, a paper-cut light box.
 
-Ideas for more: a birthday party, a skyscraper, a wedding, a fossil dig, a carnival parade, a rock pool, a café in space, a mammoth camp, a chocolate works, a field of radio dishes that turn to the pointer. More lines that run across the screens: a race track, a city on stilts, a dinosaur valley, a lane through space.
+Ideas for more: a birthday party, a skyscraper, a wedding, a fossil dig, a carnival parade, a rock pool, a café in space, a mammoth camp, a chocolate works, a lantern bazaar with a flying carpet, a port with a crane you steer. More lines that run across the screens: a race track, a city on stilts, a dinosaur valley, a lane through space.
 
-**What they weigh.** All 173 are 182 MB on disk and 38 MB packed, next to an installer of 34 MB. Before the switch comes off, decide which ones come with Lens and which are fetched when someone picks them, and build those once more. The sculpting tool has since learned to close small gaps along edges and in flat floors, and to give lawns and hills their full light. The older files have neither.
+**What they weigh.** All 184 are 199 MB on disk and 40 MB packed, next to an installer of 34 MB. Before the switch comes off, decide which ones come with Lens and which are fetched when someone picks them, and build those once more. The sculpting tool has since learned to close small gaps along edges and in flat floors, and to give lawns and hills their full light. The older files have neither.
 
 ## Release gate
 
@@ -182,7 +184,7 @@ On that day: a section in `docs/BACKDROP_LAB.md`, a line in `docs/network.md` an
 
 ## Steps
 
-- [x] **Step 1: the engine and the first worlds, hidden.** Drawing, placing, the calm sky, both sets of colours, the still picture, touch in the Lab and on the desktop, 173 worlds.
+- [x] **Step 1: the engine and the first worlds, hidden.** Drawing, placing, the calm sky, both sets of colours, the still picture, touch in the Lab and on the desktop, 184 worlds.
 - [x] **Step 2: at home in the Lab.** Search by what is in a scene, worlds from the prompt box, "Surprise me", a new world every day or hour, light from the real Sun, weather and seasons.
 - [ ] **Step 3: shared.** A world for each screen and one place across all of them (both done), a full turn and a sprite sheet as exports, a line that says so when a shared look needs a world this Lens doesn't have.
 - [ ] **Step 4: alive.** Growth over weeks, music, notices (the lamps brighten once), worlds on the new tab page.
@@ -198,6 +200,7 @@ On that day: a section in `docs/BACKDROP_LAB.md`, a line in `docs/network.md` an
 - 2026-12-24: the sky changes with the light. A bright world in front of a night sky looked wrong.
 - 2026-12-24: whoever comes to the pointer goes home after 15 quiet seconds, so a desktop with nobody at the mouse settles down.
 - 2026-12-25: on every line there is somebody to lead from screen to screen, and in some worlds the animals go for a stroll while nobody points. A desktop is looked at more often than it is touched.
+- 2026-12-25: some things answer as soon as the pointer is near, without a click. Most people move the mouse over a desktop and never think of clicking it.
 - Open: photo-real scans stay for step 5, as pixel worlds.
 
 ## Not checked yet

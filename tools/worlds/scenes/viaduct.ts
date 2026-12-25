@@ -120,7 +120,7 @@ export function viaduct(): Scene {
   const cradle = scene.part({ pivot: [P[0], 0.1, P[2]], axis: [0, 0, 1] });
   for (const s of [-0.15, 0.15]) {
     scene.add(together(pole([P[0] + s, -0.04, P[2] - 0.055], [P[0] + s, 0.24, P[2] - 0.055], 0.017), pole([P[0] + s, 0.24, P[2] - 0.055], [P[0] + s, 0.25, P[2] + 0.01], 0.014)), dark);
-    for (let y = P[1] + 0.02; y < 0.24; y += 0.0145) scene.disc({ at: [P[0] + s, y, P[2] - 0.045], faces: [0, 0.1, 1], r: 0.0085, mat: ashlar, moves: DISC.part + cradle });
+    for (let y = P[1] + 0.02; y < 0.24; y += 0.0145) scene.disc({ at: [P[0] + s, y, P[2] - 0.045], faces: [0, 0.1, 1], r: 0.0085, mat: ashlar, part: cradle });
   }
   scene.add(together(box(P[0], P[1], P[2], 0.185, 0.014, 0.06, 0.004), box(P[0], P[1] + 0.12, P[2] + 0.055, 0.18, 0.008, 0.006, 0.003)), timber, { part: cradle });
   scene.put(person(kit, { coat: line.blue, legs: "white", hat: "cap", hatMat: line.red, wave: true }), [P[0] - 0.03, P[1] + 0.014, P[2]], { yaw: 2.7, size: 0.68, part: cradle });
@@ -160,7 +160,7 @@ export function viaduct(): Scene {
   for (const [x, z, r] of [[-0.065, 0.02, 0.05], [0.035, 0.05, 0.054], [0.085, -0.03, 0.046]] as const) {
     scene.add(together(sphere(N[0] + x, N[1] + 0.13, N[2] + z, r), ellipsoid(N[0] + x, N[1] + 0.06, N[2] + z, r, 0.05, r)), { mat: white, tone: 0.96 }, { part: chicks });
     scene.add(cone(N[0] + x, N[1] + 0.135 + r * 0.9, N[2] + z + 0.02, 0.02, 0.004, 0.025), { mat: brass, tone: 1.3 }, { part: chicks });
-    for (const s of [-1, 1]) scene.disc({ at: [N[0] + x + s * 0.02, N[1] + 0.14, N[2] + z + r], faces: [s * 0.2, 0, 1], r: 0.0095, mat: black, moves: DISC.part + chicks });
+    for (const s of [-1, 1]) scene.disc({ at: [N[0] + x + s * 0.02, N[1] + 0.14, N[2] + z + r], faces: [s * 0.2, 0, 1], r: 0.0095, mat: black, part: chicks });
   }
   const eagle = scene.part({ pivot: [N[0], N[1], N[2]], turns: 1 });
   const bird = new Thing()

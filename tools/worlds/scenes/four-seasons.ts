@@ -39,7 +39,7 @@ export function fourSeasons(): Scene {
     return { body, paint, ground, edge };
   };
   const put = (thing: Thing, at: Vec3, by: Vec3, part: number, o: { yaw?: number; size?: number } = {}) => scene.put(thing, [at[0] + by[0], at[1] + by[1], at[2] + by[2]], { ...o, part });
-  const speck = (part: number, at: Vec3, mat: number, r = 0.022, tone = 1.1) => scene.disc({ at, faces: [0, 0.8, 0.6], r, mat, tone, moves: DISC.part + part });
+  const speck = (part: number, at: Vec3, mat: number, r = 0.022, tone = 1.1) => scene.disc({ at, faces: [0, 0.8, 0.6], r, mat, tone, part });
 
   // ── the tree in the middle, one branch for each season ──
   const middle = mine();

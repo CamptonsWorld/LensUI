@@ -67,7 +67,7 @@ const lines = [...new Set(WORLDS.flatMap((w) => w.row ?? []))].map((row) => ({ r
 const start = (w = lighthouse) => {
   const touch = new WorldTouch(w);
   const view = viewWorld(w.header, defaultWorld(w.header.id), 1600, 900);
-  const pose = (now: number) => touch.pose({ eye: view.eye, now, phase: 0, loop: 20, lamps: [1, 1] });
+  const pose = (now: number, phase = 0) => touch.pose({ eye: view.eye, now, phase, loop: 20, lamps: [1, 1] });
   /** Puts the pointer on a place in it, or on a spot. */
   const over = (at: number | [number, number, number]) => {
     const p = onPicture(view, typeof at === "number" ? w.header.spots[at].at : at);
@@ -151,12 +151,17 @@ describe("the worlds that come with Lens", () => {
     expect(changed((h) => ((h.spots as { acts: unknown[] }[])[0].acts = [{ do: "dim", group: 2, seconds: 1, after: 0 }]))).toThrow("touch");
     for (const parts of [[0], [0, 0], [0, 99], undefined]) expect(changed((h) => ((h.spots as { acts: unknown[] }[])[0].acts = [{ do: "show", parts, after: 0 }]))).toThrow("touch");
     expect(changed((h) => ((h.spots as { acts: unknown[] }[])[0].acts = [{ do: "swing", part: 0, turn: 1, move: [0, 0, 0], seconds: 1, after: 0, steps: 3 }]))).toThrow("touch");
+    const go = { do: "go", part: 0, turn: 1, move: [0, 0, 0], seconds: 1, after: 0 };
+    for (const acts of [[{ ...go, holds: 0 }], [{ ...go, do: "swing", holds: 3 }], Array(WORLD_LIMITS.acts + 1).fill(go)]) expect(changed((h) => ((h.spots as { acts: unknown[] }[])[0].acts = acts))).toThrow("touch");
     expect(changed((h) => ((h.parts as Partial<WorldPart>[])[0].watch = { front: [0, 0, 5], most: 1 }))).toThrow("moving part");
     expect(changed((h) => ((h.parts as Partial<WorldPart>[])[0].watch = { front: [0, 0, 1], most: 4 }))).toThrow("moving part");
+    expect(changed((h) => ((h.parts as Partial<WorldPart>[])[0].near = { reach: 0 }))).toThrow("moving part");
+    expect(changed((h) => ((h.parts as Partial<WorldPart>[])[0].near = { reach: 1, of: [0] }))).toThrow("moving part");
+    expect(changed((h) => ((h.parts as Partial<WorldPart>[])[0].near = { reach: 1, throws: { bursts: [99], by: [0, 0, 0] } }))).toThrow("moving part");
   });
 
   test("the shader needs no more room than every graphics card with WebGL 2 has", () => {
-    const rows = [...WORLD_VS.matchAll(/^uniform (\w+) \w+(?:\[(\d+)\])?;/gm)].map(([, type, many]) => (type === "mat4" ? 4 : 1) * Number(many ?? 1));
+    const rows = [...WORLD_VS.matchAll(/^uniform (\w+) \w+(?:\[(\d+)\])?;/gm)].map(([, type, many]) => ({ mat4: 4, mat3x4: 3 }[type] ?? 1) * Number(many ?? 1));
     expect(rows.length).toBeGreaterThan(20);
     expect(rows.reduce((sum, r) => sum + r, 0)).toBeLessThanOrEqual(256);
   });
@@ -199,7 +204,7 @@ describe("finding a world by what is in it", () => {
 
   test("until the index has arrived, names are enough", () => {
     expect(names("reef", null)).toEqual(["Coral reef"]);
-    expect(names("cat", null)).toEqual(["Cat café", "Chess with the cat"]);
+    expect(names("cat", null)).toEqual(["Cat café", "Chess with the cat", "Cat on the piano"]);
   });
 
   test("a description brings a world when it asks for things, and a look when a look will do", () => {
@@ -409,6 +414,20 @@ describe("touching a world", () => {
     expect(looks(null).wide).toBeLessThan(0.01);
   });
 
+  test("what a touch sends away comes back in its own time, or stays away for longer", () => {
+    for (const holds of [undefined, 5]) {
+      const door = withPart({}, { do: "go", move: [0, 1, 0], holds });
+      const { touch, pose } = start(door.w);
+      touch.play(door.spot, 0);
+      const high = (now: number) => carried(pose(now).parts, door.at, [0, 1, 0])[1] - 1;
+      const late = holds ?? 0;
+      expect(high(0.5)).toBeCloseTo(1, 5);
+      expect(high(late + 0.6)).toBeCloseTo(1, 5);
+      expect(high(late + 0.81)).toBeCloseTo(0.5, 2);
+      expect(high(late + 1.01)).toBeCloseTo(0, 5);
+    }
+  });
+
   test("some touches go one step further each time, and then back to the start", () => {
     const lift = withPart({}, { do: "flip", move: [0, 0.5, 0], steps: 3 });
     const { touch, pose } = start(lift.w);
@@ -456,6 +475,93 @@ describe("touching a world", () => {
     // One touch can turn several pages, and both touches turn the same book.
     touch.play(spots[1], 10);
     expect([10.05, 10.2, 10.5].map(shown)).toEqual([[1], [2], [0]]);
+  });
+
+  test("a key goes down as soon as the pointer is near, and comes up again when it has gone", () => {
+    const key = withPart({ near: { reach: 0.4, move: [0, -0.2, 0] } });
+    const lid = withPart({ near: { reach: 0.4, move: [0, -0.2, 0], stays: 3 } });
+    for (const [{ w, at }, late] of [[key, 0], [lid, 3]] as const) {
+      const { touch, pose, over } = start(w);
+      let now = 0;
+      /** How far down it is after so many seconds. */
+      const after = (seconds: number) => {
+        for (const until = now + seconds; now < until; ) pose((now += 0.05));
+        return 1 - carried(pose(now).parts, at, [0, 1, 0])[1];
+      };
+      expect(after(0.5)).toBeCloseTo(0, 4);
+      over([0, 1, 0]);
+      expect(after(0.6)).toBeCloseTo(0.2, 2);
+      over([0, 1.3, 0]);
+      if (!late) expect(after(2)).toBeWithin(0.02, 0.18);
+      touch.point(null);
+      if (late) expect(after(late - 0.2)).toBeCloseTo(0.2, 2);
+      expect(after(2)).toBeCloseTo(0, 2);
+      expect(touch.busy).toBe(false);
+    }
+  });
+
+  test("some show themselves only while the pointer is near, or stir only then", () => {
+    const { header } = lighthouse;
+    const page = { pivot: [0, 1, 0], axis: [0, 1, 0], turns: 0, swing: 0, move: [0, 0, 0], beats: 0, start: 0, hand: null } as WorldPart;
+    const near = (o: Partial<WorldPart["near"]>) => ({ ...page, near: { reach: 0.5, ...o } }) as WorldPart;
+    const [shut, open, wheel] = [0, 1, 2].map((i) => header.parts.length + i);
+    const { touch, pose, over } = start({ ...lighthouse, header: { ...header, parts: [...header.parts, near({ when: "far" }), near({ when: "near" }), { ...near({ wakes: true }), turns: 7 }] } });
+    let now = 0;
+    const look = () => {
+      for (let i = 0; i < 20; i++) pose((now += 0.05));
+      const { parts } = pose(now);
+      const [x, , z] = carried(parts, wheel, [0, 1, 1]);
+      return { there: [shut, open].map((i) => carried(parts, i, [0, 1, 0])[1] > 0), angle: Math.atan2(x, z) };
+    };
+    const [rests, still] = [look(), look()];
+    expect(rests).toEqual({ there: [true, false], angle: 0 });
+    expect(still).toEqual(rests);
+    over([0, 1, 0]);
+    const [goes, on] = [look(), look()];
+    expect(goes.there).toEqual([false, true]);
+    expect(Math.abs(on.angle - goes.angle)).toBeGreaterThan(0.1);
+    touch.point(null);
+    look();
+    const [quiet, later] = [look(), look()];
+    expect(quiet.there).toEqual([true, false]);
+    expect(later.angle).toBeCloseTo(quiet.angle, 3);
+  });
+
+  test("what answers can throw a burst as it begins to, the one that has been quiet the longest", () => {
+    const { w, at } = withPart({ near: { reach: 0.4, throws: { bursts: [0, 1], by: [2, 0, 0] } } });
+    const burst = { speed: 1, gravity: 0, seconds: 2 };
+    const { touch, pose, over } = start({ ...w, header: { ...w.header, bursts: [burst, burst] } });
+    /** Which of the two began, and how far it is moved, once the pointer has been away and is back again. */
+    const thrown = (now: number) => {
+      touch.point(null);
+      pose(now);
+      over([0, 1, 0]);
+      const { bursts, thrown } = pose(now + 0.5);
+      return [0, 1].map((b) => (bursts[b * 4] === 0 ? thrown[b * 16 + 12] : null));
+    };
+    pose(0);
+    expect([1, 3, 5].map(thrown)).toEqual([[2, null], [null, 2], [2, null]]);
+    expect(carried(pose(6).parts, at, [0, 1, 0])).toEqual([0, 1, 0]);
+  });
+
+  test("a key goes down as well when somebody who goes about walks over it", () => {
+    const { w, at } = withPart({ near: { reach: 0.6, move: [0, -0.2, 0], of: [0] } });
+    const { pose, over } = start({ ...w, header: { ...w.header, followers: [{ home: [-1.5, 1, 0], from: [-1.5, 1, 0], to: [1.5, 1, 0], speed: 1 }] } });
+    pose(0);
+    over([1.5, 1, 0]);
+    const down = Array.from({ length: 40 }, (_, i) => 1 - carried(pose(0.1 * (i + 1)).parts, at, [0, 1, 0])[1]);
+    expect(down[7]).toBeCloseTo(0, 3);
+    expect(Math.max(...down)).toBeWithin(0.17, 0.201);
+    expect(down[39]).toBeCloseTo(0, 3);
+  });
+
+  test("what somebody on a round sets off in passing asks for no more pictures a second", () => {
+    const { w, at } = withPart({ near: { reach: 0.6, move: [0, -0.2, 0], of: [0] } });
+    const through: [number, number, number][] = [[-1.5, 1, 0], [0, 1, 0], [1.5, 1, 0], [0, 2, 0]];
+    const { touch, pose } = start({ ...w, header: { ...w.header, followers: [{ home: through[0], front: [1, 0, 0], from: [-1.5, 1, 0], to: [1.5, 2, 0], speed: 1, round: { through, laps: 1 } }] } });
+    const seen = Array.from({ length: 200 }, (_, i) => ({ down: 1 - carried(pose(0.1 * i, (i / 200) * Math.PI * 2).parts, at, [0, 1, 0])[1], busy: touch.busy }));
+    expect(Math.max(...seen.map((s) => s.down))).toBeGreaterThan(0.17);
+    expect(seen.some((s) => s.busy)).toBe(false);
   });
 
   test("a click beside the world does nothing", () => {

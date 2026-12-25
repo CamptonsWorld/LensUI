@@ -1,4 +1,3 @@
-import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { beast, burstOf, lathe, spelt } from "../extras";
 import { Kit, type Colour } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
@@ -103,7 +102,7 @@ export function saucerWash(): Scene {
   const mud = scene.part({ pivot: SHIP, axis: [0, 0, 1], move: [0, 0.022, 0], swing: 0.03, beats: 5 });
   const dirt = kit.mat("dirt", { surface: "wood", gain: 0.72, glow: 0.4 });
   const spots = onSkin(hull, 9, kit.rnd).filter(({ out }) => out[2] > -0.4);
-  for (const { at, out } of [...spots, ...[-0.28, -0.02, 0.25].map((x) => ({ at: [x, 0.07, 0.34 - x * x] as Vec3, out: [x, 0.5, 0.8] as Vec3 }))]) for (let k = 0; k < 9; k++) scene.disc({ at: [SHIP[0] + at[0] + out[0] * 0.012 + kit.between(-0.05, 0.05), SHIP[1] + at[1] + out[1] * 0.012 + kit.between(-0.018, 0.018), SHIP[2] + at[2] + out[2] * 0.02 + kit.between(-0.03, 0.03)], faces: out, r: kit.between(0.024, 0.042), mat: dirt, moves: DISC.part + mud, light: [0.8, 0.7, 0.2, 0.1] });
+  for (const { at, out } of [...spots, ...[-0.28, -0.02, 0.25].map((x) => ({ at: [x, 0.07, 0.34 - x * x] as Vec3, out: [x, 0.5, 0.8] as Vec3 }))]) for (let k = 0; k < 9; k++) scene.disc({ at: [SHIP[0] + at[0] + out[0] * 0.012 + kit.between(-0.05, 0.05), SHIP[1] + at[1] + out[1] * 0.012 + kit.between(-0.018, 0.018), SHIP[2] + at[2] + out[2] * 0.02 + kit.between(-0.03, 0.03)], faces: out, r: kit.between(0.024, 0.042), mat: dirt, part: mud, light: [0.8, 0.7, 0.2, 0.1] });
 
   // ── the taxi behind it, with somebody who is late ──
   const TAXI: Vec3 = [-2.58, 0.27, 0.0];
@@ -129,8 +128,8 @@ export function saucerWash(): Scene {
   const patches = (x: number, y: number, z: number): Paint => (noise(x * 8, y * 8, z * 7) > 0.34 ? dark : white);
   scene.put(beast(kit, { coat: white, snout: rose, long: 0.2, legs: 0.085, thick: 0.024, wide: 0.1, deep: 0.1, neck: [0.02, 0.06], head: 0.076, ears: "side", tail: "long", paint: patches }), [COW[0] - 0.03, COW[1] - 0.18, COW[2]], { yaw: 0.95, part: drift });
   const [ax, az] = [Math.cos(0.28), -Math.sin(0.28)];
-  for (let i = 0; i < 78; i++) { const a = (i / 78) * TAU; scene.disc({ at: [COW[0] + Math.cos(a) * 0.43 * ax, COW[1] + Math.sin(a) * 0.43, COW[2] + Math.cos(a) * 0.43 * az], faces: [0.28, 0.25, 1], r: 0.0165, mat: i % 21 < 7 ? rose : glass, moves: DISC.part + drift, light: open }); }
-  for (let i = 0; i < 9; i++) { const a = 2.05 + i * 0.1; scene.disc({ at: [COW[0] + Math.cos(a) * 0.35 * ax + 0.06, COW[1] + Math.sin(a) * 0.35, COW[2] + Math.cos(a) * 0.35 * az + 0.2], faces: [0.28, 0.25, 1], r: 0.021, mat: white, moves: DISC.part + drift, light: open }); }
+  for (let i = 0; i < 78; i++) { const a = (i / 78) * TAU; scene.disc({ at: [COW[0] + Math.cos(a) * 0.43 * ax, COW[1] + Math.sin(a) * 0.43, COW[2] + Math.cos(a) * 0.43 * az], faces: [0.28, 0.25, 1], r: 0.0165, mat: i % 21 < 7 ? rose : glass, part: drift, light: open }); }
+  for (let i = 0; i < 9; i++) { const a = 2.05 + i * 0.1; scene.disc({ at: [COW[0] + Math.cos(a) * 0.35 * ax + 0.06, COW[1] + Math.sin(a) * 0.35, COW[2] + Math.cos(a) * 0.35 * az + 0.2], faces: [0.28, 0.25, 1], r: 0.021, mat: white, part: drift, light: open }); }
 
   // ── the rocket, and the robot that scrubs it ──
   const ROCKET: Vec3 = [2.42, 0, -0.62];

@@ -1,4 +1,3 @@
-import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { beast, burstOf, crystal, leaning, person } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -135,7 +134,7 @@ export function iceCastle(): Scene {
     .add(box(0, 0.27, -0.2, 0.1, 0.09, 0.022, 0.015), red)
     .add(ellipsoid(0, 0.2, 0.05, 0.075, 0.05, 0.12), { mat: white, tone: 0.95 }), START - 0.02);
   onRing(new Thing().with(person(kit, { coat: violet, legs: "dark", hat: "hood", hatMat: white, sits: true }), [0, 0.12, 0], 0, 0.92), START - 0.04);
-  for (const off of [-0.05, 0.05]) for (let a = START + 0.16; a < START + 0.84; a += 0.015) scene.disc({ at: [Math.sin(a) * (RING + off), 0.13, CZ + Math.cos(a) * (RING + off)], faces: [Math.sin(a), 0.6, Math.cos(a)], r: 0.014, mat: red, moves: DISC.part + run });
+  for (const off of [-0.05, 0.05]) for (let a = START + 0.16; a < START + 0.84; a += 0.015) scene.disc({ at: [Math.sin(a) * (RING + off), 0.13, CZ + Math.cos(a) * (RING + off)], faces: [Math.sin(a), 0.6, Math.cos(a)], r: 0.014, mat: red, part: run });
 
   // ── something large asleep in the snow ──
   const Y: Vec3 = [2.02, 0, 0.62];
@@ -179,13 +178,13 @@ export function iceCastle(): Scene {
     const [w, h, d] = [0.27, 0.66, 0.2];
     const at = (x: number, y: number, z: number): Vec3 => [K[0] + x * kc + z * ks, y, K[2] - x * ks + z * kc];
     const way = (x: number, y: number, z: number): Vec3 => [x * kc + z * ks, y, -x * ks + z * kc];
-    const edge = (a: Vec3, b: Vec3) => { const n = Math.ceil(flat(flat(b[0] - a[0], b[1] - a[1]), b[2] - a[2]) / 0.019); for (let i = 0; i <= n; i++) { const p = a.map((v, k) => v + ((b[k] - v) * i) / n) as Vec3; scene.disc({ at: at(...p), faces: way(Math.sign(p[0]) * 0.6, p[1] > h - 0.02 ? 1 : 0.2, Math.sign(p[2])), r: 0.02, mat: white, tone: 1.1, moves: DISC.part + block }); } };
+    const edge = (a: Vec3, b: Vec3) => { const n = Math.ceil(flat(flat(b[0] - a[0], b[1] - a[1]), b[2] - a[2]) / 0.019); for (let i = 0; i <= n; i++) { const p = a.map((v, k) => v + ((b[k] - v) * i) / n) as Vec3; scene.disc({ at: at(...p), faces: way(Math.sign(p[0]) * 0.6, p[1] > h - 0.02 ? 1 : 0.2, Math.sign(p[2])), r: 0.02, mat: white, tone: 1.1, part: block }); } };
     for (const x of [-w, w]) for (const z of [-d, d]) edge([x, 0, z], [x, h, z]);
     for (const s of [-1, 1]) { edge([-w, h, s * d], [w, h, s * d]); edge([s * w, h, -d], [s * w, h, d]); }
     // Long glints on the front and the side say that there is ice between the edges.
-    for (const [x, y, long] of [[-0.24, 0.4, 0.5], [-0.2, 0.08, 0.4], [0.13, 0.06, 0.3]] as const) for (let t = 0; t < long; t += 0.02) scene.disc({ at: at(x + t * 0.28, y + t * 0.5, d), faces: way(0, 0, 1), r: 0.016, mat: glass, moves: DISC.part + block });
-    for (let i = 0; i < 3; i++) for (let t = 0; t < 1; t += 0.08) scene.disc({ at: at(w, 0.1 + i * 0.16 + t * 0.26, -d + 0.05 + i * 0.1 + t * 0.07), faces: way(1, 0, 0), r: 0.016, mat: glass, moves: DISC.part + block });
-    for (let i = 0; i < 70; i++) scene.disc({ at: at((kit.rnd() * 2 - 1) * w * 0.94, h, (kit.rnd() * 2 - 1) * d * 0.94), faces: [0, 1, 0], r: 0.03, mat: snow, tone: 1, moves: DISC.part + block });
+    for (const [x, y, long] of [[-0.24, 0.4, 0.5], [-0.2, 0.08, 0.4], [0.13, 0.06, 0.3]] as const) for (let t = 0; t < long; t += 0.02) scene.disc({ at: at(x + t * 0.28, y + t * 0.5, d), faces: way(0, 0, 1), r: 0.016, mat: glass, part: block });
+    for (let i = 0; i < 3; i++) for (let t = 0; t < 1; t += 0.08) scene.disc({ at: at(w, 0.1 + i * 0.16 + t * 0.26, -d + 0.05 + i * 0.1 + t * 0.07), faces: way(1, 0, 0), r: 0.016, mat: glass, part: block });
+    for (let i = 0; i < 70; i++) scene.disc({ at: at((kit.rnd() * 2 - 1) * w * 0.94, h, (kit.rnd() * 2 - 1) * d * 0.94), faces: [0, 1, 0], r: 0.03, mat: snow, tone: 1, part: block });
   }
   const shards = scene.burst({ at: [K[0], 0.4, K[2]], count: 54, mat: [white, blue, kit.mat("ice")], r: 0.042, speed: 1.35, gravity: 2.8, seconds: 1.5, ball: true, wide: 0.3 });
 

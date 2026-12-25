@@ -2,15 +2,16 @@
  * Touching a world (docs/plans/splat-worlds.md, "Touch").
  *
  * The pointer carries a little light into the world, bends the grass and stirs the water, and the
- * world leans a little towards it. Heads turn to it, also when it is on another screen, and some come
- * to it (world-follow.ts). The things a world lists as its spots answer a click: a bell swings, a lamp
- * goes on, a train leaves and comes back. This file works out where everything is at a moment;
- * world.ts draws it.
+ * world leans a little towards it. Heads turn to it, also when it is on another screen, some come to it
+ * (world-follow.ts), and some things answer as soon as it is near: a key goes down, a flower opens. The
+ * things a world lists as its spots answer a click: a bell swings, a lamp goes on, a train leaves and
+ * comes back. This file works out where everything is at a moment; world.ts draws it.
  */
 import type { Vec3 } from "./color";
+import { TAU } from "./clock";
 import { add, around, clamp, cross, dot, eased, smooth, unit } from "./vec";
 import { crosses, DISC, DISC_BYTES, repeats, SURFACES, WORLD_LIMITS, type World, type WorldAct, type WorldHeader, type WorldPart, type WorldSpot } from "./world-file";
-import { Followers, type Carrier, type Row } from "./world-follow";
+import { Followers, offSight, type Carrier, type Row } from "./world-follow";
 import { RINGS } from "./world-glsl";
 
 /** Where a world is seen from: the eye, and the ray through any place on the picture. */
@@ -25,7 +26,7 @@ export interface Eye {
 /** How far a world leans to the pointer, in radians: to the side, and up or down. */
 const LEAN: [number, number] = [0.1, 0.05];
 /** How quickly things settle: the share left after a second is e to the minus this. */
-const EASE = { light: 11, felt: 7, lean: 4.5, lamps: 9, gaze: 5 };
+const EASE = { light: 11, felt: 7, lean: 4.5, lamps: 9, gaze: 5, near: 14, gone: 5 };
 /** What looks at the pointer sees it hang in front of itself, this share of half the picture's height away. */
 const IN_FRONT = 0.6;
 /** A head follows the pointer up to about this angle. What turns less far goes in proportion, as eyes do. */
@@ -127,8 +128,9 @@ interface Doing {
 /** The angle and the travel of an act, `t` seconds in; null once it is over. */
 export function actAt(act: Running["act"], t: number): { turn: number; move: number } | null {
   if (t < 0) return { turn: 0, move: 0 };
-  const u = t / act.seconds;
-  if (u >= 1) return null;
+  const { seconds, holds = 0 } = act;
+  const u = t / seconds;
+  if (t >= seconds + holds) return null;
   switch (act.do) {
     case "swing": {
       const w = Math.sin(t * Math.PI * 2 * 1.15) * (1 - u) ** 2;
@@ -142,7 +144,8 @@ export function actAt(act: Running["act"], t: number): { turn: number; move: num
       return { turn: smooth(u), move: 2 * u - 1 };
     default: {
       // Away in the first part, back in the last.
-      const out = u < 0.38 ? smooth(u / 0.38) : u > 0.62 ? 1 - smooth((u - 0.62) / 0.38) : 1;
+      const back = (t - holds) / seconds;
+      const out = u < 0.38 ? smooth(u / 0.38) : back > 0.62 ? 1 - smooth((back - 0.62) / 0.38) : 1;
       return { turn: out, move: out };
     }
   }
@@ -248,6 +251,14 @@ export class WorldTouch {
   private readonly thrown = new Float32Array(WORLD_LIMITS.bursts * 16);
   private rings: { at: Vec3; from: number }[] = [];
   private due: { act: WorldAct; at: number }[] = [];
+  /** For each part that answers what comes near it: how much it does now (0 to 1), until when it stays so,
+   *  and how far it has turned that way. */
+  private readonly nearness = new Float32Array(WORLD_LIMITS.parts);
+  private readonly nearUntil = new Float64Array(WORLD_LIMITS.parts);
+  private readonly wound = new Float32Array(WORLD_LIMITS.parts);
+  private readonly answers = new Set<number>();
+  /** One of them is on its way there or back because of the pointer. */
+  private nearing = false;
   private readonly playedAt = new Map<WorldSpot, number>();
   private clock = 0;
   private readonly header: WorldHeader;
@@ -289,7 +300,7 @@ export class WorldTouch {
     if (this.moved || this.clock - this.movedAt < SETTLE_S) return true;
     const flipping = [...this.flipped].some(([act, f]) => this.clock - f.from < act.seconds);
     const lamps = this.switched.some((v, i) => v !== null && Math.abs(v - this.lampsNow[i]) > 0.01);
-    return this.followers.busy || this.running.length > 0 || this.due.some((d) => d.at - this.clock < SOON_S) || this.rings.length > 0 || this.dark.length > 0 || flipping || lamps || this.began.some((t, i) => t >= 0 && this.clock - t < (this.header.bursts[i]?.seconds ?? 0));
+    return this.followers.busy || this.nearing || this.running.length > 0 || this.due.some((d) => d.at - this.clock < SOON_S) || this.rings.length > 0 || this.dark.length > 0 || flipping || lamps || this.began.some((t, i) => t >= 0 && this.clock - t < (this.header.bursts[i]?.seconds ?? 0));
   }
 
   private ray(eye: Eye, [x, y] = this.last): Vec3 {
@@ -412,6 +423,32 @@ export class WorldTouch {
     return { axis: unit(axis), angle: much * Math.min(most, wide * Math.min(1, most / HEAD)) };
   }
 
+  /** How much a part answers what is near it now, `since` seconds after the last time. */
+  private near(i: number, { near, pivot, with: by }: WorldPart, eye: Eye, now: number, since: number): number {
+    if (!near) return 0;
+    const at = by ? this.carriers[by.who].place(near.at ?? pivot) : near.at ?? pivot;
+    const ways = (near.of ?? []).map((who) => add(this.carriers[who].place(this.header.followers![who].home), eye.at, -1));
+    const off = Math.min(...(this.at ? [this.ray(eye), ...ways] : ways).map((way) => offSight({ eye: eye.at, way }, at)));
+    const much = smooth(2 * (1 - off / near.reach));
+    if (much > 0.5) {
+      this.nearUntil[i] = now + (near.stays ?? 0);
+      if (near.throws && !this.answers.has(i) && since < Infinity) {
+        // The one that has been quiet for the longest time.
+        const { bursts, by: far } = near.throws;
+        const burst = bursts.reduce((a, b) => (this.began[b] < this.began[a] ? b : a));
+        this.began[burst] = now;
+        turnAndMove(this.thrown, burst * 16, STILL, NO_TURN, far, null);
+      }
+      this.answers.add(i);
+    } else if (much < 0.2) this.answers.delete(i);
+    const to = now < this.nearUntil[i] ? 1 : much;
+    const was = this.nearness[i];
+    this.nearness[i] += (to - was) * eased(to > was ? EASE.near : EASE.gone, since);
+    // What somebody sets off in passing, on a round of their own, goes at the world's own pace, as they do.
+    if (Math.abs(to - this.nearness[i]) > 0.01 && now - this.movedAt < SETTLE_S + (near.stays ?? 0)) this.nearing = true;
+    return this.nearness[i];
+  }
+
   /**
    * Moves everything on to `now` (seconds of real time) and gives the pose for it. `phase` runs from
    * 0 to a full turn over the loop.
@@ -462,19 +499,27 @@ export class WorldTouch {
     const date = o.date ?? new Date();
     const hidden = new Set([...this.rows.values()].flatMap(({ parts, now }) => parts.filter((_, i) => i !== now)));
     const parts = new Float32Array(WORLD_LIMITS.parts * 16);
+    this.nearing = false;
     header.parts.forEach((p, i) => {
       const by = p.with && this.carriers[p.with.who];
-      const beat = by && p.with?.pace ? Math.sin(by.gone * by.fits(p.with.pace) + p.start) * by.effort : p.beats ? Math.sin(o.phase * repeats(p.beats, o.loop) + p.start) : 0;
-      let angle = p.swing * beat + repeats(p.turns, o.loop) * o.phase + (by && p.with?.rolls ? by.gone * by.fits(p.with.rolls) : 0);
+      const near = this.near(i, p, eye, now, first ? Infinity : since);
+      const awake = p.near?.wakes ? near : 1;
+      if (p.near?.wakes) this.wound[i] = (this.wound[i] + (p.turns * TAU * near * dt) / 20) % TAU;
+      const beat = awake * (by && p.with?.pace ? Math.sin(by.gone * by.fits(p.with.pace) + p.start) * by.effort : p.beats ? Math.sin(o.phase * repeats(p.beats, o.loop) + p.start) : 0);
+      let angle = p.swing * beat + (p.near?.wakes ? this.wound[i] : repeats(p.turns, o.loop) * o.phase) + (by && p.with?.rolls ? by.gone * by.fits(p.with.rolls) : 0);
       if (p.hand) angle -= Math.PI * 2 * (p.hand === "hour" ? ((date.getHours() % 12) + date.getMinutes() / 60) / 12 : date.getMinutes() / 60);
       let move: Vec3 = [p.move[0] * beat, p.move[1] * beat, p.move[2] * beat];
+      if (p.near) {
+        angle += (p.near.turn ?? 0) * near;
+        move = add(move, p.near.move ?? STILL, near);
+      }
       const touched = doing.filter(({ act }) => "part" in act && act.part === i);
       for (const { act, turn, by: far } of touched) {
         angle += act.turn * turn;
         move = add(move, act.move, far);
       }
       const when = p.with?.when;
-      const gone = hidden.has(i) || (when === "called" ? !this.followers.called : when && by!.goes !== (when === "goes"));
+      const gone = hidden.has(i) || (p.near?.when && near > 0.5 !== (p.near.when === "near")) || (when === "called" ? !this.followers.called : when && by!.goes !== (when === "goes"));
       if (gone || (p.away && !touched.length)) move = AWAY;
       turnAndMove(parts, i * 16, p.pivot, { axis: p.axis, angle }, move, p.watch ? this.look(p.watch, add(p.pivot, move), eye, by) : null, gone ? undefined : by);
     });

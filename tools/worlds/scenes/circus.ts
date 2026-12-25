@@ -2,7 +2,6 @@ import { person } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
-import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { box, capsule, cone, cylinder, flat, fract, melted, noise, pole, ring, shape, sphere, tipped, together, without, type Vec3 } from "../shapes";
 
 export function circus(): Scene {
@@ -68,7 +67,7 @@ export function circus(): Scene {
   for (const [x, z] of [[-0.34, -0.3], [0.34, -0.3], [-0.34, 0.3], [0.34, 0.3]]) scene.add(pole([N[0] + x * 1.15, 0, N[2] + z * 1.15], [N[0] + x, N[1] + 0.03, N[2] + z], 0.026), gold);
   scene.add(together(capsule([N[0] - 0.34, N[1], N[2] - 0.3], [N[0] + 0.34, N[1], N[2] - 0.3], 0.02), capsule([N[0] - 0.34, N[1], N[2] + 0.3], [N[0] + 0.34, N[1], N[2] + 0.3], 0.02), capsule([N[0] - 0.34, N[1], N[2] - 0.3], [N[0] - 0.34, N[1], N[2] + 0.3], 0.02), capsule([N[0] + 0.34, N[1], N[2] - 0.3], [N[0] + 0.34, N[1], N[2] + 0.3], 0.02)), red);
   const net = scene.part({ pivot: N });
-  for (let i = 0; i <= 9; i++) for (let k = 0; k <= 44; k++) for (const turned of [0, 1]) { const [u, v] = turned ? [k / 22 - 1, i / 4.5 - 1] : [i / 4.5 - 1, k / 22 - 1]; scene.disc({ at: [N[0] + u * 0.33, N[1] - 0.09 * (1 - u * u) * (1 - v * v), N[2] + v * 0.29], faces: [0, 1, 0], r: 0.0135, mat: white, moves: DISC.part + net }); }
+  for (let i = 0; i <= 9; i++) for (let k = 0; k <= 44; k++) for (const turned of [0, 1]) { const [u, v] = turned ? [k / 22 - 1, i / 4.5 - 1] : [i / 4.5 - 1, k / 22 - 1]; scene.disc({ at: [N[0] + u * 0.33, N[1] - 0.09 * (1 - u * u) * (1 - v * v), N[2] + v * 0.29], faces: [0, 1, 0], r: 0.0135, mat: white, part: net }); }
 
   // ── the trapeze over the ring, and a tightrope walker's platform ──
   const Z = 0.12;

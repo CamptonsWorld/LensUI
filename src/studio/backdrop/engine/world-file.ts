@@ -19,8 +19,8 @@ export const SURFACES = ["rock", "grass", "wall", "roof", "wood", "water", "ligh
 export type Surface = (typeof SURFACES)[number];
 
 /**
- * How a disc moves (world-glsl.ts draws each of these). `part` and up are the world's moving parts,
- * `burst` and up are discs that only show for a moment after something is touched.
+ * How a disc moves (world-glsl.ts draws each of these). `part` and up are the world's moving parts (see
+ * partOf), `burst` and up are discs that only show for a moment after something is touched.
  */
 export const DISC = {
   still: 0,
@@ -50,11 +50,16 @@ export const DISC = {
   wave: 15,
   part: 32,
   burst: 64,
+  /** The parts that come after the first 32. */
+  more: 128,
 } as const;
 const LAST_PLAIN_MOVE = DISC.wave;
+/** The moving part a disc goes with, or null; and the number that says so in the disc. */
+export const partOf = (moves: number): number | null => (moves >= DISC.more ? moves - DISC.more + 32 : moves >= DISC.part && moves < DISC.burst ? moves - DISC.part : null);
+export const moveOf = (part: number): number => (part < 32 ? DISC.part + part : DISC.more + part - 32);
 export const DISC_BYTES = 16;
 
-export const WORLD_LIMITS = { bytes: 2.5 * 1024 * 1024, header: 64 * 1024, discs: 150_000, materials: 32, parts: 32, followers: 24, lamps: 8, bursts: 8, spots: 14, acts: 20 } as const;
+export const WORLD_LIMITS = { bytes: 2.5 * 1024 * 1024, header: 64 * 1024, discs: 150_000, materials: 32, parts: 48, followers: 24, lamps: 8, bursts: 8, spots: 14, acts: 48 } as const;
 
 export interface WorldMaterial {
   surface: Surface;
@@ -101,6 +106,30 @@ export interface WorldPart {
    *  one is on its way or stays where it is, or while somebody points. With `pace` it swings with the way gone
    *  instead of the time, this many radians a unit, as legs do; with `rolls` it turns with it, as a ball does. */
   with?: { who: number; when?: "goes" | "stays" | "called"; pace?: number; rolls?: number };
+  near?: WorldNear;
+}
+
+/** How a part answers what comes near it, without a touch: a piano's key goes down under the pointer, an owl
+ *  in the dark opens its eyes. */
+export interface WorldNear {
+  /** From how far away it answers, as the eye sees it: how deep in the picture something is doesn't count.
+   *  At half of that it has gone all the way. */
+  reach: number;
+  /** How far it turns (radians) and travels then, on top of everything else it does. */
+  turn?: number;
+  move?: Vec3;
+  /** Its own swing and its own turning only run while something is near. */
+  wakes?: true;
+  /** It is only there while something is near, or only while nothing is. */
+  when?: "near" | "far";
+  /** How long it stays that way afterwards, in seconds. */
+  stays?: number;
+  /** It answers to these followers as well as to the pointer (their places in the header's list). */
+  of?: number[];
+  /** The place that something has to come near, when that isn't its pivot. */
+  at?: Vec3;
+  /** As it begins to answer it throws one of these bursts, moved by this much from where they were made. */
+  throws?: { bursts: number[]; by: Vec3 };
 }
 
 /**
@@ -156,8 +185,9 @@ export type WorldMoves = { part: number } | { who: number; through?: Vec3; along
 /** One thing that happens after a touch, `after` seconds later. With `late` it also waits until what
  *  passes gets to this screen, when a row of worlds runs across several. */
 export type WorldAct = { after: number; late?: true } & (
-  /** `steps` is for a flip: every touch takes it one further, and after the last one back to the start. */
-  | ({ do: "swing" | "hop" | "spin" | "go" | "flip" | "pass"; turn: number; move: Vec3; seconds: number; steps?: number } & WorldMoves)
+  /** `steps` is for a flip: every touch takes it one further, and after the last one back to the start.
+   *  `holds` is for a go: how many seconds longer it stays away before it comes back. */
+  | ({ do: "swing" | "hop" | "spin" | "go" | "flip" | "pass"; turn: number; move: Vec3; seconds: number; steps?: number; holds?: number } & WorldMoves)
   | { do: "lamps"; group: 0 | 1 }
   /** The lamps of a group are out for a while, and come back on by themselves. */
   | { do: "dim"; group: 0 | 1; seconds: number }
@@ -269,6 +299,7 @@ function isAct(a: WorldAct, h: WorldHeader): boolean {
   const followers = h.followers ?? [];
   if (a.do === "send") return isCount(a.who, followers.length - 1) && !("after" in followers[a.who]) && isPlace(a.to) && isNum(a.seconds, 0.05, 30);
   if (a.steps !== undefined && !(a.do === "flip" && isCount(a.steps, 12) && a.steps > 1)) return false;
+  if (a.holds !== undefined && !(a.do === "go" && isNum(a.holds, 0.05, 30))) return false;
   const moves = "part" in a ? isCount(a.part, h.parts.length - 1) : isCount(a.who, followers.length - 1) && a.do !== "pass" && isPlace(a.through ?? h.key) && isVec(a.along ?? h.key, 3, 1.001);
   return ["swing", "hop", "spin", "go", "flip", "pass"].includes(a.do) && moves && isNum(a.turn, -130, 130) && isVec(a.move, 3) && isNum(a.seconds, 0.05, 30);
 }
@@ -285,6 +316,12 @@ function isFollower(f: WorldFollower, at: number, all: WorldFollower[]): boolean
   if (f.strolls !== undefined && !(isNum(f.strolls, 5, 600) && !f.round)) return false;
   if (f.line !== undefined && !(f.line === true && !f.round && !f.stops && f.from[0] <= f.to[0])) return false;
   return f.circles === undefined || (isNum(f.circles, 0.05, 10) && !!f.round);
+}
+
+function isNear({ reach, turn = 0, move = [0, 0, 0], wakes, when, stays = 0, of, at = [0, 0, 0], throws }: WorldNear, followers: WorldFollower[], bursts: WorldBurst[]): boolean {
+  const some = (v: unknown, all: unknown[]) => isList(v, all.length) && v.length > 0 && v.every((k) => isCount(k, all.length - 1));
+  if ((of !== undefined && !some(of, followers)) || (throws !== undefined && !(throws && some(throws.bursts, bursts) && isPlace(throws.by)))) return false;
+  return isNum(reach, 0.02, 20) && isNum(turn, -7, 7) && isPlace(move) && isPlace(at) && isNum(stays, 0, 60) && [undefined, true].includes(wakes) && [undefined, "near", "far"].includes(when);
 }
 
 /** World ids are short and plain, because a share code can carry one from anywhere. */
@@ -316,6 +353,7 @@ function headerFault(h: WorldHeader): string | null {
   for (const l of h.lamps) if (!l || !isVec(l.at, 3) || !isNum(l.reach, 0, 20) || ![0, 1].includes(l.group) || !isNum(l.halo, 0, 2) || (l.part !== undefined && !isCount(l.part, h.parts.length - 1))) return "a lamp is wrong";
   if (!isList(h.bursts, WORLD_LIMITS.bursts)) return "its bursts are wrong";
   for (const b of h.bursts) if (!b || !isNum(b.speed, 0, 40) || !isNum(b.gravity, -40, 40) || !isNum(b.seconds, 0.1, 10) || ![undefined, true].includes(b.whole) || (b.with !== undefined && !(isWho(b.with?.who) && isPlace(b.with.at)))) return "a burst is wrong";
+  if (h.parts.some(({ near }) => near !== undefined && !(near && isNear(near, followers, h.bursts)))) return "a moving part is wrong";
   if (!isList(h.spots, WORLD_LIMITS.spots)) return "the things to touch are wrong";
   for (const s of h.spots) {
     if (!s || !isText(s.name, 40) || !isVec(s.at, 3) || (s.to !== undefined && !isVec(s.to, 3)) || !isNum(s.reach, 0.01, 20) || (s.with !== undefined && !isWho(s.with)) || !isList(s.acts, WORLD_LIMITS.acts) || !s.acts.length) return "something to touch is wrong";
@@ -362,7 +400,7 @@ export function readWorld(file: ArrayBuffer): World {
   for (let i = 0; i < count; i++) {
     if (material[i] >= materials.length) refuse("a disc has a material it doesn't list");
     const m = moves[i];
-    const listed = i < still ? m === DISC.still : m <= LAST_PLAIN_MOVE || (m >= DISC.part && m < DISC.part + parts.length) || (m >= DISC.burst && m < DISC.burst + bursts.length);
+    const listed = i < still ? m === DISC.still : m <= LAST_PLAIN_MOVE || (partOf(m) ?? parts.length) < parts.length || (m >= DISC.burst && m < DISC.burst + bursts.length);
     if (!listed) refuse("a disc moves in a way it doesn't list");
   }
   const discs = new Uint8Array(count * DISC_BYTES);
@@ -476,6 +514,8 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind; open?
   { id: "sunflower-field", name: "Sunflower field", kind: "Country", open: true },
   { id: "painted-cave", name: "Painted cave", kind: "Country" },
   { id: "ink-mountains", name: "Ink mountains", kind: "Country" },
+  { id: "owl-wood", name: "Owl wood", kind: "Country", open: true },
+  { id: "wild-geese", name: "Wild geese", kind: "Country", open: true },
   { id: "food-stall", name: "Food stall", kind: "Town", open: true },
   { id: "clock-tower", name: "Clock tower", kind: "Town", open: true },
   { id: "corner-cafe", name: "Corner café", kind: "Town", open: true },
@@ -514,6 +554,8 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind; open?
   { id: "marigold-night", name: "Night of the marigolds", kind: "Town", open: true },
   { id: "kitten-city", name: "Kitten in the city", kind: "Town", open: true },
   { id: "blueprint", name: "Blueprint", kind: "Town" },
+  { id: "neon-yard", name: "Neon sign yard", kind: "Town", open: true },
+  { id: "stained-glass", name: "Stained glass", kind: "Town" },
   { id: "night-bedroom", name: "Night bedroom", kind: "Home" },
   { id: "greenhouse", name: "Greenhouse", kind: "Home" },
   { id: "snow-globe", name: "Snow globe", kind: "Home" },
@@ -541,6 +583,9 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind; open?
   { id: "blue-china", name: "Blue china", kind: "Home" },
   { id: "knitted-village", name: "Knitted village", kind: "Home" },
   { id: "folded-paper", name: "Folded paper", kind: "Home" },
+  { id: "cat-piano", name: "Cat on the piano", kind: "Home" },
+  { id: "chain-reaction", name: "Chain reaction", kind: "Home" },
+  { id: "house-of-cards", name: "House of cards", kind: "Home" },
   { id: "dragon-keep", name: "Dragon keep", kind: "Fantasy", open: true },
   { id: "mushroom-hollow", name: "Mushroom hollow", kind: "Fantasy", open: true },
   { id: "crystal-cave", name: "Crystal cave", kind: "Fantasy" },
@@ -566,6 +611,9 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind; open?
   { id: "weather-factory", name: "Weather factory", kind: "Fantasy", open: true },
   { id: "haunted-gallery", name: "Haunted gallery", kind: "Fantasy" },
   { id: "sky-dragon", name: "Sky dragon", kind: "Fantasy", open: true },
+  { id: "circuit-city", name: "Circuit city", kind: "Fantasy" },
+  { id: "comic-page", name: "Comic page", kind: "Fantasy" },
+  { id: "knight-and-snail", name: "Knight and snail", kind: "Fantasy" },
   { id: "observatory", name: "Observatory", kind: "Space", open: true },
   { id: "moon-base", name: "Moon base", kind: "Space" },
   { id: "space-station", name: "Space station", kind: "Space" },
@@ -583,6 +631,7 @@ export const WORLDS: readonly { id: string; name: string; kind: WorldKind; open?
   { id: "saucer-wash", name: "Saucer wash", kind: "Space" },
   { id: "star-defender", name: "Star defender", kind: "Space" },
   { id: "star-pictures", name: "Star pictures", kind: "Space", open: true },
+  { id: "star-listeners", name: "Listening to the stars", kind: "Space" },
 ];
 export const WORLD_KINDS = ["Across screens", "Sea", "Country", "Town", "Home", "Fantasy", "Space"] as const;
 export type WorldKind = (typeof WORLD_KINDS)[number];

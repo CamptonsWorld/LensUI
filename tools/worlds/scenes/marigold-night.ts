@@ -184,7 +184,7 @@ export function marigoldNight(): Scene {
     const l = Math.hypot(...way);
     const tip = STAR.map((v, k) => v + (way[k] / l) * 0.29) as Vec3;
     scene.add(pole(STAR.map((v, k) => v + (way[k] / l) * 0.08) as Vec3, tip, 0.078, 0.014), (x, y, z) => (Math.hypot(x - STAR[0], y - STAR[1], z - STAR[2]) > 0.235 ? white : { mat: [gold, blue, orange, blue, orange][i], tone: 1 }), { part: star });
-    if (i) for (let k = 0; k < 5; k++) scene.disc({ at: [tip[0] + (k % 2 ? 0.01 : -0.01), tip[1] - 0.012 - k * 0.016, tip[2] + 0.006], faces: [0, 0.2, 1], r: 0.0165, mat: [gold, pink, purple, pink, purple][i], moves: DISC.part + star });
+    if (i) for (let k = 0; k < 5; k++) scene.disc({ at: [tip[0] + (k % 2 ? 0.01 : -0.01), tip[1] - 0.012 - k * 0.016, tip[2] + 0.006], faces: [0, 0.2, 1], r: 0.0165, mat: [gold, pink, purple, pink, purple][i], part: star });
   });
   const sweets = scene.burst({ at: STAR, count: 110, mat: [pink, blue, gold, white, orange, purple], r: 0.027, speed: 0.95, gravity: 1.9, seconds: 1.7, spread: 0.95, wide: 0.07, light: [1, 0.9, 0.2, 0] });
   // Children, one of them blindfolded.
@@ -346,7 +346,7 @@ export function marigoldNight(): Scene {
   const rocket = scene.part({ pivot: FROM.map((v, k) => (v + BURSTS[k]) / 2) as Vec3, away: true });
   const flight = FROM.map((v, k) => (BURSTS[k] - v) / 2) as Vec3;
   scene.put(new Thing().add(cylinder(0, 0.06, 0, 0.03, 0.055, 0.006), pink).add(cone(0, 0.145, 0, 0.036, 0.004, 0.03), gold).add(pole([0, -0.16, -0.02], [0, 0.05, -0.02], 0.009), { mat: wood, tone: 1.4 }), scene.parts[rocket].pivot, { part: rocket });
-  for (let k = 0; k < 9; k++) scene.disc({ at: [scene.parts[rocket].pivot[0] + 0.02 * Math.sin(k * 2), scene.parts[rocket].pivot[1] - 0.05 - k * 0.032, scene.parts[rocket].pivot[2] + 0.02], faces: [0, 0.3, 1], r: 0.034 - k * 0.0028, mat: gold, moves: DISC.part + rocket, light: [1, 1, 0, 0] });
+  for (let k = 0; k < 9; k++) scene.disc({ at: [scene.parts[rocket].pivot[0] + 0.02 * Math.sin(k * 2), scene.parts[rocket].pivot[1] - 0.05 - k * 0.032, scene.parts[rocket].pivot[2] + 0.02], faces: [0, 0.3, 1], r: 0.034 - k * 0.0028, mat: gold, part: rocket, light: [1, 1, 0, 0] });
   const spark = (["light", "cloth", "bloom", "water"] as const).map((surface, i) => kit.mat(`spark ${surface}`, { surface, gain: [0.92, 1.02, 1.1, 1.5][i], glow: 1, soft: true }));
   const PETALS = [16, 30, 46, 64, 84];
   const show = burstOf(scene, { speed: 0.6, gravity: 0.14, seconds: 3.2 }, [0.2, 0.4, 0.6, 0.8, 1].flatMap((far, row) => Array.from({ length: PETALS[row] }, (_, i) => {

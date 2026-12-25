@@ -1,6 +1,8 @@
-// The builder of worlds (tools/worlds/sculpt.ts): the light it bakes into every disc.
+// The builder of worlds (tools/worlds): the light it bakes into every disc, and the way of a marble.
 import { describe, expect, test } from "bun:test";
-import { DISC, DISC_BYTES } from "../studio/backdrop/engine/world-file";
+import { DISC, DISC_BYTES, type Vec3 } from "../studio/backdrop/engine/world-file";
+import { Followers } from "../studio/backdrop/engine/world-follow";
+import { route } from "../../tools/worlds/extras";
 import { Scene, sculpt } from "../../tools/worlds/sculpt";
 import { box, shape, sphere, type Shape } from "../../tools/worlds/shapes";
 
@@ -43,4 +45,26 @@ describe("the light of a world", () => {
     expect(runs.foot).toBeCloseTo(bare.foot, 1);
     expect(runs.header.followers?.length).toBe(1);
   });
+});
+
+test("a marble is where its way says, when it says so", () => {
+  const scene = new Scene("run", "Run", {});
+  const marble = { home: [0, 2, 0] as Vec3, from: [-2, 0, 0] as Vec3, to: [2, 2, 0.1] as Vec3, speed: 1.6, shy: { near: 0.05 } };
+  const places: Vec3[] = [[1.5, 1.6, 0], [-1.2, 1.1, 0], [0.8, 0.4, 0]];
+  const { acts, at } = route(scene, scene.follower(marble), places, 0.5);
+  expect(at.length).toBe(places.length);
+  const run = new Followers([marble]);
+  let sent = 0;
+  places.forEach((place, i) => expect(at[i]).toBeGreaterThan(i ? at[i - 1] : 0.5));
+  for (let t = 0, i = 0; i < places.length; t += 1 / 120) {
+    for (; sent < acts.length && acts[sent].after <= t; sent++) {
+      const act = acts[sent];
+      if (act.do === "send") run.send(0, act.to, act.seconds);
+    }
+    run.step({ dt: 1 / 120, phase: 0, loop: 20, pointer: null });
+    if (t < at[i]) continue;
+    const here = run.carrier(0).place(marble.home);
+    expect(Math.hypot(...here.map((v, k) => v - places[i][k]))).toBeLessThan(0.12);
+    i++;
+  }
 });

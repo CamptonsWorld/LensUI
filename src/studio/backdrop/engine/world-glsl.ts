@@ -27,9 +27,10 @@ uniform vec3 uSize;
 uniform float uLargest;
 uniform vec2 uLens;               // one unit from the eye: its share of half the height, and its pixels
 uniform vec4 uMat[${materials}];  // surface (+16 when soft), gain, glow, lamp group
-uniform mat4 uPart[${parts}];
+uniform mat3x4 uPart[${parts}];     // what x, y and z become: a place times this is where it is now
+uniform uvec2 uCarried;           // one bit for each part that goes with somebody who runs, swims or flies
 uniform vec4 uBurst[${bursts}];   // seconds since it began (below 0: not now), speed, gravity, seconds it lasts
-uniform mat4 uThrown[${bursts}];  // where it is thrown from, and which way
+uniform mat3x4 uThrown[${bursts}]; // where it is thrown from, and which way
 uniform float uWhole[${bursts}];  // 1 when discs that start together keep together
 uniform vec3 uKey;                // where the Moon or the Sun stands
 uniform vec2 uDay;                // its light, and light from all around
@@ -75,7 +76,7 @@ void main() {
   float feels = 0.0;         // how far the pointer pushes it (below 0: draws it closer)
   float streak = 1.0;
   bool faces = false;        // turns to the eye
-  bool warm = false;         // goes with somebody who runs, swims or flies
+  bool warm = false;         // goes with one of those
   float own = rand(ph * 91.7 + p.x * 3.1 + p.z * 5.3);
   vec3 place = p;            // where it is, and faces, before anything moves
   vec3 lay = n;
@@ -167,23 +168,23 @@ void main() {
     float b = uPhase * times(3.0) - p.z * 2.1 + p.x * 0.5;
     p.y += uRainWave.y * (sin(a) + 0.6 * sin(b));
     lift = 0.13 * cos(a) + 0.09 * cos(b) + 0.05 * sin(uPhase * times(5.0) + p.x * 8.0 + p.z * 6.0);
-  } else if (moves >= ${DISC.burst}) {
+  } else if (moves >= ${DISC.burst} && moves < ${DISC.more}) {
     int which = moves - ${DISC.burst};
     vec4 b = uBurst[which];
     if (uWhole[which] > 0.5) own = rand(ph * 91.7);
     float t = b.x - ph * 0.22 * b.w;
     float lasts = b.w * (0.5 + 0.28 * own);
     if (b.x < 0.0 || t < 0.0 || t > lasts) r = 0.0;
-    p = (uThrown[which] * vec4(p + n * b.y * t * (0.55 + 0.45 * rand(own * 7.0)), 1.0)).xyz - vec3(0.0, 0.5 * b.z * t * t, 0.0);
+    p = vec4(p + n * b.y * t * (0.55 + 0.45 * rand(own * 7.0)), 1.0) * uThrown[which] - vec3(0.0, 0.5 * b.z * t * t, 0.0);
     r *= 1.0 - 0.5 * t / lasts;
     // Sparks, lava and fire cool on their way.
     shine *= 1.0 - 0.8 * t / lasts;
     faces = true;
   } else if (moves >= ${DISC.part}) {
-    mat4 part = uPart[moves - ${DISC.part}];
-    p = (part * vec4(p, 1.0)).xyz;
-    n = mat3(part) * n;
-    warm = part[0][3] > 0.5;
+    int part = moves - (moves < ${DISC.more} ? ${DISC.part} : ${DISC.more - 32});
+    p = vec4(p, 1.0) * uPart[part];
+    n = vec4(n, 0.0) * uPart[part];
+    warm = ((part < 32 ? uCarried.x >> part : uCarried.y >> (part - 32)) & 1u) == 1u;
   }
 
   vWhat = vec4(0.0);
