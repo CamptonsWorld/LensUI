@@ -8,40 +8,61 @@ Type these in Lens Command, the palette (Alt+Space) or the dock's Ask field. The
 
 | What | Try typing |
 | :--- | :--- |
+| One app's sound | `mute spotify` |
 | Arrange windows | `tile windows`, `grid layout`, `side by side` |
 | Calculate | `what's 12*7`, `2^10`, `calculate 15% of 80`, `= (3 + 4) * 2` |
+| What you missed, and your day | `what did i miss` |
 | Brightness up or down | `dim the screen` |
+| Change a Lens setting | `hide the dock` |
+| Stop or pause a timer | `cancel the timer` |
 | Volume up or down | `louder`, `turn it down` |
 | Close an app | `close notepad`, `quit spotify`, `close this window` |
+| Music and videos | `pause the music` |
 | Convert units | `5 km in miles`, `convert 100 f to c`, `how many cm in 3 feet`, `10 lb to kg` |
 | Make a note | `take a note: buy milk`, `note call the dentist` |
-| Lock screen | `lock the screen` |
-| Make backdrop | `make me a calm blue aurora backdrop`, `create a pink gradient`, `backdrop warm sunset` |
-| Move window | `move this to the next monitor`, `send this window to the other screen`, `move this window to workspace 2`, `move it to desktop three` |
+| Desktop icons | `hide the desktop icons` |
+| Hide the Windows taskbar | `hide the taskbar` |
+| Lock the PC | `lock the screen` |
+| Make a backdrop | `make me a calm blue aurora backdrop`, `create a pink gradient`, `backdrop warm sunset` |
+| Move to another monitor or workspace | `move this to the next monitor`, `send this window to the other screen`, `move this window to workspace 2`, `move it to desktop three` |
 | Next wallpaper | `next wallpaper` |
 | Open an app | `open spotify`, `Open Spotify please`, `launch visual studio code`, `can you start discord` |
-| Open overview | `show all windows` |
+| Overview | `show all windows` |
 | Open a settings page | `open display settings`, `bluetooth settings`, `open dock settings`, `show me the theme settings` |
+| Open a website | `go to wikipedia.org` |
+| Pin an app to the Dock | `pin notepad to the dock` |
+| Sleep, restart or shut down | `shut down my pc` |
 | Search files | `find budget.xlsx`, `search for tax return`, `where is my resume` |
-| Set accent | `accent purple`, `change the accent colour to teal` |
+| Accent colour | `accent purple`, `change the accent colour to teal` |
+| Alarms and reminders | `set an alarm for 7:30 pm` |
 | Set brightness | `brightness`, `brightness 60`, `set brightness to 5` |
-| Set calm mode | `calm mode`, `calm mode off` |
+| Calm mode | `calm mode`, `calm mode off` |
 | Dark or light mode | `dark mode`, `switch to light mode`, `Turn on dark mode.`, `make it light` |
 | Do Not Disturb | `do not disturb`, `turn off do not disturb`, `dnd on for 30 minutes`, `do not disturb for 45 minutes` |
-| Set dock style | `make the dock slim`, `switch the dock to taskbar`, `use the minimal dock` |
+| Dock style | `make the dock slim`, `switch the dock to taskbar`, `use the minimal dock` |
 | Focus mode | `focus mode on`, `turn off focus mode`, `help me focus` |
 | Mute | `mute`, `unmute` |
 | Night light | `night light on`, `night light`, `toggle night light`, `turn off the night light` |
+| Wi-Fi and Bluetooth | `turn on bluetooth` |
 | Switch theme pack | `apply tokyo night`, `use the nord theme`, `switch theme to rose pine`, `dracula theme` |
 | Set volume | `volume`, `volume 40`, `set volume to 75%`, `turn the volume to max` |
 | Set wallpaper scene | `show the aurora scene`, `play the lagoon backdrop`, `moon sea` |
 | Show the desktop | `show desktop` |
+| Bring back the Windows taskbar | `bring back the taskbar` |
 | Sky | `rain` |
 | Snap the window | `snap left`, `tile this to the right`, `move window to the top left`, `maximize` |
 | Start a timer | `timer 5 minutes`, `set a timer for 90 seconds`, `10 minute timer`, `remind me in 20 minutes to stretch` |
 | Switch to an app | `switch to chrome`, `go to slack`, `focus on firefox`, `bring up outlook` |
+| Where sound plays | `switch the sound to my headphones` |
 | Switch workspace | `workspace 3`, `go to desktop two`, `next workspace`, `previous workspace` |
-| Window action | `minimize this`, `minimise chrome`, `restore`, `pin this on top` |
+| Screenshots and recordings | `take a screenshot` |
+| Tell me when | `tell me when the download is done` |
+| New desktop | `make a new desktop` |
+| What Lens is waiting for | `what are you waiting for` |
+| Search the web | `search the web for tide times` |
+| Do something later that Lens asks about first | `when the download is done, shut down my pc` |
+| Do something later | `pause the music in 20 minutes` |
+| Minimise, restore, pin | `minimize this`, `minimise chrome`, `restore`, `pin this on top` |
 
 ## Keyboard shortcuts
 
@@ -92,9 +113,6 @@ Type these in Lens Command, the palette (Alt+Space) or the dock's Ask field. The
 | `Shift+1` | Overview: move windows between workspaces OverviewSurface.tsx Shown only when Lens workspaces are on in groups mode, with 2 or more workspaces Drag a tile onto a workspace, or press Shift + ← / →, or Shift + 1–9. |
 | `Shift+F10` | Windows 11's compact menu. Everything above is the classic registry menu, so on Windows 11 it appears under Show more options (). |
 | `Ctrl+V` | clippaste(id, mode?) Hides Command, then sends  to the window you came from. |
-| `Win+E` | Win key shortcuts (, Win+R, Win+D, Win+Tab, snap layouts…) Mostly unavailable; Explorer handles them |
-| `Win+R` | Win key shortcuts (Win+E, , Win+D, Win+Tab, snap layouts…) Mostly unavailable; Explorer handles them |
-| `Ctrl+Alt+Shift+E` | , and quitting Lens — all three bring Explorer's desktop back immediately. |
 | `Ctrl+Shift+C` | Every action keeps its number key: 1 Copy · 2 Copy text · 3 Save · 4 Pin · 5 Clipboard · 6 Paste to Claude · 7 Ask Lens · 8 Translate · 9 Send to…, plus Ctrl+C /  / Ctrl+S, arrows + Enter, Esc. |
 | `Ctrl+0` | Pins Always-on-top windows: drag to move, Ctrl+wheel zoom,  reset, opacity, click-through (turn off from the card: "Make pins clickable"), copy, Esc / double-click to close. |
 | `Win+Shift+S` | If PowerToys Keyboard Manager remaps that key (often Home →  for Snipping Tool) its hook gets the key first, so Settings reads the Keyboard Manager profile (read only) and says which remap to remove. |

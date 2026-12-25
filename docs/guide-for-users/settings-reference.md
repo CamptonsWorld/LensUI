@@ -57,7 +57,6 @@ Every card and option in Lens Settings, grouped by tab. Each line is where to fi
   Options: Add a rule, Focus & borders, Dim inactive windows, Leave fullscreen apps alone, Never decorate, Pin a window on top.
 - **Apps and window buttons** — Choose which apps get Lens's window buttons. Games with anti-cheat, fullscreen apps and Windows' own shell are always left alone; that can't be switched off.
   Options: Buttons on the, Hold the green button for sizes, Also on apps with their own title bar, Another app.
-- **Shell mode (advanced)** — Start Lens instead of the Windows taskbar and desktop when you sign in. This account only.
 - Also here: Run Lens when Windows starts, Ask before starting Lens, Legacy in-app window styling (experimental), System tray in the Top Bar (experimental), Clipboard history, Keyboard tiling shortcuts, Alt+1–9 opens Dock apps, Global shortcuts.
 
 ## Lens Magic

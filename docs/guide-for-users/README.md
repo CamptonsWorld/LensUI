@@ -8,7 +8,7 @@ Short, practical how-tos. They are generated from the same data the in-app Guide
 
 - [A tour of your desktop](./desktop-tour.md) — The Lens orb, Quick settings, the Dock and Settings.
 - [A tour of Settings](./settings-tour.md) — Where the main pages are, and how to ask the Guide.
-- [First 5 minutes with Lens](./first-five-minutes.md) — Find your way around: Settings, the dock, the top bar and how to get back to normal Windows.
+- [First 5 minutes with Lens](./first-five-minutes.md) — Find your way around: Settings, the Dock, search and how to get normal Windows back.
 - [Make it yours: themes, accents, dock and pointers](./make-it-yours.md) — Pick a theme pack, an accent colour, a dock style and a mouse pointer that fit together.
 - [Windows like a pro](./windows-like-a-pro.md) — Snapping, Alt+drag, hot corners, workspaces and summon keys.
 - [Your moving desktop](./living-desktop.md) — A moving Backdrop Lab wallpaper behind your icons, and when it rests.

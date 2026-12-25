@@ -14,7 +14,8 @@ up and migrates `%APPDATA%\LensUI` where it can.
   with Undo. Sleep, restart, shut down and sign out ask first. Not yet checked on a real PC.
 - **Several things in one sentence.** "Mute Spotify, hide the Dock and open Notepad" runs in that order.
 - **Apps by the names you call them.** "VS Code", "Word", "cmd" and "GTA" find the app.
-- **Alarms for tomorrow or a day of the week.** "Remind me on Friday at 5 to pay the rent."
+- **Alarms for tomorrow or a day of the week.** "Remind me on Friday at 5 to pay the rent", or "every
+  Monday at 9 to take the bins out", which comes every week.
 - **Search finds every Lens setting.** Type "icon size" or "click ripples" and `Enter` opens its page
   with a ring round it. Your apps and files still come first.
 - **The Guide knows the pages about your PC.** Ask it about Night light, Wi-Fi, your time zone or what
@@ -31,19 +32,28 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **And do something then.** "When the download is done, shut down the PC", "pause the music in 20 minutes",
   "turn on dark mode at 8", "open Slack when I'm back", "remind me to upload it when Blender closes". Shutting
   down, sleep and closing an app ask when you say it, and give a minute's notice with Stop when the time comes.
-  Not over a game or a film, and never late. Not yet checked on a real PC.
+  Only Stop puts that notice away. Not over a game or a film, never late, and not after a download that was
+  stopped: Lens tells you, and leaves the PC on. Not yet checked on a real PC.
 - **Reminders that come again.** "Remind me to stretch every hour" counts the time you are at the PC and waits
   until a game or a film is over. "Turn on dark mode every day at 8 pm" and "open Slack every weekday at 9" work
   too. "Stop reminding me" ends them. Not yet checked on a real PC.
 - **What did I miss?** Ask it in search or aloud when you sit down again, and Lens says how long you were away,
-  what finished, and who wrote. "What's my day like" and "what's on tomorrow" read out your Lens calendar, your
-  alarms and the weather from your widget. Not yet checked on a real PC.
+  what finished, and who wrote. "What's my day like" and "what's on tomorrow" tell you what is on your Lens
+  calendar, your alarms and the weather from your widget. Not yet checked on a real PC.
+- **City Night is a real city.** A photo of Johannesburg, lit by the sun and the moon where you are: gold in
+  the evening, then street lights, then windows coming on one by one. Not yet checked on a real PC.
+- **Windows' own frames.** Pick Windows' own in Settings › Appearance › Other apps' windows, and title bars,
+  borders and corners stay as Windows draws them. Your window rules and the border round the active window
+  still work. Not yet checked on a real PC.
 - **Run a routine by its name.** Type or say "run focus" or "start my wind down routine" in search and with Lens
   Voice. It only worked in Lens Command. A routine now holds 24 steps, not 12.
 - **How fast Lens speaks.** Settings › Hands-free › Voice has Slower, Usual, Faster and Fastest, and Hear it.
 - **Answers in other languages.** Lens reads one in a voice for its language, when your PC has one.
 
 ### Changed
+- **Skip in setup changes no other app.** On a new PC, other apps now keep Windows' own frames and buttons after
+  Skip. Before, Lens put its own on them. The last page of setup lists what Finish will change, and you can
+  change it back in Settings › Appearance. Not yet checked on a real PC.
 - **An answer you asked for in search shows during Do Not Disturb**, and stays up long enough to read.
 - **A question is never a command.** Typing "what is focus mode" in search could turn it on. Now only a
   whole sentence that asks for something does anything.
@@ -89,6 +99,15 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **"No" closes the question in the Dock.** It stayed up until the next command.
 - **"Hey Lens" waits for the whole sentence.** Said on its own, it stopped listening for you after 6
   seconds, also while you were talking. None of these six has been checked on a real PC yet.
+- **Lens names the page a setting is really on.** About 70 messages, tips and answers still sent you to pages
+  that have moved or changed their name.
+- **Search, Help and Lens Magic no longer lead to what isn't in Lens yet.** Lens Forum and Shell Mode came up,
+  with nothing behind them.
+- **Sums by voice.** "What's twelve times seven" wasn't understood.
+- **Troubleshoot no longer calls normal memory a problem.** Its self-test held Lens to 250 MB. It now counts as
+  Task Manager does, and compares with what your performance setting aims for. Lens also writes its memory to the
+  log every hour.
+- **The Tester Hub shows this version's list.** Everyone saw an example from November.
 - **Links to a setting go to the setting.** The first time, Settings opened at the top of the page, and on
   a busy PC on Quick settings.
 - **Timers and alarms show during Do Not Disturb.** Lens Timer's were held back.
