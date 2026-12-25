@@ -22111,7 +22111,7 @@
    "id": "doc.settings-hub.1",
    "kind": "doc",
    "title": "Settings hub: Map",
-   "text": "Group Page What's on it Old tab(s) --- --- --- --- Lens Appearance Themes (packs, accent, glass, window frames, pointer suite) theme, controls Lens Dock & Bar Dock style and options, top bar dock, topbar Lens Desktop Playground, desktop sessions, tiling/workspaces, widgets, folder icons sessions, widgets, folders Lens Windows & Keys Virtual desktops, Windows integration, keys/corners/monitors, window styling, shell mode system, func Lens Lens Magic AI engine, Lens Command, clipboard, connections, transcription, MCP, Agents (section) ai, agents Windows Display Brightness, night light + warmth, monitors (arrangement, resolution, Hz, scale), HDR link — Windows Sound Volume, mute, output/input device, per-app volume — Windows Network & Bluetooth Wi-Fi on/off + networks (connect saved/open), Bluetooth on/off + paired devices, airplane link — Windows Power & Battery Power mode, battery, batter",
+   "text": "Group Page What's on it Old tab(s) --- --- --- --- Lens Appearance Themes (packs, accent, glass, window frames, pointer suite) theme, controls Lens Dock & Bar Dock style and options, top bar dock, topbar Lens Desktop Playground, desktop sessions, tiling/workspaces, widgets, folder icons sessions, widgets, folders Lens Windows & Keys Virtual desktops, Windows integration, keys/corners/monitors, window styling system, func Lens Lens Magic AI engine, Lens Command, clipboard, connections, transcription, MCP, Agents (section) ai, agents Windows Display Brightness, night light + warmth, monitors (arrangement, resolution, Hz, scale), HDR link — Windows Sound Volume, mute, output/input device, per-app volume — Windows Network & Bluetooth Wi-Fi on/off + networks (connect saved/open), Bluetooth on/off + paired devices, airplane link — Windows Power & Battery Power mode, battery, battery saver, sle",
    "path": [
     "Docs",
     "Settings hub",
@@ -22314,7 +22314,7 @@
    "id": "doc.settings-simple.4",
    "kind": "doc",
    "title": "Settings: Simple and Advanced: Visual-aid audit",
-   "text": "Everything shown in Simple now has a visual. The remaining Advanced-only settings that still have none are listed for a later pass: - Appearance › Customise: fonts, folder icon style, shape style (the shape style has chips but no preview). - Dock & Bar: top bar height, clock format, magnification amount (a number only). - Windows & Keys: hotkey list, window rules, shell mode. - Lens Magic: engine privacy modes, permissions, context packs, the right-click order editor. - Desktop: sessions and widgets (text rows). - Windows pages: Focus, Privacy, Update, Time, Accessibility and Gaming are mostly rows and toggles. They are fine for Advanced, but a few would benefit from icons.",
+   "text": "Everything shown in Simple now has a visual. The remaining Advanced-only settings that still have none are listed for a later pass: - Appearance › Customise: fonts, folder icon style, shape style (the shape style has chips but no preview). - Dock & Bar: top bar height, clock format, magnification amount (a number only). - Windows & Keys: hotkey list, window rules. - Lens Magic: engine privacy modes, permissions, context packs, the right-click order editor. - Desktop: sessions and widgets (text rows). - Windows pages: Focus, Privacy, Update, Time, Accessibility and Gaming are mostly rows and toggles. They are fine for Advanced, but a few would benefit from icons.",
    "path": [
     "Docs",
     "Settings: Simple and Advanced",

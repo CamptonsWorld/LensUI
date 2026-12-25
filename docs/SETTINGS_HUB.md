@@ -9,7 +9,7 @@ The Settings popout (Control Center, opened from the Dock) is one calm place for
 | Lens | Appearance | Themes (packs, accent, glass, window frames, pointer suite) | theme, controls |
 | Lens | Dock & Bar | Dock style and options, top bar | dock, topbar |
 | Lens | Desktop | Playground, desktop sessions, tiling/workspaces, widgets, folder icons | sessions, widgets, folders |
-| Lens | Windows & Keys | Virtual desktops, Windows integration, keys/corners/monitors, window styling, shell mode | system, func |
+| Lens | Windows & Keys | Virtual desktops, Windows integration, keys/corners/monitors, window styling | system, func |
 | Lens | Lens Magic | AI engine, Lens Command, clipboard, connections, transcription, MCP, **Agents** (section) | ai, agents |
 | Windows | Display | Brightness, night light + warmth, monitors (arrangement, resolution, Hz, scale), HDR link | — |
 | Windows | Sound | Volume, mute, output/input device, per-app volume | — |

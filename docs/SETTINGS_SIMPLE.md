@@ -42,7 +42,7 @@ Everything shown in Simple now has a visual. The remaining Advanced-only setting
 
 - **Appearance › Customise:** fonts, folder icon style, shape style (the shape style has chips but no preview).
 - **Dock & Bar:** top bar height, clock format, magnification amount (a number only).
-- **Windows & Keys:** hotkey list, window rules, shell mode.
+- **Windows & Keys:** hotkey list, window rules.
 - **Lens Magic:** engine privacy modes, permissions, context packs, the right-click order editor.
 - **Desktop:** sessions and widgets (text rows).
 - **Windows pages:** Focus, Privacy, Update, Time, Accessibility and Gaming are mostly rows and toggles. They are fine for Advanced, but a few would benefit from icons.

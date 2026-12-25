@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { withoutHidden } from "../guide/hidden";
 import type { GuideIndex } from "../guide/types";
 import { LENS_PLACES } from "../search/lensPlacesData";
+import { buildIndex } from "../settings/search";
 import { shownOnly } from "../../tools/guide/hidden.mjs";
 
 const ROOT = join(import.meta.dir, "../..");
@@ -34,6 +35,8 @@ describe("what isn't ready stays off the website", () => {
     expect(raw.entries.some((e) => e.id === "feature.forum")).toBe(true);
     expect(seen.filter((e) => /\blens (forum|server|id)\b|chat with people|shell mode/i.test(e.title)).map((e) => e.title)).toEqual([]);
     expect(LENS_PLACES.filter((p) => /shell mode|forum/i.test(p.title)).map((p) => p.title)).toEqual([]);
+    // Settings' own search reads the list of pages and sections, not the Guide.
+    expect(buildIndex().filter((e) => /shell mode|forum/i.test([e.label, ...e.keywords].join(" "))).map((e) => e.breadcrumb)).toEqual([]);
   });
 
   test("both scripts read the index through it", () => {

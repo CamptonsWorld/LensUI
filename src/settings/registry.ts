@@ -150,13 +150,12 @@ export const ALL_PAGES: PageDef[] = [
     icon: "monitor",
     color: "#38BDF8",
     controls: ["Keyboard shortcuts", "Start with Windows", "Hot corners", "Alt+drag"],
-    keywords: ["hotkeys", "shortcuts", "keyboard shortcuts", "cheat sheet", "reset shortcuts", "win key", "alt tab", "hot corners", "alt drag", "summon", "window styling", "focus dim", "borders", "pin on top", "startup", "virtual desktop", "shell mode", "monitor"],
+    keywords: ["hotkeys", "shortcuts", "keyboard shortcuts", "cheat sheet", "reset shortcuts", "win key", "alt tab", "hot corners", "alt drag", "summon", "window styling", "focus dim", "borders", "pin on top", "startup", "virtual desktop", "monitor"],
     sections: [
       { id: "desktops", label: "Virtual desktops", keywords: ["next desktop", "new desktop"] },
       { id: "integration", label: "Windows integration", keywords: ["startup", "fullscreen", "tray", "clipboard"] },
       { id: "input", label: "Keys, corners & monitors", keywords: ["win key", "alt tab", "hot corners", "alt drag", "summon"] },
       { id: "styling", label: "Window styling", keywords: ["focus dim", "borders", "rules", "opacity"] },
-      { id: "shell", label: "Shell mode", keywords: ["replace explorer"] },
     ],
   },
   {
