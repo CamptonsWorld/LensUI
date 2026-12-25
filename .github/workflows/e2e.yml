@@ -219,7 +219,7 @@ jobs:
 
       - name: Upload reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: robustness-reports
           path: |
@@ -237,7 +237,7 @@ jobs:
 
       - name: Upload new goldens
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: visual-new
           path: tools/visual/out/new/
@@ -245,7 +245,7 @@ jobs:
 
       - name: Upload current renders
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: visual-actual
           path: tools/visual/out/actual/
@@ -306,7 +306,7 @@ jobs:
 
       - name: Upload reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: robustness-reports-controls
           path: |
@@ -466,7 +466,7 @@ jobs:
 
       - name: Upload screenshots and logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-windows
           path: tests/e2e/out/
