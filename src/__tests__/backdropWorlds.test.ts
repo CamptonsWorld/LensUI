@@ -431,6 +431,17 @@ describe("touching a world", () => {
       expect(wide).toBeLessThan(0.91);
     }
     expect(away([0.5, 0.7]).wide).toBeLessThan(right.wide / 2);
+    // A weathercock can, and points all the way round.
+    const vane = looksOf({ front: [0, 0, -1], most: Math.PI, upright: true });
+    expect(vane([0.5, 0.7]).wide).toBeGreaterThan(2.9);
+  });
+
+  test("whoever looks from side to side looks at the pointer only, and still nods", () => {
+    const [round, nods] = [[0, 1, 0], [1, 0, 0]].map((axis) => looksOf({ front: [0, 0, 1], most: 0.8 }, { axis: axis as WorldPart["axis"], swing: 0.4, beats: 1 }));
+    const apart = (looks: typeof round, here: [number, number] | null) => Math.abs(looks(here, null, Math.PI / 2).wide - looks(here, null, 0).wide);
+    expect(apart(round, null)).toBeCloseTo(0.4, 2);
+    expect(apart(round, [0.5, 0.5])).toBeLessThan(0.02);
+    expect(apart(nods, [0.5, 0.5])).toBeGreaterThan(0.1);
   });
 
   test("a beam that goes round stops where somebody points, and goes on when they have gone", () => {
@@ -624,8 +635,8 @@ describe("touching a world", () => {
       });
     }
     expect(wrong).toEqual([]);
-    // The others only switch a lamp, throw sparks, send something past, or move somebody who does more than that by themselves.
-    expect(set).toBeGreaterThan(200);
+    // The others only switch a lamp, throw sparks, send something past, or move somebody who comes or answers by themselves.
+    expect(set).toBeGreaterThan(150);
   });
 
   test("a lamp flickers a little when the pointer comes onto it", () => {

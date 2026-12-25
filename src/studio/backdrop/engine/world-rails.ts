@@ -57,9 +57,9 @@ export class Rails {
     return this.ring ? off - Math.round(off / this.long) * this.long : off;
   }
 
-  /** How far along the place is for which `measure` gives least, seen from somebody who is at `now`. */
-  best(measure: (at: Vec3) => number, now: number): number {
-    const costs = this.marks.map((m) => measure(m.at) + NEARER * Math.abs(this.between(now, m.far)));
+  /** How far along the place is for which `measure` gives least, seen from somebody who is at `now`, and not between the two that are `hidden`. */
+  best(measure: (at: Vec3) => number, now: number, hidden: [number, number] = [0, 0]): number {
+    const costs = this.marks.map((m) => (m.far > hidden[0] && m.far < hidden[1] ? Infinity : measure(m.at) + NEARER * Math.abs(this.between(now, m.far))));
     const k = costs.indexOf(Math.min(...costs));
     const [from, to] = [this.marks[Math.max(0, k - 1)].far, this.marks[Math.min(this.marks.length - 1, k + 1)].far];
     const near = Array.from({ length: 9 }, (_, i) => from + ((to - from) * i) / 8);

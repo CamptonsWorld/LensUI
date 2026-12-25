@@ -1,4 +1,4 @@
-import { burstOf, lightning, upright } from "../extras";
+import { burstOf, comes, lightning, upright } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
 import { skyLike } from "../skies";
@@ -6,7 +6,7 @@ import { box, capsule, cone, cylinder, ellipsoid, flat, fract, melted, noise, po
 
 export function madLab(): Scene {
   const scene = new Scene("mad-lab", "Monster lab", { rock: "#7583A0", grass: "#86D957", wall: "#EFE8D0", roof: "#D9793D", wood: "#93613F", water: "#55BCEB", light: "#E8FF96", pine: "#3E6B52", cloth: "#8B57D6", bloom: "#FF94B4", metal: "#9AAAB8", snow: "#FFFFFF" });
-  scene.about = "A tower room on a stormy night, where a professor and a very large lever are about to wake somebody up.";
+  scene.about = "A professor is about to wake somebody large, and a brain in a jar walks to your pointer on six legs.";
   scene.words = "mad scientist laboratory science experiment monster cyclops pyjamas electricity potion chemistry brain skeleton halloween spooky storm mouse rat castle";
   scene.view = { yaw: 0.34, pitch: 0.25, distance: 17, target: [0, 1.0, -0.1] };
   scene.light = "dusk";
@@ -57,7 +57,7 @@ export function madLab(): Scene {
 
   // ── somebody large ──
   const body = scene.part({ pivot: M });
-  const arms = scene.part({ pivot: [M[0], M[1] + 0.66, M[2]], axis: [1, 0, 0] });
+  const arms = scene.part({ pivot: [M[0], M[1] + 0.66, M[2]], axis: [1, 0, 0], near: { reach: 0.55, turn: -0.4, stays: 1 } });
   // A round purple monster in striped pyjamas and a nightcap, with one eye and three teeth.
   const stripe = kit.mat("stripe", { surface: "water", gain: 0.95, glow: 0.35 });
   const pyjamas = (along: number, tone = 1) => ({ mat: fract(along / 0.085) < 0.5 ? stripe : white, tone });
@@ -82,7 +82,7 @@ export function madLab(): Scene {
     if (ny > 0.4 && nz > 0.2 && flat((x - L[0]) * 1, (z - L[2]) * 1.2) < 0.075) return { mat: white, tone: 1.1 };
     return { mat: y > 0.46 ? metal : purple, tone: y < 0.08 ? 0.45 : y > 0.46 ? 1.1 : 0.72 };
   });
-  const lever = scene.part({ pivot: [L[0] + 0.25, 0.42, L[2]], axis: [1, 0, 0] });
+  const lever = scene.part({ pivot: [L[0] + 0.25, 0.42, L[2]], axis: [1, 0, 0], near: { reach: 0.34, turn: 0.2, at: [L[0] + 0.27, 0.72, L[2] - 0.12] } });
   scene.add(upright(L[0] + 0.235, 0.42, L[2], 0.07, 0.03), dark);
   scene.add(tipped(together(pole([L[0] + 0.27, 0.42, L[2]], [L[0] + 0.27, 0.86, L[2]], 0.026), sphere(L[0] + 0.27, 0.9, L[2], 0.062)), [L[0] + 0.27, 0.42, L[2]], [1, 0, 0], -0.55), (_x, y) => ({ mat: y > 0.74 ? kit.mat("cloth", { glow: 0.5 }) : metal, tone: 1.15 }), { part: lever });
   const S: Vec3 = [-0.98, 0, 0.3];
@@ -95,7 +95,7 @@ export function madLab(): Scene {
     .add(together(sphere(-0.16, 0.375, 0.055, 0.03), sphere(0.17, 0.365, 0.055, 0.03)), copper)
     .add(sphere(0, 0.385, 0.005, 0.066), kit.mat("skin", { surface: "wall", gain: 0.95, glow: 0.5 }))
     .add(uneven(melted(0.02, ...hair, cone(0, 0.485, -0.03, 0.05, 0.006, 0.05), cone(-0.1, 0.46, -0.03, 0.035, 0.005, 0.045), cone(0.1, 0.46, -0.03, 0.035, 0.005, 0.045)), 0.012, 20, 4), { mat: white, tone: 1.1 })
-    .add(together(sphere(-0.028, 0.392, 0.06, 0.026), sphere(0.028, 0.392, 0.06, 0.026)), (_x, y) => ({ mat: y > 0.4 ? glass : dark, tone: 1 }), { shadow: false }), S, { yaw: 0.75, size: 1.5, part: prof });
+    .add(together(sphere(-0.028, 0.392, 0.06, 0.026), sphere(0.028, 0.392, 0.06, 0.026)), (_x, y) => ({ mat: y > 0.4 ? glass : dark, tone: 1 }), { shadow: false }), S, { yaw: 0.75, size: 1.5, part: prof, looks: 0.9 });
 
   // ── a bench of glass along the left wall ──
   const BENCH = { x: LEFT + 0.36, z0: -1.3, z1: 0.12 };
@@ -125,25 +125,37 @@ export function madLab(): Scene {
     scene.add(box(LEFT + 0.2, 1.28 + h / 2, z, 0.07, h / 2, 0.045, 0.01), (_x, y) => ({ mat: [purple, copper, green, bone, pink][i % 5], tone: Math.abs(y - 1.28 - h * 0.7) < 0.02 ? 0.5 : 0.85 }));
   }
 
-  // ── a brain that is still thinking ──
-  const J: Vec3 = [1.42, 0, 0.62];
-  scene.add(together(cylinder(J[0], 0.2, J[2], 0.17, 0.2, 0.02), cylinder(J[0], 0.42, J[2], 0.23, 0.03, 0.012), cylinder(J[0], 0.98, J[2], 0.21, 0.035, 0.015)), (_x, y) => ({ mat: y > 0.38 ? gold : metal, tone: y > 0.38 ? 1 : fract(y / 0.1) < 0.2 ? 0.55 : 0.85 }));
-  for (let i = 0; i < 15; i += 1) {
-    const a = (i / 15) * Math.PI * 2;
-    for (let k = 0; k < 15; k += 1) if (i % 5 === 0 || (i % 5 === 1 && k > 8)) scene.disc({ at: [J[0] + Math.cos(a) * 0.205, 0.46 + k * 0.034, J[2] + Math.sin(a) * 0.205], faces: [Math.cos(a), 0, Math.sin(a)], r: 0.024, mat: glass, light: [1, 1, 0, 0] });
+  // ── a brain that is still thinking, in a jar that walks on six legs ──
+  const J: Vec3 = [1.46, 0, 0.78];
+  const [LOOK, TALL] = [-0.1, 1.3];
+  const round = (r: number, y: number, a: number): Vec3 => [Math.sin(a) * r, y, Math.cos(a) * r];
+  const jar = new Thing()
+    .add(together(cylinder(0, 0.2, 0, 0.18, 0.026, 0.01), cylinder(0, 0.7, 0, 0.17, 0.026, 0.01), sphere(0, 0.735, 0, 0.034)), gold)
+    .add(together(...[-1, 1].map((s) => capsule([s * 0.035, 0.38, -0.03], [s * 0.09, 0.24, -0.04], 0.0135))), copper);
+  // Glass is what shines on it at the sides: in front it would hide the face.
+  for (const [a, from, to] of [[-1.25, 0, 18], [-1.02, 9, 16], [1.25, 0, 18], [1.02, 2, 6]]) for (let k = from; k < to; k += 1) jar.disc({ at: round(0.168, 0.24 + k * 0.026, a), faces: round(1, 0, a), r: 0.0185, mat: glass, light: [1, 1, 0, 0] });
+  const { who: walker } = comes(scene, jar, J, { yaw: LOOK, size: TALL, hops: [0.018, 0.24], from: [-1.95, 0, 1.47], to: [2.1, 0, 1.5], speed: 1.5, strolls: 12 });
+  // Three legs step while the other three stand.
+  for (const k of [0, 1]) {
+    const legs = [0, 1, 2].map((i) => ((i * 2 + k + 0.5) * Math.PI) / 3).map((a) => together(capsule(round(0.12, 0.185, a), round(0.215, 0.26, a), 0.0195), capsule(round(0.215, 0.26, a), round(0.262, 0.016, a), 0.0175)));
+    scene.put(new Thing().add(together(...legs), copper), J, { yaw: LOOK, size: TALL, part: scene.part({ pivot: J, swing: k ? 0.24 : -0.24, with: { who: walker, pace: (Math.PI * 2) / 0.48 } }) });
   }
-  const brain = scene.part({ pivot: [J[0], 0.7, J[2]] });
-  scene.add(without(uneven(melted(0.02, ellipsoid(J[0] - 0.06, 0.72, J[2], 0.085, 0.1, 0.135), ellipsoid(J[0] + 0.06, 0.72, J[2], 0.085, 0.1, 0.135), ellipsoid(J[0], 0.63, J[2] - 0.05, 0.05, 0.05, 0.06)), 0.022, 13, 5), box(J[0], 0.83, J[2], 0.008, 0.07, 0.2)), (x, y, z) => ({ mat: pink, tone: fract(6 * noise(x * 9, y * 9, z * 9)) < 0.28 ? 0.62 : 1.05 }), { part: brain, shadow: false });
-  scene.add(together(...[-1, 1].map((s) => sphere(J[0] + s * 0.06, 0.7, J[2] + 0.125, 0.036))), white, { part: brain, shadow: false });
-  scene.add(together(...[-1, 1].map((s) => sphere(J[0] + s * 0.06 + 0.005, 0.7, J[2] + 0.152, 0.018))), black, { part: brain, shadow: false });
-  scene.add(together(capsule([J[0] - 0.05, 0.6, J[2] - 0.05], [J[0] - 0.13, 0.46, J[2] - 0.06], 0.016), capsule([J[0] + 0.05, 0.6, J[2] - 0.05], [J[0] + 0.13, 0.46, J[2] - 0.06], 0.016)), copper);
+  const brain = scene.part({ pivot: [J[0], 0.44 * TALL, J[2]], move: [0, 0.012, 0], beats: 5, with: { who: walker } });
+  scene.put(
+    new Thing()
+      .add(without(uneven(melted(0.016, ellipsoid(-0.056, 0.47, -0.01, 0.08, 0.098, 0.115), ellipsoid(0.056, 0.47, -0.01, 0.08, 0.098, 0.115), ellipsoid(0, 0.37, -0.04, 0.04, 0.045, 0.05)), 0.018, 15, 5), box(0, 0.58, 0, 0.0085, 0.065, 0.18)), (x, y, z) => ({ mat: pink, tone: fract(6 * noise(x * 13, y * 13, z * 13)) < 0.28 ? 0.62 : 1.05 }), { shadow: false })
+      .add(together(...[-1, 1].map((s) => sphere(s * 0.055, 0.455, 0.095, 0.038))), white, { shadow: false })
+      .add(together(...[-1, 1].map((s) => sphere(s * 0.058, 0.455, 0.125, 0.019))), black, { shadow: false }),
+    J,
+    { yaw: LOOK, size: TALL, part: brain, looks: 0.8 }
+  );
 
   // ── a cupboard with somebody in it ──
   const C: Vec3 = [1.98, 0, -1.2];
   scene.add(without(box(C[0], 0.72, C[2], 0.34, 0.72, 0.22, 0.02), box(C[0], 0.72, C[2] + 0.1, 0.28, 0.64, 0.26)), (x, _y, z) => ({ mat: z < C[2] - 0.12 && Math.abs(x - C[0]) < 0.3 ? purple : wood, tone: 0.8 }));
   scene.add(shape((x, y, z) => Math.max(Math.abs(x - C[0]) - 0.4, y - 1.62 + Math.abs(x - C[0]) * 0.35, 1.44 - y, Math.abs(z - C[2]) - 0.26) * 0.85, [C[0], 1.5, C[2]], 0.5), { mat: wood, tone: 0.9 });
   const HINGE: Vec3 = [C[0] + 0.32, 0.72, C[2] + 0.24];
-  const door = scene.part({ pivot: HINGE });
+  const door = scene.part({ pivot: HINGE, near: { reach: 0.42, turn: 0.35, stays: 0.8, at: [C[0], 0.75, C[2] + 0.24] } });
   scene.add(box(C[0], 0.72, C[2] + 0.24, 0.32, 0.69, 0.03, 0.01), (x, y) => ({ mat: Math.abs(x - C[0]) < 0.07 && Math.abs(y - 1.05) < 0.07 && Math.abs(x - C[0]) < 1.12 - y ? black : wood, tone: Math.abs(Math.abs(x - C[0]) - 0.2) < 0.016 || Math.abs(Math.abs(y - 0.72) - 0.5) < 0.016 ? 0.55 : 0.98 }), { part: door });
   scene.add(sphere(C[0] - 0.25, 0.72, C[2] + 0.28, 0.035), gold, { part: door });
   const bones = scene.part({ pivot: [C[0], 0.1, C[2]] });
@@ -160,7 +172,7 @@ export function madLab(): Scene {
   scene.put(kit.crate(0.36), [W[0], 0, W[2]], { yaw: 0.12 });
   scene.add(pole([W[0], 0.36, W[2] - 0.12], [W[0], W[1] + 0.1, W[2] - 0.12], 0.024), metal);
   const HUB: Vec3 = [W[0], W[1] + 0.1, W[2]];
-  const wheel = scene.part({ pivot: HUB, axis: [0, 0, 1] });
+  const wheel = scene.part({ pivot: HUB, axis: [0, 0, 1], turns: -9, near: { reach: 0.36, wakes: true } });
   scene.add(tipped(shape((x, y, z) => {
     const [d, a] = [flat(x - HUB[0], z - HUB[2]), Math.atan2(z - HUB[2], x - HUB[0])];
     const rim = Math.max(Math.abs(d - 0.235) - 0.018, Math.abs(y - HUB[1]) - 0.075);
@@ -179,7 +191,7 @@ export function madLab(): Scene {
   const T: Vec3 = [2.1, 0, -0.12];
   scene.put(kit.barrel(0.46), T, { size: 1 });
   scene.add(cylinder(T[0], 0.452, T[2], 0.15, 0.012), { mat: acid, tone: 0.9 });
-  const arm = scene.part({ pivot: [T[0], 0.2, T[2]], axis: [0, 0, 1], shown: [0, 0.62, 0] });
+  const arm = scene.part({ pivot: [T[0], 0.2, T[2]], axis: [0, 0, 1], shown: [0, 0.62, 0], near: { reach: 0.36, move: [0, 0.24, 0], stays: 1, at: [T[0], 0.42, T[2]] } });
   const bend = (u: number): Vec3 => [T[0] + 0.07 * Math.sin(u * 5.2) * (0.4 + u), -0.26 + u * 0.66, T[2] + 0.04 * Math.sin(u * 4)];
   scene.add(melted(0.03, ...Array.from({ length: 12 }, (_, i) => capsule(bend(i / 12), bend((i + 1) / 12), 0.088 * (1 - i / 17)))), (x, y, z, _nx, _ny, nz) => ({ mat: nz > 0.55 && flat(x - bend((y + 0.26) / 0.66)[0], fract(y / 0.09) * 0.09 - 0.045) < 0.028 ? pink : purple, tone: z > T[2] ? 1.1 : 0.85 }), { part: arm, shadow: false });
 
@@ -188,6 +200,7 @@ export function madLab(): Scene {
   [[0.2, 0.045, purple, 0.1], [0.18, 0.04, copper, -0.25], [0.15, 0.035, green, 0.2]].reduce((y, [w, h, m, yaw]) => { scene.put(new Thing().add(box(0, h, 0, w, h, w * 0.72, 0.012), (x, _y, _z, nx, ny) => ({ mat: Math.abs(ny) < 0.5 && (nx > 0.5 || x > -w * 0.8) ? bone : m, tone: 0.95 })), [K[0], y, K[2]], { yaw }); return y + h * 2; }, 0);
   const skull = scene.part({ pivot: [K[0], 0.24, K[2]] });
   const jaw = scene.part({ pivot: [K[0], 0.24, K[2]] });
+  for (const part of [skull, jaw]) scene.watches(part, [K[0], 0, K[2]], 0, 0.9);
   scene.add(melted(0.03, sphere(K[0], 0.41, K[2], 0.125), box(K[0], 0.315, K[2] + 0.05, 0.075, 0.03, 0.06, 0.015)), bone, { part: skull });
   scene.add(together(sphere(K[0] - 0.05, 0.4, K[2] + 0.1, 0.04), sphere(K[0] + 0.05, 0.4, K[2] + 0.1, 0.04), sphere(K[0], 0.345, K[2] + 0.115, 0.017)), black, { part: skull, shadow: false });
   scene.add(melted(0.015, box(K[0], 0.258, K[2] + 0.04, 0.07, 0.02, 0.065, 0.014)), (x) => ({ mat: bone, tone: fract(x / 0.032) < 0.25 ? 0.6 : 1 }), { part: jaw });
@@ -210,7 +223,7 @@ export function madLab(): Scene {
   const bolts = COILS.map(([x, , z], i) => lightning(kit, [x, 1.74, z + 0.12], [HEAD[0] + (i ? 0.16 : -0.16), HEAD[1] - 0.2, HEAD[2] + 0.1], { seed: 3 + i * 4, r: 0.042 }));
   const storm = lightning(kit, [WIN[0] + 0.12, 3.5, BACK - 0.3], [WIN[0] - 0.05, 0.9, BACK - 0.3], { seed: 6, r: 0.06 });
   const mixed = scene.burst({ at: [BENCH.x + 0.06, 0.88, -0.45], count: 90, mat: [acid, pink, purple, blue], r: 0.07, speed: 0.75, gravity: -0.35, seconds: 2.4, spread: 0.6, wide: 0.06, way: [0.25, 1, 0.2] });
-  const thoughts = scene.burst({ at: [J[0], 0.62, J[2] + 0.05], count: 26, mat: glass, r: 0.024, speed: 0.12, gravity: -0.14, seconds: 1.6, spread: 0.5, wide: 0.12, way: [0, 1, 0] });
+  const thoughts = scene.burst({ who: walker, at: [J[0], 0.6, J[2] + 0.05], count: 26, mat: glass, r: 0.024, speed: 0.12, gravity: -0.14, seconds: 1.6, spread: 0.5, wide: 0.12, way: [0, 1, 0] });
   const shining = burstOf(scene, { speed: 0.02, gravity: 0, seconds: 4.4 }, Array.from({ length: 90 }, (_, i) => {
     const [a, b] = [i * 2.39996, Math.acos(1 - (2 * (i + 0.5)) / 90)];
     const way: Vec3 = [Math.cos(a) * Math.sin(b), Math.cos(b), Math.sin(a) * Math.sin(b)];
@@ -223,7 +236,7 @@ export function madLab(): Scene {
   const steps = [0, 0.5, 1, 1.5].map((t) => 3.1 + t);
   scene.spot("Pull the large lever", [L[0] + 0.27, 0.72, L[2] - 0.12], 0.24, act.go(lever, 2.6, { turn: 1.15 }), act.burst(storm, 0.9), ...[1.2, 1.9, 2.6].map((t) => act.burst(bolts[0], t)), ...[1.5, 2.2].map((t) => act.burst(bolts[1], t)), act.swing(body, 1.6, { turn: 0.12, after: 1.2 }), act.go(body, 6, { move: [0, 0, 0.42], after: 2.6 }), act.go(arms, 6, { move: [0, 0, 0.42], turn: -1.45, after: 2.6 }), ...steps.slice(0, 2).map((t) => act.hop(body, 0.45, 0.05, { after: t })), act.hop(prof, 0.5, 0.18, { after: 2.8 }), act.hop(prof, 0.5, 0.18, { after: 3.4 }));
   scene.spot("Make the professor laugh", [S[0], 0.45, S[2]], 0.3, ...[0, 0.42, 0.84].map((t) => act.hop(prof, 0.4, 0.09, { after: t })), act.swing(prof, 1.6, { turn: 0.25 }), act.burst(laugh, 0.1));
-  scene.spot("Tickle the brain in the jar", [J[0], 0.7, J[2]], 0.26, act.swing(brain, 1.8, { turn: 0.5 }), act.hop(brain, 0.6, 0.1), act.hop(brain, 0.6, 0.07, { after: 0.7 }), act.burst(thoughts));
+  scene.spot("Tickle the brain in the jar", { who: walker, at: [J[0], 0.58, J[2]] }, 0.32, act.swing(brain, 1.8, { turn: 0.5 }), act.hop(brain, 0.6, 0.07), act.hop(brain, 0.6, 0.05, { after: 0.7 }), act.burst(thoughts));
   scene.spot("Mix two potions", [BENCH.x + 0.05, 0.7, -0.35], 0.26, act.go(pour, 3.2, { turn: -1.25, move: [0, 0.3, -0.06] }), act.burst(mixed, 1.5));
   scene.spot("Run the mouse in its wheel", [HUB[0], HUB[1], HUB[2]], 0.27, act.spin(wheel, 4.6, -5), ...[0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5].map((t) => act.hop(mouse, 0.45, 0.03, { after: 0.2 + t })), act.burst(shining, 0.6));
   scene.spot("Open the skeleton's cupboard", [C[0], 0.75, C[2] + 0.2], 0.42, act.go(door, 6, { turn: 1.9 }), act.go(bones, 4.6, { move: [0, 0, 0.24], after: 0.8 }), act.swing(bones, 2.6, { turn: 0.4, after: 1.7 }), ...[2.4, 2.9].map((t) => act.hop(bones, 0.4, 0.06, { after: t })));

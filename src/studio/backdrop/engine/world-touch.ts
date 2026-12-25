@@ -475,8 +475,8 @@ export class WorldTouch {
     const axis = cross(front, to);
     const wide = Math.atan2(Math.hypot(...axis), dot(front, to));
     if (much < 0.004 || Math.hypot(...axis) < 1e-6) return null;
-    // Who stands with their back to the pointer doesn't see it.
-    const sees = upright ? clamp((Math.PI - wide) / (Math.PI - BEHIND), 0, 1) : 1;
+    // Who stands with their back to the pointer doesn't see it. What can go all the way round, as a compass needle, does.
+    const sees = upright && most < Math.PI ? clamp((Math.PI - wide) / (Math.PI - BEHIND), 0, 1) : 1;
     return { axis: unit(axis), angle: much * sees * Math.min(most, wide * Math.min(1, most / HEAD)) };
   }
 
@@ -573,8 +573,11 @@ export class WorldTouch {
       const beat = awake * (by && p.with?.pace ? Math.sin(p.with.leaps ? stride * 2 : stride) * by.effort : p.beats ? Math.sin(o.phase * repeats(p.beats, o.loop) + p.start) : 0);
       const out = by && p.with?.leaps ? awake * Math.abs(Math.sin(stride)) * by.effort : beat;
       const turned = p.near?.wakes ? this.wound[i] : repeats(p.turns, o.loop) * o.phase;
-      // What goes round by itself and also looks, as the beam of a lighthouse, stops going round meanwhile.
-      let angle = p.swing * beat + (p.watch ? Math.atan2(Math.sin(turned), Math.cos(turned)) * (1 - this.gaze[2]) : turned) + (by && p.with?.rolls ? by.gone * by.fits(p.with.rolls) : 0);
+      // What goes round by itself and also looks, as the beam of a lighthouse, stops going round meanwhile. So does
+      // whoever looks from side to side, but a nod goes on.
+      const looking = p.watch ? this.gaze[2] : 0;
+      const still = p.with?.pace ? 0 : Math.abs(p.axis[1]) * looking;
+      let angle = p.swing * beat * (1 - still) + (p.watch ? Math.atan2(Math.sin(turned), Math.cos(turned)) * (1 - looking) : turned) + (by && p.with?.rolls ? by.gone * by.fits(p.with.rolls) : 0);
       if (p.hand) angle -= Math.PI * 2 * (p.hand === "hour" ? ((date.getHours() % 12) + date.getMinutes() / 60) / 12 : date.getMinutes() / 60);
       let move: Vec3 = [p.move[0] * out, p.move[1] * out, p.move[2] * out];
       if (p.near) {

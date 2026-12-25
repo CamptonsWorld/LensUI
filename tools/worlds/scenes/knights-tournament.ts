@@ -1,4 +1,5 @@
-import { beast, flag, person, roundTrip, tent } from "../extras";
+import { shadeOn } from "../animals";
+import { beast, comes, flag, person, tent } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -6,7 +7,7 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, no
 
 export function knightsTournament(): Scene {
   const scene = new Scene("knights-tournament", "Knights' tournament", { rock: "#8E8A84", grass: "#76B04A", wall: "#F2E2BC", roof: "#2F62B8", wood: "#9C683E", water: "#4E8FD8", light: "#FFD25E", pine: "#2F6A44", cloth: "#D63A34", bloom: "#F2A0B8", metal: "#AEB8C8", snow: "#FFFDF4" });
-  scene.about = "Two riders and one barrier, an archer, a jester, and a king who is not easy to please.";
+  scene.about = "Two knights gallop along the barrier to your pointer, for a king who is not easy to please.";
   scene.words = "medieval jousting horses castle crown bird";
   scene.view = { yaw: 0.22, pitch: 0.34, distance: 17, target: [0, 0.64, 0] };
   scene.light = "day";
@@ -43,9 +44,16 @@ export function knightsTournament(): Scene {
   const L: Vec3 = here(-1.7, LANE + 0.3);
   const R: Vec3 = here(1.8, LANE - 0.3);
   const bay = kit.mat("bay", { surface: "wood", gain: 0.95, grain: 0.06 });
-  const [left, right] = [scene.part({ pivot: L }), scene.part({ pivot: R })];
-  scene.put(rider(red, gold, kit.mat("grey", { surface: "metal", gain: 1.2 }), white).with(lance(red), [0, 0, 0]), L, { yaw: Math.PI / 2, size: 1.36, part: left });
-  scene.put(rider(blue, white, bay, red).with(lance(blue), [0, 0, 0]), R, { yaw: -Math.PI / 2, size: 1.36, part: right });
+  /** Each of them gallops to the pointer along their own side of the barrier. */
+  const gallops = (thing: Thing, at: Vec3, yaw: number, strolls: number) => {
+    // The other one stops where they face each other.
+    const { who, part } = comes(scene, thing.with(shadeOn(kit, 0.15, 0.4)), at, { yaw, size: 1.36, leaps: [0.08, 0.4], beside: [Math.sign(at[0]) * 0.62, 0, 0], from: [-1.75, 0, at[2]], to: [1.85, 0, at[2]], speed: 2.8, strolls });
+    return { who, part, at, far: [-at[0], 0, at[2]] as Vec3 };
+  };
+  const knights = [
+    gallops(rider(red, gold, kit.mat("grey", { surface: "metal", gain: 1.2 }), white).with(lance(red)), L, Math.PI / 2, 13),
+    gallops(rider(blue, white, bay, red).with(lance(blue)), R, -Math.PI / 2, 17),
+  ];
 
   // ── the royal box at the back ──
   const K: Vec3 = [0.1, 0, -0.95];
@@ -58,8 +66,8 @@ export function knightsTournament(): Scene {
   const crown = (t: Thing) => t.add(shape((x, y, z) => Math.max(Math.abs(flat(x, z) - 0.052) - 0.012, Math.abs(y - 0.31 + 0.02 * Math.cos(Math.atan2(z, x) * 6)) - 0.032) * 0.8, [0, 0.31, 0], 0.09), gold);
   const king = scene.part({ pivot: [K[0] - 0.28, 0.6, K[2]] });
   const kingAt: Vec3 = [K[0] - 0.28, 0.6, K[2] - 0.02];
-  scene.put(crown(person(kit, { coat: "cloth", legs: "wall", skin: "brass", hat: "none", sits: true, wave: true })).add(ellipsoid(0, 0.19, 0.05, 0.036, 0.05, 0.022), white), kingAt, { yaw: 0.12, size: 1.2, part: king });
-  scene.put(crown(person(kit, { coat: "roof", legs: "roof", skin: "brass", hat: "none", sits: true })).add(ellipsoid(0, 0.21, -0.045, 0.07, 0.1, 0.03), kit.mat("ginger")), [K[0] + 0.28, 0.6, K[2] - 0.02], { yaw: 0.05, size: 1.15 });
+  scene.put(crown(person(kit, { coat: "cloth", legs: "wall", skin: "brass", hat: "none", sits: true, wave: true })).add(ellipsoid(0, 0.19, 0.05, 0.036, 0.05, 0.022), white), kingAt, { yaw: 0.12, size: 1.2, part: king, looks: 0.5 });
+  scene.put(crown(person(kit, { coat: "roof", legs: "roof", skin: "brass", hat: "none", sits: true })).add(ellipsoid(0, 0.21, -0.045, 0.07, 0.1, 0.03), kit.mat("ginger")), [K[0] + 0.28, 0.6, K[2] - 0.02], { yaw: 0.05, size: 1.15, looks: 0.5 });
 
   // ── heralds beside the thrones, their trumpets up ──
   const horns = scene.part({ pivot: [K[0], 0.75, K[2] + 0.2], axis: [1, 0, 0] });
@@ -78,7 +86,7 @@ export function knightsTournament(): Scene {
   camp(-2.08, -0.35, blue, white, 0.86);
   camp(1.75, -0.98, blue, cream, 1.15);
   scene.put(tent(kit, 0.3, 0.3, 0.46, "leaf", { stripe: "wall" }), here(2.12, -0.32), { yaw: -0.5 });
-  const colours = scene.part();
+  const colours = scene.part({ near: { reach: 0.4, move: [0, 0.08, 0], at: [-0.7, 1.05, -1.42] } });
   for (const [x, z, a, b] of [[-0.86, -1.42, "cloth", "wall"], [1.05, -1.42, "roof", "wall"]] as const) {
     const at = here(x, z);
     scene.add(pole(at, [x, 1.95, z], 0.024), wood);
@@ -86,7 +94,7 @@ export function knightsTournament(): Scene {
     scene.put(Object.assign(new Thing(), { discs: flag(kit, 1.2, [a, b, a], { w: 0.5, tall: 0.34 }).discs }), at, { part: colours });
   }
   scene.put(kit.string([-0.86, 1.86, -1.42], [1.05, 1.86, -1.42], 16, { sag: 0.24, flags: ["cloth", "brass", "roof", "wall"] }), [0, 0, 0]);
-  const crowd = [scene.part(), scene.part()];
+  const crowd = [0, 1].map((i) => scene.part({ move: [0, 0.03, 0], beats: 25 + i * 3, start: i * 2, near: { reach: 0.6, wakes: true, at: [-0.85, 0.3, -0.32] } }));
   const coats = ["leaf", "bloom", "brass", "water", "wall", "roof", "cloth", "ginger"] as const;
   for (let i = 0; i < 9; i++) {
     const x = i < 5 ? -1.25 + i * 0.25 : 0.95 + (i - 5) * 0.27;
@@ -120,20 +128,20 @@ export function knightsTournament(): Scene {
       .add(melted(0.015, ellipsoid(0, 0.41, -0.005, 0.062, 0.03, 0.06), capsule([-0.03, 0.43, 0], [-0.13, 0.47, 0], 0.024), capsule([0.03, 0.43, 0], [0.13, 0.47, 0], 0.024), capsule([0, 0.43, 0], [0, 0.52, -0.02], 0.024)), half(red, blue))
       .add(together(sphere(-0.15, 0.455, 0, 0.022), sphere(0.15, 0.455, 0, 0.022), sphere(0, 0.545, -0.02, 0.022)), gold),
     J,
-    { yaw: 0.2, size: 1.2, part: fool }
+    { yaw: 0.2, size: 1.2, part: fool, looks: 0.5 }
   );
   const balls = scene.part({ pivot: [J[0], J[1] + 0.72, J[2] + 0.06], axis: [0, 0, 1], turns: 9 });
   [white, gold, kit.mat("bloom")].forEach((mat, i) => scene.add(sphere(J[0] + Math.sin(i * 2.094) * 0.17, J[1] + 0.72 + Math.cos(i * 2.094) * 0.17, J[2] + 0.06, 0.042), mat, { part: balls, shadow: false }));
   const PIG: Vec3 = here(-0.12, 1.36);
-  const sow = scene.part({ pivot: [PIG[0] + 0.02, 0, PIG[2] - 0.24] });
+  const sow = scene.part({ pivot: [PIG[0] + 0.02, 0, PIG[2] - 0.24], near: { reach: 0.36, move: [0.2, 0, 0], at: PIG, stays: 1 } });
   scene.put(beast(kit, { coat: "bloom", long: 0.15, wide: 0.085, deep: 0.085, legs: 0.06, neck: [0.02, 0], head: 0.075, snout: "bloom", tail: "short", ears: "up", thick: 0.022 }), PIG, { yaw: Math.PI / 2, size: 1.1, part: sow });
 
   // ── a falcon on the roof of the box, and a post to practise on ──
   const F: Vec3 = [K[0], 1.7, K[2]];
-  const falcon = scene.part({ pivot: [F[0] + 1.2, F[1], F[2] + 0.1], axis: [0, 1, 0.14] });
+  const falcon = scene.part({ pivot: [F[0] + 1.2, F[1], F[2] + 0.1], axis: [0, 1, 0.14], near: { reach: 0.45, move: [0, 0.2, 0], at: [F[0], F[1] + 0.1, F[2]], stays: 1 } });
   scene.put(kit.bird("white", "ginger", "brass", { flying: true }), F, { yaw: 0, size: 1.4, part: falcon });
   const Q: Vec3 = here(-2.2, 1.4);
-  const post = scene.part({ pivot: Q });
+  const post = scene.part({ pivot: Q, near: { reach: 0.36, turn: 0.9, at: [Q[0], Q[1] + 0.5, Q[2]] } });
   scene.add(together(pole(Q, [Q[0], Q[1] + 0.7, Q[2]], 0.032), box(Q[0], Q[1] + 0.02, Q[2], 0.12, 0.03, 0.12, 0.01)), wood);
   scene.add(pole([Q[0] - 0.3, Q[1] + 0.62, Q[2] + 0.02], [Q[0] + 0.3, Q[1] + 0.62, Q[2] - 0.02], 0.026), wood, { part: post });
   scene.add(shape((x, y, z) => { const [u, v] = [x - Q[0] - 0.26, y - Q[1] - 0.55]; return Math.max(Math.abs(z - Q[2] - 0.04) - 0.02, Math.abs(u) - 0.125 * clamp((v + 0.24) / 0.2, 0, 1), v - 0.13, -0.24 - v) * 0.8; }, [Q[0] + 0.26, Q[1] + 0.5, Q[2]], 0.26), (x) => (x < Q[0] + 0.26 ? white : red), { part: post });
@@ -144,7 +152,6 @@ export function knightsTournament(): Scene {
   const dust = [L, R].map((p, i) => scene.burst({ at: [p[0] + (i ? -0.2 : 0.2), 0.05, p[2]], count: 60, mat: kit.mat("dust", { surface: "wall", gain: 0.95, soft: true }), r: 0.06, speed: 0.7, gravity: -0.1, seconds: 1.5, spread: 0.9, wide: 0.12, up: 0.1, light: [1, 0.9, 0.2, 0] }));
   const notes = bells.map((at) => scene.burst({ at, count: 34, mat: [gold, white, red], r: 0.03, speed: 1.2, gravity: -0.15, seconds: 1.5, spread: 0.45, way: [0.1, 0.4, 1], wide: 0.02, light: [1, 1, 0, 0] }));
   const petals = scene.burst({ at: [K[0], 1.2, K[2] + 0.5], count: 170, mat: [kit.mat("bloom"), white, gold], r: 0.028, speed: 1.4, gravity: 0.9, seconds: 2.8, spread: 1.1, wide: 0.6, up: 0.4, light: [1, 0.9, 0, 0] });
-  const RIDE = 6.5;
   scene.spot("Shoot at the target", [BOW[0] + 0.12, BOW[1] + 0.3, BOW[2]], 0.28, act.go(arrow, 2.4, { move: [MARK[0] - BOW[0] - 0.36, 0.01, MARK[2] - BOW[2] + 0.02], turn: 0 }), act.bow(arrow, 2.4 * 0.38, [0, 0.16, 0]), act.swing(butt, 1.2, { turn: -0.12, after: 0.85 }), act.bow(arrow, 2.4 * 0.38, [0, -0.75, 0], 2.4 * 0.62));
   scene.spot("Make the jester flip", [J[0], J[1] + 0.3, J[2]], 0.3, act.spin(fool, 0.9, 1, { move: [0, 0.42, 0] }), act.spin(fool, 0.9, -1, { move: [0, 0.42, 0], after: 1.15 }), act.hop(balls, 2.1, 0.75));
   scene.spot("Spin the practice post", [Q[0], Q[1] + 0.5, Q[2]], 0.3, act.spin(post, 3, 4));
@@ -154,6 +161,7 @@ export function knightsTournament(): Scene {
   scene.spot("Bow to the king", [kingAt[0], 0.85, kingAt[2]], 0.28, act.hop(king, 0.9, 0.16), act.burst(petals, 0.4));
   scene.spot("Cheer with the crowd", [-0.85, 0.3, -0.32], 0.42, ...[0, 1, 2].flatMap((i) => [act.hop(crowd[0], 0.45, 0.17, { after: i * 0.5 }), act.hop(crowd[1], 0.45, 0.17, { after: 0.25 + i * 0.5 })]));
   scene.spot("Raise or lower the banners", [-0.7, 1.05, -1.42], 0.34, act.flip(colours, 1.8, { move: [0, 0.62, 0] }));
-  scene.spot("Start the joust", [L[0] + 0.1, 0.6, L[2]], 0.55, act.burst(dust[0]), act.burst(dust[1]), ...roundTrip(left, RIDE, [3.45, 0, 0]), ...roundTrip(right, RIDE, [-3.45, 0, 0]), act.burst(bang, RIDE * 0.19));
+  // They ride to their own ends, rear up, charge past each other and come back.
+  scene.spot("Start the joust", { who: knights[0].who, at: [L[0] + 0.1, 0.6, L[2]] }, 0.5, act.burst(dust[0], 1), act.burst(dust[1], 1), act.burst(bang, 1.9), ...knights.flatMap(({ who, part, at, far }) => [act.send(who, at, 1.2), act.hop(part, 0.55, 0.05, { turn: -0.3, after: 0.6 }), act.send(who, far, 2, 1.2)]));
   return scene;
 }

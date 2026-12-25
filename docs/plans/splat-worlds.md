@@ -144,7 +144,7 @@ Every world can be shown by night, at dusk and by day. A world that is open to t
 | File | 2 MB, about 400 KB packed | at most 1.8 MB, 395 KB packed |
 | Changes in one step | 6% of the picture, in every weather | at most 5.5% (Beaver dam in the rain) |
 | Loop | the last frame meets the first | no difference |
-| Things to touch | at least 3 | 6 to 13, 1,872 in all |
+| Things to touch | at least 3 | 6 to 13, 1,875 in all |
 
 ### Where it is
 
@@ -168,7 +168,7 @@ Every world can be shown by night, at dusk and by day. A world that is open to t
 
 Ideas for more: a birthday party, a skyscraper, a wedding, a fossil dig, a carnival parade, a rock pool, a mammoth camp, a chocolate works, a lantern bazaar with a flying carpet, a port with a crane you steer. More lines that run across the screens: a race track, a city on stilts, a dinosaur valley.
 
-**What they weigh.** All 187 are 211 MB on disk and 43 MB packed, next to an installer of 34 MB. Before the switch comes off, decide which ones come with Lens and which are fetched when someone picks them, and build those once more. The sculpting tool has since learned to close small gaps along edges and in flat floors, and to give lawns and hills their full light. The older files have neither.
+**What they weigh.** All 187 are 212 MB on disk and 43 MB packed, next to an installer of 34 MB. Before the switch comes off, decide which ones come with Lens and which are fetched when someone picks them, and build those once more. The sculpting tool has since learned to close small gaps along edges and in flat floors, and to give lawns and hills their full light. The older files have neither.
 
 ## Release gate
 

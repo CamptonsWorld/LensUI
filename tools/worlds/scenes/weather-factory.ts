@@ -1,5 +1,5 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { burstOf, cloud, flag, leaning, lightning, person, roundTrip, upright } from "../extras";
+import { burstOf, cloud, comes, flag, leaning, lightning, person, upright } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -13,7 +13,7 @@ const YAW = 0.32;
 
 export function weatherFactory(): Scene {
   const scene = new Scene("weather-factory", "Weather factory", { rock: "#8E93B8", grass: "#6CC46A", wall: "#FFF6E6", roof: "#D8623F", wood: "#A56B41", water: "#4FA9EE", light: "#FFC83D", pine: "#1F8A8C", cloth: "#E2453F", bloom: "#B07BE8", metal: "#9DAAC4", snow: "#FBF7FF" });
-  scene.about = "High up on a cloud, a small crew makes tomorrow's weather: rain by the tank, bolts by the jar and one sun.";
+  scene.about = "A small crew on a cloud makes tomorrow's weather, and a postman on a smaller one floats to your pointer.";
   scene.words = "cloud clouds rain snow sun rainbow lightning thunder drum wind fog storm tornado sheep factory workers machine sky heaven chimney forecast";
   scene.view = { yaw: YAW, pitch: 0.32, distance: 17.5, target: [0, 0.3, 0] };
   scene.headroom = 0.16;
@@ -87,7 +87,7 @@ export function weatherFactory(): Scene {
   scene.add(together(capsule([TANK[0], 0.42, TANK[2]], [TANK[0], 0.2, TANK[2]], 0.04), capsule([TANK[0], 0.2, TANK[2]], [TANK[0], 0.16, 1.2], 0.04), capsule([TANK[0], 0.16, 1.2], [TANK[0], -0.12, 1.3], 0.04), cone(TANK[0], -0.2, 1.31, 0.13, 0.04, 0.06)), brass);
   scene.add(together(capsule([TANK[0] - 0.24, 0.72, TANK[2] - 0.1], [TANK[0] - 0.3, 0.72, FRONT + 0.1], 0.026), capsule([TANK[0] - 0.3, 0.72, FRONT + 0.1], [TANK[0] - 0.3, 0.72, FRONT], 0.026)), brass);
   const TAP: Vec3 = [TANK[0], 0.27, 1.06];
-  const tap = scene.part({ pivot: TAP, axis: [0, 1, 0] });
+  const tap = scene.part({ pivot: TAP, axis: [0, 1, 0], near: { reach: 0.3, turn: 0.8 } });
   scene.add(together(ring(TAP[0], TAP[1], TAP[2], 0.085, 0.017), pole([TAP[0] - 0.08, TAP[1], TAP[2]], [TAP[0] + 0.08, TAP[1], TAP[2]], 0.014), pole([TAP[0], TAP[1], TAP[2] - 0.08], [TAP[0], TAP[1], TAP[2] + 0.08], 0.014), pole([TAP[0], TAP[1], TAP[2]], [TAP[0], TAP[1] - 0.09, TAP[2]], 0.014)), red, { part: tap });
   const drop = kit.mat("drop", { surface: "snow", gain: 0.96, glow: 0.8, soft: true });
   for (let i = 0; i < 110; i++) scene.disc({ at: [TANK[0] + kit.between(-0.66, 0.66), -2.35 - kit.between(0, 0.1), kit.between(0.95, 1.25)], faces: [0, 1, 0], r: 0.011, mat: drop, moves: DISC.rain, start: kit.rnd(), light: [0.95, 0.8, 0.2, 0] });
@@ -108,7 +108,7 @@ export function weatherFactory(): Scene {
   scene.add(box(-2.0, 0.09, -0.18, 0.14, 0.1, 0.12, 0.015), wood);
   scene.put(person(kit, { coat: yellow, hat: "hood" }), [-2.0, 0.19, -0.18], { yaw: 1.15, size: 0.95 });
   const HAND: Vec3 = [-1.94, 0.46, -0.12];
-  const mallet = scene.part({ pivot: HAND, axis: [0.42, 0, -0.9] });
+  const mallet = scene.part({ pivot: HAND, axis: [0.42, 0, -0.9], near: { reach: 0.42, turn: -0.4, at: [DRUM[0], DRUM[1] + 0.1, DRUM[2]] } });
   scene.add(pole(HAND, [-1.6, 0.74, 0.04], 0.018), wood, { part: mallet });
   scene.add(capsule(HAND, [-1.86, 0.5, -0.1], 0.026), yellow, { part: mallet });
   scene.add(sphere(-1.58, 0.75, 0.05, 0.075), { mat: trim, tone: 0.95 }, { part: mallet });
@@ -134,7 +134,7 @@ export function weatherFactory(): Scene {
   };
   const [, JAR] = [-0.25, 0, 0.25].map(jar);
   for (const x of [-0.25, 0.25]) scene.add(cylinder(RACK[0] + x, 0.905, RACK[2], 0.09, 0.024, 0.01), red);
-  const lid = scene.part({ pivot: [JAR[0] - 0.09, 0.905, JAR[2]], axis: [0, 0, 1] });
+  const lid = scene.part({ pivot: [JAR[0] - 0.09, 0.905, JAR[2]], axis: [0, 0, 1], near: { reach: 0.3, turn: 0.6, at: [JAR[0], 0.84, JAR[2]], stays: 0.8 } });
   scene.add(cylinder(JAR[0], 0.905, JAR[2], 0.09, 0.024, 0.01), red, { part: lid });
   const bolt = lightning(kit, [JAR[0], 0.92, JAR[2]], [JAR[0] - 0.2, 2.25, JAR[2] - 0.1], { seed: 4, r: 0.05 });
   for (const [x, m] of [[-0.24, blue], [-0.02, violet], [0.2, green]] as const) scene.add(cylinder(RACK[0] + x, 0.33, RACK[2], 0.07, 0.07, 0.012), m);
@@ -150,7 +150,7 @@ export function weatherFactory(): Scene {
   press.add(shape((x, y, z) => Math.max(Math.abs(Math.hypot(y - 0.14, z - 0.1) - 0.25) - 0.014, Math.abs(x) - 0.2, 0.08 - z, 0.12 - y), [0, 0.25, 0.25], 0.32), (x) => ({ mat: BANDS[Math.floor(clamp((x + 0.2) / 0.4, 0, 0.99) * 6)], tone: 1 }));
   BANDS.forEach((mat, i) => press.add(cone(-0.2 + i * 0.08, 0.64, -0.02, 0.03, 0.036, 0.05), mat).add(cylinder(-0.2 + i * 0.08, 0.6, -0.02, 0.02, 0.06), iron));
   scene.put(press, PRESS, { yaw: 0.12 });
-  scene.put(person(kit, { coat: "cloth", hat: "cap", hatMat: "pine", wave: true }), [0.5, 0, 0.4], { yaw: 1.1, size: 0.95 });
+  scene.put(person(kit, { coat: "cloth", hat: "cap", hatMat: "pine", wave: true }), [0.5, 0, 0.4], { yaw: 1.1, size: 0.95, looks: 0.8 });
   const ARC = { from: [0.82, 0.42, 0.1] as Vec3, to: [-2.1, 0.02, -0.55] as Vec3 };
   const bow = burstOf(scene, { speed: 0, gravity: 0, seconds: 9.8 }, BANDS.flatMap((mat, band) => Array.from({ length: 118 }, (_, i) => {
     const a = (i / 117) * Math.PI;
@@ -177,14 +177,14 @@ export function weatherFactory(): Scene {
   };
   const small = scene.part({ pivot: BOTTLE, axis: [0, 1, 0], turns: -11 });
   twister(small, [BOTTLE[0], 0.04, BOTTLE[2]], 0.4, 0.135, 0.021, 110);
-  const cork = scene.part({ pivot: [BOTTLE[0], 0.64, BOTTLE[2]], axis: [0, 0, 1] });
+  const cork = scene.part({ pivot: [BOTTLE[0], 0.64, BOTTLE[2]], axis: [0, 0, 1], near: { reach: 0.34, move: [0, 0.09, 0], at: [BOTTLE[0], 0.5, BOTTLE[2]], stays: 0.6 } });
   scene.add(cone(BOTTLE[0], 0.645, BOTTLE[2], 0.05, 0.065, 0.05), { mat: wood, tone: 1.2 }, { part: cork });
   const big = scene.part({ pivot: BOTTLE, axis: [0, 1, 0], turns: -11, away: true });
   twister(big, [BOTTLE[0], 0.1, BOTTLE[2]], 0.85, 0.34, 0.032, 190);
 
   // ── the sun in its stand, and somebody who polishes it ──
   const SUN: Vec3 = [1.78, 0.82, -0.42];
-  const sun = scene.part({ pivot: SUN, axis: [Math.sin(YAW), 0, Math.cos(YAW)] });
+  const sun = scene.part({ pivot: SUN, axis: [Math.sin(YAW), 0, Math.cos(YAW)], watch: { front: [Math.sin(YAW), 0, Math.cos(YAW)], most: 0.5 } });
   const face = new Thing().add(sphere(0, 0, 0, 0.33), (x, y, z) => (z > 0.2 && Math.abs(Math.abs(x) - 0.17) < 0.045 && Math.abs(y + 0.055) < 0.035 ? orange : { mat: sunny, tone: 0.98 + 0.06 * noise(x * 6, y * 6, z * 6) }));
   for (const x of [-0.105, 0.105]) face.add(ellipsoid(x, 0.06, 0.305, 0.03, 0.045, 0.03), black, { shadow: false });
   for (let i = -7; i <= 7; i++) face.disc({ at: [i * 0.0155, -0.095 - 0.045 * Math.cos((i / 7) * 1.35), Math.sqrt(Math.max(0, 0.345 ** 2 - (i * 0.0155) ** 2 - 0.14 ** 2)) + 0.004], faces: [0, -0.3, 1], r: 0.0165, mat: black, light: [1, 1, 0, 0] });
@@ -209,10 +209,10 @@ export function weatherFactory(): Scene {
   for (const [x, z] of [[-0.2, -0.14], [0.2, -0.14], [-0.2, 0.14], [0.2, 0.14]]) scene.add(box(ICE[0] + x, 0.06, ICE[2] + z, 0.022, 0.07, 0.022), wood);
   scene.add(box(ICE[0], 0.3, ICE[2], 0.17, 0.145, 0.14, 0.02), (x, y, z) => ({ mat: frost, tone: 0.95 + 0.16 * noise(x * 6 + y * 5, y * 3, z * 6) }));
   const CRANK: Vec3 = [ICE[0], 0.33, ICE[2] + 0.17];
-  const crank = scene.part({ pivot: CRANK, axis: [0, 0, 1] });
+  const crank = scene.part({ pivot: CRANK, axis: [0, 0, 1], near: { reach: 0.34, turn: -1.1 } });
   scene.add(tipped(cylinder(CRANK[0], CRANK[1], CRANK[2], 0.1, 0.018), CRANK, [1, 0, 0], Math.PI / 2), (x, y) => ({ mat: metal, tone: fract((Math.atan2(y - CRANK[1], x - CRANK[0]) / Math.PI) * 5 + 10) < 0.4 ? 0.7 : 1.1 }), { part: crank });
   scene.add(together(pole([CRANK[0], CRANK[1], CRANK[2] + 0.02], [CRANK[0] + 0.12, CRANK[1] + 0.06, CRANK[2] + 0.03], 0.016), pole([CRANK[0] + 0.12, CRANK[1] + 0.06, CRANK[2] + 0.02], [CRANK[0] + 0.12, CRANK[1] + 0.06, CRANK[2] + 0.1], 0.02)), red, { part: crank });
-  scene.put(person(kit, { coat: "cloth", hat: "hood", hatMat: "white" }), [ICE[0] + 0.36, 0, ICE[2] - 0.02], { yaw: -0.9, size: 0.95 });
+  scene.put(person(kit, { coat: "cloth", hat: "hood", hatMat: "white" }), [ICE[0] + 0.36, 0, ICE[2] - 0.02], { yaw: -0.9, size: 0.95, looks: 0.9 });
   const flakes = burstOf(scene, { speed: 0.42, gravity: 0.34, seconds: 5.4 }, Array.from({ length: 190 }, () => ({ at: [ICE[0] + kit.between(-0.12, 0.12), kit.between(0.16, 0.36), ICE[2] + kit.between(0.18, 0.24)] as Vec3, faces: [kit.between(-0.7, 0.7), kit.between(-0.1, 0.7), kit.between(0.6, 1)] as Vec3, r: kit.between(0.018, 0.03), mat: trim, start: kit.rnd(), light: [1, 1, 0, 0] as [number, number, number, number] })));
 
   // ── cloud sheep ──
@@ -225,10 +225,10 @@ export function weatherFactory(): Scene {
     scene.put(t, at, { yaw, size: 1.12, ...(part !== undefined && { part }) });
   };
   const EWE: Vec3 = [0.3, 0.02, 0.93];
-  const ewe = scene.part({ pivot: EWE, axis: [0, 0, 1] });
+  const ewe = scene.part({ pivot: EWE, axis: [0, 0, 1], near: { reach: 0.34, move: [0, 0.06, 0], at: [EWE[0], 0.28, EWE[2]] } });
   wool(EWE, 0.75, 3, ewe);
   wool([-0.06, 0.02, 1.0], -0.5, 8);
-  scene.put(person(kit, { coat: teal, hat: "straw", hatMat: yellow }), [0.68, 0, 0.92], { yaw: -0.7, size: 0.95 });
+  scene.put(person(kit, { coat: teal, hat: "straw", hatMat: yellow }), [0.68, 0, 0.92], { yaw: -0.7, size: 0.95, looks: 0.9 });
   const fluff = burstOf(scene, { speed: 0.42, gravity: -0.1, seconds: 3 }, Array.from({ length: 42 }, (_, i) => ({ at: [EWE[0] + kit.between(-0.1, 0.1), 0.34 + kit.between(0, 0.08), EWE[2] + kit.between(-0.1, 0.1)] as Vec3, faces: [Math.sin(i * 2.4), 1.1, Math.cos(i * 2.4)] as Vec3, r: kit.between(0.04, 0.066), mat: puff, start: kit.rnd(), light: [1, 1, 0, 0] as [number, number, number, number] })));
 
   // ── the wind machine ──
@@ -249,19 +249,18 @@ export function weatherFactory(): Scene {
   for (const p of [LA, LB]) scene.add(pole([p[0], -0.04, p[2]], [p[0], 0.68, p[2]], 0.02), wood);
   for (let i = 0; i <= 46; i++) { const u = i / 46; scene.disc({ at: [mix(LA[0], LB[0], u), LA[1] - 0.05 * Math.sin(Math.PI * u), mix(LA[2], LB[2], u)], faces: [-0.7, 0, 0.7], r: 0.012, mat: dark }); }
   const way: Vec3 = [(LB[0] - LA[0]) / 0.95, 0, (LB[2] - LA[2]) / 0.95];
-  const sheets = scene.part({ pivot: [(LA[0] + LB[0]) / 2, 0.58, (LA[2] + LB[2]) / 2], axis: way, swing: 0.07, beats: 5 });
+  const sheets = scene.part({ pivot: [(LA[0] + LB[0]) / 2, 0.58, (LA[2] + LB[2]) / 2], axis: way, swing: 0.07, beats: 5, near: { reach: 0.44, turn: 0.35 } });
   for (const [mid, half, tall] of [[0.27, 0.135, 0.36], [0.68, 0.15, 0.3]]) for (let u = mid - half; u <= mid + half; u += 0.0245) for (let y = 0; y < tall + 0.03 * Math.sin(u * 60); y += 0.03) scene.disc({ at: [mix(LA[0], LB[0], u) - 0.018 * Math.sin(u * 40) * (y / tall), 0.575 - y, mix(LA[2], LB[2], u) + 0.018 * Math.sin(u * 40) * (y / tall)], faces: [0.72, 0, 0.7], r: 0.025, mat: grey, tone: 1.05 - 0.3 * fract(u * 6.4), part: sheets });
   const mist = burstOf(scene, { speed: 0.4, gravity: -0.03, seconds: 4 }, Array.from({ length: 60 }, (_, i) => { const u = kit.between(0.15, 0.85); return { at: [mix(LA[0], LB[0], u), kit.between(0.2, 0.55), mix(LA[2], LB[2], u)] as Vec3, faces: [Math.sin(i * 2.1) * 0.8 + 0.3, kit.between(-0.1, 0.5), 0.6] as Vec3, r: kit.between(0.05, 0.095), mat: grey, tone: 0.95, start: kit.rnd(), light: [1, 1, 0, 0] as [number, number, number, number] }; }));
 
   // ── the cloud that brings the weather out ──
   const POST: Vec3 = [2.86, 0.42, 0.1];
-  const post = scene.part({ pivot: POST, axis: [0, 1, 0], move: [0, 0.03, 0], beats: 5 });
   const van = new Thing().with(cloud(kit, 0.72, 2), [0, 0, 0]);
   van.add(without(box(0, 0.3, 0, 0.13, 0.09, 0.1, 0.02), box(0, 0.36, 0, 0.1, 0.08, 0.07)), wood);
   van.with(person(kit, { coat: "cloth", hat: "cap", hatMat: "cloth" }), [0, 0.2, 0], 0, 0.8);
   van.add(box(-0.2, 0.3, 0.02, 0.055, 0.05, 0.05, 0.008), (x, _y, z) => (Math.abs(x + 0.2) < 0.014 || Math.abs(z - 0.02) < 0.012 ? red : { mat: trim, tone: 0.9 }));
   van.with(flag(kit, 0.42, [yellow, orange], { w: 0.17, tall: 0.12 }), [0.2, 0.26, -0.02]);
-  scene.put(van, POST, { yaw: 0.35, part: post });
+  const { who: post } = comes(scene, van, POST, { yaw: 0.35, rocks: 0.05, bobs: 0.03, turns: false, from: [-2.7, -0.3, 1.75], to: [3.1, 2.5, 1.8], speed: 1.7, strolls: 12 });
   scene.add(box(2.42, 0.03, 0.02, 0.24, 0.025, 0.12, 0.01), (x) => ({ mat: wood, tone: fract((x + 9) / 0.09) < 0.16 ? 0.65 : 1 }));
   scene.add(upright(2.58, 0.18, -0.08, 0.022, 0.15), (_x, y) => ({ mat: fract(y / 0.08) < 0.5 ? red : trim, tone: 1 }));
 
@@ -277,7 +276,7 @@ export function weatherFactory(): Scene {
   scene.spot("Shake out the fog", [(LA[0] + LB[0]) / 2, 0.42, (LA[2] + LB[2]) / 2], 0.32, act.swing(sheets, 2.6, { turn: 0.75 }), act.burst(mist, 0.3));
   scene.spot("Start the wind machine", FAN, 0.32, act.spin(blades, 3.4, 6), act.burst(gust, 0.25), act.swing(sheets, 3, { turn: 0.6, after: 0.4 }));
   scene.spot("Polish the sun", SUN, 0.42, act.swing(polisher, 2.6, { turn: 0.2 }), act.spin(sun, 2.8, 1), act.hop(sun, 0.5, 0.05, { after: 2.8 }));
-  scene.spot("Send a cloud off by post", [POST[0], POST[1] + 0.25, POST[2]], 0.36, ...roundTrip(post, 10, [1.5, 0.75, -1.4]));
+  scene.spot("Send the postman's cloud away", { who: post, at: [POST[0], POST[1] + 0.25, POST[2]] }, 0.4, act.go({ who: post }, 9, { move: [1.6, 1.9, -4.2] }));
   scene.spot("Switch the lamps in the hall", [-0.3, 0.6, FRONT], 0.4, act.lamps(0));
   return scene;
 }

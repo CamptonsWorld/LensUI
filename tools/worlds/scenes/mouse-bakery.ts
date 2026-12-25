@@ -1,6 +1,6 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
 import { type MouseOptions, mouseOf } from "../animals";
-import { burstOf, leaning } from "../extras";
+import { burstOf, comes, leaning } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -8,7 +8,7 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, mi
 
 export function mouseBakery(): Scene {
   const scene = new Scene("mouse-bakery", "Mouse bakery", { rock: "#D8744F", grass: "#8CCB72", wall: "#FFEBC6", roof: "#DE8F3E", wood: "#A5663C", water: "#6DB9E0", light: "#FFD05E", pine: "#5FBFA2", cloth: "#EC4455", bloom: "#FFAEC4", metal: "#AAB4C8", snow: "#FFFFFF" });
-  scene.about = "A loaf cut open on a bread board. One mouse bakes, one sells and one sleeps in a matchbox.";
+  scene.about = "A bakery in a loaf of bread, and a mouse that runs to your pointer with a wobbly tower of cupcakes.";
   scene.words = "mice kitchen food cosy cozy cute shop baker";
   scene.view = { yaw: 0.3, pitch: 0.24, distance: 17.4, target: [0, 0.9, 0] };
   scene.light = "dusk";
@@ -104,7 +104,7 @@ export function mouseBakery(): Scene {
   scene.add(melted(0.03, ellipsoid(DOUGH[0], DOUGH[1] + 0.035, DOUGH[2], 0.13, 0.058, 0.09), sphere(DOUGH[0] + 0.05, DOUGH[1] + 0.065, DOUGH[2], 0.05)), { mat: cream, tone: 1.1 }, { part: dough });
   const BAKER: Vec3 = [T[0] + 0.02, T[1] + 0.02, T[2] - 0.3];
   const baker = scene.part({ pivot: BAKER });
-  scene.put(mouse(grey, { hat: true, apron: true }), BAKER, { yaw: 0.25, size: 1.7, part: baker });
+  scene.put(mouse(grey, { hat: true, apron: true }), BAKER, { yaw: 0.25, size: 1.7, part: baker, looks: 0.6 });
   scene.lamp([T[0], 0.8, T[2] + 0.1], { reach: 0.9, power: 0.35, halo: 0 });
 
   // ── the shop: a counter of cakes, a bell, a shelf of bread ──
@@ -123,13 +123,13 @@ export function mouseBakery(): Scene {
   const bun = scene.part({ pivot: BUN });
   scene.add(ellipsoid(...BUN, 0.085, 0.058, 0.072), (x, y, z) => ({ mat: y > BUN[1] + 0.02 && noise(x * 30, y * 30, z * 30) > 0.3 ? white : crust, tone: 1.2 }), { part: bun });
   const BELL: Vec3 = [C[0] - 0.42, DESK + 0.035, C[2] + 0.04];
-  const bell = scene.part({ pivot: BELL, axis: [0, 0, 1] });
+  const bell = scene.part({ pivot: BELL, axis: [0, 0, 1], swing: 0.3, beats: 9, near: { reach: 0.2, wakes: true } });
   scene.add(shape((x, y, z) => Math.max(Math.hypot(x - BELL[0], y - BELL[1], z - BELL[2]) - 0.075, BELL[1] - 0.012 - y), BELL, 0.1), { mat: gold, tone: 1.05 }, { part: bell });
   scene.add(sphere(BELL[0], BELL[1] + 0.088, BELL[2], 0.018), { mat: dark, tone: 1 }, { part: bell });
   scene.add(cylinder(BELL[0], BELL[1] - 0.024, BELL[2], 0.088, 0.012), dark);
   const KEEPER: Vec3 = [C[0] - 0.2, C[1] + 0.1, C[2] - 0.32];
   const keeper = scene.part({ pivot: KEEPER });
-  scene.put(mouse(brown, { apron: true, scarf: red }), KEEPER, { yaw: 0.35, size: 1.75, part: keeper });
+  scene.put(mouse(brown, { apron: true, scarf: red }), KEEPER, { yaw: 0.35, size: 1.75, part: keeper, looks: 0.7 });
   const SHELF = 0.62;
   scene.add(box(-0.1, SHELF, -0.78, 0.33, 0.016, 0.09), { mat: brown, tone: 0.95 });
   scene.add(together(...[-0.31, -0.1, 0.1].map((x) => ellipsoid(x, SHELF + 0.07, -0.75, 0.09, 0.062, 0.06))), { mat: crust, tone: 1.25 });
@@ -143,7 +143,7 @@ export function mouseBakery(): Scene {
   // ── a small customer ──
   const SMALL: Vec3 = [0.1, 0, 0.66];
   const small = scene.part({ pivot: SMALL });
-  scene.put(mouse(white, { scarf: blue, tail: -1 }), SMALL, { yaw: -2.4, size: 1.5, part: small });
+  scene.put(mouse(white, { scarf: blue, tail: -1 }), SMALL, { yaw: -2.4, size: 1.5, part: small, looks: 0.9 });
   scene.add(together(cylinder(SMALL[0] - 0.02, 0.055, SMALL[2] + 0.3, 0.09, 0.055), tipped(ring(SMALL[0] - 0.02, 0.11, SMALL[2] + 0.3, 0.085, 0.012), [SMALL[0] - 0.02, 0.11, SMALL[2] + 0.3], [1, 0, 0], Math.PI / 2)), (x, y, z) => ({ mat: brown, tone: (Math.floor(y / 0.03) + Math.floor((x + z + 9) / 0.045)) % 2 ? 1.25 : 0.95 }));
 
   // ── upstairs: a bed in a matchbox, sacks of flour, a ladder of toothpicks ──
@@ -152,7 +152,7 @@ export function mouseBakery(): Scene {
   scene.add(ellipsoid(A[0] - 0.22, A[1] + 0.12, A[2], 0.1, 0.05, 0.13), { mat: white, tone: 1.05 });
   scene.add(shape((x, y, z) => Math.max(ellipsoid(A[0] + 0.13, A[1] + 0.08, A[2], 0.22, 0.13, 0.17).dist(x, y, z), A[1] + 0.05 - y), [A[0] + 0.13, A[1] + 0.12, A[2]], 0.3), (x, _y, z) => ({ mat: [pink, white, gold, mint][(Math.floor((x + 9) / 0.1) + 2 * Math.floor((z + 9) / 0.1)) % 4], tone: 1 }));
   const HIP: Vec3 = [A[0] + 0.12, A[1] + 0.16, A[2]];
-  const sleeper = scene.part({ pivot: HIP, axis: [0, 0, 1] });
+  const sleeper = scene.part({ pivot: HIP, axis: [0, 0, 1], near: { reach: 0.34, turn: -0.22 } });
   scene.put(leaning(mouse(grey, { cap: red, tail: 0 }), [0, 0, 1], Math.PI / 2), HIP, { size: 1.5, part: sleeper });
   const sack = (): Thing => new Thing().add(melted(0.03, ellipsoid(0, 0.095, 0, 0.1, 0.1, 0.08), cylinder(0, 0.2, 0, 0.03, 0.02), ellipsoid(0, 0.235, 0, 0.055, 0.022, 0.04)), (x, y, z) => (Math.abs(y - 0.19) < 0.014 ? { mat: red, tone: 1 } : { mat: z > 0.04 && flat(x, y - 0.1) < 0.036 ? gold : cream, tone: 0.98 }));
   scene.put(sack(), [0.08, A[1], -0.56], { yaw: 0.2, size: 1.3 });
@@ -186,7 +186,7 @@ export function mouseBakery(): Scene {
   // ── a cheese, a jar of jam, and a pretzel over the roof ──
   const CR = 0.23;
   const CH: Vec3 = [-1.42, CR, 1.1];
-  const cheese = scene.part({ pivot: CH, axis: [0, 0, 1] });
+  const cheese = scene.part({ pivot: CH, axis: [0, 0, 1], near: { reach: 0.34, turn: -0.22, move: [0.05, 0, 0] } });
   scene.add(shape((x, y, z) => {
     const [a, b, c] = [x - CH[0], y - CH[1], z - CH[2]];
     const wheel = Math.max(flat(a, b) - CR, Math.abs(c) - 0.1);
@@ -203,7 +203,7 @@ export function mouseBakery(): Scene {
     return { mat: kit.mat("jam", { surface: "cloth", gain: 0.72, glow: 0.35 }), tone: y > 0.4 ? 1.7 : 1 };
   });
   const HINGE: Vec3 = [J[0] - 0.06, 0.46, J[2] - 0.19];
-  const lid = scene.part({ pivot: HINGE, axis: [0.95, 0, -0.3] });
+  const lid = scene.part({ pivot: HINGE, axis: [0.95, 0, -0.3], near: { reach: 0.34, turn: -0.3, stays: 0.8, at: [J[0], 0.5, J[2]] } });
   scene.add(cylinder(J[0], 0.52, J[2], 0.215, 0.035, 0.012), (x, _y, z) => ({ mat: (Math.floor((x + 9) / 0.075) + Math.floor((z + 9) / 0.075)) % 2 ? red : white, tone: 1 }), { part: lid });
   scene.add(cylinder(J[0], 0.478, J[2], 0.17, 0.012), { mat: red, tone: 0.75 });
 
@@ -216,9 +216,20 @@ export function mouseBakery(): Scene {
 
   // ── a mouse in the crust ──
   const NEST: Vec3 = [0.66, 1.42, -0.16];
-  const peeker = scene.part({ pivot: NEST, shown: [0, 0.46, 0.05] });
+  const peeker = scene.part({ pivot: NEST, shown: [0, 0.46, 0.05], near: { reach: 0.36, move: [0, 0.2, 0.02], stays: 1, at: [NEST[0], 1.94, NEST[2]] } });
   scene.put(mouse(brown, { tail: 0 }), NEST, { yaw: 0.3, size: 1.4, part: peeker });
   scene.add(shape((x, y, z) => Math.max(whole.dist(x, y, z) - 0.02, flat(x - NEST[0], z - NEST[2]) - 0.17, 1.6 - y), [NEST[0], 1.85, NEST[2]], 0.32), (x, _y, z) => (flat(x - NEST[0], z - NEST[2]) > 0.135 ? { mat: crumb, tone: 0.9 } : { mat: dark, tone: 0.6 }));
+
+  // ── a mouse who runs with cupcakes on its head, each of them a little later than the one below ──
+  const RUN: Vec3 = [-0.7, 0, 1.24];
+  const TALL = 1.7;
+  const { who: runner } = comes(scene, mouse(grey, { scarf: red, tail: 1 }), RUN, { yaw: 0.6, size: TALL, waddles: [0.08, 0.46], from: [-2.1, 0, 1.28], to: [2.2, 0, 1.33], speed: 2, strolls: 11 });
+  const tower = [pink, mint, gold].map((icing, k) => {
+    const part = scene.part({ pivot: RUN, axis: [Math.sin(0.6), 0, Math.cos(0.6)], swing: 0.08 + k * 0.035, start: k * -0.55, with: { who: runner, pace: (Math.PI * 2) / 0.46 } });
+    const cake = cupcake(icing);
+    scene.put(k ? cake : new Thing().add(cylinder(0, -0.008, 0, 0.115, 0.014), { mat: white, tone: 1 }).with(cake), [RUN[0], 0.315 * TALL + 0.02 + k * 0.215, RUN[2]], { yaw: 0.6, size: 1.35, part });
+    return part;
+  });
 
   // ── lights along the crust, crumbs on the board ──
   const rim = (deg: number): Vec3 => { const a = (deg * Math.PI) / 180; return [L[0] + Math.cos(a) * 1.6, L[1] + Math.sin(a) * 1.215, CUT + 0.03]; };
@@ -248,6 +259,7 @@ export function mouseBakery(): Scene {
   scene.spot("Cut the end off the loaf", [KN[0] + 0.02, 1.3, 0.95], 0.4, act.swing(knife, 2.6, { move: [0, 0, 0.24] }), act.bow(knife, 3, [0, -1.05, 0], 0.2), act.burst(crumbs, 0.5), act.go(heel, 6, { turn: -1.28, after: 1.5 }));
   scene.spot("Roll the cheese along the board", CH, 0.27, act.go(cheese, 5, { move: [1.45, 0, 0], turn: -1.45 / CR }));
   scene.spot("Open or close the jam jar", [J[0], 0.42, J[2]], 0.3, act.flip(lid, 0.9, { turn: -1.75 }));
+  scene.spot("Toss the tower of cupcakes", { who: runner, at: [RUN[0], 0.62, RUN[2]] }, 0.36, ...tower.map((part, k) => act.hop(part, 0.65 + k * 0.16, 0.26 + k * 0.2, { after: 0.06 })), ...tower.map((part, k) => act.hop(part, 0.3, 0.03 + k * 0.02, { after: 1.05 })));
   scene.spot("Switch the lights in the bakery", [-0.3, 1.5, CUT], 0.6, act.lamps(0));
   void DISC;
   void mix;

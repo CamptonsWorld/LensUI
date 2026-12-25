@@ -1,8 +1,9 @@
-import { beast, burstOf, cloud, flag, person } from "../extras";
+import { beast, burstOf, cloud, flag, onRails, person, route } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
 import { skyLike } from "../skies";
 import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, noise, pole, shape, sphere, tipped, together, uneven, without, type Shape, type Vec3 } from "../shapes";
+import { flies } from "../wings";
 
 const TAU = Math.PI * 2;
 /** How high the giant's cloud is. */
@@ -12,7 +13,7 @@ const stalk = (t: number): Vec3 => [0.22 + 0.13 * Math.sin(t * 5.2) + 0.2 * t * 
 
 export function beanstalk(): Scene {
   const scene = new Scene("beanstalk", "Beanstalk", { rock: "#A59CC6", grass: "#6CC24A", wall: "#FBE6BC", roof: "#DE5B48", wood: "#9A6238", water: "#58B4EA", light: "#FFCF4A", pine: "#2E7D4F", cloth: "#E04A5E", bloom: "#F6B49C", metal: "#B9C3D8", snow: "#FFFFFF" });
-  scene.about = "Five beans and a night of rain later, there's a giant upstairs. The goose is worth the climb.";
+  scene.about = "Jack climbs after your pointer, a pig with wings flies to it, and upstairs a giant is asleep.";
   scene.words = "jack fairy tale giant castle cloud golden egg goose beans plant climb climbing cow cottage axe swing story";
   scene.view = { yaw: 0.3, pitch: 0.2, distance: 17, target: [0.1, 1.2, 0] };
   scene.headroom = 0.12;
@@ -44,14 +45,14 @@ export function beanstalk(): Scene {
   for (let i = 0; i < 3; i += 1) for (let j = 0; j < 3; j += 1) if (i + j) scene.put(new Thing().add(uneven(sphere(0, 0.05, 0, 0.056), 0.02, 18, i * 3 + j), { mat: j === 1 ? red : vein, tone: 0.95 }), on(-1.0 + i * 0.15, 0.5 + j * 0.13), {});
   scene.put(kit.fence([[-1.28, 0, 0.34], [-1.12, 0, 0.88], [-0.76, 0, 1.02]], { h: 0.2 }), [0, ground(-1.1, 0.7) - 0.02, 0]);
   kit.tufts(130, [1.25, 1.1], ground, (x, z) => flat(x / 1.12, z) < 1.1 && flat(x + 0.78, z + 0.2) > 0.62 && flat(x + 0.86, z - 0.62) > 0.36 && flat(x - 0.2, z) > 0.3 && flat(x - 0.1, z - 0.8) > 0.2 && flat(x + 0.1, z - 0.2) > 0.26, { flowers: ["white", "bloom", "brass"], often: 0.3 });
-  scene.put(person(kit, { coat: blue, legs: blue, skin, hat: "none", wave: true }).add(cone(0, 0.12, 0, 0.115, 0.05, 0.12), blue).add(box(0, 0.15, 0.075, 0.05, 0.09, 0.02, 0.01), white).add(melted(0.02, ellipsoid(0, 0.4, -0.015, 0.064, 0.05, 0.062), sphere(0, 0.45, -0.05, 0.035)), brown), on(-0.42, 0.62), { yaw: 0.7, size: 0.98 });
+  scene.put(person(kit, { coat: blue, legs: blue, skin, hat: "none", wave: true }).add(cone(0, 0.12, 0, 0.115, 0.05, 0.12), blue).add(box(0, 0.15, 0.075, 0.05, 0.09, 0.02, 0.01), white).add(melted(0.02, ellipsoid(0, 0.4, -0.015, 0.064, 0.05, 0.062), sphere(0, 0.45, -0.05, 0.035)), brown), on(-0.42, 0.62), { yaw: 0.7, size: 0.98, looks: 0.8 });
 
   // ── a cow that was meant to be sold ──
   const COW = on(0.62, 0.72);
-  const cow = scene.part({ pivot: [COW[0] + 0.24, COW[1] + 0.32, COW[2]], axis: [0, 0, 1], swing: 0.05, beats: 4 });
+  const cow = scene.part({ pivot: [COW[0] + 0.24, COW[1] + 0.32, COW[2]], axis: [0, 0, 1], swing: 0.05, beats: 4, near: { reach: 0.44, move: [0, 0.045, 0], turn: 0.5, at: [COW[0], COW[1] + 0.26, COW[2]] } });
   const spots = (x: number, y: number, z: number): Paint => (noise(x * 9 + 5, y * 9, z * 9 + 1) > 0.1 ? { mat: brown, tone: 1.1 } : white);
   const whole = beast(kit, { coat: "white", snout: skin, long: 0.23, wide: 0.105, deep: 0.115, legs: 0.15, thick: 0.034, neck: [0.02, 0.05], head: 0.085, tail: "long", ears: "side", paint: spots });
-  const body = scene.part({ pivot: COW });
+  const body = scene.part({ pivot: COW, near: { reach: 0.44, move: [0, 0.045, 0], at: [COW[0], COW[1] + 0.26, COW[2]] } });
   scene.put(whole, COW, { yaw: 1.05, part: body });
   scene.put(new Thing().add(together(...[-1, 1].map((s) => capsule([s * 0.035, 0.44, 0.15], [s * 0.075, 0.5, 0.15], 0.014))), cream), COW, { yaw: 1.05, part: body });
   const BELL: Vec3 = [COW[0] + Math.sin(1.05) * 0.2, COW[1] + 0.22, COW[2] + Math.cos(1.05) * 0.2];
@@ -106,20 +107,28 @@ export function beanstalk(): Scene {
 
   // ── the boy, on his way up ──
   const front = (t: number, far: number): Vec3 => [stalk(t)[0] + Math.cos(FACE) * far, stalk(t)[1], stalk(t)[2] + Math.sin(FACE) * far];
-  const [J, UP] = [front(0.3, 0.2), front(0.76, 0.175)];
-  const jack = scene.part({ pivot: [J[0], J[1] + 0.18, J[2]], axis: [Math.sin(0.3), 0, Math.cos(0.3)] });
+  const [CLIMB, FROM] = [[0.1, 0.16, 0.22, 0.28, 0.34, 0.4, 0.46, 0.52, 0.57].map((t) => front(t, 0.235 - 0.04 * t)), 0.36];
+  const [{ who: boy, at: J }] = onRails(scene, CLIMB, { speed: 1, starts: FROM, turns: false });
+  const UP = CLIMB[CLIMB.length - 1];
+  // He holds on with one hand and the other foot, then the other way about.
+  const jack = scene.part({ pivot: [J[0], J[1] + 0.24, J[2]], axis: [Math.sin(0.3), 0, Math.cos(0.3)], swing: 0.1, with: { who: boy, pace: 17 } });
+  const TALL = 1.34;
   scene.put(new Thing()
-    .add(together(capsule([-0.035, 0.15, 0], [-0.08, 0.05, -0.05], 0.029), capsule([0.035, 0.15, 0], [0.085, 0.11, -0.05], 0.029)), brown)
     .add(melted(0.03, ellipsoid(0, 0.17, 0, 0.07, 0.05, 0.055), capsule([0, 0.18, 0], [0, 0.27, 0], 0.06)), gold)
-    .add(together(capsule([-0.05, 0.27, 0], [-0.1, 0.4, -0.06], 0.023), capsule([0.05, 0.27, 0], [0.09, 0.33, -0.06], 0.023)), white)
     .add(sphere(0, 0.35, 0, 0.06), skin).add(ellipsoid(0, 0.372, 0.008, 0.065, 0.05, 0.063), brown)
     .add(melted(0.02, ellipsoid(0, 0.42, 0, 0.07, 0.03, 0.065), cone(-0.03, 0.46, 0, 0.04, 0.01, 0.04)), red)
-    .add(box(0, 0.23, 0.065, 0.042, 0.055, 0.026, 0.014), wood), J, { yaw: 0.3, size: 1.02, part: jack });
+    .add(box(0, 0.23, 0.065, 0.042, 0.055, 0.026, 0.014), wood), J, { yaw: 0.3, size: TALL, part: jack });
+  for (const s of [-1, 1]) {
+    const holds = scene.part({ pivot: J, move: [0, s * 0.055, 0], with: { who: boy, pace: 17 } });
+    scene.put(new Thing()
+      .add(capsule([s * 0.035, 0.15, 0], [s * 0.083, 0.08, -0.05], 0.029), brown)
+      .add(capsule([s * -0.05, 0.27, 0], [s * -0.096, 0.38, -0.06], 0.023), white), J, { yaw: 0.3, size: TALL, part: holds });
+  }
 
   // ── a swing below the largest leaf ──
   const HANG = tip(leaves[4], 0.52, 0.12);
   const [AX, AZ] = [0.6, -0.8];
-  const swing = scene.part({ pivot: HANG, axis: [AX, 0, AZ], swing: 0.16, beats: 7 });
+  const swing = scene.part({ pivot: HANG, axis: [AX, 0, AZ], swing: 0.16, beats: 7, near: { reach: 0.45, turn: 0.4, at: [HANG[0], HANG[1] - 0.66, HANG[2]] } });
   const SEAT: Vec3 = [HANG[0], HANG[1] - 0.66, HANG[2]];
   scene.add(together(...[-1, 1].map((s) => pole([HANG[0] + s * AX * 0.06, HANG[1], HANG[2] + s * AZ * 0.06], [SEAT[0] + s * AX * 0.11, SEAT[1] + 0.02, SEAT[2] + s * AZ * 0.11], 0.012))), cream, { part: swing });
   scene.put(new Thing().add(box(0, 0, 0, 0.125, 0.014, 0.06, 0.006), wood), SEAT, { yaw: 0.93, part: swing });
@@ -127,7 +136,7 @@ export function beanstalk(): Scene {
 
   // ── a snail on a leaf ──
   const SNAIL = tip(leaves[5], 0.26, 0.11);
-  const snail = scene.part({ pivot: SNAIL, axis: [0, 0, 1] });
+  const snail = scene.part({ pivot: SNAIL, axis: [0, 0, 1], near: { reach: 0.3, move: [0.12, -0.03, 0] } });
   scene.put(new Thing()
     .add(melted(0.02, capsule([0, 0.022, -0.09], [0, 0.03, 0.07], 0.026), capsule([0, 0.03, 0.07], [0, 0.1, 0.1], 0.024)), cream)
     .add(together(capsule([-0.015, 0.11, 0.1], [-0.035, 0.165, 0.12], 0.009), capsule([0.015, 0.11, 0.1], [0.035, 0.165, 0.12], 0.009)), cream)
@@ -139,7 +148,7 @@ export function beanstalk(): Scene {
   // ── an axe in the stem, for later ──
   const CUT: Vec3 = [stalk(0.1)[0] - 0.12, 0.3, stalk(0.1)[2] + 0.13];
   const GRIP: Vec3 = [CUT[0] - 0.36, 0.24, CUT[2] + 0.28];
-  const axe = scene.part({ pivot: GRIP, axis: [0, 1, 0] });
+  const axe = scene.part({ pivot: GRIP, axis: [0, 1, 0], near: { reach: 0.34, turn: -0.4, at: CUT } });
   scene.add(pole(CUT, GRIP, 0.022, 0.027), wood, { part: axe });
   scene.put(new Thing().add(shape((x, y, z) => Math.max(Math.abs(y) - 0.032 - 0.3 * Math.max(0, -z), Math.abs(x) - 0.026 - 0.12 * z, z - 0.045, -0.125 - z) * 0.8, [0, 0, -0.04], 0.13), { mat: kit.mat("metal", { glow: 0.3 }), tone: 1.1 }), CUT, { yaw: -0.91, size: 1.35, part: axe });
   const chips = scene.burst({ at: CUT, count: 44, mat: [vein, cream, vine], r: 0.026, speed: 1.0, gravity: 1.8, seconds: 0.95, spread: 0.9, wide: 0.04, way: [-0.5, 0.7, 0.6] });
@@ -148,7 +157,7 @@ export function beanstalk(): Scene {
   const BEANS = on(0.1, 0.8);
   const colours = [red, blue, gold, vein, kit.mat("violet", { surface: "rock", gain: 1.0, glow: 0.6 })];
   colours.forEach((mat, i) => scene.add(ellipsoid(BEANS[0] + 0.1 * Math.cos(i * 1.26 + 0.3), BEANS[1] + 0.035, BEANS[2] + 0.08 * Math.sin(i * 1.26 + 0.3), 0.046, 0.033, 0.034), { mat, tone: 1.2 }));
-  const sprouts = scene.part({ pivot: BEANS, shown: [0, 0.54, 0] });
+  const sprouts = scene.part({ pivot: BEANS, shown: [0, 0.54, 0], near: { reach: 0.32, move: [0, 0.2, 0], stays: 1 } });
   for (const [x, z, h] of [[-0.13, 0.05, 0.42], [0.04, 0.12, 0.3], [0.13, -0.05, 0.5]]) scene.put(new Thing()
     .add(together(...Array.from({ length: 6 }, (_, k) => pole([0.02 * Math.sin(k * 1.3), (k * h) / 6, 0], [0.02 * Math.sin((k + 1) * 1.3), ((k + 1) * h) / 6, 0], 0.017))), vine)
     .with(leaf(0.07), [0.01, h * 0.62, 0], 1.2).with(leaf(0.09), [-0.01, h * 0.86, 0], -1.4), [BEANS[0] + x, BEANS[1] - 0.54, BEANS[2] + z], { part: sprouts });
@@ -186,7 +195,11 @@ export function beanstalk(): Scene {
   // ── the giant, asleep on his arms ──
   const G: Vec3 = [-0.18, SKY + 0.33, 0.02];
   scene.add(melted(0.04, capsule([G[0] - 0.42, SKY + 0.08, G[2] + 0.0], [G[0] + 0.12, SKY + 0.07, G[2] + 0.24], 0.11), capsule([G[0] + 0.44, SKY + 0.08, G[2] - 0.02], [G[0] - 0.08, SKY + 0.08, G[2] + 0.28], 0.11)), (x) => (Math.abs(x - G[0]) > 0.2 ? { mat: blue, tone: Math.abs(x - G[0]) < 0.25 ? 1.3 : 0.9 } : { mat: skin, tone: 1 }));
-  const head = scene.part({ pivot: [G[0], G[1] - 0.12, G[2]], axis: [1, 0, 0], move: [0, 0.018, 0], beats: 4 });
+  const sleepy = kit.mat("sleepy", { surface: "water", gain: 0.6, glow: 0.8 });
+  const Z = ["111", "001", "010", "100", "111"];
+  const zed = (at: Vec3, start: number, size: number) => Z.flatMap((row, j) => [...row].flatMap((c, i) => (c === "1" ? [{ at: [at[0] + (i - 1) * size, at[1] + (2 - j) * size, at[2]] as Vec3, faces: [0.3, 0.1, 1] as Vec3, r: size * 0.72, mat: sleepy, start }] : [])));
+  const snore = burstOf(scene, { speed: 0.02, gravity: -0.18, seconds: 2.6 }, [...zed([G[0] - 0.12, G[1] + 0.4, G[2] + 0.2], 0, 0.042), ...zed([G[0] + 0.12, G[1] + 0.5, G[2] + 0.2], 1, 0.034)]);
+  const head = scene.part({ pivot: [G[0], G[1] - 0.12, G[2]], axis: [1, 0, 0], move: [0, 0.018, 0], beats: 4, near: { reach: 0.6, move: [0, 0.05, 0], at: [G[0], G[1], G[2] + 0.1], throws: { bursts: [snore], by: [0, 0, 0] } } });
   const face = new Thing()
     .add(melted(0.04, ellipsoid(0, 0, 0, 0.235, 0.255, 0.215), ellipsoid(0, -0.02, 0.225, 0.062, 0.052, 0.07), sphere(-0.24, 0.0, -0.01, 0.066), sphere(0.24, 0.0, -0.01, 0.066)), skin)
     .add(uneven(melted(0.05, ellipsoid(0, -0.15, 0.1, 0.2, 0.13, 0.145), ellipsoid(-0.17, -0.06, 0.05, 0.07, 0.12, 0.1), ellipsoid(0.17, -0.06, 0.05, 0.07, 0.12, 0.1)), 0.03, 13, 4), (x, y, z) => (z > 0.2 && flat(x / 0.07, (y + 0.125) / 0.026) < 1 ? { mat: tiles, tone: 0.7 } : { mat: brown, tone: 1.0 }))
@@ -196,14 +209,10 @@ export function beanstalk(): Scene {
   scene.put(face, G, { yaw: 0.34, size: 1.24, part: head });
   const eyes = scene.part({ pivot: [G[0], G[1] - 0.12, G[2]], axis: [1, 0, 0], shown: [Math.sin(0.34) * 0.09, 0.14, Math.cos(0.34) * 0.09] });
   scene.put(new Thing().add(together(ellipsoid(-0.09, 0.03, 0.115, 0.05, 0.052, 0.04), ellipsoid(0.09, 0.03, 0.115, 0.05, 0.052, 0.04)), white).add(together(sphere(-0.082, 0.02, 0.15, 0.022), sphere(0.082, 0.02, 0.15, 0.022)), black, { shadow: false }), G, { yaw: 0.34, size: 1.24, part: eyes });
-  const sleepy = kit.mat("sleepy", { surface: "water", gain: 0.6, glow: 0.8 });
-  const Z = ["111", "001", "010", "100", "111"];
-  const zed = (at: Vec3, start: number, size: number) => Z.flatMap((row, j) => [...row].flatMap((c, i) => (c === "1" ? [{ at: [at[0] + (i - 1) * size, at[1] + (2 - j) * size, at[2]] as Vec3, faces: [0.3, 0.1, 1] as Vec3, r: size * 0.72, mat: sleepy, start }] : [])));
-  const snore = burstOf(scene, { speed: 0.02, gravity: -0.18, seconds: 2.6 }, [...zed([G[0] - 0.12, G[1] + 0.4, G[2] + 0.2], 0, 0.042), ...zed([G[0] + 0.12, G[1] + 0.5, G[2] + 0.2], 1, 0.034)]);
 
   // ── his cup of tea, on the edge ──
   const CUP: Vec3 = [0.55, SKY + 0.0, 0.14];
-  const cup = scene.part({ pivot: [CUP[0], CUP[1] + 0.02, CUP[2] + 0.12], axis: [1, 0, 0] });
+  const cup = scene.part({ pivot: [CUP[0], CUP[1] + 0.02, CUP[2] + 0.12], axis: [1, 0, 0], near: { reach: 0.3, turn: 0.24, at: [CUP[0], CUP[1] + 0.13, CUP[2]] } });
   scene.put(new Thing()
     .add(without(shape((x, y, z) => Math.max(flat(x, z) - 0.095 - 0.045 * Math.sqrt(clamp(y / 0.2, 0, 1)), Math.abs(y - 0.1) - 0.1) * 0.85, [0, 0.1, 0], 0.19), cylinder(0, 0.16, 0, 0.112, 0.08)), (_x, y) => (y > 0.165 ? white : red))
     .add(cylinder(0, 0.135, 0, 0.115, 0.014), { mat: wood, tone: 1.0 })
@@ -213,7 +222,7 @@ export function beanstalk(): Scene {
   // ── the goose, and what it lays ──
   const N: Vec3 = [1.33, SKY - 0.005, 0.06];
   scene.add(uneven(shape((x, y, z) => flat(flat(x - N[0], z - N[2]) - 0.12, (y - N[1] - 0.02) * 0.9) - 0.045, [N[0], N[1] + 0.02, N[2]], 0.2), 0.03, 20, 3), (x, y, z) => ({ mat: gold, tone: 0.72 + 0.2 * noise(x * 30, y * 30, z * 30) }));
-  const goose = scene.part({ pivot: N, axis: [Math.sin(0.3), 0, Math.cos(0.3)] });
+  const goose = scene.part({ pivot: N, axis: [Math.sin(0.3), 0, Math.cos(0.3)], near: { reach: 0.42, move: [0, 0.05, 0], turn: 0.12, at: [N[0], N[1] + 0.2, N[2]] } });
   scene.put(new Thing()
     .add(melted(0.035, ellipsoid(0, 0.12, -0.02, 0.095, 0.09, 0.135), capsule([0, 0.16, 0.08], [0, 0.3, 0.1], 0.035), sphere(0, 0.335, 0.115, 0.047), capsule([0, 0.13, -0.12], [0, 0.18, -0.2], 0.03)), white)
     .add(together(...[-1, 1].map((s) => ellipsoid(s * 0.085, 0.135, -0.03, 0.028, 0.055, 0.105))), { mat: white, tone: 0.86 })
@@ -229,26 +238,29 @@ export function beanstalk(): Scene {
   const shine = scene.burst({ at: REST, count: 46, mat: [gold, white], r: 0.026, speed: 0.75, gravity: 0.5, seconds: 1.3, spread: 1.2, wide: 0.05, light: [1, 1, 0, 0] });
 
   // ── a pig that flies ──
-  const [MID, P]: [Vec3, Vec3] = [[0.3, 0.95, -0.2], [1.33, 0.95, 0.2]];
-  const pig = scene.part({ pivot: MID, axis: [0, 1, 0], move: [0, 0.035, 0], beats: 6 });
+  const [MID, P]: [Vec3, Vec3] = [[0.3, 0.95, -0.2], [1.42, 0.98, 0.3]];
   const pink = kit.mat("pig", { surface: "bloom", gain: 1.12, glow: 0.56 });
-  scene.put(new Thing()
-    .add(melted(0.045, ellipsoid(0, 0, 0, 0.12, 0.11, 0.155), sphere(0, 0.055, 0.15, 0.092)), pink)
-    .add(together(...[-1, 1].flatMap((s) => [capsule([s * 0.06, -0.08, 0.08], [s * 0.07, -0.15, 0.1], 0.028), capsule([s * 0.06, -0.08, -0.08], [s * 0.07, -0.15, -0.09], 0.028), capsule([s * 0.05, 0.12, 0.15], [s * 0.085, 0.165, 0.17], 0.026)])), { mat: pink, tone: 0.8 })
-    .add(shape((x, y, z) => Math.max(flat(x, y - 0.04) - 0.046, Math.abs(z - 0.24) - 0.022), [0, 0.04, 0.24], 0.055), (x, y, z) => (z > 0.255 && flat(Math.abs(x) - 0.018, y - 0.04) < 0.013 ? brown : { mat: pink, tone: 0.72 }))
-    .add(together(sphere(-0.045, 0.085, 0.226, 0.016), sphere(0.045, 0.085, 0.226, 0.016)), black, { shadow: false })
-    .add(together(...[-1, 1].flatMap((s) => [0, 1, 2].map((k) => capsule([s * 0.08, 0.09, -0.02 - k * 0.03], [s * (0.27 - k * 0.045), 0.27 - k * 0.07, -0.05 - k * 0.035], 0.03)))), white), P, { yaw: Math.atan2(MID[2] - P[2], P[0] - MID[0]), size: 1.12, part: pig });
+  const { who: pig } = flies(scene, {
+    body: new Thing()
+      .add(melted(0.045, ellipsoid(0, 0, 0, 0.12, 0.11, 0.155), sphere(0, 0.055, 0.15, 0.092)), pink)
+      .add(together(...[-1, 1].flatMap((s) => [capsule([s * 0.06, -0.08, 0.08], [s * 0.07, -0.13, 0.13], 0.028), capsule([s * 0.06, -0.08, -0.08], [s * 0.07, -0.13, -0.15], 0.028), capsule([s * 0.05, 0.12, 0.15], [s * 0.085, 0.165, 0.17], 0.026)])), { mat: pink, tone: 0.8 })
+      .add(shape((x, y, z) => Math.max(flat(x, y - 0.04) - 0.046, Math.abs(z - 0.24) - 0.022), [0, 0.04, 0.24], 0.055), (x, y, z) => (z > 0.255 && flat(Math.abs(x) - 0.018, y - 0.04) < 0.013 ? brown : { mat: pink, tone: 0.72 }))
+      .add(together(sphere(-0.05, 0.095, 0.222, 0.018), sphere(0.05, 0.095, 0.222, 0.018)), black, { shadow: false }),
+    wing: (s) => new Thing().add(melted(0.012, ...[0, 1, 2, 3].map((k) => capsule([0, 0, 0.04 - k * 0.035], [s * (0.29 - k * 0.045), 0.05, 0.02 - k * 0.075], 0.033))), (x, _y, z) => ({ mat: white, tone: Math.abs(x) > 0.2 || z < -0.14 ? 0.86 : 1.02 })),
+    shoulder: [0.07, 0.075, 0],
+  }, P, { yaw: -0.55, size: 1.5, flaps: 0.62, beats: 30, from: [-2.3, -0.2, 1.5], to: [2.5, 3.1, 1.55], speed: 1.9, strolls: 12 });
+  // Twice round the stem, a little higher at the back.
+  const lap = route(scene, pig, [...Array.from({ length: 11 }, (_, k): Vec3 => { const a = 1.15 + ((k + 1) * TAU) / 6; return [MID[0] + 1.16 * Math.sin(a), MID[1] + 0.12 - 0.22 * Math.cos(a), MID[2] + 1.16 * Math.cos(a)]; }), P], 0.1);
 
   // ── what a touch does ──
-  const step = (n: number, each: number, from: number, part: number, turn: number) => Array.from({ length: n }, (_, k) => act.hop(part, each, 0, { after: from + k * each, turn: k % 2 ? turn : -turn }));
   scene.spot("Throw some magic beans", [BEANS[0], BEANS[1] + 0.05, BEANS[2]], 0.2, act.burst(magic), act.go(sprouts, 5, { move: [0, 0.54, 0] }), act.hop(sprouts, 1.9, 0.05));
   scene.spot("Swing the axe at the stem", [(CUT[0] + GRIP[0]) / 2, 0.25, (CUT[2] + GRIP[2]) / 2], 0.21, act.swing(axe, 1.1, { turn: -0.75 }), act.swing(axe, 1.1, { turn: -0.75, after: 1.1 }), act.burst(chips, 0.9), act.burst(chips, 2.0));
   scene.spot("Ring the bell on the cow", [COW[0], COW[1] + 0.26, COW[2]], 0.29, act.burst(ding), ...[0, 0.5].flatMap((after, i) => [act.swing(cow, 0.5, { turn: i ? 0.8 : -0.8, after }), act.hop(cow, 0.5, 0.07, { after }), act.hop(body, 0.5, 0.07, { after })]));
   scene.spot("Switch the lamp in the cottage", on(-0.8, -0.1, 0.36), 0.36, act.lamps(1));
   scene.spot("Push the swing under the leaf", [SEAT[0], SEAT[1] + 0.16, SEAT[2]], 0.22, act.swing(swing, 3.6, { turn: 0.75 }));
-  scene.spot("Climb up the beanstalk", [J[0], J[1] + 0.22, J[2]], 0.23, act.go(jack, 9, { move: [UP[0] - J[0], UP[1] - J[1], UP[2] - J[2]] }), ...step(8, 0.42, 0, jack, 0.2), ...step(8, 0.42, 5.6, jack, 0.2));
+  scene.spot("Climb up the beanstalk", { who: boy, at: [J[0], J[1] + 0.26, J[2]] }, 0.26, act.send(boy, UP, 6));
   scene.spot("Slide the snail down the leaf", [SNAIL[0], SNAIL[1] + 0.08, SNAIL[2]], 0.17, act.go(snail, 5, { move: [0.36, -0.1, 0], turn: -0.36 }));
-  scene.spot("Race the pig round the stem", [P[0], P[1] + 0.03, P[2] + 0.05], 0.24, act.spin(pig, 4.6, -2, { move: [0, 0.42, 0] }));
+  scene.spot("Race the pig round the stem", { who: pig, at: [P[0], P[1] + 0.05, P[2]] }, 0.34, ...lap.acts);
   scene.spot("Tip out the giant's tea", [CUP[0], CUP[1] + 0.13, CUP[2]], 0.18, act.go(cup, 3.6, { turn: 1.5 }), act.burst(tea, 0.85));
   scene.spot("Ask the goose for an egg", [N[0], N[1] + 0.2, N[2]], 0.24, act.hop(goose, 0.5, 0.12, { turn: 0.1 }), act.hop(goose, 0.5, 0.12, { after: 0.55, turn: -0.1 }), act.go(egg, 6, { move: [REST[0] - EGG[0], REST[1] - EGG[1], REST[2] - EGG[2]], turn: -6.28, after: 0.5 }), act.bow(egg, 1.4, [0.16, 0.25, 0.3], 0.5), act.burst(shine, 2.75));
   scene.spot("Switch the lights in the castle", [Q[0], Q[1] + 0.42, Q[2] + 0.2], 0.4, act.lamps(0));

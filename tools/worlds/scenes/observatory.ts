@@ -1,9 +1,10 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { person, streak } from "../extras";
+import { person, route, streak } from "../extras";
 import { Kit } from "../kit";
-import { act, Scene, Thing, type Paint } from "../sculpt";
+import { act, type Paint, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
-import { above, box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, gable, hollow, melted, noise, pole, random, ring, rough3, shape, sphere, step, tipped, together, turned, uneven, without, type Shape, type Vec3 } from "../shapes";
+import { above, box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, gable, hollow, melted, noise, pole, random, ring, rough3, shape, sphere, step, together, turned, uneven, without, type Shape, type Vec3 } from "../shapes";
+import { flies } from "../wings";
 
 export function observatory(): Scene {
   const scene = new Scene("observatory", "Observatory", {
@@ -16,7 +17,7 @@ export function observatory(): Scene {
     light: "#FFD27A",
     pine: "#2E6663",
   });
-  scene.about = "A stargazer's tower on a floating island. The dome turns with its telescope, and water falls off the edge.";
+  scene.about = "A stargazer's tower on a floating island. Its dome turns to your pointer, and an owl flies there with a letter.";
   scene.words = "stars astronomy sky waterfall cottage milky way forest";
   scene.view = { yaw: 0.42, pitch: 0.33, distance: 17, target: [0, -0.15, 0] };
   scene.sky = skyLike("lens-nebula");
@@ -148,6 +149,7 @@ export function observatory(): Scene {
   const aim = { yaw: 0.98, up: 0.62 };
   const [ax, az] = [Math.sin(aim.yaw), Math.cos(aim.yaw)];
   const gaze: Vec3 = [ax * Math.cos(aim.up), Math.sin(aim.up), az * Math.cos(aim.up)];
+  scene.watches(turning, dome, aim.yaw, 1.3);
   /** A place on the dome, seen along the telescope: ahead, up, to the side. */
   const alongDome = (x: number, y: number, z: number): Vec3 => {
     const [dx, dz] = [x - dome[0], z - dome[2]];
@@ -243,6 +245,7 @@ export function observatory(): Scene {
   scene.add(ellipsoid(cat.x, cat.y + 0.09, cat.z, 0.075, 0.1, 0.065), fur, { part: pet });
   scene.add(sphere(cat.x + 0.05, cat.y + 0.22, cat.z + 0.01, 0.062), fur, { part: pet });
   for (const ear of [-1, 1]) scene.add(cone(cat.x + 0.05, cat.y + 0.29, cat.z + 0.01 + ear * 0.035, 0.026, 0.002, 0.03), fur, { part: pet });
+  scene.watches(pet, [cat.x, 0, cat.z], Math.PI / 2, 0.9);
   scene.add(capsule([cat.x - 0.06, cat.y + 0.04, cat.z + 0.02], [cat.x - 0.2, cat.y, cat.z + 0.16], 0.022), fur, { part: pet });
 
   // ── lamps ──
@@ -332,7 +335,7 @@ export function observatory(): Scene {
   }
 
   // ── stones drifting beside the island ──
-  const drift = [scene.part({ move: [0, 0.09, 0], start: 0.6 }), scene.part({ move: [0, 0.12, 0], start: 2.4 })];
+  const drift = ([[0.09, 0.6, [-3.35, -1.35, 1.3]], [0.12, 2.4, [3.55, -1.75, 0.3]]] as [number, number, Vec3][]).map(([up, start, at]) => scene.part({ move: [0, up, 0], start, near: { reach: 0.7, move: [0, 0.2, 0], at } }));
   for (const [x, y, z, r, k] of [[-3.35, -1.35, 1.3, 0.34, 0], [3.55, -1.75, 0.3, 0.26, 1], [-2.65, -2.35, 1.6, 0.17, 1], [3.05, -0.55, 2.3, 0.15, 0]]) {
     scene.add(uneven(ellipsoid(x, y, z, r, r * 0.8, r * 0.9), r * 0.35, 0.96 / r, x), (_x, Y, _z, _nx, ny) => (ny > 0.6 ? { mat: grass, tone: 0.95 } : { mat: rock, tone: 0.9 + 0.15 * Math.sin(Y * 14) }), { part: drift[k] });
   }
@@ -348,23 +351,36 @@ export function observatory(): Scene {
   scene.put(kit.campfire(), [FIRE[0], ground(...FIRE), FIRE[1]], { size: 0.85 });
   const G: Vec3 = [GAZER[0], ground(...GAZER), GAZER[1]];
   const gazer = scene.part({ pivot: G });
-  scene.put(person(kit, { coat: copper, legs: "dark", skin: "sand", hat: "cap", hatMat: "cloth" }), G, { yaw: 2.2, size: 1.05, part: gazer });
+  scene.put(person(kit, { coat: copper, legs: "dark", skin: "sand", hat: "cap", hatMat: "cloth" }), G, { yaw: 2.2, size: 1.05, part: gazer, looks: 1.1 });
   const eyepiece: Vec3 = [G[0] + 0.2, G[1] + 0.38, G[2] - 0.12];
   scene.add(together(...[0, 2.1, 4.2].map((a) => pole(eyepiece, [eyepiece[0] + 0.14 * Math.sin(a), G[1], eyepiece[2] + 0.14 * Math.cos(a)], 0.018))), wood);
   scene.add(pole([eyepiece[0] - 0.09, eyepiece[1] - 0.05, eyepiece[2] + 0.06], [eyepiece[0] + 0.23, eyepiece[1] + 0.19, eyepiece[2] - 0.17], 0.036, 0.052), brass);
 
   const PINE: Vec3 = [-2.15, ground(-2.15, -1.55) + 2.16, -1.55];
-  const flight = scene.part({ pivot: [tower.x, 0, tower.z] });
-  const feathers = scene.material("owl", { surface: "wood", gain: 1.3, glow: 0.12, grain: 0.16 });
-  const heading = Math.atan2(PINE[0] - tower.x, PINE[2] - tower.z) + Math.PI / 2;
-  scene.put(
+  const feathers = scene.material("owl", { surface: "wood", gain: 1.0, glow: 0.32, grain: 0.14 });
+  const letter = scene.material("letter", { surface: "wall", gain: 0.98, glow: 0.62, grain: 0.02 });
+  const plumage = (x: number, y: number, _z: number, _nx: number, _ny: number, nz: number): Paint => (nz > 0.45 && y < 0.09 ? { mat: trim, tone: fract(y / 0.05 + 0.25 * Math.cos(x * 40)) < 0.3 ? 0.62 : 0.86 } : feathers);
+  /** Its head with a face as round as a plate, and eyes that glow. */
+  const head = (y: number) =>
     new Thing()
-      .add(melted(0.03, ellipsoid(0, 0.12, 0, 0.095, 0.13, 0.085), ellipsoid(0, 0.27, 0.01, 0.092, 0.075, 0.08), cone(-0.06, 0.35, 0, 0.03, 0.006, 0.035), cone(0.06, 0.35, 0, 0.03, 0.006, 0.035)), (_x, y, _z, _nx, _ny, nz) => (nz > 0.5 && y < 0.2 ? { mat: trim, tone: 0.95 } : feathers))
-      .add(together(...[-1, 1].map((side) => tipped(ellipsoid(side * 0.17, 0.15, -0.02, 0.13, 0.026, 0.07), [side * 0.08, 0.15, 0], [0, 0, 1], side * 0.35))), { mat: feathers, tone: 0.8 })
-      .add(together(sphere(-0.038, 0.28, 0.078, 0.032), sphere(0.038, 0.28, 0.078, 0.032)), lit, { shadow: false }),
-    PINE,
-    { yaw: heading, part: flight }
-  );
+      .add(melted(0.02, ellipsoid(0, y, 0, 0.112, 0.092, 0.085), cone(-0.075, y + 0.1, 0, 0.03, 0.005, 0.038), cone(0.075, y + 0.1, 0, 0.03, 0.005, 0.038)), (x, Y, z) => (z > 0.035 && Math.min(flat(x + 0.045, Y - y - 0.004), flat(x - 0.045, Y - y - 0.004)) < 0.054 ? { mat: trim, tone: 0.86 } : feathers))
+      .add(together(sphere(-0.045, y + 0.008, 0.074, 0.03), sphere(0.045, y + 0.008, 0.074, 0.03)), lit, { shadow: false })
+      .add(cone(0, y - 0.03, 0.094, 0.006, 0.02, 0.026), { mat: brass, tone: 1.1 });
+  const quill = (s: number, k: number): Vec3 => { const [a, far] = [0.42 - k * 0.27, [0.44, 0.47, 0.44, 0.37, 0.28][k]]; return [s * far * Math.cos(a), far * Math.sin(a), -0.02]; };
+  const { who: owl } = flies(scene, {
+    // It holds a letter with a red seal in its feet.
+    body: new Thing().add(melted(0.03, ellipsoid(0, 0, 0, 0.1, 0.135, 0.082), ellipsoid(0, -0.15, -0.03, 0.05, 0.05, 0.025)), plumage).with(head(0.17))
+      .add(together(capsule([-0.035, -0.12, 0.03], [-0.035, -0.165, 0.045], 0.014), capsule([0.035, -0.12, 0.03], [0.035, -0.165, 0.045], 0.014)), brass)
+      .add(box(0, -0.215, 0.045, 0.1, 0.062, 0.012, 0.004), (x, y) => (flat(x, y + 0.215) < 0.024 ? { mat: copper, tone: 1.5 } : { mat: letter, tone: Math.abs(Math.abs(x) * 0.6 - y - 0.165) < 0.009 ? 0.6 : 1 })),
+    wing: (s) => new Thing().add(melted(0.016, ...[0, 1, 2, 3, 4].map((k) => capsule([0, 0, 0], quill(s, k), 0.037 - 0.002 * k))), (x, y) => { const far = flat(x, y); return { mat: feathers, tone: far > 0.36 ? 0.6 : far > 0.29 && far < 0.33 ? 0.7 : 1.05 }; }),
+    shoulder: [0.075, 0.06, -0.01],
+  }, [PINE[0], PINE[1] + 0.2, PINE[2]], {
+    yaw: 0.42, size: 1.36, turns: false, flaps: 0.42, beats: 24, from: [-3.0, 0.2, 2.1], to: [3.0, 3.3, 2.15], speed: 2.6, strolls: 15,
+    rest: new Thing().add(ellipsoid(0, 0, 0, 0.1, 0.14, 0.085), plumage).add(together(...[-1, 1].map((s) => ellipsoid(s * 0.09, 0, -0.012, 0.03, 0.11, 0.07))), { mat: feathers, tone: 0.8 }).with(head(0.18)),
+  });
+  // Once round the tower, close to its dome.
+  const way = [1, 2, 3, 4, 5, 6, 7].map((k): Vec3 => { const a = Math.atan2(PINE[0] - tower.x, PINE[2] - tower.z) - (k * Math.PI) / 4; return [tower.x + 1.95 * Math.sin(a), PINE[1] + 0.35 * Math.sin((k * Math.PI) / 4), tower.z + 1.95 * Math.cos(a)]; });
+  const patrol = route(scene, owl, [...way, [PINE[0], PINE[1] + 0.2, PINE[2]]], 0.1);
 
   // ── what a touch does ──
   const star = scene.material("star", { surface: "light", gain: 1.1, glow: 1, soft: true, grain: 0 });
@@ -373,7 +389,7 @@ export function observatory(): Scene {
   const wish = streak(scene, [4.1, 2.55, -3.4], [2.2, 1.45, -2.6], [star, star, lens], { seconds: 2.6, count: 130, r: 0.05 });
   scene.spot("Call a shooting star", [G[0] + 0.1, G[1] + 0.3, G[2]], 0.3, act.burst(wish, 0.15), act.hop(gazer, 0.5, 0.12, { after: 0.6 }), act.hop(gazer, 0.5, 0.12, { after: 1.15 }));
   scene.spot("Light or put out the campfire", [FIRE[0], ground(...FIRE) + 0.18, FIRE[1]], 0.34, act.lamps(1));
-  scene.spot("Send the owl round the tower", [PINE[0], PINE[1] + 0.16, PINE[2]], 0.3, act.spin(flight, 7, 1, { move: [0, 0.12, 0] }));
+  scene.spot("Send the owl round the tower", { who: owl, at: [PINE[0], PINE[1] + 0.25, PINE[2]] }, 0.4, ...patrol.acts);
   scene.spot("Send the floating stones round", [-3.35, -1.35, 1.3], 0.5, act.spin(drift[0], 9, 1), act.spin(drift[1], 9, 1));
   scene.spot("Look at another star", [dome[0], dome[1] + 0.6, dome[2]], 0.85, act.spin(turning, 5, 1), act.burst(stars, 2.6));
   scene.spot("Switch the lamps", [front.x, floor + 0.62, home.z + 0.5], 0.36, act.lamps(0));

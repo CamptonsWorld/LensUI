@@ -1,12 +1,12 @@
-import { crystal, leaning } from "../extras";
+import { comes, crystal, leaning } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
-import { box, capsule, clamp, cylinder, flat, fract, length, melted, noise, pole, ring, shape, sphere, tipped, together, turning, type Vec3 } from "../shapes";
+import { box, capsule, clamp, cylinder, ellipsoid, flat, fract, length, melted, noise, pole, ring, shape, sphere, tipped, together, turning, type Vec3 } from "../shapes";
 
 export function planetDrive(): Scene {
   const scene = new Scene("planet-drive", "Neon planet", { rock: "#4A3E86", grass: "#2FB89A", wall: "#F6D9F0", roof: "#FF8A4C", wood: "#7A4A78", water: "#38D8F0", light: "#FFE07A", pine: "#2B2466", cloth: "#F23E8C", bloom: "#FF7AD0", metal: "#8A86C4", snow: "#FFF4FF" });
-  scene.about = "A little car drives on and on around a planet the size of a car park.";
+  scene.about = "A small car drives round and round a tiny planet, and a kid on a hoverboard surfs to your pointer.";
   scene.words = "synthwave retro eighties road palms diner doughnut beach space";
   scene.view = { yaw: 0.28, pitch: 0.34, distance: 19, target: [0, 0.05, 0] };
   scene.key = [-0.4, 0.75, 0.55];
@@ -108,7 +108,7 @@ export function planetDrive(): Scene {
     return [C[0] + p[0], C[1] + p[1], C[2] + p[2]];
   };
   const SIZE = 1.3;
-  const car = scene.part({ pivot: over(0, 0.18), axis: lean(0, 0, 1), swing: 0.03, beats: 9 });
+  const car = scene.part({ pivot: over(0, 0.18), axis: lean(0, 0, 1), swing: 0.03, beats: 9, near: { reach: 0.5, turn: 0.24, at: over(0.1, 0.15) } });
   const roofline = (x: number) => (x > 0.12 ? 0.165 - (x - 0.12) * 0.26 : x > -0.03 ? 0.165 + ((0.12 - x) / 0.15) * 0.115 : x > -0.2 ? 0.28 - (-0.03 - x) * 0.06 : 0.27 - (-0.2 - x) * 0.42);
   const paint = kit.mat("car", { surface: "cloth", gain: 1.2, grain: 0.02 });
   const body = new Thing()
@@ -127,10 +127,31 @@ export function planetDrive(): Scene {
   scene.lamp(over(0.85, 0.02), { reach: 0.85, power: 1.7, group: 1, halo: 0.55 });
 
   // A satellite and a few stones circle high above.
-  const orbit = scene.part({ pivot: C, axis: [0.25, 1, 0.1], swing: 0.04, beats: 2 });
-  const dish = new Thing().add(box(0, 0, 0, 0.07, 0.06, 0.06, 0.01), kit.mat("brass")).add(together(box(-0.22, 0, 0, 0.13, 0.055, 0.01), box(0.22, 0, 0, 0.13, 0.055, 0.01)), (x) => ({ mat: blue, tone: fract(x / 0.06) < 0.2 ? 0.4 : 0.85 }));
   const HIGH: Vec3 = [-2.1, C[1] + 1.55, 0.5];
+  const orbit = scene.part({ pivot: C, axis: [0.25, 1, 0.1], swing: 0.04, beats: 2, near: { reach: 0.7, turn: 0.4, at: HIGH } });
+  const dish = new Thing().add(box(0, 0, 0, 0.07, 0.06, 0.06, 0.01), kit.mat("brass")).add(together(box(-0.22, 0, 0, 0.13, 0.055, 0.01), box(0.22, 0, 0, 0.13, 0.055, 0.01)), (x) => ({ mat: blue, tone: fract(x / 0.06) < 0.2 ? 0.4 : 0.85 }));
   scene.put(dish, HIGH, { yaw: 0.6, size: 1.7, part: orbit });
+
+  // ── a kid on a hoverboard, with stripes of light behind ──
+  const AIR: Vec3 = [2.05, 0.35, 1.35];
+  const suit = kit.mat("suit", { surface: "light", gain: 0.95, glow: 0.55, grain: 0.03 });
+  const surfer = new Thing()
+    .add(box(0, 0, 0, 0.09, 0.018, 0.28, 0.016), (x, y, z) => (Math.abs(x) > 0.066 || Math.abs(z) > 0.25 || y < -0.012 ? blue : { mat: iron, tone: 1.25 }))
+    .add(together(melted(0.02, capsule([0.02, 0.03, -0.13], [-0.025, 0.13, -0.085], 0.034), capsule([-0.025, 0.13, -0.085], [0, 0.23, -0.01], 0.038)), melted(0.02, capsule([0.02, 0.03, 0.14], [-0.025, 0.13, 0.1], 0.034), capsule([-0.025, 0.13, 0.1], [0, 0.23, 0.015], 0.038))), kit.mat("trousers", { surface: "snow", gain: 0.9, glow: 0.5 }))
+    .add(melted(0.03, ellipsoid(0, 0.25, 0, 0.06, 0.05, 0.065), ellipsoid(0.01, 0.335, 0.02, 0.066, 0.085, 0.062)), suit)
+    .add(together(capsule([0, 0.375, 0.06], [-0.01, 0.37, 0.215], 0.027), capsule([0, 0.375, -0.02], [0.01, 0.43, -0.17], 0.027)), suit)
+    .add(sphere(0, 0.475, 0.035, 0.08), (_x, y, z) => (z > 0.062 && Math.abs(y - 0.48) < 0.036 ? blue : white))
+    .add(melted(0.01, capsule([0, 0.41, -0.03], [0.01, 0.44, -0.13], 0.02), capsule([0.01, 0.44, -0.13], [-0.01, 0.41, -0.22], 0.016)), rose);
+  const RIDES = { from: [-2.7, -1.9, 2.15] as Vec3, to: [2.7, 1.45, 2.2] as Vec3, speed: 2.8, strolls: 10 };
+  const HEAD = -0.7;
+  const { who: rider } = comes(scene, surfer, AIR, { yaw: HEAD, size: 1.4, rocks: 0.09, bobs: 0.03, beats: 7, ...RIDES });
+  const glow = [0, 1, 2, 3].map((k) => {
+    const gap = 0.42 + k * 0.27;
+    const at: Vec3 = [AIR[0] - Math.sin(HEAD) * gap, AIR[1], AIR[2] - Math.cos(HEAD) * gap];
+    const stripes = new Thing();
+    ([[rose, -0.05, 0.05], [gold, 0, 0], [blue, 0.05, -0.05]] as const).forEach(([mat, x, y]) => stripes.add(capsule([x, y, -0.14], [x, y, 0.14], 0.026 - k * 0.003), { mat, tone: 0.92 - k * 0.13 }, { shadow: false }));
+    return comes(scene, stripes, at, { yaw: HEAD, rocks: 0.05, bobs: 0.03, beats: 7, after: { who: rider, gap } }).who;
+  });
 
   const note = kit.mat("note", { surface: "light", gain: 1.1, glow: 0.95, soft: true });
   const horn = scene.burst({ at: over(0.6, 0.25), count: 34, mat: [note, kit.mat("glow")], r: 0.034, speed: 1.3, gravity: 0.2, seconds: 1.3, spread: 0.6, way: [1, 0.9, 0.3], light: [1, 1, 0, 0] });
@@ -141,6 +162,8 @@ export function planetDrive(): Scene {
   scene.spot("Put the pedal down", over(-0.62, 0.12), 0.26, ...[0, 0.6, 1.2, 1.8, 2.4].map((after) => act.burst(flame, after)), act.spin(planet, 6, 2));
   scene.spot("Switch the headlights", over(1.0, 0), 0.3, act.lamps(1));
   scene.spot("Switch the neon", [0, C[1] + 0.1, R], 0.62, act.lamps(0));
+  const LOOP = { through: [AIR[0], AIR[1] + 0.5, AIR[2]] as Vec3, along: [Math.cos(HEAD), 0, -Math.sin(HEAD)] as Vec3 };
+  scene.spot("Loop the hoverboard", { who: rider, at: [AIR[0], AIR[1] + 0.32, AIR[2]] }, 0.42, act.spin({ who: rider, ...LOOP }, 1.5, -1), ...glow.map((who, k) => act.spin({ who, ...LOOP }, 1.5, -1, { after: 0.12 + k * 0.08 })));
   scene.spot("Swing the satellite round", HIGH, 0.45, act.spin(orbit, 7, 2));
   return scene;
 }

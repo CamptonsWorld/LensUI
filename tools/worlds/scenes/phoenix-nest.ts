@@ -4,6 +4,7 @@ import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
 import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, length, melted, mix, noise, pole, shape, sphere, tipped, together, uneven, unit, without, type Shape, type Vec3 } from "../shapes";
+import { flies } from "../wings";
 
 /** Where the nest lies, on top of the tallest rock. */
 const NEST: Vec3 = [0, 1.0, -0.12];
@@ -41,7 +42,7 @@ function columns(at: Vec3, r: number, w: number, top: (out: number, id: number) 
 
 export function phoenixNest(): Scene {
   const scene = new Scene("phoenix-nest", "Phoenix's nest", { rock: "#6A5570", grass: "#8FA04A", wall: "#FFD0A4", roof: "#FF7426", wood: "#94553A", water: "#4CC6EA", light: "#FFD84E", pine: "#2E6E74", cloth: "#EC2B3C", bloom: "#FF5F9E", metal: "#8D88B0", snow: "#FFF2DE" });
-  scene.about = "A fire bird sleeps, burns and wakes on a tower of rock, high over a lake of lava.";
+  scene.about = "A great fire bird nests above a lake of lava, and its young one flies to your pointer.";
   scene.words = "phoenix firebird bird fire flames feathers egg hatch volcano lava magma ash ashes rises rising reborn salamander hermit legend myth ember basalt";
   scene.view = { yaw: 0.3, pitch: 0.24, distance: 17, target: [0, 0.8, 0] };
   scene.headroom = 0.2;
@@ -172,7 +173,7 @@ export function phoenixNest(): Scene {
     return t.add(melted(0.03, capsule([s * 0.18, 0.74, 0], [s * 0.46, 0.98, 0.03], 0.075), capsule([s * 0.46, 0.98, 0.03], [s * 0.68, 1.3, 0.02], 0.062)), (x, y) => ({ mat: red, tone: fract((Math.abs(x) + y + 9) / 0.07) < 0.3 ? 0.85 : 1.12 }));
   };
   const wings = [-1, 1].map((s) => {
-    const part = scene.part({ pivot: [BIRD[0] + s * 0.2 * Math.cos(YAW), BIRD[1] + 0.76, BIRD[2] - s * 0.2 * Math.sin(YAW)], axis: [Math.sin(YAW), 0, Math.cos(YAW)], swing: 0.05, beats: 5, start: s > 0 ? 0 : 0.5 });
+    const part = scene.part({ pivot: [BIRD[0] + s * 0.2 * Math.cos(YAW), BIRD[1] + 0.76, BIRD[2] - s * 0.2 * Math.sin(YAW)], axis: [Math.sin(YAW), 0, Math.cos(YAW)], swing: 0.05, beats: 5, start: s > 0 ? 0 : 0.5, near: { reach: 1, turn: s * 0.2, at: [NEST[0], NEST[1] + 0.9, NEST[2]] } });
     scene.put(wing(s), BIRD, { yaw: YAW, part });
     return part;
   });
@@ -197,15 +198,17 @@ export function phoenixNest(): Scene {
   const blaze = scene.burst({ at: [BIRD[0], BIRD[1] + 0.3, BIRD[2] + 0.2], count: 260, mat: [lava, hot, orange, red], r: 0.062, speed: 1.75, gravity: 0.35, seconds: 3, spread: 0.95, wide: 0.36, light: [1, 1, 0, 0] });
   const embers = scene.burst({ at: [BIRD[0], BIRD[1] + 0.55, BIRD[2] + 0.1], count: 120, mat: [gold, hot, white], r: 0.032, speed: 1.6, gravity: 0.5, seconds: 2.6, wide: 0.2, ball: true, light: [1, 1, 0, 0] });
 
-  // ── a young one that flies round the rock ──
+  // ── a young one that flies to the pointer ──
   const YOUNG: Vec3 = [2.2, 1.72, 0.45];
-  const young = scene.part({ pivot: [YOUNG[0] - 2.05, 0, YOUNG[2] - 0.63], move: [0, 0.05, 0], beats: 7 });
-  scene.put(new Thing()
+  const nestling = new Thing()
     .add(melted(0.03, ellipsoid(0, 0, 0, 0.075, 0.08, 0.14), sphere(0, 0.06, 0.16, 0.062)), (_x, y, z) => ({ mat: y < -0.01 ? gold : z > 0.08 ? red : orange, tone: 1.1 }))
     .add(cone(0, 0.05, 0.235, 0.024, 0.003, 0.03), { mat: hot, tone: 0.9 })
     .add(together(...[-1, 1].map((s) => sphere(s * 0.045, 0.08, 0.195, 0.015))), black, { shadow: false })
-    .add(together(...[-1, 1].flatMap((s) => [0, 1, 2, 3].map((k) => feather([s * 0.05, 0.03, 0.05 - k * 0.04], [s * (0.36 - k * 0.04), 0.2 - k * 0.05, 0.02 - k * 0.09], 0.04, [0, 1, 0.4])))), (x) => ({ mat: Math.abs(x) > 0.24 ? gold : orange, tone: 1.1 }))
-    .add(together(...[-0.06, 0, 0.06].map((x) => feather([x * 0.4, 0, -0.1], [x * 2.4, 0.02, -0.42], 0.03, [0, 1, 0]))), (_x, _y, z) => ({ mat: z < -0.3 ? hot : red, tone: 1.1 })), YOUNG, { yaw: -Math.PI * 0.5 - 0.3 + 0.12, size: 1.25, part: young });
+    .add(together(...[-0.02, 0, 0.02].map((x) => capsule([x, 0.11, 0.15], [x * 2.6, 0.19, 0.1], 0.0125))), hot)
+    .add(together(...[-0.06, 0, 0.06].map((x) => feather([x * 0.4, 0, -0.1], [x * 2.4, 0.02, -0.42], 0.03, [0, 1, 0]))), (_x, _y, z) => ({ mat: z < -0.3 ? hot : red, tone: 1.1 }));
+  const flame = (s: number) => new Thing().add(together(...[0, 1, 2, 3].map((k) => feather([0, 0, 0.05 - k * 0.04], [s * (0.36 - k * 0.04), 0.03, 0.04 - k * 0.1], 0.045, [0, 1, 0]))), (x) => ({ mat: Math.abs(x) > 0.2 ? gold : orange, tone: 1.1 }));
+  const { who: young } = flies(scene, { body: nestling, wing: flame, shoulder: [0.05, 0.03, 0] }, YOUNG, { yaw: -0.9, size: 1.5, flaps: 0.6, beats: 24, from: [-2.4, 0.4, 2.0], to: [2.4, 3.2, 2.05], speed: 2.6, strolls: 13 });
+  const trail = scene.burst({ who: young, at: [YOUNG[0], YOUNG[1], YOUNG[2]], count: 34, mat: [hot, orange, red], r: 0.034, speed: 0.5, gravity: 0.35, seconds: 1.7, wide: 0.08, ball: true, light: [1, 1, 0, 0] });
 
   // ── an egg about to hatch ──
   const EGG: Vec3 = [CRADLE[0], 0.4, CRADLE[2]];
@@ -213,11 +216,11 @@ export function phoenixNest(): Scene {
   const shell = ellipsoid(EGG[0], EGG[1] + 0.17, EGG[2], 0.16, 0.215, 0.16);
   const rip = (x: number, y: number, z: number) => y - EGG[1] - 0.2 - 0.035 * (Math.abs(fract((Math.atan2(z - EGG[2], x - EGG[0]) / Math.PI) * 4) - 0.5) * 4 - 1);
   const spots = (x: number, y: number, z: number) => (noise(x * 13, y * 13, z * 13) > 0.22 ? { mat: red, tone: 1.05 } : { mat: gold, tone: 1.1 });
-  const lid = scene.part({ pivot: [EGG[0] + 0.13, EGG[1] + 0.2, EGG[2]], axis: [0, 0, 1] });
+  const lid = scene.part({ pivot: [EGG[0] + 0.13, EGG[1] + 0.2, EGG[2]], axis: [0, 0, 1], near: { reach: 0.36, turn: -0.4, at: EGG, stays: 1 } });
   const hollowed = without(shell, ellipsoid(EGG[0], EGG[1] + 0.17, EGG[2], 0.125, 0.18, 0.125));
   scene.add(shape((x, y, z) => Math.max(hollowed.dist(x, y, z), rip(x, y, z) * 0.7), shell.centre, shell.reach), spots);
   scene.add(shape((x, y, z) => Math.max(hollowed.dist(x, y, z), -rip(x, y, z) * 0.7), shell.centre, shell.reach), spots, { part: lid });
-  const baby = scene.part({ pivot: EGG, shown: [0, 0.2, 0] });
+  const baby = scene.part({ pivot: EGG, shown: [0, 0.2, 0], near: { reach: 0.36, move: [0, 0.07, 0], at: EGG, stays: 1 } });
   scene.put(new Thing()
     .add(melted(0.03, ellipsoid(0, 0.08, 0, 0.085, 0.075, 0.08), sphere(0, 0.175, 0.01, 0.068)), (_x, y) => ({ mat: y > 0.13 ? orange : gold, tone: 1.15 }))
     .add(cone(0, 0.165, 0.085, 0.02, 0.003, 0.025), hot)
@@ -242,7 +245,7 @@ export function phoenixNest(): Scene {
 
   // ── a feather on its way down ──
   const DOWN: Vec3 = [-2.2, 1.72, 0.6];
-  const falling = scene.part({ pivot: [DOWN[0] + 0.1, DOWN[1] + 0.3, DOWN[2]], axis: [0, 0, 1], swing: 0.35, beats: 4 });
+  const falling = scene.part({ pivot: [DOWN[0] + 0.1, DOWN[1] + 0.3, DOWN[2]], axis: [0, 0, 1], swing: 0.35, beats: 4, near: { reach: 0.34, move: [0.02, 0.1, 0] } });
   scene.add(feather([DOWN[0] - 0.2, DOWN[1] - 0.12, DOWN[2]], [DOWN[0] + 0.22, DOWN[1] + 0.12, DOWN[2]], 0.075, [0, 0.2, 1]), (x) => ({ mat: x > DOWN[0] + 0.08 ? hot : x > DOWN[0] - 0.06 ? orange : red, tone: 1.15 }), { part: falling, shadow: false });
   const glitter = scene.burst({ at: DOWN, count: 40, mat: [gold, hot], r: 0.02, speed: 0.4, gravity: 0.6, seconds: 2, wide: 0.16, ball: true, light: [1, 1, 0, 0] });
 
@@ -260,18 +263,18 @@ export function phoenixNest(): Scene {
     .add(cone(0, 0.1, 0, 0.1, 0.07, 0.1), pink)
     .add(melted(0.02, ellipsoid(0, 0.325, 0.05, 0.05, 0.09, 0.035), ellipsoid(0, 0.41, -0.02, 0.06, 0.03, 0.055)), { mat: white, tone: 1.1 })
     .add(capsule([0.06, 0.28, 0], [0.12, 0.2, 0.14], 0.021), pink)
-    .add(pole([0.12, 0.2, 0.14], [0.14, 0.17, 0.32], 0.011), black), HERMIT, { yaw: 0.35 });
+    .add(pole([0.12, 0.2, 0.14], [0.14, 0.17, 0.32], 0.011), black), HERMIT, { yaw: 0.35, looks: 0.5 });
   const PAN: Vec3 = [HERMIT[0] + 0.14 * Math.cos(0.35) + 0.4 * Math.sin(0.35), FLOOR + 0.15, HERMIT[2] - 0.14 * Math.sin(0.35) + 0.4 * Math.cos(0.35)];
   scene.add(without(cylinder(PAN[0], PAN[1], PAN[2], 0.095, 0.022, 0.008), cylinder(PAN[0], PAN[1] + 0.02, PAN[2], 0.078, 0.022)), { mat: black, tone: 1.6 });
   scene.put(kit.boulder(0.1, 4), [PAN[0], FLOOR - 0.02, PAN[2]]);
   scene.add(ellipsoid(PAN[0], FLOOR + 0.09, PAN[2], 0.085, 0.025, 0.085), { mat: lava, tone: 1 });
-  const breakfast = scene.part({ pivot: [PAN[0], PAN[1] + 0.02, PAN[2]], axis: [1, 0, 0] });
+  const breakfast = scene.part({ pivot: [PAN[0], PAN[1] + 0.02, PAN[2]], axis: [1, 0, 0], near: { reach: 0.24, move: [0, 0.06, 0] } });
   scene.add(uneven(ellipsoid(PAN[0], PAN[1] + 0.012, PAN[2], 0.068, 0.012, 0.068), 0.012, 12, 1), { mat: white, tone: 1.15 }, { part: breakfast });
   scene.add(ellipsoid(PAN[0] + 0.01, PAN[1] + 0.026, PAN[2], 0.028, 0.02, 0.028), { mat: gold, tone: 1.15 }, { part: breakfast });
 
   // ── a salamander in the lava ──
   const DIVE: Vec3 = [0.42, -0.08, 1.28];
-  const diver = scene.part({ pivot: DIVE, axis: [0, 1, 0], shown: [0, 0.32, 0] });
+  const diver = scene.part({ pivot: DIVE, axis: [0, 1, 0], shown: [0, 0.32, 0], near: { reach: 0.4, move: [0, 0.15, 0], at: [DIVE[0], 0.1, DIVE[2]], stays: 1 } });
   const smooth = (x: number, y: number, z: number) => (noise(x * 14, y * 14, z * 14) > 0.18 ? { mat: gold, tone: 1.1 } : { mat: teal, tone: 1.15 });
   scene.put(new Thing()
     .add(melted(0.035, capsule([0, -0.02, -0.24], [0, 0.05, 0.02], 0.062), capsule([0, 0.05, 0.02], [0, 0.13, 0.16], 0.062), ellipsoid(0, 0.165, 0.24, 0.082, 0.05, 0.095), capsule([0, -0.02, -0.24], [0.12, -0.04, -0.4], 0.032)), smooth)
@@ -306,7 +309,7 @@ export function phoenixNest(): Scene {
   scene.spot("Send the climber up the steps", [CLIMB[0], CLIMB[1] + 0.25, CLIMB[2]], 0.25, act.go(climber, 8, { turn: 1.72, move: [0, 0.46, 0] }));
   scene.spot("Call the salamander from the lava", [DIVE[0], 0.08, DIVE[2]], 0.28, act.go(diver, 3.8, { move: [0, 0.32, 0], turn: -0.3 }), act.burst(spit, 1.2));
   scene.spot("Light or put out fire bowls", [1.62, 0.55, 1.32], 0.28, act.lamps(1));
-  scene.spot("Send the young phoenix round", YOUNG, 0.36, act.spin(young, 5.5, 1, { move: [0, 0.35, 0] }));
+  scene.spot("Make the young phoenix loop", { who: young, at: YOUNG }, 0.38, act.spin({ who: young, through: [YOUNG[0], YOUNG[1] + 0.45, YOUNG[2]], along: [Math.cos(-0.9), 0, -Math.sin(-0.9)] }, 1.7, -1), ...[0.2, 0.5, 0.8, 1.1, 1.4].map((t) => act.burst(trail, t)));
   scene.spot("Let lava burst from the rock", [NEST[0] - 0.27, 0.45, NEST[2] + 0.88], 0.26, act.burst(spurt), act.burst(spurt, 0.9));
   scene.spot("Beat the great wings", [NEST[0] + 1.0, NEST[1] + 1.4, NEST[2]], 0.55, ...[0, 0.7, 1.4].flatMap((after) => [act.hop(wings[0], 0.7, 0.02, { turn: 0.75, after }), act.hop(wings[1], 0.7, 0.02, { turn: -0.75, after }), act.hop(body, 0.7, 0.13, { after: after + 0.08 })]), act.burst(embers, 0.5), act.burst(embers, 1.3));
   scene.spot("Let the phoenix burn and rise", [NEST[0], NEST[1] + 0.8, NEST[2] + 0.1], 0.6, act.burst(blaze, 0.7), act.go(wings[0], sink + 0.8, { turn: -1.04, move: [0.05, 0, 0] }), act.go(wings[1], sink + 0.8, { turn: 1.04, move: [-0.05, 0, 0] }), act.go(body, sink, { move: below, after: 0.4 }), ...wings.map((part) => act.go(part, sink, { move: folded, after: 0.4 })), act.go(tail, sink, { move: back, after: 0.4 }), act.burst(blaze, 2.2), act.burst(embers, 4.6), act.burst(blaze, 4.4));

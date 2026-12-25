@@ -1,4 +1,4 @@
-import { beast, burstOf, crystal, leaning, person } from "../extras";
+import { beast, burstOf, crystal, leaning, onRails, person, ringOf } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -9,7 +9,7 @@ const six = (x: number, z: number) => Math.max(Math.abs(z), Math.abs(z) * 0.5 + 
 
 export function iceCastle(): Scene {
   const scene = new Scene("ice-castle", "Ice castle", { rock: "#6C80B4", grass: "#7CF5C0", wall: "#BFE6FF", roof: "#4FB4F2", wood: "#D97B3C", water: "#2F6FE0", light: "#FFD98A", pine: "#1F5E86", cloth: "#F0466E", bloom: "#B89CFF", metal: "#8D9CBC", snow: "#F4FAFF" });
-  scene.about = "Crystal towers under the polar night, with a sleigh going round them and something large asleep in the snow.";
+  scene.about = "Huskies pull a sleigh round a castle of ice to your pointer, and a yeti peeks out of the snow.";
   scene.words = "castle palace ice snow winter frozen crystal yeti husky dogs sleigh fox knight aurora northern lights waterfall swan fantasy";
   scene.view = { yaw: 0.3, pitch: 0.3, distance: 17, target: [0, 0.86, 0] };
   scene.light = "night";
@@ -95,12 +95,12 @@ export function iceCastle(): Scene {
   scene.add(together(box(0, 0.24, GZ - 0.17, 0.075, 0.07, 0.035, 0.01), box(0, 0.36, GZ - 0.2, 0.07, 0.13, 0.02, 0.01), cone(-0.055, 0.52, GZ - 0.2, 0.018, 0.004, 0.05), cone(0.055, 0.52, GZ - 0.2, 0.018, 0.004, 0.05), cone(0, 0.54, GZ - 0.2, 0.02, 0.004, 0.06)), { mat: deep, tone: 0.95 }, { shadow: false });
   scene.lamp([0, 0.4, GZ - 0.02], { reach: 0.9, power: 1.5, halo: 0.35 });
   const doors = [-1, 1].map((s) => {
-    const door = scene.part({ pivot: [s * 0.185, 0.3, GZ - 0.02], axis: [0, 1, 0] });
+    const door = scene.part({ pivot: [s * 0.185, 0.3, GZ - 0.02], axis: [0, 1, 0], near: { reach: 0.3, turn: s * 0.5, stays: 0.8, at: [0, 0.38, GZ] } });
     scene.add(shape((x, y, z) => Math.max(arch(x, y) + 0.008, 0.006 - s * x, 0.175 - y, Math.abs(z - GZ + 0.02) - 0.02), [s * 0.09, 0.4, GZ], 0.32), (x, y) => (flat(Math.abs(x) - 0.035, y - 0.36) < 0.022 ? { mat: gold, tone: 1.2 } : { mat: deep, tone: 0.92 + (fract(Math.abs(x) / 0.055) < 0.25 ? 0.25 : 0) + (Math.abs(y - 0.25) < 0.014 || Math.abs(y - 0.48) < 0.014 ? 0.3 : 0) }), { part: door });
     return door;
   });
   const flakeAt: Vec3 = [0, 0.93, GZ + 0.045];
-  const flake = scene.part({ pivot: flakeAt, axis: [0, 0, 1] });
+  const flake = scene.part({ pivot: flakeAt, axis: [0, 0, 1], turns: 4, near: { reach: 0.3, wakes: true } });
   scene.add(together(...[0, 1, 2, 3, 4, 5].flatMap((i) => {
     const a = (i * Math.PI) / 3 + Math.PI / 6;
     const to = (r: number, off = 0): Vec3 => [flakeAt[0] + Math.cos(a) * r - Math.sin(a) * off, flakeAt[1] + Math.sin(a) * r + Math.cos(a) * off, flakeAt[2]];
@@ -120,27 +120,33 @@ export function iceCastle(): Scene {
   for (const [x, z, h, r, lean, mat] of [[-1.0, -0.86, 1.3, 0.12, 0.5, blue], [-0.62, -1.0, 1.9, 0.14, 0.3, deep], [-0.2, -1.06, 2.25, 0.15, 0.1, violet], [0.25, -1.06, 2.35, 0.15, -0.1, deep], [0.66, -1.0, 2.0, 0.14, -0.3, blue], [1.02, -0.86, 1.4, 0.12, -0.5, violet]] as const) scene.put(leaning(crystal(kit, h, r, mat), [0, 0, 1], lean), [x, 0, z]);
 
   // ── huskies and a sleigh, built along the track they run on ──
-  const run = scene.part({ pivot: [0, 0, CZ], axis: [0, 1, 0] });
-  const onRing = (t: Thing, angle: number, off = 0, size = 1) => scene.put(t, [Math.sin(angle) * (RING + off), 0, CZ + Math.cos(angle) * (RING + off)], { yaw: angle + Math.PI / 2, size, part: run });
   const START = -0.62;
   const slate = kit.mat("slate", { surface: "metal", gain: 0.62, glow: 0.12 });
   const husky = (coat: number) => beast(kit, { coat: "metal", snout: "white", long: 0.088, legs: 0.095, thick: 0.02, wide: 0.048, deep: 0.045, ears: "up", tail: "bushy", neck: [0.02, 0.06], paint: (_x, y, z) => ({ mat: z < -0.13 || (z > 0.055 && y > 0.08 && y < 0.15) ? white : coat, tone: 1 }) });
-  onRing(husky(slate), START + 0.88);
-  onRing(husky(wood), START + 0.61);
-  onRing(husky(slate), START + 0.34);
-  onRing(new Thing()
+  const AHEAD = [0, 0.4, 0.8, 1.36];
+  const TEAM = 1.18;
+  const team = onRails(scene, ringOf([0, 0, CZ], RING), { speed: 3, starts: (START + 0.9) * RING, ring: true, onward: true, hidden: [2.9, 8.7] }, AHEAD.slice(1).map((gap) => gap * TEAM));
+  const sleigh = new Thing()
     .add(together(...[-1, 1].flatMap((s) => [pole([s * 0.075, 0.018, -0.24], [s * 0.075, 0.018, 0.2], 0.016), pole([s * 0.075, 0.018, 0.2], [s * 0.075, 0.09, 0.27], 0.016), pole([s * 0.075, 0.018, -0.16], [s * 0.075, 0.1, -0.16], 0.014), pole([s * 0.075, 0.018, 0.1], [s * 0.075, 0.1, 0.1], 0.014)])), { mat: gold, tone: 1 })
     .add(without(box(0, 0.17, -0.03, 0.1, 0.085, 0.2, 0.03), box(0, 0.22, 0.0, 0.075, 0.09, 0.15, 0.02)), (_x, y) => ({ mat: y > 0.225 ? gold : red, tone: 1 }))
     .add(box(0, 0.27, -0.2, 0.1, 0.09, 0.022, 0.015), red)
-    .add(ellipsoid(0, 0.2, 0.05, 0.075, 0.05, 0.12), { mat: white, tone: 0.95 }), START - 0.02);
-  onRing(new Thing().with(person(kit, { coat: violet, legs: "dark", hat: "hood", hatMat: white, sits: true }), [0, 0.12, 0], 0, 0.92), START - 0.04);
-  for (const off of [-0.05, 0.05]) for (let a = START + 0.16; a < START + 0.84; a += 0.015) scene.disc({ at: [Math.sin(a) * (RING + off), 0.13, CZ + Math.cos(a) * (RING + off)], faces: [Math.sin(a), 0.6, Math.cos(a)], r: 0.014, mat: red, part: run });
+    .add(ellipsoid(0, 0.2, 0.05, 0.075, 0.05, 0.12), { mat: white, tone: 0.95 });
+  sleigh.with(person(kit, { coat: violet, legs: "dark", hat: "hood", hatMat: white, sits: true }), [0, 0.12, -0.03], 0, 0.92);
+  team.forEach(({ who, at, yaw }, k) => {
+    const thing = k === 3 ? sleigh : husky(k === 1 ? wood : slate);
+    // The red line to whoever is behind, which bends with the track.
+    const slack = (AHEAD[k + 1] ?? 0) - AHEAD[k] - (k === 2 ? 0.26 : 0);
+    for (const side of [-0.05, 0.05]) for (let z = 0; z < slack; z += 0.015) thing.disc({ at: [side + (z * z * TEAM) / (2 * RING), 0.13, -z], faces: [Math.sign(side), 0.8, 0], r: 0.0135, mat: red });
+    const across: Vec3 = [Math.cos(yaw), 0, -Math.sin(yaw)];
+    const gait = k === 3 ? { axis: [-across[2], 0, across[0]] as Vec3, swing: 0.03, beats: 9 } : { axis: across, swing: -0.16, move: [0, 0.045, 0] as Vec3, start: k * 0.8 };
+    scene.put(thing, at, { yaw, size: TEAM, part: scene.part({ pivot: at, ...gait, with: { who, ...(k < 3 && { pace: Math.PI / 0.3, leaps: true as const }) } }) });
+  });
 
   // ── something large asleep in the snow ──
   const Y: Vec3 = [2.02, 0, 0.62];
   const FACE = 0.42;
   const fur = kit.mat("fur", { surface: "snow", gain: 1.2, glow: 0.62, grain: 0.3 });
-  const yeti = scene.part({ pivot: [Y[0], 0.4, Y[2]], axis: [0, 0, 1], shown: [0, 0.54, 0] });
+  const yeti = scene.part({ pivot: [Y[0], 0.4, Y[2]], axis: [0, 0, 1], shown: [0, 0.54, 0], near: { reach: 0.46, move: [0, 0.24, 0], stays: 1.2, at: [Y[0], 0.3, Y[2]] } });
   const arms = scene.part({ pivot: [Y[0], 0.24, Y[2]], axis: [Math.cos(FACE), 0, -Math.sin(FACE)], shown: [0, 0.54, 0] });
   const down = -0.54;
   const shaggy = (s: Shape, fine = 13) => shape((x, y, z) => (s.dist(x, y, z) + 0.022 * noise(x * fine, y * 5, z * fine)) * 0.75, s.centre, s.reach + 0.03);
@@ -206,7 +212,7 @@ export function iceCastle(): Scene {
   const beam = (t: number): Vec3 => [A[0] + (t - 0.5) * 0.98 * Math.cos(AY), 0.94 + 0.12 * Math.sin(t * Math.PI), A[2] - (t - 0.5) * 0.98 * Math.sin(AY)];
   scene.add(melted(0.07, pole([beam(0)[0] - 0.04, -0.05, beam(0)[2]], beam(0), 0.12, 0.075), pole(beam(0), beam(0.5), 0.075), pole(beam(0.5), beam(1), 0.075), pole([beam(1)[0] + 0.04, -0.05, beam(1)[2]], beam(1), 0.12, 0.075)), (x, y, z, _nx, ny) => (ny > 0.5 ? { mat: snow, tone: 1 } : { mat: blue, tone: 0.95 + 0.2 * noise(x * 6, y * 5, z * 6) }));
   const bells = [0, 1, 2].map((k) => {
-    const part = scene.part({ pivot: beam(0.24 + k * 0.26), axis: [Math.sin(AY), 0, Math.cos(AY)] });
+    const part = scene.part({ pivot: beam(0.24 + k * 0.26), axis: [Math.sin(AY), 0, Math.cos(AY)], swing: 0.12, beats: 9, start: k * 2, near: { reach: 0.55, wakes: true, at: [A[0], 0.7, A[2]] } });
     for (let i = 0; i < 3; i++) {
       const t = 0.15 + (k * 3 + i) * 0.0875;
       const [x, y, z] = beam(t);
@@ -227,7 +233,7 @@ export function iceCastle(): Scene {
     .add(cone(0, 0.335, 0.265, 0.016, 0.006, 0.02), gold), [S[0] + 0.04, 0.18, S[2]], { yaw: -1.5, size: 1.2 });
   const M: Vec3 = [S[0] - 0.5, 0, S[2] + 0.08];
   scene.put(person(kit, { coat: "cloth", legs: "dark", hat: "cap", hatMat: "pine" }), M, { yaw: 1.35 });
-  const hammer = scene.part({ pivot: [M[0] + 0.02, 0.3, M[2] + 0.08], axis: [0, 0, 1] });
+  const hammer = scene.part({ pivot: [M[0] + 0.02, 0.3, M[2] + 0.08], axis: [0, 0, 1], near: { reach: 0.36, turn: 0.5 } });
   scene.add(capsule([M[0] + 0.02, 0.3, M[2] + 0.08], [M[0] + 0.13, 0.33, M[2] + 0.07], 0.026), { mat: red, tone: 1 }, { part: hammer });
   scene.add(sphere(M[0] + 0.145, 0.335, M[2] + 0.07, 0.024), skin, { part: hammer });
   scene.add(together(pole([M[0] + 0.145, 0.3, M[2] + 0.07], [M[0] + 0.135, 0.46, M[2] + 0.07], 0.015), box(M[0] + 0.14, 0.46, M[2] + 0.07, 0.045, 0.026, 0.026, 0.005)), (_x, y) => ({ mat: y > 0.43 ? steel : wood, tone: 1.15 }), { part: hammer });
@@ -238,7 +244,7 @@ export function iceCastle(): Scene {
   const XY = 1.15;
   const [xs, xc] = [Math.sin(XY), Math.cos(XY)];
   const orange = kit.mat("fox", { surface: "wood", gain: 1.55, glow: 0.5 });
-  const fox = scene.part({ pivot: [X[0], 0.12, X[2]], axis: [xc, 0, -xs] });
+  const fox = scene.part({ pivot: [X[0], 0.12, X[2]], axis: [xc, 0, -xs], near: { reach: 0.34, turn: -0.2, move: [0, 0.03, 0] } });
   scene.put(beast(kit, { coat: "wood", snout: "white", long: 0.12, legs: 0.08, thick: 0.019, wide: 0.05, deep: 0.052, ears: "up", tail: "bushy", neck: [0.02, 0.05], paint: (_x, y, z) => (z < -0.18 || (y < 0.1 && y > 0.06) ? { mat: white, tone: 1.05 } : y < 0.06 ? { mat: dark, tone: 1.1 } : { mat: orange, tone: 1 }) }), X, { yaw: XY, part: fox });
   const dive = 0.34;
   scene.add(shape((x, y, z) => ellipsoid(X[0] + xs * dive, -0.02, X[2] + xc * dive, 0.17, 0.09, 0.14).dist(x, y, z), [X[0] + xs * dive, 0, X[2] + xc * dive], 0.2), { mat: snow, tone: 1.03 });
@@ -263,7 +269,7 @@ export function iceCastle(): Scene {
   scene.spot("Free the knight from the ice", [K[0], 0.34, K[2]], 0.34, act.go(block, 4.2, { move: [0, -0.72, 0] }), act.burst(shards), act.hop(knight, 0.5, 0.08, { after: 1.1 }), act.swing(knight, 1.0, { turn: 0.24, after: 1.5 }));
   scene.spot("Poke the heap of snow", [Y[0], 0.24, Y[2]], 0.36, act.burst(puff), act.go(yeti, 3.6, { move: [0, 0.54, 0] }), act.go(arms, 3.6, { move: [0, 0.54, 0] }), act.hop(arms, 1.9, 0, { turn: -2.5, after: 0.85 }), act.swing(yeti, 1.2, { turn: 0.12, after: 1.1 }));
   scene.spot("Thaw the frozen waterfall", [F[0], 0.62, F[2] + 0.36], 0.4, act.go(frozen, 4.4, { move: [0, 0, -0.44] }), act.burst(water, 0.5));
-  scene.spot("Race the huskies round the castle", [Math.sin(START + 0.2) * RING, 0.16, CZ + Math.cos(START + 0.2) * RING], 0.42, act.spin(run, 7.5, 1));
+  scene.spot("Race the huskies round the castle", { who: team[1].who, at: [team[1].at[0], 0.16, team[1].at[2]] }, 0.42, ...team.map(({ who }) => act.spin({ who, through: [0, 0, CZ], along: [0, 1, 0] }, 7.5, 1)));
   scene.spot("Call up the northern lights", [0.02, 1.98, -0.4], 0.5, act.burst(lights));
   scene.spot("Switch the lights in the castle", [0, 1.2, -0.1], 0.6, act.lamps(0));
   return scene;

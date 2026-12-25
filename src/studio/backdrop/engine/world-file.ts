@@ -104,7 +104,8 @@ export interface WorldPart {
   /** It is only there while something moves it, as a train that passes is. */
   away?: true;
   /** It turns to the pointer, as a head does: the way it looks by itself, and how far it can turn away from that (radians).
-   *  With `upright` it turns round on its feet, as a whole person does, and doesn't see what is right behind it. */
+   *  With `upright` it turns round on its feet, as a whole person does, and doesn't see what is right behind it,
+   *  unless `most` is π: that is a weathercock. */
   watch?: { front: Vec3; most: number; upright?: true };
   /** The follower that carries it (its place in the header's list), and when it is there: always, only while that
    *  one is on its way or stays where it is, while it is at home or away from there (a bird folds its wings when it
@@ -160,9 +161,11 @@ export type WorldFollower = {
       round?: { through: Vec3[]; laps: number };
       /** It stays on a line through these places, as a train on its rails: it goes along it to where it looks nearest
        *  to the pointer, backwards if that is shorter. `starts` says how far along it is at home. A `ring` is closed,
-       *  and with `laps` it goes round it that many times in 20 seconds while nobody points. The box is only as large
-       *  as the line. */
-      rails?: { through: Vec3[]; starts?: number; ring?: true; laps?: number };
+       *  and with `laps` it goes round it that many times in 20 seconds while nobody points. On a ring, somebody who
+       *  goes `onward` backs up a step at most and otherwise goes on round, as dogs in front of a sledge. Between
+       *  two lengths along it that are `hidden`, behind a castle for instance, it passes but never stops for the
+       *  pointer. The box is only as large as the line. */
+      rails?: { through: Vec3[]; starts?: number; ring?: true; laps?: number; onward?: true; hidden?: [number, number] };
       /** It never stands still, as a fish: it goes around the pointer this far away. */
       circles?: number;
       /** It stops at this many places only, spread evenly along its box, as a lift does. */
@@ -317,8 +320,9 @@ function isAct(a: WorldAct, h: WorldHeader): boolean {
   return ["swing", "hop", "spin", "go", "flip", "pass"].includes(a.do) && moves && isNum(a.turn, -130, 130) && isVec(a.move, 3) && isNum(a.seconds, 0.05, 30);
 }
 
-const isRails = ({ through, starts, ring, laps }: NonNullable<Extract<WorldFollower, { speed: number }>["rails"]>): boolean =>
-  isList(through, 24) && through.length > (ring ? 2 : 1) && through.every(isPlace) && isNum(starts ?? 0, 0, 100) && [undefined, true].includes(ring) && (laps === undefined || (!!ring && isCount(laps, 20)));
+const isRails = ({ through, starts, ring, laps, onward, hidden }: NonNullable<Extract<WorldFollower, { speed: number }>["rails"]>): boolean =>
+  isList(through, 24) && through.length > (ring ? 2 : 1) && through.every(isPlace) && isNum(starts ?? 0, 0, 100) && [undefined, true].includes(ring) && (laps === undefined || (!!ring && isCount(laps, 20))) && (onward === undefined || (!!ring && onward === true)) &&
+  (hidden === undefined || (isList(hidden, 2) && isNum(hidden[0], 0, 100) && isNum(hidden[1], hidden[0], 100)));
 
 /** Whoever leads is earlier in the list than those who go after it or run from it, and what never stands still has a round to go. */
 function isFollower(f: WorldFollower, at: number, all: WorldFollower[]): boolean {

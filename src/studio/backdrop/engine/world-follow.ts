@@ -118,6 +118,8 @@ const UP: Vec3 = [0, 1, 0];
 export const SETS_OFF = 0.22;
 /** It is there when this little is left. */
 const THERE = 0.02;
+/** Who goes `onward` on rails walks backwards no further than this. */
+const BACKS_UP = 0.3;
 /** How quickly it turns, comes upright and slides back onto its round. */
 const EASE = { turn: 9, upright: 4, slip: 3 };
 /** A round that jumps this far from one picture to the next went on while nobody looked. */
@@ -480,9 +482,10 @@ export class Followers {
     if (w.state === "home") [w.gone, w.goes, w.pace] = [home, drift > 0, drift];
     else {
       // Those behind it need rails under them as well.
-      const to = measure ? Math.max(rails.best(measure, w.gone), rails.ring ? 0 : w.tail) : home;
-      const off = rails.between(w.gone, to);
-      if (Math.abs(off) > (measure && !sent ? SETS_OFF : THERE)) w.goes = true;
+      const to = measure ? Math.max(rails.best(measure, w.gone, sent ? undefined : w.is.rails!.hidden), rails.ring ? 0 : w.tail) : home;
+      const nearer = rails.between(w.gone, to);
+      const off = w.is.rails!.onward && nearer < -BACKS_UP ? nearer + rails.long : nearer;
+      if (Math.abs(off) > (measure && !sent && w.is.front ? SETS_OFF : THERE)) w.goes = true;
       if (w.goes) {
         const sharp = Math.max(5, w.is.speed);
         const wanted = Math.sign(off) * Math.min(w.is.speed, Math.abs(off) * sharp) + (measure ? 0 : drift);

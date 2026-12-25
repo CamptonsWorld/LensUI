@@ -189,7 +189,7 @@ import { wizardStudy } from "./wizard-study";
 import { zenGarden } from "./zen-garden";
 
 export const SCENES: Record<string, { scene: () => Scene; cell: number }> = {
-  observatory: { scene: observatory, cell: 0.036 },
+  observatory: { scene: observatory, cell: 0.0378 },
   "food-stall": { scene: foodStall, cell: 0.034 },
   lighthouse: { scene: lighthouse, cell: 0.035 },
   "coral-reef": { scene: coralReef, cell: 0.034 },
@@ -218,7 +218,7 @@ export const SCENES: Record<string, { scene: () => Scene; cell: number }> = {
   "holiday-market": { scene: holidayMarket, cell: 0.034 },
   greenhouse: { scene: greenhouse, cell: 0.032 },
   "sky-whale": { scene: skyWhale, cell: 0.034 },
-  "planet-drive": { scene: planetDrive, cell: 0.034 },
+  "planet-drive": { scene: planetDrive, cell: 0.0349 },
   "zen-garden": { scene: zenGarden, cell: 0.034 },
   "balloon-rise": { scene: balloonRise, cell: 0.034 },
   "wizard-study": { scene: wizardStudy, cell: 0.032 },
@@ -298,7 +298,7 @@ export const SCENES: Record<string, { scene: () => Scene; cell: number }> = {
   "ice-castle": { scene: iceCastle, cell: 0.031 },
   "big-wave": { scene: bigWave, cell: 0.031 },
   "clock-shop": { scene: clockShop, cell: 0.031 },
-  "four-seasons": { scene: fourSeasons, cell: 0.034 },
+  "four-seasons": { scene: fourSeasons, cell: 0.035 },
   "jazz-club": { scene: jazzClub, cell: 0.031 },
   "dragon-dance": { scene: dragonDance, cell: 0.031 },
   submarine: { scene: submarine, cell: 0.031 },

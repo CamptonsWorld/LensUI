@@ -7,7 +7,7 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, mi
 
 export function fourSeasons(): Scene {
   const scene = new Scene("four-seasons", "Four seasons", { rock: "#8C84AE", grass: "#8FDB6A", wall: "#FFE2B0", roof: "#F6883A", wood: "#9C6A48", water: "#45BFE0", light: "#FFE28C", pine: "#3A8088", cloth: "#E94F5E", bloom: "#FFAFD0", metal: "#9DAFC9", snow: "#FFFFFF" });
-  scene.about = "Four islands, one for each season, are roped to a single tree that wears all four at once.";
+  scene.about = "Four islands, one for each season, and a whirlwind of petals, leaves and snow that comes to your pointer.";
   scene.words = "seasons year floating islands sky blossom cherry lamb sheep kite beach palm swimming autumn leaves squirrel pumpkin snow snowman sledge cabin bridge";
   scene.view = { yaw: 0, pitch: 0.32, distance: 18, target: [0, 0.12, 0] };
   scene.light = "dusk";
@@ -227,6 +227,30 @@ export function fourSeasons(): Scene {
   scene.spot("Shake the blossom tree", by(A, [-0.32, 0.72, -0.28]), 0.33, act.swing(blossom, 1.2, { move: [0.05, 0, 0] }), act.burst(petals));
   scene.spot("Bounce the beach ball", by(B, BALL), 0.16, act.hop(ball, 1.05, 0.72), act.hop(ball, 0.7, 0.32, { after: 1.05 }), act.hop(ball, 0.45, 0.13, { after: 1.75 }));
   scene.spot("Dive into the lagoon", by(B, [DIVE[0] - 0.06, 0.2, DIVE[2] + 0.04]), 0.24, act.go(swimmer, 3.8, { move: [-0.34, -0.5, 0.14] }), act.hop(swimmer, 1.1, 0.34), act.burst(splash, 0.88), act.hop(swimmer, 1.2, 0.3, { after: 2.5 }));
-  scene.spot("Turn the year round", by(M, [0, 1.05, 0.1]), 0.46, ...scene.parts.map((_, part) => act.spin(part, 11, 1)));
+  // ── a whirlwind that has picked up a little of every season, and comes to the pointer ──
+  const EYE: Vec3 = [0.02, -0.42, 1.66];
+  const TOP = 0.86;
+  const wide = (h: number) => 0.045 + 0.3 * (h / TOP) ** 0.85;
+  const isles = scene.parts.length;
+  const whirl = scene.follower({ home: EYE, from: [-2.3, -0.7, 2.05], to: [2.3, 1.6, 2.1], speed: 2.3, strolls: 9 });
+  const [inner, outer] = [14, 19].map((turns, i) => scene.part({ pivot: EYE, turns, move: [0, 0.02, 0], beats: 6 + i, with: { who: whirl } }));
+  const blown = (part: number, a: number, h: number, out: number, r: number, mat: number) => {
+    const [x, z] = [Math.sin(a), Math.cos(a)];
+    for (const side of [1, -1]) scene.disc({ at: [EYE[0] + x * (wide(h) + out), EYE[1] + h, EYE[2] + z * (wide(h) + out)], faces: [x * side, 0.35, z * side], r, mat, tone: 1.1, part, light: [0.92, 0.9, 0.1, 0] });
+  };
+  // A ribbon in the colour of each season winds up it, and more of the same flies around it.
+  [pink, leaf, orange, white].forEach((mat, k) => { for (let h = 0.01, a = k * 1.571; h < TOP; a += 0.024 / wide(h), h += 0.0066) blown(inner, a, h, 0, 0.0165 + 0.012 * (h / TOP), mat); });
+  for (let k = 0; k < 64; k += 1) blown(outer, k * 2.4, 0.1 + (TOP - 0.06) * kit.rnd() ** 0.8, kit.between(0.04, 0.12), kit.between(0.02, 0.034), [pink, orange, white, leaf, red, white, gold][k % 7]);
+  const gust = scene.burst({ who: whirl, at: [EYE[0], EYE[1] + 0.55, EYE[2]], count: 150, mat: [pink, orange, white, leaf, red, white, gold], r: 0.03, speed: 1.5, gravity: 0.55, seconds: 2.4, ball: true, wide: 0.2, light: [0.95, 0.9, 0.1, 0] });
+  const [LAMBS, KITES, NUTS] = [by(A, [LAMB[0], 0.16, LAMB[2]]), K, by(C, [0.55, 0.12, 0.12])];
+  scene.parts[lamb].near = { reach: 0.3, move: [0.05, 0.07, 0], at: LAMBS };
+  scene.parts[kite].near = { reach: 0.42, move: [0.05, 0.12, 0], at: KITES };
+  scene.parts[squirrel].near = { reach: 0.3, move: [-0.13, 0.05, -0.08], at: NUTS, stays: 1 };
+  scene.parts[ball].near = { reach: 0.26, move: [0, 0.08, 0], at: by(B, BALL) };
+  scene.parts[hat].near = { reach: 0.3, move: [0, 0.09, 0], at: by(W, [N[0], 0.42, N[2]]) };
+  scene.parts[child].near = { reach: 0.3, move: [0, 0.05, 0], at: by(C, [-0.26, 0.2, 0.44]) };
+
+  scene.spot("Turn the year round", by(M, [0, 1.05, 0.1]), 0.46, ...scene.parts.slice(0, isles).map((_, part) => act.spin(part, 11, 1)), act.go({ who: whirl }, 3, { move: [0, 0, 1.2], holds: 8.6 }));
+  scene.spot("Scatter the petals, leaves and snow", { who: whirl, at: [EYE[0], EYE[1] + 0.5, EYE[2]] }, 0.4, act.burst(gust, 0.25), act.spin(inner, 2.4, 6), act.spin(outer, 2.4, 5), act.hop({ who: whirl }, 1.3, 0.3));
   return scene;
 }

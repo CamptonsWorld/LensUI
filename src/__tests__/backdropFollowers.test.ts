@@ -138,6 +138,27 @@ describe("somebody who comes to the pointer", () => {
     expect(jumped()).toBe(false);
   });
 
+  test("dogs in harness back up a step, and for more than that they run on round", () => {
+    const ring = Array.from({ length: 12 }, (_, k): Place => [2 * Math.sin((k * TAU) / 12), 0, 2 * Math.cos((k * TAU) / 12)]);
+    const line = new Rails(ring, true);
+    const team: Leader = { home: ring[0], front: line.at(0).way, from: [-2, 0, -2], to: [2, 0, 2], speed: 4, rails: { through: ring, ring: true, onward: true } };
+    const { all, run, jumped } = outside([team]);
+    const gone = (to: Place) => {
+      let [far1, before] = [0, run(0, null)[0]];
+      const [there] = run(5, to, ([at]) => ([far1, before] = [far1 + far(at, before), at]));
+      expect(far(there, to)).toBeLessThan(0.1);
+      return far1;
+    };
+    expect(gone(line.at(-0.27).at)).toBeLessThan(0.35);
+    expect(gone(line.at(-1.5).at)).toBeWithin(line.long - 1.6, line.long);
+    // Behind a castle in the middle nobody would see them: they stop where it ends.
+    const behind = outside([{ ...team, rails: { ...team.rails!, hidden: [4, 9] } }]);
+    expect(far(behind.run(5, line.at(5.5).at)[0], line.at(4).at)).toBeLessThan(0.3);
+    expect(far(run(6, null)[0], team.home)).toBeLessThan(0.05);
+    expect(all.busy).toBe(false);
+    expect(jumped()).toBe(false);
+  });
+
   test("a train that goes round by itself takes that up again, and a cart stops at the end of its rails", () => {
     const oval = Array.from({ length: 10 }, (_, k): Place => [2 * Math.sin((k * TAU) / 10), 0, 2 * Math.cos((k * TAU) / 10)]);
     const train = (laps: number): Leader => ({ home: oval[0], front: [1, 0, 0], from: [-2, 0, -2], to: [2, 0, 2], speed: 4, rails: { through: oval, ring: true, ...(laps && { laps }) } });
@@ -584,6 +605,8 @@ describe("what goes along with them", () => {
       [{ ...dog, rails: { through: [dog.home] } }],
       [{ ...dog, rails: { through: [dog.home, there], ring: true } }],
       [{ ...dog, rails: { through: [dog.home, there], laps: 1 } }],
+      [{ ...dog, rails: { through: [dog.home, there], onward: true } }],
+      [{ ...dog, rails: { through: [dog.home, there], hidden: [2, 1] } }],
       [{ ...dog, rails: { through: [dog.home, there] }, strolls: 20 }],
       [{ ...dog, slope: [0.3] }],
       [{ ...dog, slope: [9, 0] }],
@@ -632,7 +655,10 @@ describe("the worlds with somebody who comes to you", () => {
           if ("after" in f || f.shy) return;
           const level = f.from.map((v, k) => v + (f.to[k] - v) * share) as Place;
           const rails = f.rails && new Rails(f.rails.through, !!f.rails.ring);
-          const to = rails ? rails.at(rails.long * share).at : add(level, [0, 1, 0], rise(f, level));
+          // Nobody comes where the rails go behind something.
+          const [out, back] = f.rails?.hidden ?? [0, 0];
+          const along = rails ? (rails.long - back + out) * share : 0;
+          const to = rails ? rails.at(along > out ? along + back - out : along).at : add(level, [0, 1, 0], rise(f, level));
           go((rails?.long ?? far(f.from, f.to)) / f.speed + 2.5, to);
           // As near to the line of sight as it stops or circles, or half a floor away. Who turns round doesn't get up for the last step.
           const off = long(cross(add(at(who), view.eye.at, -1), unit(add(to, view.eye.at, -1))));

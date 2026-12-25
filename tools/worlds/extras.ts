@@ -252,7 +252,7 @@ export const ringOf = ([x, y, z]: Vec3, r: number, wave = 0, n = 12): Vec3[] =>
  * on so far behind (`gaps`): a train, a cart in a mine, a marble in its groove. Gives for each of them its number
  * and where to set it down: its place at home and the way it looks there, seen from above. Uphill it leans by itself.
  */
-export function onRails(scene: Scene, through: Vec3[], o: { speed: number; starts?: number; ring?: true; laps?: number; turns?: false }, gaps: number[] = []): { who: number; at: Vec3; yaw: number }[] {
+export function onRails(scene: Scene, through: Vec3[], o: { speed: number; starts?: number; ring?: true; laps?: number; onward?: true; hidden?: [number, number]; turns?: false }, gaps: number[] = []): { who: number; at: Vec3; yaw: number }[] {
   const { speed, turns, ...rest } = o;
   const line = new Rails(through, !!o.ring);
   const corner = (most: (...v: number[]) => number) => [0, 1, 2].map((k) => most(...through.map((p) => p[k]))) as Vec3;
