@@ -132,7 +132,8 @@ ends" is what people try first, shutting down closes every app anyway, and the a
 
 - "Shutting down in a minute" · The download is done. An app with unsaved work asks you first. **Stop**.
 - It stays up for the whole minute, comes through Do Not Disturb, and goes when it is stopped any other way:
-  "stop waiting", the key in Lens Timer.
+  "stop waiting", the key in Lens Timer. It has no X, a click on it doesn't put it away, and newer
+  notifications don't push it out: gone from the screen, it would still shut the PC down.
 - **Not over a game or a film.** With an app in full screen in front, a notice can't be seen, and a gamepad doesn't
   count as somebody at the keyboard. The minute starts once the full-screen app has gone from the front. A film
   nobody has touched the PC during for 15 minutes counts as over.
@@ -140,6 +141,10 @@ ends" is what people try first, shutting down closes every app anyway, and the a
   says so. Nobody wants last night's shutdown at breakfast. After more than five minutes without Lens, nobody knows
   when a download ended, so what was to follow is over, and Lens says that at its start. A time of day still comes.
 - After a shutdown Lens says at the next start when it was, and why.
+
+**Not after a download that was stopped.** Cancelled, broken off, or standing still when the others are done: that
+isn't what they were waiting for. "Lens didn't shut down the PC. The download was stopped. It ended without a
+finished file." A half file that never moved since they asked is an old one, and holds nothing up.
 
 **Safety** ([AGENTS.md](../../AGENTS.md) §5)
 
@@ -187,7 +192,8 @@ reminder that a timer can't do. Started 2026-12-24.
 - [x] What was asked, stopped or asked again while Lens looked stays as the person left it
 - [x] Do Not Disturb lets it, timers and alarms through, on the way out of Lens and on the page
 - [x] Buddy hands the whole sentence over, jumps, says it aloud or shows it, and keeps it for you while you are away
-- [x] What follows: read, put off, done, undone, stopped, held back by a game, left out after sleep
+- [x] What follows: read, put off, done, undone, stopped, held back by a game, left out after sleep, left out when the
+  download was stopped
 - [x] Again and again: the time away, a game in between, a restart, the same time every day, "stop reminding me"
 - [x] On GitHub's Windows PC: Notepad closing, a half file turning into a whole one, a busy program going quiet
 - [x] There too: the Dock hidden and put back with Undo, and a notice that Stop ends or that runs out

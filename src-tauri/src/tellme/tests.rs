@@ -598,6 +598,35 @@ fn what_has_a_card_gives_a_minutes_notice() {
     assert!(matches!(r.news(6), Some(News::Do(..))));
 }
 
+/// Somebody who went to bed finds the PC on, and why.
+#[test]
+fn nothing_follows_a_download_that_was_stopped() {
+    let landed = |r: &mut Run, made: i64, name: &str| r.pc.landed.push((made, name.into()));
+    // Cancelled, or broken off with the browser clearing away what there was of it.
+    let mut r = Run::new(Fake { coming: vec![half("film.mkv.crdownload", 10, T0)], ..Default::default() });
+    r.put_off(json!({ "what": "download" }), power_call("shutdown")).unwrap();
+    r.pc.coming.clear();
+    let Some(News::Say(_, t)) = r.news(10) else { panic!("said, not done") };
+    assert_eq!((t.title.as_str(), t.body.as_str()), ("Lens didn't shut down the PC", "The download was stopped. It ended without a finished file. You asked a moment ago."));
+    assert!(r.items.is_empty());
+    // One is done, and the other stood still on the way.
+    let mut r = Run::new(Fake { coming: vec![half("a.zip.crdownload", 1, T0 - 5), half("film.mkv.crdownload", 1, T0 - 4)], ..Default::default() });
+    r.put_off(json!({ "what": "download" }), power_call("shutdown")).unwrap();
+    r.pc.coming[1].size += 5;
+    assert_eq!(r.news(2), None);
+    r.pc.coming.remove(0);
+    landed(&mut r, T0 - 5, "a.zip");
+    let Some(News::Say(_, t)) = r.news(3 * 60) else { panic!("said, not done") };
+    assert_eq!(t.title, "Lens didn't shut down the PC");
+    assert!(t.body.starts_with("a.zip has finished downloading. Another one isn't moving. "), "{}", t.body);
+    // What a browser left behind this morning, and which never moved since, holds nothing up.
+    let mut r = Run::new(Fake { coming: vec![half("a.zip.crdownload", 1, T0 - 5), half("old.iso.crdownload", 7, T0 - 3_600_000)], ..Default::default() });
+    r.put_off(json!({ "what": "download" }), power_call("shutdown")).unwrap();
+    r.pc.coming.remove(0);
+    landed(&mut r, T0 - 5, "a.zip");
+    assert!(matches!(r.news(3 * 60), Some(News::Notice(_, t)) if t.body.starts_with("a.zip has finished downloading. ")));
+}
+
 #[test]
 fn the_minute_begins_when_a_game_or_a_film_is_over() {
     let mut r = Run::new(Fake { copying: true, cover: Some(Cover::Game), ..Default::default() });

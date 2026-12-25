@@ -324,6 +324,8 @@ pub enum Look {
     /// Something worth saying on the way; the waiting goes on.
     News(Told),
     Over(Told),
+    /// It ended, and not the way they meant: a download that was stopped. What was to follow is left out.
+    Stopped(Told),
 }
 
 /// How asking for something ended.
@@ -1066,7 +1068,7 @@ impl For {
             ([one], []) => Some(Show::File(one.clone())),
             _ => None,
         };
-        Look::Over(match (all.as_slice(), *stopped) {
+        let what = match (all.as_slice(), *stopped) {
             ([one], 0) if file.is_none() => told(format!("{one} is ready in Steam"), format!("{rest}{asked}")),
             ([one], 0) => Told { title: format!("{one} has finished downloading"), body: format!("{rest}{asked}"), show: file },
             ([], 1) => told("The download was stopped", format!("It ended without a finished file. {rest}{asked}")),
@@ -1076,7 +1078,14 @@ impl For {
                 format!("{} is done, {n} {} stopped", if all.len() == 1 { all[0].clone() } else { format!("{} downloads", all.len()) }, if n == 1 { "was" } else { "were" }),
                 format!("{rest}{asked}"),
             ),
-        })
+        };
+        // One that grew and then stood still isn't done either. One that never moved since they asked was
+        // left behind by a browser long ago.
+        if *stopped > 0 || files.iter().any(|f| f.grew) {
+            Look::Stopped(what)
+        } else {
+            Look::Over(what)
+        }
     }
 }
 
@@ -1212,6 +1221,14 @@ impl Wait {
             "" => self.what.promise("tell you", pc),
             remind => self.what.promise(&format!("remind you {}", to_you(remind)), pc),
         }
+    }
+
+    /// It ended another way than they meant, so it is only told.
+    fn stopped(&self, what: Told) -> Told {
+        if self.then.is_empty() {
+            return self.reminding(what);
+        }
+        Told { title: format!("Lens didn't {}", then::words(&self.then)), body: format!("{}. {}", what.title, what.body), show: what.show }
     }
 
     /// It would have come too late, so it is only told.
@@ -1385,6 +1402,10 @@ pub fn look(items: &mut Vec<Wait>, pc: &mut dyn Pc, now: i64, ms: i64) -> Vec<Ne
                 Look::News(t) => {
                     news.push(News::Say(w.clone(), w.reminding(t)));
                     return true;
+                }
+                Look::Stopped(t) => {
+                    news.push(News::Say(w.clone(), w.stopped(t)));
+                    return false;
                 }
                 Look::Over(t) => w.reminding(t),
             };

@@ -109,6 +109,14 @@ const AFTER_HOVER_MS = 1500;
 /** At most this many at once; an older one makes room. */
 const MOST = 4;
 
+/** Pure: what is up once `n` has come. A minute's notice never makes room: it is the one way to stop what comes. */
+export function withNew<T extends Pick<LensNotification, "id" | "actions">>(shown: T[], n: T): T[] {
+  const rest = shown.filter((x) => x.id !== n.id);
+  const plain = rest.filter((x) => noticeOf(x) === null);
+  const gone = plain.slice(0, Math.max(0, rest.length - (MOST - 1)));
+  return [...rest.filter((x) => !gone.includes(x)), n];
+}
+
 interface Clock {
   left: number;
   since: number;
@@ -212,7 +220,7 @@ export const NotificationOverlaySurface: React.FC = () => {
       if (old?.timer != null) window.clearTimeout(old.timer);
       const clock: Clock = { left: noticeOf(n) !== null ? NOTICE_MS : n.actions?.length ? QUESTION_MS : n.category === "answer" ? readingMs(n.body) : TOAST_MS, since: Date.now(), timer: null };
       clocks.current.set(n.id, clock);
-      show([...shownRef.current.filter((x) => x.id !== n.id).slice(1 - MOST), n]);
+      show(withNew(shownRef.current, n));
       if (!held.current) run(n.id, clock);
     });
 
@@ -266,7 +274,7 @@ export const NotificationOverlaySurface: React.FC = () => {
                 .then(() => emit("lens://settings-tab", "about"))
                 .catch(() => {});
             }
-            dismiss(n.id);
+            if (noticeOf(n) === null) dismiss(n.id);
           }}
         >
           <div className="nt-head">
@@ -277,17 +285,20 @@ export const NotificationOverlaySurface: React.FC = () => {
               <span className="nt-app">{n.appName}</span>
               <span className="nt-time lens-num">· {n.timeStr}</span>
             </div>
-            <button
-              type="button"
-              className="nt-close"
-              aria-label="Dismiss notification"
-              onClick={(e) => {
-                e.stopPropagation();
-                dismiss(n.id);
-              }}
-            >
-              <X size={14} strokeWidth={2.4} />
-            </button>
+            {/* A minute's notice has only Stop: put away, it would still shut the PC down. */}
+            {noticeOf(n) === null && (
+              <button
+                type="button"
+                className="nt-close"
+                aria-label="Dismiss notification"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  dismiss(n.id);
+                }}
+              >
+                <X size={14} strokeWidth={2.4} />
+              </button>
+            )}
           </div>
           {n.category !== "answer" && <div className="nt-title lens-num">{noticeOf(n) === null ? n.title : <Notice title={n.title} from={n.at} />}</div>}
           {n.body && <div className="nt-body">{n.body}</div>}
