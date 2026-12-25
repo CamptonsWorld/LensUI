@@ -674,7 +674,7 @@ export function testersPage({ L, version = "", repo }) {
 </div></section>
 <section style="padding-top:24px"><div class="inner">
 ${sorted.length ? `<h2 id="steps">Please test</h2>
-<ol class="tp-steps">${sorted.map((s, i) => `<li class="tp-step" id="${esc(s.id)}">
+<ol class="tp-steps">${sorted.map((s, i) => `<li class="tp-step" id="check-${esc(s.id)}">
   <div class="tp-step-h"><span class="tp-num" aria-hidden="true">${i + 1}</span><b>${esc(s.area)}</b><span class="tp-risk ${RISK_CLASS[s.risk] ?? ""}"><span class="dot ${RISK_CLASS[s.risk] ?? ""}"></span>${esc(RISK_WORD[s.risk] ?? s.risk)}</span></div>
   <div class="tp-step-b"><div><p class="tp-k">Do this</p><p>${esc(Array.isArray(s.steps) ? s.steps.join(" → ") : s.steps)}</p></div><div><p class="tp-k">You should see</p><p>${esc(s.expected)}</p></div></div>
 </li>`).join("")}</ol>` : ""}
