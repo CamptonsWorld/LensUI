@@ -116,6 +116,34 @@ pub fn presence_last() -> Option<presence::PresenceEvent> {
     }
 }
 
+/// Shows the person something in an app, or says what a thing there is, when that is what they said (`pc::show`). It never
+/// presses anything. `None`: the sentence is about something else. How it goes on from there comes as `lens://pc/show`.
+#[tauri::command]
+pub async fn pc_show(app: AppHandle, window: WebviewWindow, say: String, typed: bool, need: crate::pc::show::ShowNeed) -> Result<Option<crate::pc::showing::ShowAnswer>, String> {
+    // The Buddy on the desktop says the words itself. Asked anywhere else, they stand at the ring.
+    let said = window.label() == crate::buddy::desk::LABEL;
+    tauri::async_runtime::spawn_blocking(move || crate::control::lens::show(&app, &say, typed, need, said)).await.map_err(|e| e.to_string())?
+}
+
+/// "Next", "Do it for me" or "Stop", to the ring that is up. `false`: that one isn't up any more.
+#[tauri::command]
+pub fn pc_show_say(id: Option<u64>, word: crate::pc::showing::ShowWord) -> bool {
+    crate::pc::showing::say(id, word)
+}
+
+/// The ring round what Lens is showing somebody now, for a page that just loaded (presence/ring.rs).
+#[tauri::command]
+pub fn presence_ring() -> Option<presence::ring::Round> {
+    #[cfg(windows)]
+    {
+        presence::win::ring_now()
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PresenceStatus {

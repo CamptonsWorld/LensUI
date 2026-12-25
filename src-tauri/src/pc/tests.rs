@@ -563,3 +563,45 @@ $out.Left = 10; $out.Top = $y; $out.Width = 300; $f.Controls.Add($out)
         times("edge", "Lens page test");
     }
 }
+
+#[test]
+fn a_step_is_shown_and_presses_nothing() {
+    let show = |v: Value| call("lens_pc_show", v);
+    let full = PcCall::Show { target: Target::View("v1".into()), on: On::Number(2), say: Some("Now press Send.".into()), wait: Some(180) };
+    assert_eq!(show(json!({ "view": "v1", "on": 2, "say": " Now press Send. ", "wait": 9_999 })).unwrap(), full);
+    assert_eq!(show(json!({ "on": "Save", "wait": 1 })).unwrap(), PcCall::Show { target: Target::Window(None), on: On::Name("Save".into()), say: None, wait: Some(5) }, "in the app in front");
+    for bad in [json!({}), json!({ "view": "v1" }), json!({ "view": "v1", "x": 4, "y": 5 }), json!({ "view": "v1", "on": 0 })] {
+        assert!(show(bad.clone()).is_err(), "{bad}");
+    }
+
+    let v = view_of("winword.exe", vec![el("tab", "Insert"), el("button", "Send")], None);
+    let n = needs(&full, &v.win, Some(&v));
+    assert_eq!((n.risk, n.question.as_str(), n.summary.as_str()), (Risk::Low, "Show you \"Send\" in Word?", "Show you something in Word"), "the log leaves the control's name out");
+    assert!(n.details.iter().any(|d| d["label"] == "It says" && d["value"] == "Now press Send."), "the card has what will stand there: {:?}", n.details);
+    assert_eq!(n.similar.unwrap()["site"], "winword.exe");
+    assert_eq!(place(&full), None, "the ring is its own");
+    assert_eq!(describe(&show(json!({ "window": "notepad", "on": 1 })).unwrap()), "Show you something in notepad");
+    assert_eq!(describe(&show(json!({ "on": 1 })).unwrap()), "Show you something in the app in front");
+    let (props, required) = schema("lens_pc_show");
+    let mut names: Vec<_> = props.as_object().unwrap().keys().map(String::as_str).collect();
+    names.sort_unstable();
+    assert_eq!((names, required), (vec!["on", "say", "view", "wait", "window"], &["on"][..]));
+}
+
+#[test]
+fn whoever_has_seen_a_window_hears_only_what_changed() {
+    let base = || (0..20).map(|i| el("button", &format!("B{i}"))).collect::<Vec<_>>();
+    let a = view_of("app.exe", base(), None);
+    assert!(model::answer(Some(&a), &a, None).ends_with("Nothing changed since v1."));
+    let mut now = base();
+    now[3].on = Some(true);
+    let b = View { id: "v2".into(), ..view_of("app.exe", now, Some(&a)) };
+    let t = model::answer(Some(&a), &b, None);
+    assert!(t.contains("now: 4 button \"B3\" (on)") && !t.contains("B7"), "{t}");
+    // Asked for something by its name, or never seen before: what there is.
+    assert!(model::answer(Some(&a), &b, Some("b7")).contains("B7"));
+    assert_eq!(model::answer(None, &b, None), model::outline(&b, None));
+    // Too much changed to say it in a few lines.
+    let c = View { id: "v3".into(), ..view_of("app.exe", (0..20).map(|i| el("button", &format!("C{i}"))).collect(), Some(&a)) };
+    assert_eq!(model::answer(Some(&a), &c, None), model::outline(&c, None));
+}

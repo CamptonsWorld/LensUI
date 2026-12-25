@@ -55,6 +55,8 @@ export const SpeechBubble: React.FC<BubbleProps> = (props) => {
 /** What was heard, thought or said, and what can be done about it. */
 const Said: React.FC<BubbleProps & { id: string }> = ({ id, bubble, name, talk = null, offer: own = null, onOffer, onHide, onLeave }) => {
   const rests = talk?.state.phase === "idle";
+  // An AI shows them something, and waits until they have done it.
+  const step = talk && bubble.kind === "step" ? talk.state.ring : null, snag = step ? talk?.state.trouble : null;
   const show = bubble.kind === "reply" ? talk?.state.show : null;
   const offer = bubble.kind !== "reply" ? null : talk ? talk.state.offer : own;
   const walk = bubble.kind === "reply" ? talk?.state.walk : null;
@@ -90,6 +92,7 @@ const Said: React.FC<BubbleProps & { id: string }> = ({ id, bubble, name, talk =
           bubble.text
         )}
       </p>
+      {snag ? <p className="bst-bubble-snag">{snag}</p> : null}
       {done ? (
         <span className="bst-bubble-keys">
           {talk && rests && talk.state.undo.length ? <IconButton size="sm" data-key="undo" label="Undo what it did" icon={<Undo2 size={13} strokeWidth={2.2} aria-hidden="true" />} onClick={talk.undo} /> : null}
@@ -103,12 +106,25 @@ const Said: React.FC<BubbleProps & { id: string }> = ({ id, bubble, name, talk =
               label="Hide this"
               icon={<X size={12} strokeWidth={2.4} aria-hidden="true" />}
               onClick={(e) => {
+                // Put away with what it says, the ring goes too.
+                if (talk?.state.ring) talk.unring();
                 onHide();
                 // A click with no pointer behind it is the keyboard's.
                 if (e.detail === 0) onLeave?.();
               }}
             />
           )}
+        </span>
+      ) : null}
+      {talk && step ? (
+        <span className="bst-bubble-do">
+          <Button size="sm" variant="ghost" className="bst-bubble-out" data-key="out" onClick={() => talk.toStep("stop")}>
+            {ANSWER_KEYS.stop}
+          </Button>
+          {step.never ? null : <Button size="sm" data-key="do" onClick={() => talk.toStep("doIt")}>{ANSWER_KEYS.offer}</Button>}
+          <Button size="sm" variant="primary" data-key="next" onClick={() => talk.toStep("done")}>
+            {ANSWER_KEYS.next}
+          </Button>
         </span>
       ) : null}
       {show || offer || walk || along || choices.length ? (

@@ -50,5 +50,7 @@ function errorText(e: unknown, fallback: string): string {
 }
 
 /** Sums, conversions, a window read out and what a step in another app or several steps came to arrive as text, so they need an answer card. */
-const IN_TEXT = ["calculate", "convert", "read_app", "use_app", "several"];
+const IN_TEXT = ["calculate", "convert", "read_app", "use_app", "show_app", "several"];
 export const answersInText = (intent: Intent) => IN_TEXT.includes(intent.action);
+/** Shown with a ring round it, there is nothing to say as well. */
+export const mayBeSilent = (intent: Intent) => intent.action === "show_app";

@@ -1099,9 +1099,30 @@ fn for_an_app(i: &Interpretation) -> Option<crate::ai::Intent> {
     match &i.command {
         None => Some(intent),
         Some(VoiceCommand::Dictate(_)) if named => Some(intent),
-        Some(VoiceCommand::Ask(_)) if intent.action == crate::ai::READ_APP => Some(intent),
+        Some(VoiceCommand::Ask(_)) if matches!(intent.action.as_str(), crate::ai::READ_APP | crate::ai::SHOW_APP) => Some(intent),
         Some(_) => None,
     }
+}
+
+/// "Where's Save?", which can be about anything: shown when the window in front has a thing of that very name. `false`: it goes
+/// on as what it was heard as.
+fn shown_in_app(i: &Interpretation) -> bool {
+    use crate::pc::show;
+    if !crate::pc::available() || !i.woke || i.heard.is_empty() || !matches!(&i.command, None | Some(VoiceCommand::Ask(_))) {
+        return false;
+    }
+    let held = {
+        let v = voice();
+        v.machine.expects_answer() || v.cfg.disabled_commands.iter().any(|d| d == crate::ai::SHOW_APP)
+    };
+    if held || show::read(&i.heard, &crate::pc::is_open).is_none_or(|a| a.is_loose()) {
+        return false;
+    }
+    let shown = app().and_then(|app| as_voice(|| tools::lens::LensToolHost { app }.show(&i.heard, false, show::ShowNeed::Exact)).ok()).flatten();
+    let Some(news) = shown else { return false };
+    result(ResultEvent { status: "done", heard: i.heard.clone(), command: Some(crate::ai::SHOW_APP.into()), label: news.words.clone(), message: news.words, confidence: 1.0, ..Default::default() });
+    feed(Input::ActionDone);
+    true
 }
 
 /// What an intent does: one action, or each of several asked in one sentence.
@@ -1135,6 +1156,16 @@ fn use_app(intent: crate::ai::Intent, heard: String) {
                 feed(Input::ActionFailed);
             }
         }
+        return;
+    }
+    if intent.action == crate::ai::SHOW_APP {
+        let shown = as_voice(|| host.show(&heard, false, crate::pc::show::ShowNeed::Any)).and_then(|n| n.ok_or_else(|| "I didn't understand that.".to_string()));
+        let (status, message) = match shown {
+            Ok(news) => ("done", news.words),
+            Err(e) => ("failed", e),
+        };
+        result(ResultEvent { status, message, ..base });
+        feed(if status == "done" { Input::ActionDone } else { Input::ActionFailed });
         return;
     }
     if intent.action == crate::ai::SEVERAL {
@@ -1210,6 +1241,9 @@ fn decide(i: Interpretation, generation: u64) {
             return;
         }
         use_app(intent, heard);
+        return;
+    }
+    if shown_in_app(&i) {
         return;
     }
     let Some(cmd) = i.command.clone() else {

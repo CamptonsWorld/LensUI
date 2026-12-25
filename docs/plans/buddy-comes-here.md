@@ -131,7 +131,7 @@ pointer or a window.
 ## Not now
 
 - Sitting on top of a window. It would have to follow the window, and get up when it closes.
-- Going somewhere by itself.
+- Going somewhere by itself. It walks to a thing it was asked to show ([buddy-shows-you.md](buddy-shows-you.md)), and back.
 - Two Buddies high fiving each other.
 
 ## Checked
@@ -145,5 +145,5 @@ pointer or a window.
 - [x] The Dock: clicks through its legs, a Dock that hides, that moves, that is too small, with everything it can wear, in all six shapes
 - [x] About 200 sentences, those that mean something else among them
 - [x] Sitting down and the hands on GitHub's Windows PC (`tests/e2e/buddy.mjs`)
-- [ ] Ways, following and the Dock there
+- [x] Ways, following and the Dock there, with Windows' animations on and off
 - [ ] On a real PC

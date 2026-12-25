@@ -3,7 +3,7 @@
 //! up or down at the end, and gets from one screen to another off the side of the first and in at the side
 //! of the next. desk.rs takes it along. Pure, and tested here.
 
-use super::edge::{Room, Side, Spot};
+use super::edge::{shared, Room, Side, Spot};
 use super::way::{self, Ends, Leg};
 use crate::pets::Display;
 use serde::{Deserialize, Serialize};
@@ -82,6 +82,11 @@ pub struct Part {
 
 /// The gap it keeps from the sides of the screen, in logical px.
 pub const GAP: f64 = 12.0;
+/// What it says over its head or under its feet: how far that goes to both sides of its middle, and how high it gets, with two
+/// lines, their keys, and its talk box open (src/surfaces/deskBuddy.css).
+const SAYS: (f64, f64) = (136.0, 170.0);
+/// Where a menu opens under what opens it, about as large as they get.
+const MENU: (f64, f64) = (300.0, 380.0);
 
 // Px of the figure at its first size, 152 of them from its crown to its soles.
 
@@ -91,6 +96,12 @@ const BESIDE: (f64, f64) = (75.0, 14.0);
 const CHEST: f64 = 104.0;
 /// Nearer than this it is there already.
 const NEAR: f64 = 40.0;
+/// Its body with a hat on: how far to both sides of its middle, and up from its soles.
+const BODY: (f64, f64) = (44.0, 178.0);
+/// It stands this much lower than a thing that it holds a hand up to.
+const HAND_UP: f64 = 30.0;
+/// Further than this, it runs there.
+const FAR: f64 = 800.0;
 const A_BIT: (f64, f64) = (120.0, 90.0);
 /// With its feet this near to the floor it stands on it, and goes on standing on it.
 const ON_FLOOR: f64 = 60.0;
@@ -123,10 +134,6 @@ impl Room {
         self.big_on(d) * d.scale
     }
 
-    pub(super) fn spot(&self, at: (i32, i32), side: Option<Side>, d: &Display) -> Spot {
-        Spot { at, size: self.size_on(d), big: self.big_on(d), side }
-    }
-
     /// Its corner when it is on its feet: over its seat where it sits on the Dock. Before it ducks behind the
     /// Dock or the foot of the screen, it stands on that.
     fn standing(&self, at: (i32, i32), side: Option<Side>, d: &Display) -> (i32, i32) {
@@ -150,7 +157,7 @@ impl Room {
         let level = |x: i32| if on_floor { floor(x) } else { stood.1 };
         let far = |at: (i32, i32)| (at.0 - stood.0).abs().max((at.1 - stood.1).abs());
         let go = |spot: Spot| if far(spot.at) <= px(NEAR, big) && now.side.is_none() { Err(Went::Here) } else { Ok(Errand::To { spot, runs: false }) };
-        let to = |at: (i32, i32)| go(self.spot(self.fits(at, d), None, d));
+        let to = |at: (i32, i32)| go(self.spot(self.fits(at, d), None, false, d));
         let corner = |right: bool| {
             let x = if right { end - size.0 - px(GAP, scale) } else { left + px(GAP, scale) };
             (x, floor(x))
@@ -168,7 +175,7 @@ impl Room {
                     None => level(x),
                     Some(0) => work.1 + work.3 as i32 / 2 - self.middle(d).1,
                     Some(1..) => floor(x),
-                    Some(_) => work.1,
+                    Some(_) => work.1 - self.over(d),
                 };
                 to((x, y))
             }
@@ -176,7 +183,7 @@ impl Room {
                 let (dx, dy) = (i32::from(x.unwrap_or(0).signum()) * px(A_BIT.0, big), i32::from(y.unwrap_or(0).signum()) * px(A_BIT.1, big));
                 let x = stood.0 + dx;
                 let at = self.fits((x, if dy == 0 { level(x) } else { stood.1 + dy }), d);
-                if far(at) < px(NEAR * 0.75, big) { Err(Went::No) } else { Ok(Errand::To { spot: self.spot(at, None, d), runs: false }) }
+                if far(at) < px(NEAR * 0.75, big) { Err(Went::No) } else { Ok(Errand::To { spot: self.spot(at, None, false, d), runs: false }) }
             }
             Goal::Screen => self.next_screen(x, d, stood, on_floor),
             Goal::Corner => go(self.stand(None, None, GAP).ok_or(Went::No)?),
@@ -196,9 +203,9 @@ impl Room {
                 let d = self.screen_at(((from + till) / 2, (top + foot) / 2)).ok_or(Went::Nodock)?;
                 self.ledge(d).ok_or(Went::Side)?;
                 let at = self.stands(Side::Dock, stood, d).ok_or(Went::Small)?;
-                if now.side == Some(Side::Dock) { Err(Went::Here) } else { Ok(Errand::To { spot: self.spot(at, Some(Side::Dock), d), runs: false }) }
+                if now.side == Some(Side::Dock) { Err(Went::Here) } else { Ok(Errand::To { spot: self.spot(at, Some(Side::Dock), false, d), runs: false }) }
             }
-            Goal::Off if now.side == Some(Side::Dock) => Ok(Errand::To { spot: self.spot(self.fits(stood, d), None, d), runs: false }),
+            Goal::Off if now.side == Some(Side::Dock) => Ok(Errand::To { spot: self.spot(self.fits(stood, d), None, false, d), runs: false }),
             Goal::Off => Err(Went::No),
         }
     }
@@ -216,7 +223,56 @@ impl Room {
         let x = if room(first) || !room(other) { first } else { other };
         let at = self.fits((x, p.1 + px(CHEST, big) - self.soles(d)), d);
         let near = (at.0 - stood.0).abs().max((at.1 - stood.1).abs()) <= px(NEAR, big);
-        if same && near && side.is_none() { Err(Went::Here) } else { Ok(Errand::To { spot: self.spot(at, None, d), runs: false }) }
+        if same && near && side.is_none() { Err(Went::Here) } else { Ok(Errand::To { spot: self.spot(at, None, false, d), runs: false }) }
+    }
+
+    /// Beside a thing on the screen (left, top, width, height), to point at it: with its chest level with it, on the side that
+    /// is nearer, and neither its body nor what it says over it. Without room beside it, it stands under it or on top of it.
+    /// `opens`: a menu will open under the thing, and it keeps out of that as well.
+    pub fn by(&self, thing: [i32; 4], opens: bool, now: Now) -> Result<Errand, Went> {
+        let [x, y, w, h] = thing;
+        let middle = (x + w / 2, y + h / 2);
+        let (was, d) = (self.display_of(now.at).ok_or(Went::No)?, self.screen_at(middle).ok_or(Went::No)?);
+        let (size, soles, big, scale) = (self.size_on(d), self.soles(d), self.px_on(d), d.scale);
+        let (half, reach, gap) = (size.0 / 2, px(BESIDE.0, big) + px(BESIDE.1, scale), px(GAP, scale));
+        let menu = (px(MENU.0, scale), px(MENU.1, scale));
+        let level = middle.1 + px(CHEST, big);
+        // Its middle and its soles there, and whether it holds a hand up to the thing.
+        let spots = [
+            Some(((x - reach, level), false)),
+            Some(((x + w + reach, level), false)),
+            opens.then_some(((x + menu.0 + reach, level), false)),
+            Some(((middle.0, y + h + px(HAND_UP + BODY.1, big)), true)),
+            Some(((middle.0, y - gap), false)),
+        ];
+        let foot = d.work.1 + d.work.3 as i32;
+        let hides = |at: (i32, i32), size: (i32, i32), what: [i32; 4]| {
+            let area = i64::from(what[2].max(1)) * i64::from(what[3].max(1));
+            shared(at, size, (what[0], what[1], what[2].max(1) as u32, what[3].max(1) as u32)) as f64 / area as f64
+        };
+        let stood = self.standing(now.at, now.side, was);
+        let from = (stood.0 + self.size_on(was).0 / 2, stood.1 + self.soles(was));
+        let far = |to: (i32, i32)| f64::from(to.0 - from.0).hypot(f64::from(to.1 - from.1));
+        let weighed = spots.into_iter().flatten().map(|((mid, line), below)| {
+            let at = self.fits((mid - half, line - soles), d);
+            let (mid, line) = (at.0 + half, at.1 + soles);
+            let (body, says) = ((px(BODY.0, big), px(BODY.1, big)), (px(SAYS.0, scale), px(SAYS.1, scale)));
+            let under = at.1 < d.work.1 || (below && line + gap + says.1 <= foot);
+            let over = |what: [i32; 4]| {
+                let words = if under { line } else { line - body.1 - says.1 };
+                hides((mid - body.0, line - body.1), (2 * body.0, body.1), what) + hides((mid - says.0, words), (2 * says.0, says.1), what)
+            };
+            let hidden = over(thing) + if opens { over([x, y + h, menu.0, menu.1]) } else { 0.0 };
+            // Under a thing it is in the way of what is there, so beside it is better, unless that hides some of it.
+            let cost = far((mid, line)) + if hidden > 0.0 { 3000.0 * (1.0 + hidden) * big } else { 0.0 } + if below { 500.0 * big } else { 0.0 };
+            (cost, at, under)
+        });
+        let (_, at, under) = weighed.min_by(|a, b| a.0.total_cmp(&b.0)).ok_or(Went::No)?;
+        let goes = far((at.0 + half, at.1 + soles));
+        if std::ptr::eq(d, was) && goes <= f64::from(px(NEAR, big)) && now.side.is_none() {
+            return Err(Went::Here);
+        }
+        Ok(Errand::To { spot: self.spot(at, None, under, d), runs: goes > FAR * big })
     }
 
     /// The screen on that side, Lens's own, or the next one, at the same place there.
@@ -249,7 +305,7 @@ impl Room {
         let (w, h) = (f64::from(next.work.2), f64::from(next.work.3));
         let x = next.work.0 + (across * w) as i32 - self.size_on(next).0 / 2;
         let y = if on_floor { next.y + next.h as i32 } else { next.work.1 + (down * h) as i32 - self.soles(next) };
-        Ok(Errand::To { spot: self.spot(self.fits((x, y), next), None, next), runs: false })
+        Ok(Errand::To { spot: self.spot(self.fits((x, y), next), None, false, next), runs: false })
     }
 
     /// How far its window can go to both sides on the floor it is on: the length of the Dock on that, and up to the
@@ -273,7 +329,7 @@ impl Room {
     fn straight(&self, from: (i32, i32), x: i32, d: &Display) -> bool {
         let (size, half, soles) = (self.size_on(d), self.size_on(d).0 / 2, self.soles(d));
         let (a, b) = (from.0.min(x) + half, from.0.max(x) + half);
-        let fine = |x: i32| self.screen_at((x, from.1 + soles - 1)).is_some_and(|o| self.size_on(o) == size && from.1 >= o.work.1);
+        let fine = |x: i32| self.screen_at((x, from.1 + soles - 1)).is_some_and(|o| self.size_on(o) == size && from.1 >= o.work.1 - self.over(o));
         (a..b).step_by(48).chain([b]).all(fine)
     }
 
@@ -289,7 +345,9 @@ impl Room {
         };
         // Up from its seat it begins there. From behind the Dock its window glides to where it stands first.
         let begins = if now.side == Some(Side::Dock) { now.at } else { from };
-        let part = |from: (i32, i32), d: &Display, legs: Vec<Leg>| Part { from, size: self.size_on(d), big: self.big_on(d), legs };
+        // Long all the way when it is up at the top of a screen at either end: it grows and shrinks where that shows nowhere.
+        let long = from.1 < a.work.1 || matches!(errand, Errand::To { spot, .. } if spot.under);
+        let part = |from: (i32, i32), d: &Display, legs: Vec<Leg>| Part { from, size: self.long(d, long), big: self.big_on(d), legs };
         let (spot, runs) = match *errand {
             Errand::Stroll { dx, runs } => {
                 legs.extend(way::over(f64::from(dx), 0.0, pa, runs));
@@ -335,7 +393,7 @@ impl Room {
             Errand::To { spot, .. } => *spot,
             Errand::Stroll { .. } => {
                 let d = self.display_of(now.at).unwrap_or(&self.displays[0]);
-                self.spot(self.standing(now.at, now.side, d), None, d)
+                self.spot(self.standing(now.at, now.side, d), None, false, d)
             }
         }
     }
@@ -383,7 +441,7 @@ mod tests {
         assert_eq!(to(&r, Goal::Pointer, AS_IT_IS, at(12, FLOOR), (100, 500)).map(|p| p.0), Ok(100 + 89 - 150));
         assert_eq!(to(&r, Goal::Pointer, AS_IT_IS, at(1500, FLOOR), (1900, 500)).map(|p| p.0), Ok(1920 - 300), "all of its window stays on the screen");
         // Near the top and the foot it stays on the screen, and it stands on the Dock, not before its apps.
-        assert_eq!(to(&r, Goal::Pointer, AS_IT_IS, at(12, FLOOR), (900, 3)).map(|p| p.1), Ok(32));
+        assert_eq!(to(&r, Goal::Pointer, AS_IT_IS, at(12, FLOOR), (900, 3)).map(|p| p.1), Ok(32 - 220));
         assert_eq!(to(&r, Goal::Pointer, AS_IT_IS, at(12, FLOOR), (900, 1070)).map(|p| p.1), Ok(ON_DOCK));
         assert_eq!(to(&r, Goal::Pointer, AS_IT_IS, at(12, ON_DOCK), (300, 1070)).map(|p| p.1), Ok(FLOOR));
         assert_eq!(to(&r, Goal::Pointer, AS_IT_IS, at(660, level + 10), (900, 500)), Err(Went::Here));
@@ -391,6 +449,109 @@ mod tests {
         let both = room(&[HOME, SHARP]);
         assert_eq!(to(&both, Goal::Pointer, AS_IT_IS, at(12, FLOOR), (3000, 800)).map(|p| p.0), Ok(3000 - (131 + 25) - 262));
         assert_eq!(r.find(Goal::Pointer, (None, None), at(12, FLOOR), None), Err(Went::No));
+    }
+
+    /// Its body and what it says, once it is there to show something: left, top, right, foot.
+    fn boxes(r: &Room, spot: Spot, d: &Display) -> [[i32; 4]; 2] {
+        let (mid, line, big, s) = (spot.at.0 + r.size_on(d).0 / 2, spot.at.1 + r.soles(d), r.px_on(d), d.scale);
+        let head = line - px(152.0, big);
+        let words = if spot.under { [line + px(4.0, s), line + px(170.0, s)] } else { [head - px(26.0, big) - px(166.0, s), head - px(26.0, big)] };
+        [[mid - px(26.0, big), head, mid + px(26.0, big), line], [mid - px(136.0, s), words[0], mid + px(136.0, s), words[1]]]
+    }
+    /// How much of the thing is behind that box, from 0 to 1.
+    fn covers(b: [i32; 4], thing: [i32; 4]) -> f64 {
+        let (w, h) = (b[2].min(thing[0] + thing[2]) - b[0].max(thing[0]), b[3].min(thing[1] + thing[3]) - b[1].max(thing[1]));
+        f64::from(w.max(0)) * f64::from(h.max(0)) / (f64::from(thing[2]) * f64::from(thing[3]))
+    }
+    fn shows(r: &Room, thing: [i32; 4], now: Now) -> Spot {
+        match r.by(thing, false, now) {
+            Ok(Errand::To { spot, .. }) => spot,
+            other => panic!("{thing:?}: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn it_shows_a_thing_from_beside_it_and_hides_none_of_it() {
+        for d in [HOME, SHARP] {
+            for big in [0.75, 1.0, 1.4, 1.9, 2.5] {
+                let r = Room { big, ..room(&[HOME, SHARP]) };
+                let s = d.scale;
+                for (w, h) in [(24.0, 24.0), (60.0, 28.0), (140.0, 32.0), (700.0, 34.0), (1500.0, 40.0)] {
+                    for (across, down) in (0..=8).flat_map(|x| (0..=8).map(move |y| (f64::from(x) / 8.0, f64::from(y) / 8.0))) {
+                        let (w, h) = (px(w, s).min(d.w as i32), px(h, s));
+                        let x = d.x + (across * f64::from(d.w as i32 - w)) as i32;
+                        let y = d.work.1 + (down * f64::from(d.work.3 as i32 - h)) as i32;
+                        for now in [at(12, FLOOR), at(1500, 200), at(2600, 500)] {
+                            if r.by([x, y, w, h], false, now) == Err(Went::Here) {
+                                continue;
+                            }
+                            let spot = shows(&r, [x, y, w, h], now);
+                            let [body, words] = boxes(&r, spot, &d);
+                            let all = (big, d.scale, [x, y, w, h], spot);
+                            // Larger than usual, it can have no place at all that is free by a thing as wide as that.
+                            let some = if big > 1.0 && w > px(1000.0, s) { 0.1 } else { 0.0 };
+                            assert!(covers(body, [x, y, w, h]) + covers(words, [x, y, w, h]) <= some, "{all:?} {body:?} {words:?}");
+                            assert!(body[0] >= d.x && body[2] <= right(&d) && body[1] >= d.work.1 && body[3] <= d.y + d.h as i32, "{all:?} {body:?}");
+                            assert!(words[0] >= d.x && words[2] <= right(&d) && words[1] >= d.work.1 && words[3] <= d.y + d.h as i32, "{all:?} {words:?}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn it_goes_to_the_nearer_side_and_under_a_thing_that_is_as_wide_as_the_screen() {
+        let r = room(&[HOME]);
+        let mid = |s: Spot| s.at.0 + 150;
+        // A button in a tool bar at the top: from the left it stops on its left, and talks under its feet.
+        let bold = [900, 60, 32, 32];
+        let there = shows(&r, bold, at(12, FLOOR));
+        assert_eq!((mid(there), there.at.1, there.under), (900 - 89, 32 - 220, true), "as high as it can go");
+        assert_eq!(mid(shows(&r, bold, at(1500, FLOOR))), 932 + 89);
+        assert_eq!(r.by(bold, false, Now { at: there.at, side: None }), Err(Went::Here));
+        // In the corner there is one side only.
+        assert_eq!(mid(shows(&r, [1874, 32, 46, 32], at(1500, FLOOR))), 1770, "all of its window stays on the screen");
+        assert_eq!(mid(shows(&r, [0, 400, 40, 40], at(1500, FLOOR))), 150);
+        // An address bar from one side to the other: under it, with a hand up.
+        let bar = shows(&r, [100, 90, 1720, 36], at(12, FLOOR));
+        assert_eq!((mid(bar), bar.at.1 + 406, bar.under), (960, 126 + 208, true));
+        // What is in the taskbar or in the Dock it shows from the floor there.
+        let start = shows(&r, [700, 1012, 44, 44], at(12, 300));
+        assert!((mid(start), start.at.1) == (700 - 89, ON_DOCK) && !start.under, "{start:?}");
+        assert!(matches!(r.by(bold, false, at(12, FLOOR)), Ok(Errand::To { runs: true, .. })));
+        assert!(matches!(r.by([500, 700, 32, 32], false, at(12, FLOOR)), Ok(Errand::To { runs: false, .. })));
+        assert_eq!(r.by([5000, 60, 32, 32], false, at(12, FLOOR)), Err(Went::No), "on no screen");
+    }
+
+    #[test]
+    fn it_keeps_out_of_the_menu_that_opens() {
+        let r = room(&[HOME]);
+        let open = |thing: [i32; 4], now| match r.by(thing, true, now) {
+            Ok(Errand::To { spot, .. }) => spot,
+            other => panic!("{other:?}"),
+        };
+        // "File" in the corner: past the menu. In the middle of the bar, on the other side of it.
+        for (thing, now, from, to) in [([10, 60, 44, 28], at(12, FLOOR), 310, 480), ([800, 60, 44, 28], at(12, FLOOR), 600, 790), ([800, 60, 44, 28], at(1500, FLOOR), 1100, 1300)] {
+            let spot = open(thing, now);
+            let [body, words] = boxes(&r, spot, &HOME);
+            assert!((from..to).contains(&(spot.at.0 + 150)), "{thing:?}: {spot:?}");
+            assert!(covers(body, [thing[0], 88, 300, 380]) == 0.0 && covers(words, thing) == 0.0, "{spot:?}");
+        }
+    }
+
+    #[test]
+    fn up_to_the_top_and_back_its_window_is_long_all_the_way() {
+        let r = room(&[HOME]);
+        let from = at(12, FLOOR);
+        let errand = r.by([900, 60, 32, 32], false, from).unwrap();
+        let there = r.ends(from, &errand);
+        let parts = r.way(from, false, &errand);
+        assert_eq!((parts.len(), parts[0].size, there.size), (1, (300, 660), (300, 660)));
+        assert_eq!(*stops(&parts).last().unwrap(), there.at);
+        let back = r.find(Goal::Corner, (None, None), Now { at: there.at, side: None }, None).unwrap();
+        assert_eq!(r.way(Now { at: there.at, side: None }, false, &back)[0].size, (300, 660));
+        assert_eq!(r.ends(from, &back).size, (300, 440));
     }
 
     #[test]
@@ -401,7 +562,7 @@ mod tests {
         assert_eq!(part(1, 9, at(12, FLOOR)), Ok((1920 - 300 - 12, FLOOR)));
         assert_eq!(part(0, 9, at(12, FLOOR)), Ok((810, ON_DOCK)), "the Dock is in the middle");
         assert_eq!(part(1, 9, at(12, 200)), Ok((1608, 200)), "in the air it stays as high as it is");
-        assert_eq!(part(1, -1, at(12, FLOOR)), Ok((1608, 32)));
+        assert_eq!(part(1, -1, at(12, FLOOR)), Ok((1608, 32 - 220)));
         assert_eq!(part(9, 1, at(900, 200)), Ok((900, ON_DOCK)));
         assert_eq!(part(0, 0, at(12, 200)), Ok((810, 32 + 524 - 330)));
         assert_eq!(part(-1, 9, at(20, FLOOR)), Err(Went::Here));

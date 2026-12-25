@@ -94,6 +94,7 @@ pub const COMMANDS: &[CommandInfo] = &[
 pub const IN_APPS: &[CommandInfo] = &[
     CommandInfo { id: crate::ai::USE_APP, group: "Apps", title: "Click, type and scroll in an app", examples: &["click save", "type hello in notepad", "scroll down"], risk: "confirm" },
     CommandInfo { id: crate::ai::READ_APP, group: "Apps", title: "Read a window to you", examples: &["read this window to me"], risk: "low" },
+    CommandInfo { id: crate::ai::SHOW_APP, group: "Apps", title: "Show you things in an app", examples: &["what's this button", "which app is this", "where's my mouse", "where is print in notepad"], risk: "low" },
 ];
 
 /// Lens Buddy on the desktop. Listed only where this Lens has one.
@@ -172,8 +173,8 @@ mod tests {
         }
         for c in IN_APPS {
             for said in c.examples {
-                let read = crate::pc::instant::reads(said, &|_| true).is_some() || crate::pc::instant::read(said, &|_| true).is_some();
-                assert!(read, "the list offers \"{said}\", so it has to work");
+                let read = crate::ai::pc_intent_for(said, &|_| true).map(|i| i.action);
+                assert_eq!(read.as_deref(), Some(c.id), "the list offers \"{said}\", so it has to work");
             }
         }
     }

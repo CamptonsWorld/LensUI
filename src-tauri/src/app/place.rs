@@ -222,9 +222,25 @@ fn apply_click_through(win: &WebviewWindow, ignore: bool) -> tauri::Result<()> {
             if prev == 0 && GetLastError() != WIN32_ERROR(0) {
                 return Err(tauri::Error::Io(std::io::Error::last_os_error()));
             }
+            whole_layer(hwnd);
         }
     }
     Ok(())
+}
+
+/// Tells Windows that the layer covers the whole window. A layer that never heard how see-through
+/// it is keeps the size it went on with: once such a window grew, every click beyond that size went
+/// to the window behind it (the legs of a large Buddy, seen on Windows Server 2025). 255 changes
+/// nothing on screen, and a layer that already has its own value keeps it.
+#[cfg(windows)]
+unsafe fn whole_layer(hwnd: windows::Win32::Foundation::HWND) {
+    use windows::Win32::Foundation::COLORREF;
+    use windows::Win32::UI::WindowsAndMessaging::{GetLayeredWindowAttributes, SetLayeredWindowAttributes, LAYERED_WINDOW_ATTRIBUTES_FLAGS, LWA_ALPHA};
+    let mut flags = LAYERED_WINDOW_ATTRIBUTES_FLAGS(0);
+    if GetLayeredWindowAttributes(hwnd, None, None, Some(&mut flags)).is_err() {
+        // Not a layered window, or Windows refused: clicks work as they did before.
+        let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA);
+    }
 }
 
 #[cfg(not(windows))]

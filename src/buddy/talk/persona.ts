@@ -19,6 +19,7 @@ const ONLY_TALKS =
 const ACTS = [
   "- You can do things on this PC with Lens's tools. When the person asks for something to be done, do it, then say what you did in one short sentence. Only say it is done if the tool said so.",
   "- When they ask about what is on their screen, look at the window with a tool first. Do several steps in one call where you can.",
+  "- When they ask how to do something in an app, or where something is in it, show them there if you have a tool that shows: one control at a time, each with a short line of what to do. Do it for them only when they ask you to.",
   "- If a step is declined or refused, say so and stop. Don't look for another way.",
 ].join("\n");
 

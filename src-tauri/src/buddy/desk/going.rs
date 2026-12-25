@@ -1,7 +1,8 @@
 //! The Buddy on its way over the desktop (docs/plans/buddy-comes-here.md, "Going somewhere"). Its window goes
 //! along the legs that goal.rs worked out, once for every picture of the screen, and its page plays the same
-//! legs, so that each foot stands still on the screen while it stands. What stops it halfway, and when it
-//! comes along with the pointer, is here too.
+//! legs, so that each foot stands still on the screen while it stands. What stops it halfway, when it
+//! comes along with the pointer, and how it goes to what Lens shows somebody (docs/plans/buddy-shows-you.md)
+//! and back, is here too.
 
 use super::*;
 use crate::buddy::goal::{Errand, Goal, Now, Part, Went};
@@ -21,6 +22,9 @@ const AT_WORK: Duration = Duration::from_millis(2500);
 const STILL: i32 = 4;
 /// It stays where it is while the pointer rests nearer than this, in px of the figure at its first size.
 const LEASH: f64 = 220.0;
+/// When what it showed is over it stays for as long, and then goes back to its place. An AI needs a moment for its next step.
+const GOES_BACK: Duration = Duration::from_millis(2500);
+const GOES_BACK_AI: Duration = Duration::from_secs(9);
 /// How often it looks whether something is in its way, on the way.
 const LOOKS: Duration = Duration::from_millis(250);
 const FEELS: Duration = Duration::from_millis(33);
@@ -30,6 +34,10 @@ const FEELS: Duration = Duration::from_millis(33);
 pub(super) enum To {
     Goal(Goal, Option<i8>, Option<i8>),
     Behind(Side),
+    /// Beside a thing on the screen, to point at it, and whether a menu will open there.
+    Thing([i32; 4], bool),
+    /// Back to its place after that.
+    Back,
 }
 
 struct Asked {
@@ -44,6 +52,11 @@ static ASKED: Mutex<Option<Asked>> = Mutex::new(None);
 static FOLLOWS: AtomicBool = AtomicBool::new(false);
 /// It was told to stay where it is.
 static STAY: AtomicBool = AtomicBool::new(false);
+/// It is away from its place to show something: where it stands, and whether it talks under its feet there. Its place is
+/// kept, so it is back there when Lens starts again.
+static VISIT: Mutex<Option<((i32, i32), bool)>> = Mutex::new(None);
+/// When it goes back.
+static BACK: Mutex<Option<Instant>> = Mutex::new(None);
 
 /// The legs, and when they began, in ms since 1970: its page has the same clock.
 #[derive(Debug, Clone, Serialize)]
@@ -75,6 +88,47 @@ pub(super) fn send(to: To) {
 pub(super) fn ends(app: &AppHandle) {
     *ASKED.lock().unwrap_or_else(|e| e.into_inner()) = None;
     follow(app, false);
+    forget_visit();
+}
+
+fn visit() -> Option<((i32, i32), bool)> {
+    *VISIT.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn forget_visit() {
+    *VISIT.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    *BACK.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+/// Beside what it shows or not, it doesn't go back from here: the person picked it up, or told it to stay.
+pub(super) fn stays_here() {
+    if let Some(((x, y), _)) = visit() {
+        keep::change(|k| (k.place, k.side) = (Some([x, y]), None));
+    }
+    forget_visit();
+}
+
+/// Where it stands now: beside what it shows, or at the place it was left.
+pub(super) fn spot_now(room: &Room, left: (Option<[i32; 2]>, Option<Side>)) -> Option<Spot> {
+    match visit() {
+        Some((at, under)) => room.visits(at, under),
+        None => room.stand(left.0, left.1, GAP),
+    }
+}
+
+/// Lens rings a thing for the person: it goes there to point at it, when it is out. `opens`: a menu will open there.
+pub(crate) fn shows(thing: [i32; 4], opens: bool) {
+    if is_here() {
+        *BACK.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        send(To::Thing(thing, opens));
+    }
+}
+
+/// The ring is gone. `more`: an AI showed it, and may have more to show.
+pub(crate) fn has_shown(more: bool) {
+    let later = Instant::now() + if more { GOES_BACK_AI } else { GOES_BACK };
+    *BACK.lock().unwrap_or_else(|e| e.into_inner()) = Some(later);
+    WAKE.wake();
 }
 
 fn find(room: &Room, to: To, now: Now, pointer: Option<(i32, i32)>) -> Result<Errand, Went> {
@@ -83,7 +137,13 @@ fn find(room: &Room, to: To, now: Now, pointer: Option<(i32, i32)>) -> Result<Er
         To::Behind(side) => {
             let at = room.sent(side, now.at).ok_or(Went::No)?;
             let d = room.display_of(at).ok_or(Went::No)?;
-            Ok(Errand::To { spot: room.spot(at, Some(side), d), runs: false })
+            Ok(Errand::To { spot: room.spot(at, Some(side), false, d), runs: false })
+        }
+        To::Thing(thing, opens) => room.by(thing, opens, now),
+        To::Back => {
+            let k = keep::load();
+            let spot = room.stand(k.place, k.side, GAP).ok_or(Went::No)?;
+            Ok(Errand::To { spot, runs: false })
         }
     }
 }
@@ -135,8 +195,15 @@ pub(super) fn due(app: &AppHandle, win: &tauri::WebviewWindow, trail: &mut Trail
         return None;
     }
     drop(asked);
+    let mut back = BACK.lock().unwrap_or_else(|e| e.into_inner());
+    if back.is_some_and(|at| now >= at) && !TYPING.load(Ordering::Relaxed) && !env::button_down() {
+        *back = None;
+        // Coming along with the pointer, it does that from here.
+        return visit().map(|_| if follows() { To::Goal(Goal::Follow, None, None) } else { To::Back });
+    }
+    drop(back);
     let idle = Duration::from_millis(crate::win_desktop_input::idle_ms());
-    if !follows() || quiet || trail.near || TYPING.load(Ordering::Relaxed) || env::button_down() || crate::presence::pressing() || !may_come(trail.rested(now), idle) {
+    if !follows() || quiet || visit().is_some() || trail.near || TYPING.load(Ordering::Relaxed) || env::button_down() || crate::presence::pressing() || !may_come(trail.rested(now), idle) {
         return None;
     }
     // Once for each rest.
@@ -167,10 +234,22 @@ pub(super) fn go(app: &AppHandle, win: &tauri::WebviewWindow, stands: &Stands, t
     let at = corner(win)?;
     let room = Room::now(app);
     let now = Now { at, side: stands.side() };
-    let errand = find(&room, to, now, env::cursor()).ok()?;
+    let Ok(errand) = find(&room, to, now, env::cursor()) else {
+        if !matches!(to, To::Thing(..)) && visit().is_some() {
+            stays_here(); // with nowhere to go back to
+        }
+        return None;
+    };
     let there = room.ends(now, &errand);
     // Kept first: put away on the way, it is there when it comes back.
-    keep::change(|k| (k.place, k.side) = (Some([there.at.0, there.at.1]), there.side));
+    match to {
+        To::Thing(..) => *VISIT.lock().unwrap_or_else(|e| e.into_inner()) = Some((there.at, there.under)),
+        To::Back => forget_visit(),
+        To::Goal(..) | To::Behind(_) => {
+            forget_visit();
+            keep::change(|k| (k.place, k.side) = (Some([there.at.0, there.at.1]), there.side));
+        }
+    }
     STAY.store(false, Ordering::Relaxed);
     let sits = BODY.lock().unwrap_or_else(|e| e.into_inner()).sits;
     let parts = if calm { Vec::new() } else { room.way(now, sits, &errand) };
@@ -181,12 +260,13 @@ pub(super) fn go(app: &AppHandle, win: &tauri::WebviewWindow, stands: &Stands, t
     for (i, part) in parts.iter().enumerate() {
         big = part.big;
         if i == 0 {
+            longer(win, part.size);
             glide(win, part.from);
         } else {
             crate::app::place::place_window(win, part.from.0, part.from.1, part.size.0 as u32, part.size.1 as u32);
             say(app, |pc| (pc.big, pc.sizing) = (part.big, false));
         }
-        halt = ride(app, win, touch, part, i + 1 < parts.len());
+        halt = ride(app, win, &room, touch, part, i + 1 < parts.len());
         if halt != Halt::There {
             break;
         }
@@ -196,18 +276,26 @@ pub(super) fn go(app: &AppHandle, win: &tauri::WebviewWindow, stands: &Stands, t
     }
     match halt {
         Halt::There => say(app, |pc| pc.side = there.side),
+        // On its way to the next thing that Lens shows, it stands here only for a moment.
+        Halt::Stopped if next_thing() => *VISIT.lock().unwrap_or_else(|e| e.into_inner()) = corner(win).map(|at| (at, room.at_top(at))),
         Halt::Stopped => {
+            forget_visit();
             if let Some((x, y)) = corner(win) {
                 keep::change(|k| (k.place, k.side) = (Some([x, y]), None));
             }
         }
         Halt::Held | Halt::Off => {
             SENT.store(halt == Halt::Off, Ordering::Relaxed);
-            let spot = corner(win).map(|at| Spot { at, size: size_at(scale_of(win), big), big, side: None });
+            let spot = corner(win).map(|at| Spot { at, size: size_at(scale_of(win), big), big, side: None, under: false });
             return Some(Stands { spot, left: (Some([there.at.0, there.at.1]), there.side) });
         }
     }
     Some(Stands::there(app, win, calm))
+}
+
+/// It was sent to another thing that Lens shows.
+fn next_thing() -> bool {
+    ASKED.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|a| matches!(a.to, To::Thing(..)))
 }
 
 fn epoch_ms() -> f64 {
@@ -215,7 +303,7 @@ fn epoch_ms() -> f64 {
 }
 
 /// Along the legs of one part. `on`: there is another one after it, where its window has another size.
-fn ride(app: &AppHandle, win: &tauri::WebviewWindow, touch: &mut Touch, part: &Part, on: bool) -> Halt {
+fn ride(app: &AppHandle, win: &tauri::WebviewWindow, room: &Room, touch: &mut Touch, part: &Part, on: bool) -> Halt {
     let say_legs = |at: f64, legs: &[Leg]| {
         let _ = app.emit_to(LABEL, EVT_WAY, Some(Going { at, legs: legs.to_vec() }));
     };
@@ -232,6 +320,9 @@ fn ride(app: &AppHandle, win: &tauri::WebviewWindow, touch: &mut Touch, part: &P
         let (dx, dy) = way::moved(&legs, t.min(ends));
         let at = (from.0 + dx.round() as i32, from.1 + dy.round() as i32);
         platform::move_to(win, at.0, at.1);
+        // Its bubble goes under it as soon as there is no room over its head.
+        let under = room.at_top(at);
+        say(app, |pc| pc.under = under);
         if GRAB.lock().unwrap_or_else(|e| e.into_inner()).is_some() {
             return Halt::Held;
         }
@@ -287,6 +378,7 @@ pub(crate) fn buddy_desk_go(app: AppHandle, to: Goal, x: Option<i8>, y: Option<i
     if to == Goal::Stay {
         *ASKED.lock().unwrap_or_else(|e| e.into_inner()) = None;
         follow(&app, false);
+        stays_here();
         STAY.store(true, Ordering::Relaxed);
         return Went::Here;
     }
@@ -338,6 +430,12 @@ fn now_out() -> bool {
     keep::desk_on() && !resting()
 }
 
+/// It is out, and nothing keeps it from being seen: a full screen app does, and a call.
+pub(crate) fn is_here() -> bool {
+    let shown = PC.lock().unwrap_or_else(|e| e.into_inner()).shown && RUNNING.load(Ordering::SeqCst);
+    shown && now_out()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -372,6 +470,8 @@ mod tests {
         let home = crate::pets::Display { x: 0, y: 0, w: 1920, h: 1080, work: (0, 32, 1920, 968), scale: 1.0 };
         let room = Room { displays: vec![home], home: 0, dock: Some((560, 1006, 1360, 1070)), away: false, big: 1.0, lines: LINES };
         let now = Now { at: (100, 594), side: None };
+        let Ok(Errand::To { spot, .. }) = find(&room, To::Thing([900, 60, 32, 32], false), now, None) else { panic!() };
+        assert!(spot.under && (700..900).contains(&(spot.at.0 + 150)), "beside a button in a tool bar: {spot:?}");
         let errand = find(&room, To::Behind(Side::Bottom), now, None).unwrap();
         let there = room.ends(now, &errand);
         assert_eq!(there.side, Some(Side::Bottom));

@@ -10,6 +10,7 @@ mock.module("@tauri-apps/api/event", () => ({ listen: async () => () => {}, emit
 
 const { routeQuery, decideIntent, isCommand, leads, worthReading } = await import("../ai/intent");
 const { aiPaletteItems } = await import("../ai/paletteAi");
+const { tells } = await import("../ai/runFromSearch");
 
 const h = { openAsk: mock(() => {}), runIntent: mock(() => {}), runQuickAction: mock(() => {}) };
 
@@ -43,7 +44,7 @@ describe("routeQuery", () => {
     }
     // In a Lens without a Buddy, and for a question to nobody, nothing changes.
     for (const q of ["Buddy, what's the time?", "tell Pip to dance"]) expect(routeQuery(q, true, false)).toEqual({ kind: "question", prompt: q });
-    for (const q of ["what is a black hole", "why is the sky blue, really?", "how do I hide the dock?"]) expect(routeQuery(q, true, true)).toEqual({ kind: "question", prompt: q });
+    for (const q of ["what is a black hole", "why is the sky blue, really?", "how do I hide the dock?"]) expect(routeQuery(q, false, true)).toEqual({ kind: "question", prompt: q });
   });
   test("what is still to happen is asked of Lens first, though it starts like a question", () => {
     const later = ["Tell me when the download is done", "tell me once Blender closes", "when the download is done, shut down the PC", "When Blender closes pause the music", "what are you waiting for", "What is Lens waiting for?", "notify me when it's done"];
@@ -75,6 +76,25 @@ describe("another app's window", () => {
     expect(routeQuery("click Save", true).kind).toBe("command");
     expect(routeQuery("type hello in Notepad", true).kind).toBe("command");
     expect(routeQuery("click Save", false).kind).toBe("none");
+  });
+  test("a question about something in it is shown there, and any other is still for an AI", () => {
+    const show = { action: "show_app", args: { say: "x" }, confidence: 0.95, summary: "Say what you're pointing at" };
+    for (const q of ["what's this button?", "which app is this?", "where is the Save button in Notepad?", "hey Lens, where's my mouse?", "how do I print in Word?", "whose window is this?"]) {
+      expect(routeQuery(q, true), q).toEqual({ kind: "question", prompt: q, points: true });
+      expect([worthReading(routeQuery(q, true), q), isCommand(routeQuery(q, true), q, show)], q).toEqual([true, true]);
+      // Where Lens has no part in other apps, it isn't even read.
+      expect(worthReading(routeQuery(q, false), q), q).toBe(false);
+    }
+    // Two words that nobody searches for.
+    expect(isCommand(routeQuery("what's this", true), "what's this", show)).toBe(true);
+    // Whatever else Lens could make of a question, that is what the person asked for.
+    const q = "what's 12 times 8?";
+    expect(isCommand(routeQuery(q, true), q, { action: "calculate", args: {}, confidence: 1, summary: "96" })).toBe(false);
+    expect(routeQuery("why is the sky blue?", true)).toEqual({ kind: "question", prompt: "why is the sky blue?" });
+    expect(decideIntent(show)).toMatchObject({ confirm: false, title: "Say what you're pointing at", subtitle: "Lens action · Enter to run" });
+    expect(leads(show)).toBe(true);
+    // With a ring there is nothing to read. Without one, search has closed and the words come in a notification.
+    expect(tells({ ...show, args: {} })).toBe(true);
   });
   test("one that names no open app never pushes the results down", () => {
     expect(leads(act(null))).toBe(false);

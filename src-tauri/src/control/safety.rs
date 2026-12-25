@@ -70,7 +70,8 @@ pub fn facts(call: &Call, site: Option<&str>) -> CallFacts {
         // A step that sends, deletes or installs already always asks (`pc::risk`).
         Call::Pc(c) => CallFacts {
             action: match c {
-                PcCall::Look { .. } => "read",
+                // Showing a step presses nothing, and the ring says whose words stand at it.
+                PcCall::Look { .. } | PcCall::Show { .. } => "read",
                 PcCall::Do { steps, .. } if steps.iter().any(|s| matches!(s, Step::Type { .. } | Step::Key(_))) => "type",
                 PcCall::Do { .. } => "click",
             },

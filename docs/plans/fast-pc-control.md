@@ -57,10 +57,12 @@ What the real apps taught, each now covered by those tests:
 - **A press moves the focus at once.** That counted as the change, so a slow button answered too early.
 - **Rows repeat themselves.** A list row that only holds a link of the same name, File Explorer's name cells and the arrows of scroll bars are left out, so the model has less to read.
 
-## The two tools
+## The tools
 
 - **`lens_pc_look`** `{ window?, find?, picture?, since? }`: a short numbered outline of one window. `window` is an id, an app name, or left out for the app in front. `picture` adds a JPEG. `since` answers "nothing changed" when that is so.
 - **`lens_pc_do`** `{ view | window, steps, look? }`: steps are `click`, `type`, `key`, `scroll` and `wait`. A control is given by its number, its name, or a spot in the picture.
+- **`lens_pc_show`** `{ view | window, on, say?, wait? }`, since 2026-12-25: puts a ring round one control for the person, says what to do, and answers once they have done it, with what
+  changed. It presses nothing ([buddy-shows-you.md](buddy-shows-you.md)).
 
 ```json
 { "view": "v12", "steps": [

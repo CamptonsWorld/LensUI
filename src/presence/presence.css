@@ -97,6 +97,70 @@
   .pr-ring, .pr-ripple, .pr-caret, .pr-twin-orb { animation: none !important; transition: opacity var(--lens-dur-fast) linear !important; }
 }
 
+/* The ring round what Lens is showing somebody, and its words (RingLayer.tsx). It has to be seen on every app, white ones and
+   dark ones, with any accent: a line of the accent inside one of the colour that is written on it. */
+.pr-here {
+  --pr-on: var(--lens-on-accent-fill, #09090b);
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: var(--pr-x) var(--pr-y);
+  width: var(--pr-w);
+  height: var(--pr-h);
+  box-sizing: border-box;
+  border: 3px solid var(--pr-accent);
+  border-radius: calc(var(--lens-radius, 8px) + 2px);
+  outline: 2px solid var(--pr-on);
+  box-shadow: 0 0 0 7px color-mix(in srgb, var(--pr-accent) 30%, transparent), 0 0 28px 6px color-mix(in srgb, var(--pr-accent) 40%, transparent);
+  opacity: 0;
+  transition: opacity var(--lens-dur-fast) var(--lens-ease-out), translate var(--lens-dur-fast) linear;
+}
+.pr-here[data-on] { opacity: 1; animation: pr-here 420ms cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes pr-here { from { opacity: 0; scale: 1.25; } to { opacity: 1; scale: 1; } }
+/* It calls for a moment, and then stays still. */
+.pr-here[data-on]::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  outline: 2px solid var(--pr-accent);
+  outline-offset: -2px;
+  border-radius: inherit;
+  opacity: 0;
+  animation: pr-calls 1.1s 420ms ease-out 2;
+}
+@keyframes pr-calls { from { opacity: 0.9; outline-offset: -2px; } to { opacity: 0; outline-offset: 11px; } }
+/* Round the pointer: from far around it. */
+.pr-here[data-round] { border-radius: 50%; transition: opacity var(--lens-dur-fast) var(--lens-ease-out); }
+.pr-here[data-round][data-on] { animation: pr-round 640ms cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes pr-round { from { opacity: 0; scale: 7; } 40% { opacity: 1; } to { scale: 1; } }
+.pr-says {
+  position: absolute;
+  left: var(--pr-x);
+  top: var(--pr-y);
+  width: max-content;
+  max-width: 320px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--lens-pack-elevated, var(--lens-surface-solid, #111116));
+  border: 1px solid rgb(var(--lens-ink, 255 255 255) / 0.16);
+  box-shadow: 0 8px 24px rgb(0 0 0 / calc(0.36 * var(--lens-shade-k, 1)));
+  color: var(--lens-fg, #fafafa);
+  font-size: 13px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  opacity: 0;
+  transition: opacity var(--lens-dur-fast) var(--lens-ease-out);
+}
+.pr-says[data-on] { opacity: 1; animation: pr-says 260ms 140ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@keyframes pr-says { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
+.pr-root[data-still] *, .pr-root[data-still] *::after { animation: none !important; transition: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pr-here, .pr-here[data-on], .pr-here[data-round][data-on], .pr-here[data-on]::after, .pr-says, .pr-says[data-on] { animation: none; transition: none; }
+}
+
 /* Banner: "Claude Desktop is controlling Lens · Stop" */
 .pr-bar {
   display: flex;

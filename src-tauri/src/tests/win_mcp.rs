@@ -646,7 +646,7 @@ fn calls_that_use_an_app_have_their_own_limit() {
     for _ in 0..RATE_MAX_PC_CALLS {
         assert!(s.allow_call(now, "lens_pc_do"));
     }
-    assert!(!s.allow_call(now, "lens_pc_look"), "one count for both tools");
+    assert!(!s.allow_call(now, "lens_pc_look") && !s.allow_call(now, "lens_pc_show"), "one count for all of them");
     assert!(s.allow_call(now + RATE_WINDOW + Duration::from_secs(1), "lens_get"));
 }
 

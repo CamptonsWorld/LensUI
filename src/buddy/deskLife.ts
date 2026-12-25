@@ -47,6 +47,8 @@ export interface DeskPc {
   big?: number;
   /** Its window is about to be another size: it is out of sight until then. */
   sizing?: boolean;
+  /** What it says goes under its feet: over its head there is no room, or something it shows. */
+  under?: boolean;
 }
 
 /** A Lens Timer, as far as the Buddy cares. */
@@ -314,6 +316,11 @@ export class DeskLife {
     this.pointer.at(way, hold);
   }
 
+  /** There is nothing to point at any more. */
+  letDown(): void {
+    this.pointer.down();
+  }
+
   /** It stands behind that edge now, or `out` in front of it for a moment. Null: nowhere near one. */
   peek(side: DeskSide | null, out = false): void {
     if (side) this.edge = { side, out, at: this.edge?.side === side ? this.edge.at : this.time };
@@ -407,7 +414,7 @@ export class DeskLife {
     this.lift = clamp(this.lift + (this.hand ? dt / 0.16 : -dt / 0.14), 0, 1);
     const hidden = this.edge !== null && !this.edge.out;
     this.behind = clamp(this.behind + (hidden ? dt / 0.35 : -dt / 0.2), 0, 1);
-    const point = this.pointer.sample(dt);
+    const point = this.pointer.sample(dt, calm || this.hushed);
     if (this.glance && this.time - this.glance.at > GLANCE_S) this.glance = null;
 
     const goes = this.going();

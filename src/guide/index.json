@@ -26178,7 +26178,7 @@
    "id": "feature.pc-control",
    "kind": "feature",
    "title": "Lens uses your apps",
-   "text": "Ask Lens, or an AI app you connected, to work in another app: it reads the buttons and boxes, presses and types. Sending, deleting and installing wait for you. Ask Lens Magic, or Settings › Lens Magic › AI apps (MCP).",
+   "text": "Ask Lens, or an AI app you connected, to press and type in another app, or to show you where something is. Sending, deleting and installing wait for you. Ask Lens Magic, or Settings › Lens Magic › AI apps (MCP).",
    "path": [
     "Lens",
     "Lens uses your apps"

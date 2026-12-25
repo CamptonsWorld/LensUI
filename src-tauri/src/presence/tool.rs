@@ -12,6 +12,25 @@ use super::{Actor, Step, StepKind};
 thread_local! {
     static CURRENT: RefCell<Option<Actor>> = const { RefCell::new(None) };
     static ORIGIN: std::cell::Cell<Origin> = const { std::cell::Cell::new(Origin::Agent) };
+    static REQUEST: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// Runs `f` as a step of this request to Lens's own AI, so that one which waits for the person ends when they call the
+/// request off.
+pub fn with_request<R>(id: &str, f: impl FnOnce() -> R) -> R {
+    struct Back(Option<String>);
+    impl Drop for Back {
+        fn drop(&mut self) {
+            REQUEST.with(|c| *c.borrow_mut() = self.0.take());
+        }
+    }
+    let _back = Back(REQUEST.with(|c| c.replace(Some(id.to_string()))));
+    f()
+}
+
+/// The request this thread is taking a step for. Read it before handing work to another thread, like [`current_origin`].
+pub fn current_request() -> Option<String> {
+    REQUEST.with(|c| c.borrow().clone())
 }
 
 /// Runs `f` with `origin` as who decided on the steps taken on this thread. Pause holds an
@@ -117,6 +136,20 @@ pub fn step_for_tool(tool: &str, args: &Value, summary: &str) -> Step {
         s.text = args.get("text").and_then(Value::as_str).map(|t| t.chars().take(200).collect());
     }
     s
+}
+
+#[cfg(test)]
+mod request_tests {
+    use super::*;
+
+    #[test]
+    fn a_step_knows_which_request_it_is_for_and_only_while_it_runs() {
+        assert_eq!(current_request(), None);
+        let inner = with_request("ai-1", || (current_request(), with_request("ai-2", current_request), current_request()));
+        assert_eq!(inner, (Some("ai-1".into()), Some("ai-2".into()), Some("ai-1".into())));
+        let _ = std::panic::catch_unwind(|| with_request("ai-3", || panic!("a step that breaks")));
+        assert_eq!(current_request(), None);
+    }
 }
 
 /// Snap slot from `snap_window` args, for the window ghost destination.

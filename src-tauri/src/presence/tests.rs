@@ -181,6 +181,9 @@ fn control_steps_map_calls() {
     assert_eq!(s.kind(), StepKind::Window);
     assert_eq!(s.dest, Some(PRect { x: 3840, y: 300, w: 960, h: 1040 }));
     assert!(step_for_control(&Call::Windows, "List", rect, &m).is_none());
+    // A step for the person has a ring of its own: nothing is pressed, so there is no agent at work.
+    let show = crate::pc::PcCall::Show { target: crate::pc::Target::Window(None), on: crate::pc::On::Number(1), say: None, wait: None };
+    assert!(step_for_control(&Call::Pc(show), "Show you something in Word", rect, &m).is_none());
     let mut changes = serde_json::Map::new();
     changes.insert("theme.mode".into(), serde_json::json!("dark"));
     let s = step_for_control(&Call::Set { changes }, "Dark mode", rect, &m).unwrap();

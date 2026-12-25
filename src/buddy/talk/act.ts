@@ -13,6 +13,8 @@ export interface ActStep {
   waits: boolean;
   /** Takes the step back. Only once it has run, and only when there is something to put back. */
   undo?: string;
+  /** It shows the person something in an app and waits for them. What it says about that comes with the ring (`ShowPort.heard`). */
+  shows?: boolean;
 }
 
 /** Something Lens understood with no model. */

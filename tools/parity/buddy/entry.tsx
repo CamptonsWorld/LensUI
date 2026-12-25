@@ -41,6 +41,7 @@ import { MOVES, type MoveId } from "../../../src/buddy/moves";
 import { SETTINGS_EDITION, SETTINGS_KEY, defaultSettings, loadSettings, readSettings, saveSettings, styleNow, withStyle, type BuddySettings } from "../../../src/buddy/store";
 import { BuddyStudio } from "../../../src/buddy/studio/BuddyStudio";
 import { lensGuide } from "../../../src/buddy/talk/lensGuide";
+import { lensShows } from "../../../src/buddy/talk/lensPorts";
 import { wordsOf } from "../../../src/buddy/talk/machine";
 import type { TalkPorts } from "../../../src/buddy/talk/ports";
 import { lensWalk } from "../../../src/buddy/talk/lensWalk";
@@ -338,11 +339,14 @@ function App() {
     const base = APP ? appTalkPorts(PLAN) : previewTalkPorts(caps, dropCapability, PLAN);
     // A stand-in PC for the pictures, so the "Your PC" part is on screen. It never does anything, and
     // its voice is the length of a line and makes no sound.
-    if (PREVIEW) return base;
+    // shows=<ShowNews>: Lens shows them that, whatever they ask. How it goes on is told as Lens tells it ("lens://pc/show").
+    const shows = q.has("shows") ? lensShows : null;
+    if (PREVIEW) return { ...base, shows };
     // A stand-in microphone that hears one sentence, so its key can be pressed and held here. And
     // Lens's own Guide, so a question about Lens gets its real answer and its keys.
     return {
       ...base,
+      shows,
       speak: silent,
       guide: lensGuide,
       walk: lensWalk,

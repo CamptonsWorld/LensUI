@@ -33,7 +33,7 @@ pub mod tell;
 pub mod tools;
 
 use crate::presence::pause::Origin;
-use crate::presence::tool::with_origin;
+use crate::presence::tool::{with_origin, with_request};
 use privacy::{Gate, PrivacyMode};
 use providers::{Block, ChatMessage, ChatRequest, Provider, Role};
 use serde::{Deserialize, Serialize};
@@ -268,6 +268,11 @@ impl AiContext {
         }
         s.push_str("</context>");
         s
+    }
+
+    /// What `render` wrote behind the words of this message, or "".
+    pub fn behind(message: &str) -> &str {
+        message.find("\n\n<context>\n").map_or("", |at| &message[at..])
     }
 }
 
@@ -702,6 +707,8 @@ fn names_something(i: &intent::RawIntent, here: &dyn Fn(&str, &str) -> bool) -> 
 pub const USE_APP: &str = "use_app";
 /// The intent of "read this window to me": `args.say` holds the sentence.
 pub const READ_APP: &str = "read_app";
+/// The intent of "what's this button" and "where is Bold in Word": `args.say` holds the sentence.
+pub const SHOW_APP: &str = "show_app";
 /// The intent of several things asked in one sentence: `args.say` holds the sentence, `args.steps`
 /// the action of each part.
 pub const SEVERAL: &str = "several";
@@ -765,13 +772,17 @@ pub fn several_now(text: &str) -> Option<Intent> {
     })
 }
 
-/// `ai_pc_intent`: a command for another app, read with no model (`pc::instant`), or `None`.
+/// `ai_pc_intent`: a command for another app (`pc::instant`), or a question about something in one that can't be about
+/// anything else (`pc::show`), read with no model. `None` for all the rest.
 pub fn pc_intent_for(text: &str, open: &dyn Fn(&str) -> bool) -> Option<Intent> {
     if let Some(window) = crate::pc::instant::reads(text, open) {
         let summary = format!("Read {}", window.unwrap_or_else(|| "this window".into()));
         return Some(Intent { action: READ_APP.into(), args: json!({ "say": text }), confidence: 0.95, summary });
     }
-    let asked = crate::pc::instant::read(text, open)?;
+    let Some(asked) = crate::pc::instant::read(text, open) else {
+        let ask = crate::pc::show::read(text, open).filter(|a| a.is_plain())?;
+        return Some(Intent { action: SHOW_APP.into(), args: json!({ "say": text }), confidence: 0.95, summary: ask.words() });
+    };
     let summary = app_words(&asked);
     Some(Intent { action: USE_APP.into(), args: json!({ "say": text, "app": asked.window }), confidence: 0.95, summary })
 }
@@ -999,6 +1010,9 @@ impl RunDeps<'_> {
 const HOLD_TICK: Duration = Duration::from_millis(100);
 
 pub const MAX_ROUNDS: usize = 6;
+/// While Lens shows the person how something is done in an app, each thing they do is a round too. It is their own work, so
+/// it doesn't count until it is this many.
+pub const MAX_SHOWN: usize = 40;
 
 /// What Lens can do and where people find it, generated from guide/features.json by
 /// tools/guide/features.mjs (the bun tests fail when it is stale or a feature is missing), so
@@ -1045,6 +1059,7 @@ otherwise just answer. Some tools wait for the user's approval; if one is declin
         );
         s.push_str(if crate::pc::available() {
             "To use another app, read its window with lens_pc_look and act with lens_pc_do, several steps at a time. \
+Asked how to do something in an app, or where something is, don't do it for them: show them with lens_pc_show, one control at a time. \
 You cannot delete files, spend money, sign in, or read or type passwords, and anything that sends always waits for the user."
         } else {
             "You cannot delete files, send messages, spend money, read passwords, or control the mouse and keyboard."
@@ -1261,7 +1276,7 @@ fn finish_step(id: &str, call_id: &str, step: Prepared, deps: &RunDeps, origin: 
                 Ok(()) if !deps.hold(origin) => (false, "Cancelled.".to_string()),
                 Ok(()) => {
                     ran.push(name.clone());
-                    match with_origin(origin, || deps.host.run_undoable(&name, &args)) {
+                    match with_origin(origin, || with_request(id, || deps.host.run_undoable(&name, &args))) {
                         Ok((m, undo)) => {
                             undo_id = undo;
                             (true, m)
@@ -1328,6 +1343,22 @@ pub fn run_intent(id: &str, intent: &Intent, deps: &RunDeps) -> (DoneEvent, Vec<
             Err(why) => (why.clone(), Some(why)),
         };
         deps.sink.delta(&DeltaEvent { id: id.into(), text });
+        return finish(error, ran);
+    }
+    if intent.action == SHOW_APP {
+        let say = intent.args.get("say").and_then(Value::as_str).unwrap_or("");
+        let shown = with_origin(Origin::Person, || deps.host.show(say, true, crate::pc::show::ShowNeed::Any));
+        let (text, error) = match shown.and_then(|n| n.ok_or_else(|| "Lens didn't understand that.".to_string())) {
+            Ok(news) => {
+                ran.push("lens_pc_show".into());
+                // While a ring is up, the words stand at that.
+                (if news.id == 0 { news.words } else { String::new() }, None)
+            }
+            Err(why) => (why.clone(), Some(why)),
+        };
+        if !text.is_empty() {
+            deps.sink.delta(&DeltaEvent { id: id.into(), text });
+        }
         return finish(error, ran);
     }
     if intent.action == SEVERAL {
@@ -1596,7 +1627,8 @@ pub fn run_request(id: &str, req: &AiRequest, deps: &RunDeps) -> (DoneEvent, Vec
     // Without a model, the steps are the person's own typed command.
     let origin = if p.id() == "script" { Origin::Person } else { Origin::Agent };
 
-    for round in 0..MAX_ROUNDS {
+    let (mut round, mut worked, mut shown) = (0, 0, 0);
+    while worked < MAX_ROUNDS {
         // The first turn answers what the person just asked. Later ones carry on an agent's work.
         if !deps.hold(if round == 0 { Origin::Person } else { origin }) {
             return finish(done(total, Some("Cancelled.".into())), ran_tools);
@@ -1643,12 +1675,14 @@ pub fn run_request(id: &str, req: &AiRequest, deps: &RunDeps) -> (DoneEvent, Vec
             .map(|(n, (_, name, input))| prepare_step(id, &call_id(n), name, input, deps, &safety, origin, plan(n)))
             .collect();
         let mut results = Vec::new();
+        let mut theirs = shown < MAX_SHOWN;
         for (n, (step, (tid, name, input))) in prepared.into_iter().zip(out.tool_calls.iter()).enumerate() {
             let step = match p.may_run(tid, deps.cancel) {
                 Ok(()) => step,
                 Err(why) => step.called_off(deps, &call_id(n), why),
             };
             let (ok, mut message) = finish_step(id, &call_id(n), step, deps, origin, &mut ran_tools);
+            theirs &= ok && name == "lens_pc_show" && crate::pc::showing::went_on(&message);
             if ok {
                 // What the step fetched is someone else's text: scan it before the model reads
                 // it, and check the steps planned after it the way attached text is checked.
@@ -1664,6 +1698,12 @@ pub fn run_request(id: &str, req: &AiRequest, deps: &RunDeps) -> (DoneEvent, Vec
         }
         p.has_read(safety.untrusted);
         messages.push(ChatMessage { role: Role::User, content: results });
+        if theirs {
+            shown += 1;
+        } else {
+            worked += 1;
+        }
+        round += 1;
     }
     finish(done(total, Some("Stopped after too many tool steps.".into())), ran_tools)
 }
@@ -1691,6 +1731,11 @@ impl Runtime {
     pub fn finish(&self, id: &str) {
         self.cancels.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
         self.approvals.cancel_request(id);
+    }
+
+    /// Whether the person called this request off, while it is still running.
+    pub fn called_off(&self, id: &str) -> bool {
+        self.cancels.lock().unwrap_or_else(|e| e.into_inner()).get(id).is_some_and(|f| f.load(Ordering::Relaxed))
     }
 
     /// Requests in flight now (Lens Mobile's Agents tab lists them with a Stop button).

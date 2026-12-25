@@ -2,6 +2,7 @@
 // React in it and is tested as it ships. This hook keeps one runner for as long as the Buddy is on
 // screen, hands it the newest ports and choices, and tells React when the talk changes.
 import { useEffect, useMemo, useSyncExternalStore } from "react";
+import type { ShowNews, ShowWord } from "../../types/generated";
 import type { BuddyEngine } from "../engine";
 import type { Offer, TalkState } from "./machine";
 import type { BuddySound } from "../sounds";
@@ -41,6 +42,12 @@ export interface Talk {
   show: () => void;
   /** Does what the last answer offered. */
   doIt: () => void;
+  /** How it goes on with something that Lens shows them in an app. */
+  shown: (news: ShowNews) => void;
+  /** The ring that they asked for goes. */
+  unring: () => void;
+  /** "Next", "Do it for me" or "Stop", to a step that an AI shows them. */
+  toStep: (word: ShowWord) => void;
   /** Forgets the talk. */
   clear: () => void;
   /** Shows a line of its own, without a sound. */
@@ -78,6 +85,9 @@ export function useTalk(engine: BuddyEngine, ports: TalkPorts, options: TalkOpti
     undo: runner.undo,
     show: runner.show,
     doIt: runner.doIt,
+    shown: runner.shown,
+    unring: runner.unring,
+    toStep: runner.toStep,
     clear: runner.clear,
     greet: runner.greet,
     announce: runner.announce,

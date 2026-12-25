@@ -30,7 +30,7 @@ import { rollStyle } from "../share";
 import { signAlong } from "../sign";
 import { styleFor } from "../style";
 import { meet } from "../talk/fives";
-import { bubbleOf } from "../talk/machine";
+import { bubbleOf, poseOf } from "../talk/machine";
 import type { TalkPorts } from "../talk/ports";
 import { TEMPER_HELLO } from "../temper";
 import { BUDDY_SHOTS, type BuddyRig, type BuddyShot, type BuddyStyle, type MagicState, type OwnColours } from "../types";
@@ -58,7 +58,7 @@ import { TalkTab } from "./TalkTab";
 import { WearTab, type WeatherSwitch } from "./WearTab";
 import { LENS_STATES, PROCESSOR_NOTE_MS, REEL_KEY, SIGHT_COPY, SOUND_COPY, TAB_COPY, TALK_KEY, backInBox, hintFor, lensStateForKey, pictureLabel, sightLine, statusOf, wornCount } from "./model";
 import { SpeechBubble } from "./SpeechBubble";
-import { TalkBox, useCalled, useVoiceKey } from "./TalkBox";
+import { TalkBox, useCalled, useShown, useVoiceKey } from "./TalkBox";
 import { TalkNews } from "./TalkNews";
 import { useSight } from "./useSight";
 import "./studio.css";
@@ -199,7 +199,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   useEffect(() => {
     if (seeing) talkNow.current.over();
   }, [seeing]);
-  const { phase, together } = talk.state;
+  const { together, ring } = talk.state, phase = poseOf(talk.state);
   // A brain that runs outside Lens has to start up first: the Buddy shows it loading until the first
   // word of the answer comes, then searching while the rest does (src/buddy/states.ts).
   const connecting = phase === "thinking" && !talk.state.reply && !talk.state.doing && settings.brain !== "lens";
@@ -208,7 +208,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   }, [engine, connecting]);
   const bubble = bubbleOf(talk.state);
   // Out on the desktop, that one says it.
-  useWish(engine, { settings, patch }, phase === "idle" && !together && !still && !desk?.on, talk.greet);
+  useWish(engine, { settings, patch }, phase === "idle" && !together && !ring && !still && !desk?.on, talk.greet);
   const { guide } = ports;
   const weather: WeatherSwitch | undefined = sky === undefined ? undefined : {
     on: settings.weather, sky,
@@ -349,7 +349,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
       const next = statusOf({
         asleep: engine.asleep, magic: engine.magic, attention: glancing.current ? "idle" : engine.attention, level: engine.level, reel: reel.current !== null, talk: engine.talk,
         copying: sightNow.current?.phase === "copying", together: talkNow.current.state.together?.kind,
-        doing: talkNow.current.state.doing, waits: talkNow.current.state.waits, offers: engine.offers, seated: engine.seated,
+        doing: talkNow.current.state.doing, waits: talkNow.current.state.waits, offers: engine.offers, seated: engine.seated, shows: talkNow.current.state.ring !== null,
       });
       if (next !== statusNow.current) {
         statusNow.current = next;
@@ -374,13 +374,14 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   };
   useVoiceKey(ports, talkNow, showBubbleAgain);
   useCalled(ports, talkNow, showBubbleAgain);
+  useShown(ports, talkNow);
 
   // Keys play moves anywhere in the window. Ctrl, Alt and Win belong to Windows and Lens.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
       const t = e.target instanceof HTMLElement ? e.target : null;
-      if (e.key === "Escape" && (talkNow.current.state.phase !== "idle" || talkNow.current.state.together)) {
+      if (e.key === "Escape" && (talkNow.current.state.phase !== "idle" || talkNow.current.state.together || talkNow.current.state.ring)) {
         talkNow.current.stop();
         return;
       }
@@ -411,7 +412,7 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
   const listening = phase === "listening";
   const busy = phase === "thinking" || phase === "speaking";
   const hint = hintFor({ reel: reelOn, asleep: engine.asleep, level: settings.level, follow: settings.follow, talk: phase, slow, together: together !== null, offers: engine.offers });
-  const showBubble = bubble !== null && !(phase === "idle" && hidden === talk.state.ask);
+  const showBubble = bubble !== null && (bubble.kind === "step" || !(phase === "idle" && hidden === talk.state.ask));
 
   // ── Making it: a new one by chance, or the first one again, each with a way back ──
   const sound: BuddySound = { voice: settings.voice, speed: settings.speed, pitch: settings.pitch };

@@ -255,6 +255,8 @@ export function statusOf(s: {
   offers?: Five | null; seated?: Seat | null;
   /** It walks over the desktop. */
   walks?: boolean;
+  /** A ring is up round something in one of their apps. */
+  shows?: boolean;
   /** The step the answer is on, if it is doing something. */
   doing?: string; waits?: boolean;
 }): string {
@@ -262,6 +264,7 @@ export function statusOf(s: {
   if (s.talk === "listening") return "Listening";
   if (s.talk === "thinking") return s.waits ? "Needs your OK" : s.doing ? "Working on it" : "Thinking of an answer";
   if (s.talk === "speaking") return "Speaking";
+  if (s.shows) return "Showing you";
   if (s.together) return TOGETHER_COPY.status[s.together];
   if (s.offers) return FIVE_COPY[s.offers].status;
   if (s.walks) return "On its way";
@@ -321,7 +324,7 @@ export const sayPlaceholder = (name: string): string => `Say something to ${name
 export const BUBBLE_WAIT: Record<"heard" | "thinking", string> = { heard: "Listening", thinking: "Thinking" };
 
 /** What the bubble's keys for an answer are called. */
-export const ANSWER_KEYS = { show: "Show me", offer: "Do it for me" } as const;
+export const ANSWER_KEYS = { show: "Show me", offer: "Do it for me", stop: "Stop", next: "Next" } as const;
 
 /** What it does together with the person (TogetherNow.tsx, and the Moves panel). */
 export const TOGETHER_COPY = {
@@ -349,9 +352,13 @@ export const clockLeft = (seconds: number): string => {
  * open, because it would hear it. Nothing of an answer still being written. And nothing of one its own
  * voice says (`aloud`), or of what they do together where that is said aloud.
  */
-export function newsOf(bubble: Bubble | null, s: Pick<TalkState, "doing" | "show" | "offer" | "choices" | "known" | "walk" | "together">, aloud: boolean): string {
+export function newsOf(bubble: Bubble | null, s: Pick<TalkState, "doing" | "show" | "offer" | "choices" | "known" | "walk" | "together" | "ring" | "trouble">, aloud: boolean): string {
   if (!bubble || bubble.kind === "heard" || (bubble.kind === "reply" && aloud)) return "";
-  const { together } = s;
+  const { together, ring } = s;
+  if (bubble.kind === "step") {
+    const keys = [ANSWER_KEYS.stop, ring?.never ? "" : ANSWER_KEYS.offer, ANSWER_KEYS.next].filter(Boolean);
+    return [s.trouble ?? "", ring?.aloud ? "" : bubble.text, ring?.known ? "" : `Keys: ${keys.join(", ")}.`].filter(Boolean).join(" ");
+  }
   if (bubble.kind === "together") return !together || (together.aloud && !together.paused) ? "" : together.kind === "breathe" && !together.paused ? `${together.say}.` : `${together.say}. ${together.how}`;
   if (bubble.kind === "thinking") return s.doing ? bubble.text : BUBBLE_WAIT.thinking;
   if (bubble.kind === "trouble") return bubble.text;

@@ -71,6 +71,63 @@ describe("where it points", () => {
     expect(p.sample(1 / 60)!.lookWeight).toBe(1);
   });
 
+  /** Its arms and how much it looks there, picture by picture, for `s` seconds. */
+  const watch = (p: InstanceType<typeof Pointer>, s: number, still = false) =>
+    Array.from({ length: Math.round(s * 60) }, () => p.sample(1 / 60, still)).map((d) => ({ L: d?.armL ?? 0, R: d?.armR ?? 0, fore: d?.foreR ?? 0, looks: d?.lookWeight ?? 0 }));
+
+  test("for as long as the ring is there it holds the arm up, turns it with the thing, and lets it down after that", () => {
+    const p = new Pointer();
+    p.at({ x: 300, y: 0 }, Infinity);
+    expect(watch(p, 60, true).at(-1)).toMatchObject({ L: 0, looks: 1 });
+    // The window it is in is moved: up, on the same side. The arm goes there without a jump.
+    p.at({ x: 300, y: 0 }, 0);
+    watch(p, 1);
+    p.at({ x: 300, y: 0 }, Infinity);
+    const was = watch(p, 0.6).at(-1)!.R;
+    p.at({ x: 100, y: -300 }, Infinity);
+    const goes = watch(p, 1).map((d) => d.R);
+    expect(goes[0]).toBeGreaterThan(was);
+    expect(Math.max(...goes.map((a, i) => Math.abs(a - (goes[i - 1] ?? was))))).toBeLessThan(0.25);
+    expect(goes.at(-1)!).toBeCloseTo(pointing({ x: 100, y: -300 }, 1).armR, 3);
+    p.down();
+    watch(p, 1);
+    expect(p.sample(1 / 60)).toBeNull();
+  });
+
+  test("on its other side the other arm goes up, once this one is down, and one straight over its head stays with the arm that is up", () => {
+    const p = new Pointer();
+    p.at({ x: 300, y: -50 }, Infinity);
+    watch(p, 1);
+    p.at({ x: -300, y: -50 }, Infinity);
+    const all = watch(p, 1);
+    expect(all.every((d) => d.L === 0 || d.R === 0)).toBe(true);
+    expect([all.at(-1)!.R, all.at(-1)!.looks]).toEqual([0, 1]);
+    expect(all.at(-1)!.L).toBeGreaterThan(1);
+    p.at({ x: 9, y: -400 }, Infinity);
+    const over = watch(p, 1);
+    expect(over.every((d) => d.R === 0 && d.looks === 1)).toBe(true);
+    expect(over.at(-1)!.L, "past its head").toBeGreaterThan(pointing({ x: 0, y: -1 }, 1, true).armL);
+  });
+
+  test("held for long it looks up to see whether you are with it, and taps the air towards the thing; with motion reduced it only points", () => {
+    const p = new Pointer(), still = new Pointer();
+    p.at({ x: 1, y: 0.2 }, Infinity);
+    still.at({ x: 1, y: 0.2 }, Infinity);
+    const all = watch(p, 14).slice(60), calm = watch(still, 14, true).slice(60);
+    expect(Math.min(...all.map((d) => d.looks))).toBe(0);
+    expect(all.filter((d) => d.looks === 1).length).toBeGreaterThan(all.length * 0.7);
+    expect(Math.max(...all.map((d) => d.fore)) - Math.min(...all.map((d) => d.fore))).toBeGreaterThan(0.25);
+    expect(new Set(calm.map((d) => `${d.fore} ${d.looks}`)).size).toBe(1);
+    // Never a jump from one picture to the next.
+    expect(Math.max(...all.slice(1).map((d, i) => Math.abs(d.fore - all[i].fore)))).toBeLessThan(0.09);
+  });
+
+  test("the ring has a place like a step has", () => {
+    const ring = { target: { x: 100, y: 50, w: 40, h: 20 }, monitor: { rect: { x: 1920, y: 0, w: 2560, h: 1440 }, work: { x: 1920, y: 0, w: 2560, h: 1400 }, scale: 1.5 } };
+    expect(wayTo(ring, { x: 0, y: 0 })).toEqual({ x: 1920 + 120 * 1.5, y: 60 * 1.5 });
+    expect(wayTo({ target: null, monitor: null }, { x: 0, y: 0 })).toBeNull();
+  });
+
   test("the middle of what the step is on, across displays and their scales", () => {
     expect(wayTo(step({}), { x: 0, y: 0 })).toEqual({ x: 1920 + 120 * 1.5, y: 60 * 1.5 });
     expect(wayTo(step({ dest: { x: 0, y: 0, w: 10, h: 10 } }), { x: 1920, y: 0 })).toEqual({ x: 7.5, y: 7.5 });

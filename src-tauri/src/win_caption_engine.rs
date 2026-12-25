@@ -60,6 +60,11 @@ static ENGINE_ENABLED: AtomicBool = AtomicBool::new(true);
 static CUSTOM_OPT_IN: AtomicBool = AtomicBool::new(false);
 /// Button order (caption_paint::ORDER_*): Windows' own minimise, maximise, close by default.
 static ORDER: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(ORDER_YGR);
+
+/// The same, for who tells the person which button their pointer is on (`pc::win::point`).
+pub fn order() -> u8 {
+    ORDER.load(Ordering::Relaxed)
+}
 /// Button look (caption_paint::STYLE_*), `windowControls.style`.
 static STYLE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(STYLE_CLASSIC);
 /// Which side the buttons sit on (caption_paint::SIDE_*), `windowControls.position`.

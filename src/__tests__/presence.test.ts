@@ -13,7 +13,8 @@ import {
   twinAnchor,
   ORB_SIZE,
 } from "../presence/model";
-import type { PresenceEvent } from "../presence/types";
+import { heard, ringBox, wordsAt, type Up } from "../presence/ring";
+import type { PresenceEvent, Round } from "../presence/types";
 
 const ev = (over: Partial<PresenceEvent> = {}): PresenceEvent => ({
   run: 1,
@@ -174,5 +175,48 @@ describe("presence: browser page rects", () => {
     expect(t.kind).toBe("type");
     expect(t.secret).toBe(true);
     expect(pageStepInput({ do: "scroll", dy: 300 }, "", false).kind).toBe("travel");
+  });
+});
+
+describe("presence: the ring round what Lens is showing somebody", () => {
+  const screen = { w: 1920, h: 1080 };
+  const round = (over: Partial<Round> = {}): Round => ({ show: 1, step: 0, target: { x: 400, y: 300, w: 60, h: 28 }, monitor: null, words: "Here's \"Save\".", round: false, ...over });
+
+  test("it stands a little way off the thing, and all of it is on the screen", () => {
+    expect(ringBox({ x: 400, y: 300, w: 60, h: 28 }, screen)).toEqual({ x: 396, y: 296, w: 68, h: 36 });
+    // The button in the corner of a window that fills the screen, and that window itself.
+    expect(ringBox({ x: 1874, y: 0, w: 46, h: 32 }, screen)).toEqual({ x: 1870, y: 2, w: 48, h: 34 });
+    expect(ringBox({ x: -8, y: -8, w: 1936, h: 1096 }, screen)).toEqual({ x: 2, y: 2, w: 1916, h: 1076 });
+    // Next to nothing still gets a ring.
+    expect(ringBox({ x: 1919, y: 1079, w: 1, h: 1 }, screen)).toMatchObject({ w: 8, h: 8 });
+  });
+
+  test("its words are under it, or over it at the foot, and never off the screen", () => {
+    const words = { w: 200, h: 40 };
+    expect(wordsAt({ x: 396, y: 296, w: 68, h: 36 }, words, screen)).toEqual({ x: 330, y: 342 });
+    expect(wordsAt({ x: 900, y: 1010, w: 50, h: 50 }, words, screen)).toEqual({ x: 825, y: 960 });
+    expect(wordsAt({ x: 1870, y: 2, w: 48, h: 34 }, words, screen)).toEqual({ x: 1712, y: 46 });
+    expect(wordsAt({ x: 2, y: 500, w: 30, h: 30 }, words, screen).x).toBe(8);
+    // Round a window that fills the screen they are in it.
+    expect(wordsAt({ x: 2, y: 2, w: 1916, h: 1076 }, words, screen)).toEqual({ x: 860, y: 1028 });
+  });
+
+  test("it slides along with the thing, and comes in anew for the next one and after it was away", () => {
+    const first = heard(null, round())!;
+    expect(first).toMatchObject({ on: true, life: 1 });
+    const moved = heard(first, round({ target: { x: 410, y: 300, w: 60, h: 28 } }))!;
+    expect([moved.life, moved.round.target?.x]).toEqual([1, 410]);
+    expect(heard(moved, round({ step: 1 }))!.life).toBe(2);
+    const away = heard(moved, round({ target: null }))!;
+    // It fades out where it was.
+    expect([away.on, away.life, away.round.target?.x]).toEqual([false, 1, 410]);
+    expect(heard(away, round())).toMatchObject({ on: true, life: 2 });
+  });
+
+  test("one that is over doesn't take away the next", () => {
+    const next: Up = heard(heard(null, round()), round({ show: 2 }))!;
+    expect(heard(next, round({ show: 1, target: null }))).toBe(next);
+    expect(heard(next, round({ show: 2, target: null }))!.on).toBe(false);
+    expect(heard(null, round({ target: null }))).toBeNull();
   });
 });

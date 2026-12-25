@@ -46,7 +46,9 @@
 #   animations [on|off]         -> {"was":bool} whether Windows' animations are on, and switches them
 #   layer HOW TITLE             -> {"layered","set","alpha","flags","parts"} a window's layer and the windows
 #                                  inside it. HOW: look, again (off and on), solid (all of it takes clicks)
-#   notepadtext                 -> {"text":".."} what the Notepad in front holds
+#   notepadtext                 -> {"text":"..","wraps":bool} what the Notepad in front holds, and whether its lines wrap
+#   menu WAY                    -> {"found","shown","x","y","w","h"} where Windows has a line of Notepad's menus:
+#                                  "Format", or "Format>Word Wrap" while that menu is open
 #   cpu SECONDS                 -> {"lens":..,"pages":..} percent of one core used meanwhile by Lens
 #                                  and by its web pages
 #   jpg QUALITY PATH            -> JPEG of the whole virtual desktop
@@ -268,14 +270,44 @@ public static class Desk {
   [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, EnumProc f, IntPtr l);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, StringBuilder l);
-  /// The words in a Notepad window: its text box is an Edit, or RichEditD2DPT in the newer Notepad.
-  public static string TextIn(IntPtr top) {
+  /// The text box of a Notepad window: an Edit, or RichEditD2DPT in the newer Notepad.
+  static IntPtr TextBox(IntPtr top) {
     IntPtr box = IntPtr.Zero;
     EnumChildWindows(top, delegate(IntPtr h, IntPtr l) {
       var c = new StringBuilder(64); GetClassNameW(h, c, 64);
       if (c.ToString() != "Edit" && c.ToString() != "RichEditD2DPT") return true;
       box = h; return false;
     }, IntPtr.Zero);
+    return box;
+  }
+  /// Lines that wrap leave nothing to scroll sideways.
+  public static bool Wraps(IntPtr top) { return (GetWindowLongW(TextBox(top), -16) & 0x100000) == 0; }
+  [DllImport("user32.dll")] static extern IntPtr GetMenu(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr GetSubMenu(IntPtr m, int i);
+  [DllImport("user32.dll")] static extern int GetMenuItemCount(IntPtr m);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetMenuStringW(IntPtr m, uint i, StringBuilder s, int n, uint f);
+  [DllImport("user32.dll")] static extern bool GetMenuItemRect(IntPtr h, IntPtr m, uint i, out RECT r);
+  /// Where Windows has a line of Notepad's menus. Nothing of Lens is asked, so what Lens says can be held against it.
+  public static string MenuLine(string way) {
+    IntPtr h = FindWindowW("Notepad", null), menu = GetMenu(h);
+    string[] names = way.Split('>');
+    for (int k = 0; k < names.Length; k++) {
+      int at = -1, n = GetMenuItemCount(menu);
+      for (int i = 0; i < n && at < 0; i++) {
+        var s = new StringBuilder(160); GetMenuStringW(menu, (uint)i, s, 160, 0x400);
+        if (s.ToString().Replace("&", "").Split('\t')[0].TrimEnd('.') == names[k]) at = i;
+      }
+      if (at < 0) break;
+      if (k + 1 < names.Length) { menu = GetSubMenu(menu, at); continue; }
+      // A menu that has opened is a window of its own, and Windows finds that one without being told which.
+      RECT r; bool shown = GetMenuItemRect(k == 0 ? h : IntPtr.Zero, menu, (uint)at, out r) && r.R > r.L;
+      return "{\"found\":true,\"shown\":" + (shown ? "true" : "false") + ",\"x\":" + r.L + ",\"y\":" + r.T + ",\"w\":" + (r.R - r.L) + ",\"h\":" + (r.B - r.T) + "}";
+    }
+    return "{\"found\":false,\"shown\":false}";
+  }
+  /// The words in a Notepad window.
+  public static string TextIn(IntPtr top) {
+    IntPtr box = TextBox(top);
     if (box == IntPtr.Zero) return null;
     var sb = new StringBuilder(4096); SendMessageW(box, 0x0D, new IntPtr(4096), sb);
     return sb.ToString();
@@ -422,8 +454,9 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       "layer" { $out = [Desk]::Layer($a[1], $a[2]) }
       "notepadtext" {
         $g = Get-Process notepad -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
-        $out = @{ text = $(if ($g) { [Desk]::TextIn($g.MainWindowHandle) } else { $null }) } | ConvertTo-Json -Compress
+        $out = @{ text = $(if ($g) { [Desk]::TextIn($g.MainWindowHandle) } else { $null }); wraps = $(if ($g) { [Desk]::Wraps($g.MainWindowHandle) } else { $null }) } | ConvertTo-Json -Compress
       }
+      "menu" { $out = [Desk]::MenuLine($line.Substring(5)) }
       "cpu" {
         $of = { param($n) $s = 0.0; foreach ($p in @(Get-Process $n -ErrorAction SilentlyContinue)) { if ($p.CPU) { $s += $p.CPU } }; $s }
         $l0 = & $of 'lens-ui'; $p0 = & $of 'msedgewebview2'; $sw = [System.Diagnostics.Stopwatch]::StartNew()

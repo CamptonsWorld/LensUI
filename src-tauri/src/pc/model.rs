@@ -261,6 +261,15 @@ pub fn moved(a: &View, b: &View) -> bool {
         || a.elems.iter().zip(&b.elems).any(|(x, y)| x.kind != y.kind || x.name != y.name || words(x, false) != words(y, false))
 }
 
+/// What a look answers: for someone who has seen this window before only what changed since, and otherwise all of it.
+pub fn answer(prev: Option<&View>, v: &View, find: Option<&str>) -> String {
+    match prev.filter(|_| find.is_none()) {
+        Some(p) if p.id == v.id => format!("{}\nNothing changed since {}.", head(v), v.id),
+        Some(p) => changes(p, v).unwrap_or_else(|| outline(v, None)),
+        None => outline(v, find),
+    }
+}
+
 /// What changed, in a few lines; None when the whole outline is the clearer answer: too much
 /// changed, or there are look-alike controls that only make sense beside the text around them.
 pub fn changes(old: &View, new: &View) -> Option<String> {

@@ -7,14 +7,17 @@ html.desk-buddy-page #root {
   overflow: hidden;
   background: transparent;
 }
+/* As high as its window at its size (src-tauri/src/buddy/edge.rs, `window`). That is longer when the panel is under its
+   feet: it grows at its foot, and nothing here moves for that. */
 .dbd {
+  position: relative;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   align-items: center;
   gap: 6px;
-  height: 100%;
+  height: calc(236px + 204px * var(--dbd-size, 1));
   padding: 8px;
   color: var(--lens-fg);
 }
@@ -32,6 +35,14 @@ html.desk-buddy-page #root {
 }
 .dbd-panel:empty {
   display: none;
+}
+/* Under its soles (--dbd-soles, src/buddy/deskSize.ts): at the top of the screen there is no room over its head, and
+   sometimes there is the thing it shows. */
+.dbd[data-under] .dbd-panel {
+  position: absolute;
+  top: calc(100% - var(--dbd-soles, 26px) * var(--dbd-size, 1));
+  left: 50%;
+  translate: -50% 0;
 }
 /* The window is 300 px wide: 272 leaves room for the whole shadow on both sides. */
 .dbd .bst-bubble {

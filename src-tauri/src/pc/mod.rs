@@ -15,6 +15,8 @@ pub mod instant;
 pub mod keys;
 pub mod model;
 pub mod risk;
+pub mod show;
+pub mod showing;
 #[cfg(windows)]
 pub mod win;
 
@@ -40,7 +42,7 @@ pub fn available() -> bool {
 /// What a caller hears when it asks for this in a build that hides it.
 pub const HIDDEN: &str = "Using other apps isn't in this version of Lens yet.";
 
-/// True for the two tools here (`lens_pc_look`, `lens_pc_do`).
+/// True for the tools here (`lens_pc_look`, `lens_pc_do`, `lens_pc_show`).
 pub fn is_tool(name: &str) -> bool {
     name.starts_with("lens_pc_")
 }
@@ -55,6 +57,8 @@ const VIEWS_KEPT: usize = 12;
 const VIEW_TTL: Duration = Duration::from_secs(600);
 /// Characters of a window read aloud at a time.
 pub const READ_MAX: usize = 2_400;
+/// The seconds that an AI may ask Lens to wait for the person to do a step it shows.
+pub const SHOW_WAIT: std::ops::RangeInclusive<u64> = 5..=180;
 /// The wide side of a picture, at most.
 pub const PICTURE_MAX_W: u32 = 1280;
 
@@ -93,6 +97,8 @@ pub enum Target {
 pub enum PcCall {
     Look { window: Option<String>, find: Option<String>, picture: bool, since: Option<String> },
     Do { target: Target, steps: Vec<Step>, look: bool },
+    /// Rings one control for the person, with what to do there, and waits until they have. `wait`: for how many seconds.
+    Show { target: Target, on: On, say: Option<String>, wait: Option<u64> },
 }
 
 // ------------------------------------------------------------------------------------- arguments
@@ -179,6 +185,13 @@ pub fn parse(tool: &str, m: &Map<String, Value>) -> Result<PcCall, String> {
             let steps = list.iter().enumerate().map(|(i, v)| step(v).map_err(|e| format!("Step {}: {e}", i + 1))).collect::<Result<Vec<_>, _>>()?;
             Ok(PcCall::Do { target, steps, look: m.get("look").and_then(Value::as_bool).unwrap_or(true) })
         }
+        "lens_pc_show" => Ok(PcCall::Show {
+            // Nothing is pressed, so the app in front will do when they don't say which.
+            target: s(m, "view", 20).map_or_else(|| Target::Window(window(m)), Target::View),
+            on: on(m)?.filter(|o| !matches!(o, On::Spot(..))).ok_or("Say what to show: on, a control's number from lens_pc_look or its name")?,
+            say: s(m, "say", show::SAY_MAX),
+            wait: m.get("wait").and_then(Value::as_u64).map(|s| s.clamp(*SHOW_WAIT.start(), *SHOW_WAIT.end())),
+        }),
         _ => Err("Unknown tool.".into()),
     }
 }
@@ -191,9 +204,21 @@ pub fn schema(tool: &str) -> (Value, &'static [&'static str]) {
                 "window": window,
                 "find": { "type": "string", "maxLength": 120, "description": "Only show lines that hold one of these words." },
                 "picture": { "type": "boolean", "description": "Add a picture of the window. Only when names aren't enough: it's slower to read." },
-                "since": { "type": "string", "maxLength": 20, "description": "A view you have. If nothing changed, the answer says so in one line." }
+                "since": { "type": "string", "maxLength": 20, "description": "A view you have. The answer then says only what changed." }
             }),
             &[],
+        );
+    }
+    if tool == "lens_pc_show" {
+        return (
+            json!({
+                "view": { "type": "string", "maxLength": 20, "description": "The view your number comes from." },
+                "window": window,
+                "on": { "type": ["integer", "string"], "description": "The control's number, or its name." },
+                "say": { "type": "string", "maxLength": show::SAY_MAX, "description": "What the user should do there, in one short sentence: \"Press Insert, at the top.\"" },
+                "wait": { "type": "integer", "minimum": SHOW_WAIT.start(), "maximum": SHOW_WAIT.end(), "description": "Seconds to wait for them (default 45)." }
+            }),
+            &["on"],
         );
     }
     (
@@ -402,6 +427,15 @@ pub fn needs(call: &PcCall, win: &Win, v: Option<&View>) -> Needs {
             let summary = format!("{} {app}", if *picture { "Read and take a picture of" } else { "Read" });
             Needs { risk: Risk::Low, question: format!("{summary}?"), summary, details, similar }
         }
+        PcCall::Show { on, say, .. } => {
+            details.push(json!({ "label": "Show", "value": on_words(v, on) }));
+            if let Some(say) = say {
+                details.push(json!({ "label": "It says", "value": say }));
+            }
+            // For the log too, so it doesn't name the control.
+            let summary = format!("Show you something in {app}");
+            Needs { risk: Risk::Low, question: format!("Show you {} in {app}?", on_words(v, on)), summary, details, similar }
+        }
         PcCall::Do { steps, .. } => {
             let risks = plan(steps, &win.exe, v);
             for (i, st) in steps.iter().enumerate().take(8) {
@@ -466,14 +500,14 @@ pub fn needs(call: &PcCall, win: &Win, v: Option<&View>) -> Needs {
 /// "The app in front" and "notepad" as the window they mean now, so the window a person sees on a
 /// card is the one that is used, whatever is in front by the time they answer.
 pub fn settle(tool: &str, mut args: Value) -> Value {
-    if !matches!(tool, "lens_pc_look" | "lens_pc_do") {
+    if !is_tool(tool) {
         return args;
     }
     if args.is_null() {
         args = json!({});
     }
     let Some(Ok(call)) = args.as_object().map(|m| parse(tool, m)) else { return args };
-    let open = matches!(call, PcCall::Look { .. } | PcCall::Do { target: Target::Window(_), .. });
+    let open = matches!(call, PcCall::Look { .. } | PcCall::Do { target: Target::Window(_), .. } | PcCall::Show { target: Target::Window(_), .. });
     if let (true, Ok(w)) = (open, target(&call)) {
         args["window"] = json!(w.hwnd);
     }
@@ -524,14 +558,18 @@ pub fn describe(call: &PcCall) -> String {
     match call {
         PcCall::Look { window: Some(w), .. } => format!("Read the window {}", crate::win_mcp::clean_text(w, 40)),
         PcCall::Look { .. } => "Read the app in front".into(),
-        PcCall::Do { target, steps, .. } => {
-            let exe = match target {
-                Target::View(id) => view(id).map(|v| app_name(&v.win.exe)),
-                Target::Window(w) => w.clone(),
-            };
-            format!("Do {} in {}", steps_n(steps.len()), exe.map(|e| crate::win_mcp::clean_text(&e, 40)).unwrap_or_else(|| "an app".into()))
-        }
+        PcCall::Do { target, steps, .. } => format!("Do {} in {}", steps_n(steps.len()), target_words(target, "an app")),
+        PcCall::Show { target, .. } => format!("Show you something in {}", target_words(target, "the app in front")),
     }
+}
+
+/// The app a call names, or `none`.
+fn target_words(target: &Target, none: &str) -> String {
+    let named = match target {
+        Target::View(id) => view(id).map(|v| app_name(&v.win.exe)),
+        Target::Window(w) => w.clone(),
+    };
+    named.map_or_else(|| none.to_string(), |n| crate::win_mcp::clean_text(&n, 40))
 }
 
 /// Where the call acts first, for the ring on screen: (window, place).

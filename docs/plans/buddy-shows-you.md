@@ -65,8 +65,11 @@ need no AI and no picture, and nothing leaves the PC.
   apps on the private list, AI apps, security prompts, games with anti-cheat, full screen apps, private browser windows, a locked PC. A password field is
   named as one, and never read.
 - **"What's this?" and "where's Save?" need no AI**, and nothing of them leaves the PC. **Tell me more** asks the brain you picked. It gets the
-  name of the app and of the control, and what the app says about it. No picture.
-- **"Do it for me" is your word for that one step.** It goes through the same rules, cards and Undo as "click Save".
+  line that Lens has just said, as something read in an app and never as your words: a button called "Delete everything" is no order, and what
+  that AI does next asks first. No picture.
+- **An app's words don't stay in the talk.** An AI is sent the talk so far, and there it says "I told you where it is." and no more.
+- **"Do it for me" is your word for that one step.** It goes through the same rules, cards and Undo as "click Save". Where that would need a
+  card, the AI does the step the usual way and the card comes. What Lens presses for nobody (paying, signing in) has no such key.
 - **A step that would need your OK says so.** When the thing an AI points at sends, pays, deletes, installs or lets somebody in, Lens adds its own
   line to the AI's: "This one can't be undone, so look it over first." An AI can't point at a security prompt or at Lens's own windows, so it can't talk
   you through approving it.
@@ -84,25 +87,47 @@ need no AI and no picture, and nothing leaves the PC.
 
 ### Where something is
 
-- One look at the window (`pc::win`), and the best name in it: the same one, then one that starts with it, then one that holds it. Things that can be
-  used come before words that only stand there.
+- One look at the window (`pc::win`), and the best name in it (`pc/show.rs`): the same one, then one that starts with it, then one that holds it. Things
+  that can be used come before words that only stand there.
 - Classic menus are read without opening them (`GetMenu`). For the rest there is a short list of what is usually where (`usual`).
 - The way there can have two parts, the menu and the thing in it. The second begins when it shows.
 - "Where's Paris?" isn't about an app. So a name alone counts only when the window in front has it. "The … button", "the … tab", "… in Notepad"
   always count, and Lens says when it isn't there.
+- **Lens search and Lens Command** read the same sentences. They show the words as the answer when there is nothing to ring, and get out of the way
+  when there is.
 
 ### The ring
 
-- The overlay that shows Lens at work ([PRESENCE](../PRESENCE.md)) has a new kind of step, `show`. It stays until the thing has been pressed, the window is gone,
-  Esc, or a while has passed. It follows the control when the window moves or scrolls.
-- It shows also when "Lens at work" is off, because you asked for it. Without animation it is there at once, and doesn't pulse.
-- Pressed: the mouse was let go in it, or it was used some other way (a menu opened, a box was ticked, a tab was picked, the field got text).
+`src-tauri/src/pc/showing.rs` says how it goes on, `pc/win/point.rs` looks, `presence/ring.rs` puts it on the screen and `src/presence/RingLayer.tsx` draws it.
+([PRESENCE](../PRESENCE.md) has nothing about it while it is hidden, because Lens's own Help is made from that page.)
+
+- It is drawn in the overlay that shows Lens at work, with an event of its own (`lens://presence/ring`). **Nothing is pressed**, so it starts no run, has no orb, and
+  there is nothing to stop. Clicks go through it to the button.
+- It stays until the thing has been pressed, the window is gone, Esc, or a while has passed (a minute for your own question). Where it is comes from Windows and not
+  from a picture: the window is looked at every 40 ms and the control every 250, so the ring goes along when that moves or scrolls, is nowhere while the control
+  can't be seen, and goes on to what is in a menu once that is open.
+- It shows also when "Lens at work" is off, because you asked for it. Over a full screen app and on a locked PC it is nowhere, like every step. Without animation it is
+  there at once, and doesn't pulse.
+- Pressed: the mouse was let go in it, or it was used some other way (a menu opened, a box was ticked, a tab was picked, the field got text). What
+  is typed in a field is only ever compared, never kept.
+- **Whose words stand at it.** Lens's own line, or what Lens's own AI says about the step. An outside app's words have its name before them, at most 160 letters. With a
+  Buddy on the desktop the Buddy says them and the ring has none, except for an outside app's.
+- **One at a time.** Each round says which show it belongs to, so the end of one can't take away the next. `presence_ring` gives a page that has only now loaded the one
+  that is up.
+- Esc ends it, and where an AI shows it, that run too.
+- Two lines, one in the accent and one in the ink that goes on it, so it is seen on light and dark apps with any accent. In a contrast theme both are the colour of words.
+- While Lens waits for your pointer to come to rest, the ring goes along with it. What you only asked about ("what's this?") has it for as long as
+  the answer takes to read.
 
 ### Your Buddy
 
-- A new goal in `buddy/goal.rs`: beside a place on the screen. Neither its body nor its bubble covers the thing. Near the top of the
-  screen it stands under it and points up, near the foot it stands over it and points down.
-- It keeps pointing while the ring is up, looks at you in between, and nods when you pressed it.
+- A new goal in `buddy/goal.rs`: beside a place on the screen. Neither its body nor its bubble covers the thing, nor the place where a menu
+  opens from it. Near the foot of the screen it stands over it and points down.
+- At the top of the screen there is no room for its words over its head, so there they are **under its feet**, talk box and all. Its window is
+  longer for that (`edge.rs`), and only the places with something in them take clicks.
+- It keeps pointing while the ring is up, taps at it and looks at you in between, and nods when you pressed it. Then it goes back to where
+  it was: after 2.5 seconds, or 9 when an AI may have more to show. Dragged meanwhile, or told "stay here", it stays.
+- It doesn't walk for what you only asked about, and not while it is put away.
 
 ### One step at a time
 
@@ -110,6 +135,11 @@ need no AI and no picture, and nothing leaves the PC.
   step needs no other look. "They said next", "they asked you to do it" and "not yet" are answers too.
 - For Lens's own assistant it waits up to three minutes. An outside app gets "not yet" after 45 seconds, because Claude Code gives up on a call after 60.
 - One at a time: a new one takes the place of the last.
+- "Next", "do it for me" and "stop" are pressed, typed, or said with the talk key, and none of them ends what the AI is doing but the last. Anything else
+  that is said meanwhile is a question of its own.
+- What you did yourself ("The user pressed Insert") isn't the AI's work, so it doesn't count as something it did. The steps shown stay in the talk, so
+  "what was the first one again?" has an answer.
+- Every AI that uses Lens's tools is told: asked how to do something, show it one control at a time, and do it only when asked to.
 
 ## Not now
 
@@ -125,13 +155,14 @@ need no AI and no picture, and nothing leaves the PC.
 
 ## Checked
 
-- [ ] About 200 sentences, those that mean something else among them
+- [x] About 200 sentences, those that mean something else among them (`pc/show/tests.rs`)
 - [ ] What is under the pointer: Notepad, File Explorer, Edge, Windows Settings, the taskbar, the desktop, Lens's own windows
 - [ ] Where something is: on screen, in a classic menu, in a menu of a new app, twice, not there
-- [ ] The ring: follows a window that moves, goes when it is pressed, on two screens of a different scale
-- [ ] It stands beside things in every corner, at every size, and covers neither them nor their name
-- [ ] One step at a time: pressed, next, do it for me, stop, too late, the window closed
-- [ ] With animation off, in a contrast theme, with the keyboard alone, and what a screen reader hears
-- [ ] What it refuses
+- [x] The ring, without Windows: follows a window that moves, goes on with a menu, goes when it is pressed, on two screens of a different scale (`pc/showing/tests.rs`,
+      `presence/ring.rs`)
+- [x] It stands beside things in every corner, at every size, and covers neither them nor their name (`buddy/goal.rs`)
+- [x] One step at a time: pressed, next, do it for me, stop, too late, the window closed (`buddyShows.test.tsx`)
+- [x] With animation off, in a contrast theme, with the keyboard alone, and what a screen reader hears
+- [x] What it refuses, and that an app's words are never taken for the person's
 - [ ] On GitHub's Windows PC (`tests/e2e/buddy.mjs`)
 - [ ] On a real PC

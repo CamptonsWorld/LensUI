@@ -25,6 +25,9 @@ pub const WINDOW: (f64, f64) = (300.0, 440.0);
 const FIGURE: (f64, f64) = (150.0, 204.0);
 /// The window's own margin round everything in it.
 const MARGIN: f64 = 8.0;
+/// How high the room over the figure is, for its bubble and its talk box. Up at the top of a screen that part of its window
+/// is off the screen, and there they are under it: the window is longer by as much then.
+const TALKS: f64 = WINDOW.1 - FIGURE.1 - 2.0 * MARGIN;
 /// How small and how big it can be on the desktop.
 pub const SIZES: (f64, f64) = (0.6, 2.5);
 /// The sizes it has keys and words for (src/buddy/deskSize.ts).
@@ -103,6 +106,8 @@ pub struct Spot {
     pub size: (i32, i32),
     pub big: f64,
     pub side: Option<Side>,
+    /// Its bubble and its talk box are under it, and its window is longer for them.
+    pub under: bool,
 }
 
 impl Room {
@@ -114,6 +119,28 @@ impl Room {
 
     pub fn size_on(&self, d: &Display) -> (i32, i32) {
         size_at(d.scale, self.big_on(d))
+    }
+
+    /// How far the top of its window can be over the top of the screen, in px.
+    pub fn over(&self, d: &Display) -> i32 {
+        (TALKS * d.scale).round() as i32
+    }
+
+    /// Whether its bubble has no room over its head there.
+    pub fn at_top(&self, at: (i32, i32)) -> bool {
+        self.display_of(at).is_some_and(|d| at.1 < d.work.1)
+    }
+
+    /// How large its window is there, longer for what it says under it or not.
+    pub fn long(&self, d: &Display, under: bool) -> (i32, i32) {
+        let (w, h) = self.size_on(d);
+        (w, if under { h + self.over(d) } else { h })
+    }
+
+    /// It standing at `at` on that display. `under`: what it says goes under it, also where there is room over it.
+    pub fn spot(&self, at: (i32, i32), side: Option<Side>, under: bool, d: &Display) -> Spot {
+        let under = under || at.1 < d.work.1;
+        Spot { at, size: self.long(d, under), big: self.big_on(d), side, under }
     }
 
     /// From the window's corner to the figure's middle, in px.
@@ -161,16 +188,20 @@ impl Room {
         let (mid, floor) = (x + size.0 / 2, self.floor(x + size.0 / 2, d));
         let on_dock = self.dock.is_some_and(|(from, top, to, _)| (from..to).contains(&mid) && (at.1 + soles - top).abs() <= 2);
         let y = if at.1 + size.1 >= floor || (self.away && on_dock) { floor - soles } else { at.1 };
-        (x, y.max(d.work.1))
+        (x, y.max(d.work.1 - self.over(d)))
     }
 
-    /// The display that has most of its window standing at `at`, by the `area` of it that counts.
+    /// The display that has most of the figure with its window at `at`, by the `area` of it that counts. Where
+    /// none of the figure is on one, the display that has most of its window.
     fn most(&self, at: (i32, i32), area: impl Fn(&Display) -> Area) -> Option<&Display> {
-        let part = |d: &Display| {
-            let size = self.size_on(d);
-            shared(at, size, area(d)) as f64 / (f64::from(size.0) * f64::from(size.1))
+        let from = |top: &dyn Fn(&Display) -> i32| {
+            let part = |d: &Display| {
+                let ((w, h), top) = (self.size_on(d), top(d));
+                shared((at.0, at.1 + top), (w, h - top), area(d)) as f64 / (f64::from(w) * f64::from(h - top))
+            };
+            self.displays.iter().map(|d| (d, part(d))).filter(|(_, p)| *p > 0.0).max_by(|a, b| a.1.total_cmp(&b.1)).map(|(d, _)| d)
         };
-        self.displays.iter().filter(|d| part(d) > 0.0).max_by(|a, b| part(a).total_cmp(&part(b)))
+        from(&|d| self.over(d)).or_else(|| from(&|_| 0))
     }
 
     pub fn display_of(&self, at: (i32, i32)) -> Option<&Display> {
@@ -190,13 +221,18 @@ impl Room {
                 (d, (d.work.0 + gap, d.y + d.h as i32))
             }
         };
-        let (size, big) = (self.size_on(d), self.big_on(d));
         let at = self.fits(at, d);
         let behind = side.and_then(|s| self.display_of(at).and_then(|d| self.stands(s, at, d)).map(|at| (at, s)));
         Some(match behind {
-            Some((at, side)) => Spot { at, size, big, side: Some(side) },
-            None => Spot { at, size, big, side: None },
+            Some((at, side)) => self.spot(at, Some(side), false, d),
+            None => self.spot(at, None, false, d),
         })
+    }
+
+    /// Where it stands beside something it shows, as near to that as there is room for now.
+    pub fn visits(&self, at: (i32, i32), under: bool) -> Option<Spot> {
+        let d = self.display_of(at)?;
+        Some(self.spot(self.fits(at, d), None, under, d))
     }
 
     /// Where its window stands to peek out from `side`, or to sit on the Dock, as near to `at` as that goes.
@@ -319,7 +355,7 @@ mod tests {
         let both = room(&[HOME, NEXT], DOCK);
         let at = |r: &Room, x, y| r.stand(Some([x, y]), None, 12.0).map(|s| (s.at, s.size));
         assert_eq!(at(&both, 100, 200), Some(((100, 200), (300, 440))));
-        assert_eq!(at(&both, 500, -400), Some(((500, 32), (300, 440))), "let go above the screen, it stays at the top of it");
+        assert_eq!(at(&both, 500, -400), Some(((500, 32 - 220), (300, 660))), "let go above the screen, its hat is at the top of it");
         assert_eq!(at(&both, 1900, 100), Some(((1920, 100), (450, 660))), "most of it was on the other one");
         let one = room(&[HOME], DOCK);
         assert_eq!(at(&one, -80, 700).map(|s| s.0), Some((0, 560 + UNDER.0)));
@@ -334,6 +370,31 @@ mod tests {
         assert_eq!(at(&away, 800, 1006 - 440 + UNDER.0).map(|s| s.0), Some((800, 1080 - 440 + UNDER.0)), "the Dock it stands on slid away under it");
         assert_eq!(at(&away, 800, 500).map(|s| s.0), Some((800, 500)));
         assert_eq!(at(&room(&[all], DOCK), 100, 900).map(|s| s.0), Some((100, 1080 - 440 + UNDER.0)));
+    }
+
+    #[test]
+    fn at_the_top_of_a_screen_it_talks_under_its_feet() {
+        // A sharper screen stands over Lens's own.
+        let over = Display { x: 0, y: -1440, w: 2560, h: 1440, work: (0, -1440, 2560, 1440), scale: 1.5 };
+        let r = room(&[HOME, over], DOCK);
+        let at = |x, y| r.stand(Some([x, y]), None, 12.0).unwrap();
+        let top = at(800, 32 - 220);
+        assert_eq!((top.at, top.size, top.under), ((800, -188), (300, 660), true), "it is on the screen that has its body");
+        assert_eq!((at(800, 32).size, at(800, 32).under), ((300, 440), false));
+        assert_eq!((at(800, 31).size, at(800, 31).under), ((300, 660), true));
+        // Windows gives a window the scale of the screen most of it is on.
+        for (spot, d) in [(top, HOME), (r.visits((900, 640), true).unwrap(), HOME), (at(800, -1440 - 330), over)] {
+            let on = shared(spot.at, spot.size, (d.x, d.y, d.w, d.h));
+            assert!(on * 2 > i64::from(spot.size.0) * i64::from(spot.size.1), "{spot:?}");
+        }
+        assert_eq!(at(800, -1440 - 330).size, (450, 990));
+        // Asked to, it talks under its feet anywhere, and it stands on the same floor.
+        let shows = r.visits((900, 400), true).unwrap();
+        assert_eq!((shows.at, shows.size, shows.under), ((900, 400), (300, 660), true));
+        assert_eq!(r.visits((100, 900), false).map(|s| (s.at, s.size)), Some(((100, 560 + UNDER.0), (300, 440))));
+        assert!(r.at_top((800, -188)) && !r.at_top((800, 32)) && !r.at_top((9000, 0)));
+        // Up there it still goes behind the side of the screen.
+        assert_eq!(room(&[HOME], DOCK).stand(Some([0, -100]), Some(Side::Left), 12.0).map(|s| (s.at, s.side, s.under)), Some(((0, -100), Some(Side::Left), true)));
     }
 
     #[test]

@@ -2,6 +2,7 @@
 //! contract-shape checks. No network, no Windows APIs.
 
 use super::providers::{script::ScriptProvider, Output};
+use crate::pc::showing::{ShowAsked, ShowHow, ShowNews};
 use super::*;
 
 #[derive(Default)]
@@ -73,6 +74,8 @@ struct Host {
     direct: Option<tools::Direct>,
     /// What a window says when it is read out.
     read: Option<String>,
+    /// What comes of a question about something in an app.
+    show: Option<ShowNews>,
     /// Apps a routine waited for.
     waited: Mutex<Vec<String>>,
     /// They never came to the front.
@@ -85,6 +88,10 @@ impl ToolHost for Host {
     }
     fn read_window(&self, _say: &str) -> Result<String, String> {
         self.read.clone().ok_or_else(|| "No app window is open.".into())
+    }
+    fn show(&self, say: &str, typed: bool, need: crate::pc::show::ShowNeed) -> Result<Option<ShowNews>, String> {
+        self.calls.lock().unwrap().push(("show".into(), json!({ "say": say, "typed": typed, "any": need == crate::pc::show::ShowNeed::Any })));
+        self.show.clone().map(Some).ok_or_else(|| "No app window is open.".into())
     }
     fn wait_for_app(&self, name: &str, _opened: bool, _was: Option<i64>) -> bool {
         self.waited.lock().unwrap().push(name.into());
@@ -417,6 +424,36 @@ fn tool_loops_are_capped() {
     assert_eq!(host.calls.lock().unwrap().len(), MAX_ROUNDS);
 }
 
+/// Taking somebody through something in an app is as long as it is: what they do themself isn't the AI's work.
+#[test]
+fn steps_that_the_person_did_are_no_work() {
+    let guide = |n: usize, told: &'static str| {
+        let outputs = (0..n).map(|i| Output { tool_calls: vec![(format!("t{i}"), "lens_pc_show".into(), json!({ "window": "word", "on": i + 1 }))], stop: "tool_use".into(), ..Default::default() }).collect();
+        let (cloud, rec, host) = (FakeCloud::new(outputs), Recorder::with(None), Host { reply: Some(("lens_pc_show", told.into())), ..Default::default() });
+        let d = run(&cloud, &ask("how do I add a table", true), PrivacyMode::AllowCloud, &rec, &host);
+        let ran = host.calls.lock().unwrap().len();
+        (d.error.is_none(), ran)
+    };
+    if !crate::pc::available() {
+        assert_eq!(guide(3, "The user pressed \"Insert\".").1, 0, "hidden: refused");
+        return;
+    }
+    assert_eq!(guide(15, "The user pressed \"Insert\".\nWord (v3)"), (true, 15));
+    assert_eq!(guide(15, "The user hasn't used \"Insert\" yet."), (false, MAX_ROUNDS), "nobody is there");
+    assert_eq!(guide(MAX_SHOWN + 20, "The user pressed \"Insert\"."), (false, MAX_SHOWN + MAX_ROUNDS), "and not for ever");
+}
+
+#[test]
+fn a_step_that_waits_hears_that_its_request_was_called_off() {
+    let rt = Runtime::default();
+    let (id, _) = rt.start();
+    assert!(!rt.called_off(&id));
+    rt.cancel(&id);
+    assert!(rt.called_off(&id) && !rt.called_off("another"));
+    rt.finish(&id);
+    assert!(!rt.called_off(&id));
+}
+
 #[test]
 fn cancelling_stops_and_clears_approvals() {
     let rt = Runtime::default();
@@ -705,6 +742,34 @@ fn a_window_is_read_out_and_never_changed() {
     assert!(h.calls.lock().unwrap().is_empty());
     let (rec, h) = (Recorder::with(None), Host::default());
     assert!(run_intent("r2", &intent, &deps_for(&rec, &h, &cancel)).0.error.is_some());
+}
+
+#[test]
+fn something_in_an_app_is_shown_and_said_where_it_is() {
+    let cancel = AtomicBool::new(false);
+    for (say, summary) in [("what's this button?", "Say what you're pointing at"), ("Where's the Save button in Notepad?", "Show \"Save\" in Notepad"), ("where's my mouse", "Show your pointer")] {
+        let i = pc_intent_for(say, &|app| app == "notepad").unwrap();
+        assert_eq!((i.action.as_str(), i.summary.as_str(), &i.args), (SHOW_APP, summary, &json!({ "say": say })), "{say}");
+    }
+    // What may be about something else is looked for by whoever can go on without it.
+    for say in ["how do I print", "where's Save", "show me my calendar", "the next one"] {
+        assert!(pc_intent_for(say, &|_| false).is_none(), "{say}");
+    }
+    // A command and reading out come first.
+    assert_eq!(pc_intent_for("click Save", &|_| false).unwrap().action, USE_APP);
+    assert_eq!(pc_intent_for("what does this say?", &|_| false).unwrap().action, READ_APP);
+
+    let intent = pc_intent_for("where's the Save button", &|_| false).unwrap();
+    let news = |id: u64| ShowNews { id, asked: ShowAsked::Place, how: ShowHow::On, words: "Here's \"Save\".".into(), name: "Save".into(), kind: "button".into(), app: "Notepad".into(), at: None, press: None, never: false, more: false, steps: false };
+    // While a ring is up the words stand at that. Without one, they are the answer.
+    for (id, said) in [(7, ""), (0, "Here's \"Save\".")] {
+        let (rec, h) = (Recorder::with(None), Host { show: Some(news(id)), ..Default::default() });
+        let (d, ran) = run_intent("s1", &intent, &deps_for(&rec, &h, &cancel));
+        assert_eq!((d.error, ran, rec.text().as_str()), (None, vec!["lens_pc_show".to_string()], said));
+        assert_eq!(*h.calls.lock().unwrap(), vec![("show".to_string(), json!({ "say": "where's the Save button", "typed": true, "any": true }))]);
+    }
+    let (rec, h) = (Recorder::with(None), Host::default());
+    assert!(run_intent("s2", &intent, &deps_for(&rec, &h, &cancel)).0.error.unwrap().contains("No app window"));
 }
 
 #[test]

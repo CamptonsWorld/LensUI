@@ -39,6 +39,8 @@ export type ThreadItem =
       model?: string;
       error?: string;
       tokens?: { in: number; out: number };
+      /** What it does can be seen, so it goes again when there is nothing to say. */
+      passing?: boolean;
       ts: number;
     }
   | {
@@ -119,6 +121,7 @@ export function threadReducer(state: ThreadItem[], a: ThreadAction): ThreadItem[
         i.kind === "answer" && i.reqId === a.reqId && i.status === "streaming" ? { ...i, text: i.text + a.text } : i
       );
     case "done":
+      if (!a.done.error) state = state.filter((i) => !(i.kind === "answer" && i.passing && !i.text && i.reqId === a.done.id));
       return state.map((i) =>
         i.kind === "answer" && i.reqId === a.done.id && i.status === "streaming"
           ? {

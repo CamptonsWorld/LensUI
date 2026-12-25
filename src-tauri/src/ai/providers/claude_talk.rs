@@ -15,7 +15,7 @@
 use super::claude_plan::{compose, failure_text, runnable, NOT_INSTALLED};
 use super::claude_tools::{write_config, Step, ToolServer, PREFIX};
 use super::{Block, ChatRequest, Output};
-use crate::ai::{TalkPart, Usage};
+use crate::ai::{AiContext, TalkPart, Usage};
 use serde_json::{json, Value};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -479,7 +479,9 @@ impl Talking {
                 if let Some(t) = &open.tools {
                     t.clear();
                 }
-                open.pipe.send(said(&if knew { self.part.more.clone() } else { compose(req) }));
+                let all = compose(req);
+                // What was attached to this ask is news as well.
+                open.pipe.send(said(&if knew { format!("{}{}", self.part.more, AiContext::behind(&all)) } else { all }));
             }
             match listen(open, on_text, cancel) {
                 Ok((out, answered)) => {
@@ -850,6 +852,17 @@ mod tests {
         assert_eq!(t.seen().ended, 1, "that one is over already");
         t.kept.end("b");
         assert_eq!((t.seen().ended, t.files()), (2, 0));
+    }
+
+    #[test]
+    fn what_was_attached_to_an_ask_is_told_to_one_that_knows_the_talk() {
+        let t = Talk::new(vec![Turn::Says("Hello."), Turn::Says("It makes text bold."), Turn::Says("Any time.")]);
+        t.ask("a", "All about Buddy. hi", "hi").unwrap();
+        let attached = AiContext { selection: Some("That's \"Bold\", a button in Word.".into()), ..Default::default() }.render();
+        t.ask("a", &format!("All about Buddy. hi. Hello. Tell me more about this button.{attached}"), "Tell me more about this button.").unwrap();
+        t.ask("a", "All about Buddy. thanks", "thanks").unwrap();
+        assert_eq!(t.seen().said[1..], [format!("Tell me more about this button.{attached}"), "thanks".to_string()]);
+        assert!(attached.contains("<selection>That's \"Bold\", a button in Word.</selection>"));
     }
 
     #[test]

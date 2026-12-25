@@ -3,6 +3,7 @@
 import React, { useEffect, useRef } from "react";
 import { ArrowUp, Mic, Square } from "lucide-react";
 import { IconButton, KeyChip } from "../../ui";
+import { poseOf } from "../talk/machine";
 import type { TalkPorts } from "../talk/ports";
 import type { Talk } from "../talk/useTalk";
 import { TALK_KEY, sayPlaceholder } from "./model";
@@ -40,6 +41,11 @@ export function useCalled(ports: TalkPorts, talk: React.RefObject<Talk>, onStart
   );
 }
 
+/** How it goes on with what Lens shows them in an app is told to every window. */
+export function useShown(ports: TalkPorts, talk: React.RefObject<Talk>): void {
+  useEffect(() => ports.shows?.heard((news) => talk.current?.shown(news)), [ports, talk]);
+}
+
 export const TalkBox: React.FC<{
   talk: Talk;
   name: string;
@@ -51,7 +57,8 @@ export const TalkBox: React.FC<{
   /** Fewer words in the empty box, where there is little room, and no key that jumps to it. */
   small?: boolean;
 }> = ({ talk, name, typed, onTyped, box, onStart, small = false }) => {
-  const phase = talk.state.phase;
+  // While a step waits for them there is something to say, and Stop is in the bubble.
+  const phase = poseOf(talk.state);
   const listening = phase === "listening";
   const busy = phase === "thinking" || phase === "speaking";
   const say = () => {
@@ -64,7 +71,7 @@ export const TalkBox: React.FC<{
   // Called straight from the press, with nothing awaited first: a microphone opens only that way.
   const toggleListening = () => {
     onStart();
-    if (talk.state.phase === "listening") talk.listenDone();
+    if (listening) talk.listenDone();
     else talk.listen();
   };
   // Held, the microphone key sends on release. Tapped, it listens until the next tap. A click with
@@ -72,7 +79,7 @@ export const TalkBox: React.FC<{
   const micHeld = useRef<number | null>(null);
   const micDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0) return;
-    micHeld.current = talk.state.phase === "listening" ? null : e.timeStamp;
+    micHeld.current = listening ? null : e.timeStamp;
     e.currentTarget.setPointerCapture(e.pointerId);
     toggleListening();
   };

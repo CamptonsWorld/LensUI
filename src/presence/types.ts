@@ -55,6 +55,19 @@ export interface PresenceEvent {
   captions: boolean;
 }
 
+/** "lens://presence/ring": the ring round what Lens is showing somebody (mirrors src-tauri/src/presence/ring.rs). */
+export interface Round {
+  show: number;
+  step: number;
+  /** null: it is nowhere just now. */
+  target: LRect | null;
+  monitor: ScreenArea | null;
+  /** What stands at it. null: a Buddy says it. */
+  words: string | null;
+  /** Round the pointer: it closes in on it. */
+  round: boolean;
+}
+
 /** "lens://presence/banner" */
 export interface BannerEvent {
   actor?: Actor;
@@ -95,6 +108,7 @@ export interface StepInput {
 }
 
 export const EVT_STEP = "lens://presence/step";
+export const EVT_RING = "lens://presence/ring";
 export const EVT_STOP = "lens://presence/stop";
 export const EVT_UI = "lens://presence/ui";
 export const EVT_BANNER = "lens://presence/banner";

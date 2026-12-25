@@ -1,13 +1,17 @@
 // The "presence" window: a transparent, click-through, topmost, capture-excluded overlay on the
 // target's monitor (created lazily by src-tauri/src/presence/win.rs). Only the orb takes clicks:
-// clicking it stops the run. Docs: docs/PRESENCE.md.
+// clicking it stops the run. The ring round what Lens is showing somebody is drawn here too (RingLayer). Docs: docs/PRESENCE.md.
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { useLensState } from "../hooks/useLensState";
 import { PresenceView, orbPoint } from "./PresenceView";
+import { RingLayer } from "./RingLayer";
 import { sceneFor, type Pt, type Scene } from "./model";
 import { last, stop } from "./api";
 import { EVT_STEP, EVT_STOP, type PresenceEvent } from "./types";
+
+/** A step is over by then, and the window goes (IDLE_HIDE_MS in win.rs), unless the ring keeps it up. */
+const OVER_MS = 3_600;
 
 export function PresenceSurface() {
   useLensState(); // theme tokens
@@ -16,6 +20,7 @@ export function PresenceSurface() {
   const orbAt = useRef<Pt | null>(null);
   const runRef = useRef<number | null>(null);
   const raf = useRef(0);
+  const over = useRef(0);
 
   useEffect(() => {
     document.documentElement.style.background = "transparent";
@@ -26,6 +31,8 @@ export function PresenceSurface() {
       runRef.current = ev.run;
       const s = sceneFor(ev, orbAt.current);
       cancelAnimationFrame(raf.current);
+      window.clearTimeout(over.current);
+      over.current = window.setTimeout(() => setScene(null), OVER_MS);
       setScene(s);
       const dur = s.durationMs;
       if (dur <= 0) {
@@ -54,11 +61,16 @@ export function PresenceSurface() {
     return () => {
       alive = false;
       cancelAnimationFrame(raf.current);
+      window.clearTimeout(over.current);
       void un1.then((u) => u());
       void un2.then((u) => u());
     };
   }, []);
 
-  if (!scene) return null;
-  return <PresenceView scene={scene} progress={progress} onOrbClick={() => void stop()} />;
+  return (
+    <>
+      {scene ? <PresenceView scene={scene} progress={progress} onOrbClick={() => void stop()} /> : null}
+      <RingLayer />
+    </>
+  );
 }

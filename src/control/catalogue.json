@@ -5505,6 +5505,11 @@
       "name": "lens_pc_do"
     },
     {
+      "capability": "use_apps",
+      "description": "Shows the user one control in an app and presses nothing: a ring round it with your words, which stays on it until they press it or type in it. Use it when they ask how to do something in an app, or where something is, so they learn it: one step per call, on a control's number or name from lens_pc_look. The call waits for them, then says what they did and what the window has now, so you can show the next step. say is one short sentence for that step.",
+      "name": "lens_pc_show"
+    },
+    {
       "capability": "read_settings",
       "description": "Lists the user's desktop pets (id, name, body, size), which one is adopted, and the pet settings (on or off, liveliness level).",
       "name": "lens_pet_list"

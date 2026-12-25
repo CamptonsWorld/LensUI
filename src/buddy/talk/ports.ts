@@ -10,6 +10,7 @@ import type { Offer } from "./machine";
 import type { PlanPort } from "./plan";
 import type { Tell } from "./tell";
 import type { Walk, WalkFound, WalkStep } from "./walk";
+import type { ShowAnswer, ShowNeed, ShowNews, ShowWord } from "../../types/generated";
 import type { Loudness } from "../../voice/loudness";
 import type { BuddySound } from "../sounds";
 import type { OwnColours } from "../types";
@@ -56,6 +57,8 @@ export interface AskRequest {
   prompt: string;
   /** Only what the person just said. */
   say: string;
+  /** What Lens has read in an app, if they ask about that (`Offer.about`). It goes along as something read, not said. */
+  about?: string;
   /** What the Buddy is called. */
   name: string;
   brain: BuddyBrain;
@@ -93,6 +96,19 @@ export interface WalkPort {
   record: (walk: Walk, at: number, did: boolean) => void;
 }
 
+/** Showing the person something in one of their apps (showing.ts). Lens looks and puts a ring round it, and presses nothing. */
+export interface ShowPort {
+  /**
+   * "What's this button?" or "where's Save?", as it was said. `typed`: their pointer may be where they typed, and not on
+   * what they mean. `need`: how sure Lens has to be. Null: it is about something else.
+   */
+  show: (say: string, typed: boolean, need: ShowNeed) => Promise<ShowAnswer | null>;
+  /** Says something to the ring that is up, if it is still this one. */
+  word: (id: number, word: ShowWord) => void;
+  /** Hears how it goes on with any ring. Returns the way to stop. */
+  heard: (on: (news: ShowNews) => void) => () => void;
+}
+
 /** The answer to a small question about right now. */
 export interface Told {
   line: string;
@@ -120,6 +136,8 @@ export interface TalkPorts {
   guide?: GuidePort | null;
   /** Being shown around, and lessons. Left out where there is no Lens. */
   walk?: WalkPort | null;
+  /** Showing what is under their pointer, or where a button is, in any app. Left out or null where there are none. */
+  shows?: ShowPort | null;
   /** Small questions about right now: the time, what is playing, the timers (tell.ts). */
   tell?: ((what: Tell) => Promise<Told>) | null;
   /** Six colours from the picture on the desktop, or null when it can't be read. Left out where there is no desktop. */

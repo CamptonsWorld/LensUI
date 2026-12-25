@@ -301,6 +301,7 @@ mod tests {
         assert_eq!(ok, json!({ "when": { "what": "download" }, "do": [{ "tool": "control_music", "args": { "do": "pause" } }] }));
         for (tool, args) in [
             ("lens_pc_do", json!({})),
+            ("lens_pc_show", json!({ "on": 1 })),
             ("create_note", json!({ "text": "x" })),
             ("snap_window", json!({ "slot": "left" })),
             ("type_text", json!({ "text": "x" })),

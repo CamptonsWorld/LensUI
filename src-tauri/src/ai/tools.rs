@@ -602,6 +602,11 @@ pub trait ToolHost: Send + Sync {
     fn read_window(&self, _say: &str) -> Result<String, String> {
         Err(crate::pc::HIDDEN.into())
     }
+    /// Shows the person something in an app, or says what a thing is (`pc::show`): a ring round it, and the words for it.
+    /// `None`: that isn't what they said, or Lens isn't as sure as it has to be.
+    fn show(&self, _say: &str, _typed: bool, _need: crate::pc::show::ShowNeed) -> Result<Option<crate::pc::showing::ShowNews>, String> {
+        Err(crate::pc::HIDDEN.into())
+    }
     /// The app window in front now, to tell later that another one came.
     fn front_window(&self) -> Option<i64> {
         None
@@ -767,6 +772,13 @@ pub mod lens {
                 return Err(format!("There are no words Lens can read in {}.", crate::pc::app_name(&win.exe)));
             }
             Ok(text)
+        }
+
+        fn show(&self, say: &str, typed: bool, need: crate::pc::show::ShowNeed) -> Result<Option<crate::pc::showing::ShowNews>, String> {
+            if !crate::pc::available() {
+                return Err(crate::pc::HIDDEN.into());
+            }
+            Ok(crate::control::lens::show(&self.app, say, typed, need, false)?.and_then(|a| a.news))
         }
 
         fn front_window(&self) -> Option<i64> {

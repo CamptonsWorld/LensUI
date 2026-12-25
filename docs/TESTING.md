@@ -173,9 +173,10 @@ clipboard, Notepad, the approval card, Buddy on the desktop (clicks going throug
 out from an edge, its sizes, a sign with words and one with a timer it starts, breathing in time, a reminder
 that starts a stretch, sitting down, a high five by a real click and by its key, walks to the pointer, along with
 it and there and back, a seat on a Dock that slides away, a full screen app, screenshots, called by name from
-search), what it costs, and the real Claude Code with a stand-in for Claude behind it (`tools/e2e/claude-api.mjs`,
+search), what is under the pointer and where a command is in Notepad's menus, held against what Windows says about
+them, what it costs, and the real Claude Code with a stand-in for Claude behind it (`tools/e2e/claude-api.mjs`,
 no sign-in). It runs on a push to a release branch that changes Buddy, the program or the try-out, compiles
-nothing (about 11 minutes), and Lens Live never waits for it. That program has no
+nothing (about 12 minutes), and Lens Live never waits for it. That program has no
 DevTools port, and GitHub's PC no camera or microphone, so the script changes wry's argument string in a copy of
 it, and Chromium plays a test picture and a beep instead. The pictures are in the log too:
 `node tools/e2e/pictures.mjs <log> <folder>` takes them out.

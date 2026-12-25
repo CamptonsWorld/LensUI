@@ -9,6 +9,8 @@
 //! changed under a plan stops the batch. The order of patterns, and never asking a password field
 //! for its value, follow freefall (MIT); batching follows opensky (MIT).
 
+pub mod point;
+
 use super::keys::{self, Chord};
 use super::model::{self, Can, Elem, View, Win};
 use super::risk::{self, Risk};
@@ -114,7 +116,8 @@ pub fn target(call: &PcCall) -> Result<Win, String> {
     let (want, titles) = match call {
         PcCall::Look { window, .. } => (window.clone(), true),
         PcCall::Do { target: Target::Window(w), .. } => (w.clone(), false),
-        PcCall::Do { target: Target::View(id), .. } => (Some(super::view(id).ok_or(VIEW_GONE)?.win.hwnd.to_string()), false),
+        PcCall::Show { target: Target::Window(w), .. } => (w.clone(), true),
+        PcCall::Do { target: Target::View(id), .. } | PcCall::Show { target: Target::View(id), .. } => (Some(super::view(id).ok_or(VIEW_GONE)?.win.hwnd.to_string()), false),
     };
     let list = crate::snip::win::windows_list();
     let win = match want {
@@ -755,6 +758,8 @@ impl Engine {
         match call {
             PcCall::Look { find, picture, since, .. } => self.look(live, win, find.as_deref(), picture, since.as_deref(), guard),
             PcCall::Do { target, steps, look } => self.act(live, win, target, &steps, look, guard),
+            // It has a thread of its own ([`point`]): the person may take minutes over it.
+            PcCall::Show { .. } => Err("That is shown, not looked at.".into()),
         }
     }
 
@@ -791,9 +796,8 @@ impl Engine {
         }
     }
 
-    /// Reads the window into a numbered view.
-    fn read(&self, win: &Win, prev: Option<&View>) -> Result<(View, LiveView), String> {
-        let started = Instant::now();
+    /// The controls of a window without what only repeats something, and Windows' own hold on each (`Elem::src`).
+    fn list(&self, win: &Win) -> Result<(Vec<Elem>, Vec<IUIAutomationElement>), String> {
         let (mut elems, mut all) = self.elems(win)?;
         // Chrome and Electron apps build their list only once someone asks: the first answer is
         // nearly empty.
@@ -806,7 +810,13 @@ impl Engine {
                 (elems, all) = self.elems(win)?;
             }
         }
-        let mut elems = model::tidy(elems);
+        Ok((model::tidy(elems), all))
+    }
+
+    /// Reads the window into a numbered view.
+    fn read(&self, win: &Win, prev: Option<&View>) -> Result<(View, LiveView), String> {
+        let started = Instant::now();
+        let (mut elems, all) = self.list(win)?;
         for e in elems.iter_mut().filter(|e| (model::editable(e) || e.kind == "text" && e.can.value) && !e.password).take(MAX_VALUES) {
             e.value = value(&all[e.src]).map(|v| v.chars().take(4_000).collect());
             if e.kind == "text" {
@@ -860,8 +870,8 @@ impl Engine {
             v.win.rect = frame;
             jpg = Some(bytes);
         }
-        let (v, unchanged) = self.keep(live, v, l, prev.as_ref());
-        let text = if unchanged && find.is_none() { format!("{}\nNothing changed since {}.", model::head(&v), v.id) } else { model::outline(&v, find) };
+        let (v, _) = self.keep(live, v, l, prev.as_ref());
+        let text = model::answer(prev.as_deref(), &v, find);
         Ok(Reply { text, picture: jpg, view: Some(v.id.clone()), url: v.url.clone(), ..Default::default() })
     }
 

@@ -231,6 +231,11 @@ html.lens-buddy-page body {
 .bst-bubble.is-trouble p {
   color: var(--lens-fg-secondary);
 }
+/* Why the microphone heard nothing, under the step that it was opened for. */
+.bst-bubble .bst-bubble-snag {
+  font-size: 12px;
+  color: var(--lens-fg-secondary);
+}
 /* Words it has not said yet. */
 .bst-bubble .is-unsaid {
   opacity: 0.4;

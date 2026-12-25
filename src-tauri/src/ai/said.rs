@@ -33,11 +33,11 @@ const PARTS: &[(&str, &str)] = &[
 ];
 
 /// One piece of a sentence in the table: some words, or one of several ways to go on.
-pub(super) enum Bit {
+pub(crate) enum Bit {
     Words(String),
     Either(Vec<Way>),
 }
-pub(super) type Way = Vec<Bit>;
+pub(crate) type Way = Vec<Bit>;
 
 pub(super) fn way(text: &str) -> Way {
     let mut text = text.to_string();
@@ -45,6 +45,11 @@ pub(super) fn way(text: &str) -> Way {
         text = text.replace(part, words);
     }
     read_way(&text)
+}
+
+/// A way of saying something, written the same way, without the words of this table.
+pub(crate) fn pattern(text: &str) -> Way {
+    read_way(text)
 }
 
 fn read_way(text: &str) -> Way {
@@ -87,7 +92,7 @@ fn read_way(text: &str) -> Way {
 }
 
 /// What can be left of `say` once a way of saying it has been said.
-pub(super) fn left<'a>(way: &[Bit], say: &'a str) -> Vec<&'a str> {
+pub(crate) fn left<'a>(way: &[Bit], say: &'a str) -> Vec<&'a str> {
     let mut says = vec![say];
     for bit in way {
         says = match bit {
@@ -101,7 +106,7 @@ pub(super) fn left<'a>(way: &[Bit], say: &'a str) -> Vec<&'a str> {
     says
 }
 
-pub(super) fn fits(ways: &[Way], say: &str) -> bool {
+pub(crate) fn fits(ways: &[Way], say: &str) -> bool {
     ways.iter().any(|w| left(w, say).contains(&""))
 }
 

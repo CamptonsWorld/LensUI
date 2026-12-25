@@ -32,7 +32,7 @@ import {
 } from "../clip/contract";
 import { DEFAULT_SHELF, formatTokens, shelfAdd, shelfAsContext, type ShelfItem } from "../shelf/contract";
 import { useReading } from "../ai/paletteAi";
-import { answersInText, isGuess, runDo } from "./doMode";
+import { answersInText, isGuess, mayBeSilent, runDo } from "./doMode";
 import { magicGet, magicRunRoutine, matchRoutine, runnable } from "../lensmagic/magicApi";
 import { quiet } from "../failsafe/calls";
 import { isNewOpen, pendingOpen } from "./openSeq";
@@ -801,6 +801,7 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
       },
       intent && intent.summary && typed ? intent : null
     );
+    let passing = false;
     if (out.kind === "none") return;
     if (out.kind === "error") {
       dispatch({ type: "push", item: { kind: "action", key: newKey("act"), title: out.intent?.summary ?? "Couldn't do that", detail: out.message, ok: false, ts: Date.now() } });
@@ -811,11 +812,12 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
       // "Teach me": the card also says where this setting lives, with a link.
       dispatch({ type: "push", item: { kind: "action", key: newKey("act"), title: out.intent.summary, detail: "Offline · no AI needed", ok: true, ts: Date.now(), where: whereItLives(out.intent.action, out.intent.args) ?? undefined } });
       if (!answersInText(out.intent)) return;
+      passing = mayBeSilent(out.intent);
     } else {
       dispatch({ type: "push", item: { kind: "action", key: newKey("act"), title: typed.slice(0, 60), detail: "Asked the AI", ok: true, ts: Date.now() } });
     }
     const ansKey = newKey("a");
-    dispatch({ type: "push", item: { kind: "answer", key: ansKey, reqId: null, text: "", status: "streaming", ts: Date.now() } });
+    dispatch({ type: "push", item: { kind: "answer", key: ansKey, reqId: null, text: "", status: "streaming", passing, ts: Date.now() } });
     attach(ansKey, out.reqId);
   };
 

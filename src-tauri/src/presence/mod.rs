@@ -25,6 +25,7 @@ pub mod geom;
 pub mod mask;
 pub mod pause;
 pub mod queue;
+pub mod ring;
 pub mod tool;
 #[cfg(windows)]
 pub mod win;
@@ -547,7 +548,8 @@ pub fn step_for_control(call: &crate::control::tools::Call, summary: &str, windo
     match call {
         Call::List { .. } | Call::Get { .. } | Call::Windows | Call::Browser(_) | Call::PetList | Call::PetSay(_) | Call::PetListen(_) | Call::PetDo(_) | Call::StudioOpen(_) | Call::StudioDraft => None,
         Call::Pc(c) => match crate::pc::place(c) {
-            None if matches!(c, crate::pc::PcCall::Look { .. }) => None,
+            // Reading is nothing to show, and a step for the person has a ring of its own (`ring`).
+            None if !matches!(c, crate::pc::PcCall::Do { .. }) => None,
             r => {
                 let mut s = Step::new(StepKind::Click, summary);
                 s.target = r.map(|r| PRect { x: r[0], y: r[1], w: r[2], h: r[3] });

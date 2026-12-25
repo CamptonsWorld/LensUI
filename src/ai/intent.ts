@@ -14,9 +14,10 @@ export type QueryRoute =
   /**
    * Question phrasing ("why is…", "how do I…", ends with "?"): show "Ask AI" near the top.
    * `nicely`: it may be a command that starts like a question ("can you mute Spotify?", "when the
-   * download is done, shut down the PC"), so try ai_intent too.
+   * download is done, shut down the PC"), so try ai_intent too. `points`: it may be about something in
+   * an app that Lens can show ("what's this button?", "where is Bold in Word?"), and nothing else counts.
    */
-  | { kind: "question"; prompt: string; nicely?: true }
+  | { kind: "question"; prompt: string; nicely?: true; points?: true }
   /** Anything else of 3+ words: "Ask AI" goes to the bottom, above web search. */
   | { kind: "maybe"; prompt: string }
   | { kind: "none" };
@@ -50,7 +51,7 @@ export const speaksForItself = (intent: AiIntent): boolean =>
 /** Whether to ask Lens Core what a query means: two words or more, and not a question, unless it may be a polite command. */
 export function worthReading(route: QueryRoute, query: string): boolean {
   if (route.kind === "command") return true;
-  if (route.kind === "question") return route.nicely === true;
+  if (route.kind === "question") return route.nicely === true || route.points === true;
   return (route.kind === "maybe" || route.kind === "none") && !RESERVED.test(query.trim()) && /\S\s+\S/.test(query);
 }
 
@@ -58,7 +59,7 @@ export function worthReading(route: QueryRoute, query: string): boolean {
 export function isCommand(route: QueryRoute, query: string, intent: AiIntent): boolean {
   if (intent.args?._not_here === true) return false;
   if (route.kind === "command") return true;
-  if (route.kind === "question") return route.nicely === true && intent.confidence >= SURE;
+  if (route.kind === "question") return (route.nicely === true || (route.points === true && intent.action === "show_app")) && intent.confidence >= SURE;
   return worthReading(route, query) && speaksForItself(intent);
 }
 
@@ -96,6 +97,9 @@ const YOUR_DAY =
 /** "Buddy, what's the time?", "ask Pip to dance": may be said to Lens Buddy by name (src-tauri/src/buddy/called.rs). */
 const CALLS = /^(?:(?:hey|hi|hello|okay|ok|yo|dear),?\s+\S|(?:ask|tell)\s+\S+\s+\S|[^\s,]+(?:\s[^\s,]+)?,\s*\S)/i;
 
+/** "What's this button?", "which app is this?", "how do I print in Word?": Lens Core knows whether it is one of these (src-tauri/src/pc/show.rs). */
+const POINTS = /^(?:hey\s+lens,?\s+)?(?:what|which|whose|who|where|how)\b/i;
+
 export function routeQuery(raw: string, apps: boolean = PC_CONTROL_ON, buddy: boolean = BUDDY_ON): QueryRoute {
   const q = raw.trim();
   if (!q || RESERVED.test(q)) return { kind: "none" };
@@ -108,7 +112,8 @@ export function routeQuery(raw: string, apps: boolean = PC_CONTROL_ON, buddy: bo
 
   const asked = q.endsWith("?") || QUESTION_WORDS.includes(first);
   if (ASKED_NICELY.test(q) || (tokens.length >= 3 && (WAITS.test(q) || (asked && YOUR_DAY.test(q))))) return { kind: "question", prompt: q, nicely: true };
-  if (q.endsWith("?") || (QUESTION_WORDS.includes(first) && tokens.length >= 3)) return { kind: "question", prompt: q, ...(buddy && CALLS.test(q) ? { nicely: true as const } : {}) };
+  if (q.endsWith("?") || (QUESTION_WORDS.includes(first) && tokens.length >= 3))
+    return { kind: "question", prompt: q, ...(buddy && CALLS.test(q) ? { nicely: true as const } : apps && POINTS.test(q) ? { points: true as const } : {}) };
   // Two words are enough for a command ("mute volume", "lock pc"); one word is just a search.
   if ((COMMAND_VERBS.includes(first) || (apps && APP_VERBS.includes(first))) && tokens.length >= 2) return { kind: "command", text: q };
   if (tokens.length >= 3) return { kind: "maybe", prompt: q };

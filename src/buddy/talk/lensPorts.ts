@@ -16,8 +16,9 @@ import {
   type AiDeltaEvent, type AiDoneEvent, type AiToolProposalEvent, type AiToolResultEvent, type Intent,
 } from "../../ai/client";
 import { logFail, quiet } from "../../failsafe/calls";
+import { PC_CONTROL_ON } from "../../features";
 import { placeOf } from "../../guide/settingPlaces";
-import type { UndoneAll } from "../../types/generated";
+import type { ShowAnswer, ShowNews, UndoneAll } from "../../types/generated";
 import {
   VOICE_EVENTS, voiceDictate, voiceListTtsVoices, voiceSay, voiceStopSpeaking, type SpokenVoice, type VoiceDictationEvent, type VoiceKeyAct, type VoiceSpeechEvent,
 } from "../../voice/contract";
@@ -31,7 +32,7 @@ import { lensWalk } from "./lensWalk";
 import { lensTell } from "./lensTell";
 import { wordMs, wordsOf } from "./machine";
 import { lensPlanPort } from "./planPort";
-import type { AskRequest, Called, ListenHandlers, ListenMore, SpeakOptions, TalkPorts, VoiceChoice } from "./ports";
+import type { AskRequest, Called, ListenHandlers, ListenMore, ShowPort, SpeakOptions, TalkPorts, VoiceChoice } from "./ports";
 import { voiceboxName, voiceboxSay, voiceboxVoices } from "./voicebox";
 import { copyText } from "../save";
 import { lensWallpaper, lensWallpaperPicture } from "../wallpaper";
@@ -112,7 +113,9 @@ function follow(start: () => Promise<string>, onText: (soFar: string) => void, s
           const waits = p.risk === "confirm";
           // No window the Buddy is in draws the card itself.
           if (waits) invoke<void>("approval_show").catch(logFail("Lens Buddy", "bring up Needs your OK"));
-          onStep({ line: p.summary, waits });
+          // What an AI shows somebody comes with the ring, in its own words.
+          const shows = p.tool === "lens_pc_show";
+          onStep({ line: shows && !waits ? "" : p.summary, waits, ...(shows ? { shows } : {}) });
         }),
         hear<AiToolResultEvent>(AI_EVENTS.toolResult, (r) => onStep({ line: "", waits: false, undo: r.undo_id })),
       );
@@ -138,8 +141,8 @@ function follow(start: () => Promise<string>, onText: (soFar: string) => void, s
  * Lens's tools are offered only when the person lets the Buddy do things; each step then passes the
  * same rules and approval cards as in Lens Magic.
  */
-const ask = ({ prompt, brain, talk, acts, onStep }: AskRequest, onText: (soFar: string) => void, signal: AbortSignal): Promise<string> =>
-  follow(() => aiAsk({ prompt, context: {}, ...BRAIN_ROUTE[brain], allow_tools: acts === true, handoff: false, ...(talk ? { talk } : {}) }), onText, signal, onStep);
+const ask = ({ prompt, about, brain, talk, acts, onStep }: AskRequest, onText: (soFar: string) => void, signal: AbortSignal): Promise<string> =>
+  follow(() => aiAsk({ prompt, context: about ? { selection: about } : {}, ...BRAIN_ROUTE[brain], allow_tools: acts === true, handoff: false, ...(talk ? { talk } : {}) }), onText, signal, onStep);
 
 /** Claude on a Claude plan stays open between the asks of a talk. If it can't start, the ask itself says why. */
 const keep: TalkPorts["keep"] = {
@@ -184,8 +187,8 @@ const act: ActPort = {
     const routine = acts ? await routineAsked(say) : null;
     if (routine) return routine;
     const plan = (acts ? await aiPcIntent(say) : null) ?? (await aiIntent(say));
-    // "Ask Buddy to dance", said to it: it would only be asked again.
-    if (!plan || plan.action === "ask_buddy" || !(acts || isSum(plan) || isWait(plan))) return null;
+    // "Ask Buddy to dance", said to it: it would only be asked again. And what it shows, it is asked for first (`shows`).
+    if (!plan || plan.action === "ask_buddy" || plan.action === "show_app" || !(acts || isSum(plan) || isWait(plan))) return null;
     const guess = plan.confidence < SURE;
     if (guess && plan.args._not_here !== true) return null;
     const run: ActPlan["run"] = (onStep, signal) => follow(() => aiRunIntent(plan), () => undefined, signal, onStep);
@@ -208,6 +211,23 @@ const act: ActPort = {
     if (store.routines.length >= MAX_ROUTINES) return `You have ${MAX_ROUTINES} routines. Delete one in Settings › Lens Magic first.`;
     await magicSave({ ...store, routines: [...store.routines, { id: newId("r", store.routines.map((r) => r.id)), name, steps: [...steps] }] });
     return `${name} is saved: ${steps.join(", then ")}. Say "run ${name}" and I'll do it again.`;
+  },
+};
+
+/** Lens Core looks and puts the ring up (src-tauri/src/control/lens/shows.rs). How it goes on with one is told to every window. */
+export const lensShows: ShowPort = {
+  show: (say, typed, need) => invoke<ShowAnswer | null>("pc_show", { say, typed, need }),
+  word: (id, word) => void invoke<boolean>("pc_show_say", { id, word }).catch(logFail("Lens Buddy", "say something to the ring")),
+  heard: (on) => {
+    let over = false;
+    const off = listen<ShowNews>("lens://pc/show", ({ payload }) => {
+      if (!over) on(payload);
+    });
+    off.catch(logFail("Lens Buddy", "follow what is shown"));
+    return () => {
+      over = true;
+      off.then((stop) => stop()).catch(quiet);
+    };
   },
 };
 
@@ -443,6 +463,7 @@ export function lensTalkPorts(): TalkPorts {
     act,
     guide: lensGuide,
     walk: lensWalk,
+    shows: PC_CONTROL_ON ? lensShows : null,
     tell: lensTell,
     wallpaper: lensWallpaper,
     wallpaperPicture: lensWallpaperPicture,

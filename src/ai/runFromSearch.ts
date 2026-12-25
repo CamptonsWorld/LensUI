@@ -12,8 +12,8 @@ import { voiceReadOut } from "../voice/contract";
 /** Where it was typed. */
 export type SearchPlace = "palette" | "dock" | "launcher";
 
-/** Commands that leave nothing on the screen to see, that say how to go back, or that are several, of which one may not have worked. */
-const TELLS = ["set_alarm", "change_timer", "start_timer", "tell_when", "when_do", "when_ask", "waiting", "catch_up", "app_volume", "switch_sound", "set_radio", "desktop_icons", "hide_taskbar", "change_setting", "pin_app", "several"];
+/** Commands that leave nothing on the screen to see, that say how to go back, or that are several, of which one may not have worked. One that shows something says nothing while its ring is there to be seen. */
+const TELLS = ["set_alarm", "change_timer", "start_timer", "tell_when", "when_do", "when_ask", "waiting", "catch_up", "app_volume", "switch_sound", "set_radio", "desktop_icons", "hide_taskbar", "change_setting", "pin_app", "show_app", "several"];
 
 export const tells = (intent: Intent): boolean => TELLS.includes(intent.action);
 

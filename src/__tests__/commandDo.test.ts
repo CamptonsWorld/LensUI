@@ -1,7 +1,7 @@
 // Lens Command "Do" mode (src/command/doMode.ts): the offline intent engine runs first and needs
 // no AI; only unknown text goes to the AI; every failure comes back as a message to show.
 import { describe, expect, test } from "bun:test";
-import { runDo, answersInText, type DoDeps } from "../command/doMode";
+import { runDo, answersInText, mayBeSilent, type DoDeps } from "../command/doMode";
 import type { Intent } from "../ai/contract";
 
 const dark: Intent = { action: "set_color_mode", args: { mode: "dark" }, confidence: 0.97, summary: "Switch to dark mode" };
@@ -66,5 +66,8 @@ describe("Command Do mode", () => {
     expect(answersInText(dark)).toBe(false);
     expect(answersInText({ ...dark, action: "calculate" })).toBe(true);
     expect(answersInText({ ...dark, action: "convert" })).toBe(true);
+    // What Lens shows in an app has a ring round it. Only when it can't does it say so here.
+    const shows = { ...dark, action: "show_app" };
+    expect([answersInText(shows), mayBeSilent(shows), mayBeSilent({ ...dark, action: "use_app" })]).toEqual([true, true, false]);
   });
 });

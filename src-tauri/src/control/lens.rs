@@ -12,6 +12,9 @@ use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 use tauri::{AppHandle, Emitter};
 
+mod shows;
+pub use shows::show;
+
 // ---------------------------------------------------------------------------------------------
 // Shared state
 // ---------------------------------------------------------------------------------------------
@@ -185,6 +188,23 @@ impl LensDesktop {
 
     fn external(&self) -> bool {
         !matches!(super::grants::client_kind(&self.client), "internal" | "voice") && self.client != "you"
+    }
+
+    /// The rules that hold while `client` looks at another app or uses it. Made on the thread that was asked, because the
+    /// steps run on another one.
+    fn pc_guard(&self, client: &str) -> crate::pc::Guard {
+        use crate::presence::tool;
+        let kind = crate::presence::Actor::from_client(client).kind;
+        let (origin, request) = (tool::current_origin(), tool::current_request());
+        crate::pc::Guard {
+            pages: self.external().then(|| self.memory_policy()),
+            go: Box::new(move || {
+                if request.as_deref().is_some_and(|id| crate::ai::runtime().called_off(id)) {
+                    return Err("Cancelled.".into());
+                }
+                crate::presence::may_act(&kind, origin)
+            }),
+        }
     }
 }
 
@@ -532,14 +552,10 @@ impl Desktop for LensDesktop {
     }
 
     fn pc(&self, client: &str, call: &crate::pc::PcCall) -> Result<crate::pc::Reply, String> {
-        let kind = crate::presence::Actor::from_client(client).kind;
-        // Read here: the steps run on another thread.
-        let origin = crate::presence::tool::current_origin();
-        let guard = crate::pc::Guard {
-            pages: self.external().then(|| self.memory_policy()),
-            go: Box::new(move || crate::presence::may_act(&kind, origin)),
-        };
-        crate::pc::run(call.clone(), guard)
+        if matches!(call, crate::pc::PcCall::Show { .. }) {
+            return shows::step(self, client, call);
+        }
+        crate::pc::run(call.clone(), self.pc_guard(client))
     }
 
     fn undo_foreign(&self, what: &super::undo::Foreign) -> Result<String, String> {
