@@ -253,12 +253,18 @@ export interface BuddyPose {
   toeR: number;
   /** 0…1: how far the knees of legs that have left their place turn out to the sides. */
   knees: number;
+  /** 0…1: how far its feet point the way it faces, and not out to their own sides. */
+  ahead: number;
   /** The hips this much lower, in block units, on knees that bend to fit. */
   sink: number;
   /** The whole picture gone over, in radians (+ is clockwise), round the middle of the figure. */
   flip: number;
   /** The whole figure across its picture, in block units (+ is right). */
   glide: number;
+  /** 0…1: how far there is no floor under its feet: in a leap, over an edge, in the person's hand. */
+  aloft: number;
+  /** 0…1: how far it is down on an edge. The floor is as high as its seat there, and behind its legs. */
+  edge: number;
   /** The upper body to one side (+ is right on screen), in block units. The feet stay put. */
   sway: number;
   /** How far its hips go out from under it, to the right of the screen, in block units. */
@@ -357,8 +363,14 @@ export interface PoseDelta {
   turn: number;
   flip: number;
   glide: number;
+  aloft: number;
+  edge: number;
   /** 0…1: its arms, legs and head keep up with a quick beat. Without it they are soft. */
   brisk: number;
+  /** 0…1: how far its feet point the way it faces, and not out to their own sides. */
+  ahead: number;
+  /** 0…1: its legs and how far it is turned are where this says, to the frame, and not on their way there: a foot it walks on stands still. */
+  sure: number;
   /** How stiff its wrists are: 0 is a hand that swings after its arm, 1 one that is part of it. */
   stiff: number;
   /** 0…1: how full of air it is, and how much of its own breathing makes way for that. */
@@ -384,8 +396,15 @@ export function noDelta(): PoseDelta {
     yaw: 0, pitch: 0, roll: 0, lift: 0, lean: 0, blinkL: 0, blinkR: 0, smile: 0, squint: 0, wide: 0, glow: 0,
     energy: 0, iris: 0, armL: 0, armOnL: 0, foreL: 0, foreOnL: 0, armR: 0, armOnR: 0, foreR: 0, foreOnR: 0, wristL: 0, wristOnL: 0, twistL: 0, wristR: 0, wristOnR: 0, twistR: 0, curlL: 0, curlR: 0, fingerL: 0, fingerR: 0, thumbL: 0, thumbR: 0,
     hop: 0, sway: 0, hips: 0, shrugL: 0, shrugR: 0, crouch: 0, stepOutL: 0, stepUpL: 0, stepOnL: 0, toeL: 0, stepOutR: 0, stepUpR: 0, stepOnR: 0, toeR: 0, knees: 0, sink: 0,
-    turn: 0, flip: 0, glide: 0, brisk: 0, stiff: 0, air: 0, paced: 0, mouth: 0, gustX: 0, gustY: 0, upright: 0, look: null, lookWeight: 0,
+    turn: 0, flip: 0, glide: 0, aloft: 0, edge: 0, brisk: 0, ahead: 0, sure: 0, stiff: 0, air: 0, paced: 0, mouth: 0, gustX: 0, gustY: 0, upright: 0, look: null, lookWeight: 0,
   };
+}
+
+/** `k` (0…1) of all that it adds. Where it looks is one place, and only how much that counts goes down. */
+export function eased(d: PoseDelta, k: number): PoseDelta {
+  const out = { ...d };
+  for (const part of Object.keys(out) as (keyof PoseDelta)[]) if (part !== "look") out[part] = d[part] * k;
+  return out;
 }
 
 /** Layers `b` onto `a`: turns, leans and limbs add up, lids and expressions take the stronger, the firmer look wins. */
@@ -442,7 +461,11 @@ export function addDelta(a: PoseDelta, b: PoseDelta): PoseDelta {
   a.turn += b.turn;
   a.flip += b.flip;
   a.glide += b.glide;
+  a.aloft = Math.max(a.aloft, b.aloft);
+  a.edge = Math.max(a.edge, b.edge);
   a.brisk = Math.max(a.brisk, b.brisk);
+  a.ahead = Math.max(a.ahead, b.ahead);
+  a.sure = Math.max(a.sure, b.sure);
   a.air = Math.max(a.air, b.air);
   a.paced = Math.max(a.paced, b.paced);
   a.stiff = Math.max(a.stiff, b.stiff);

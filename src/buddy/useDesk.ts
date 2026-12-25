@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { logFail, quiet } from "../failsafe/calls";
-import type { DeskNow } from "../types/generated";
+import type { DeskNow, Goal, Went } from "../types/generated";
 import { oops } from "../ui/oops";
 import type { DeskSide } from "./deskLife";
 
@@ -18,6 +18,11 @@ export interface DeskSwitch extends DeskNow {
   grow: (big: number) => void;
   /** Sends it behind an edge of its screen to peek out from there, or back out into the open (null). False when it can't, or was out already. */
   peek: (side: DeskSide | null) => Promise<boolean>;
+  /**
+   * Sends it somewhere on its own feet. `x` and `y` say which part of the screen, or which way: −1, 0, 1 for the left, the
+   * middle and the right, and the top, the middle and the foot. What came of it, or null when Lens Core couldn't.
+   */
+  go: (to: Goal, x?: number, y?: number) => Promise<Went | null>;
 }
 
 /** Behind the first of these that can hide it, or null when none can. */
@@ -54,5 +59,6 @@ export function useDesk(): DeskSwitch | null {
   const grow = useCallback((big: number) => change({ big }, invoke("buddy_desk_size", { big }), "change its size"), [change]);
   const rest = useCallback(() => void invoke("buddy_desk_rest").catch(oops("hide it for an hour")), []);
   const peek = useCallback((side: DeskSide | null) => invoke<boolean>("buddy_desk_peek", { side }).catch((e: unknown) => (oops("move it there")(e), false)), []);
-  return now && { ...now, set, rest, film, grow, peek };
+  const go = useCallback((to: Goal, x?: number, y?: number) => invoke<Went>("buddy_desk_go", { to, x, y }).catch((e: unknown) => (oops("send it there")(e), null)), []);
+  return now && { ...now, set, rest, film, grow, peek, go };
 }

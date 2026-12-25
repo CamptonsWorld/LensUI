@@ -4,13 +4,15 @@
 //! One thread runs while it is out, on the pets' window code (`pets/win.rs`): it waits for the Dock
 //! and Top Bar, builds the window, lets the pointer through everywhere but the Buddy and its talk
 //! box, hides it over full screen apps, games, presentations and the locked screen, moves it under
-//! the pointer while the person drags it, and remembers where they left it. It never takes the
+//! the pointer while the person drags it, takes it where it was asked to go (desk/going.rs), and
+//! remembers where it was left. It never takes the
 //! keyboard except while its talk box is open, and it is left out of screenshots, recordings and
 //! screen sharing until the person asks for it there. Only this thread touches the window's style.
 
-use super::edge::{self, inside, shared, size_at, Area, Room, Side, Spot, SIZES};
+use super::edge::{self, inside, shared, size_at, Area, Lines, Room, Side, Spot, LINES, SIZES};
+use super::goal::GAP;
 use super::keep;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use crate::app::fastwin::FastWin as _;
 use crate::app::keyboard::{self, Borrowed};
 use crate::pets::{env, win::platform, PetRect};
@@ -18,6 +20,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
+
+pub mod going;
 
 /// The window's label (src-tauri/tauri.conf.json).
 pub const LABEL: &str = "deskbuddy";
@@ -30,13 +34,13 @@ const EVT_DROPPED: &str = "lens://buddy/desk-dropped";
 /// Whether the pointer is on it. Its page can't tell by itself: a pointer thrown to the edge where it
 /// peeks out is still by the time its window takes the pointer, and the window can leave from under one.
 const EVT_OVER: &str = "lens://buddy/desk-over";
-/// The gap it keeps from the edges of the screen when it first comes out, in logical px.
-const GAP: f64 = 12.0;
 /// The page says where the Buddy is at least once a second. Older than this, it takes no pointer.
 const HIT_LIFE: Duration = Duration::from_secs(3);
 const READY_LIMIT: Duration = Duration::from_secs(90);
 /// Nobody has touched the PC for this long: it falls asleep.
 const AWAY_MS: u64 = 5 * 60_000;
+/// And for this long: its sign that says they are away comes down when they touch it again.
+const IDLE_MS: u64 = 2 * 60_000;
 /// "Hide for an hour".
 const REST: Duration = Duration::from_secs(60 * 60);
 /// Between two steps while it is dragged.
@@ -51,7 +55,7 @@ const BUILD_AGAIN: Duration = Duration::from_secs(30);
 static RUNNING: AtomicBool = AtomicBool::new(false);
 static WAKE: crate::wake::Sleeper = crate::wake::Sleeper::new();
 static HITS: Mutex<Option<(Instant, Vec<PetRect>)>> = Mutex::new(None);
-static PC: Mutex<DeskPc> = Mutex::new(DeskPc { shown: false, away: false, quiet: false, side: None, big: 1.0, sizing: false });
+static PC: Mutex<DeskPc> = Mutex::new(DeskPc { shown: false, away: false, idle: false, quiet: false, side: None, big: 1.0, sizing: false });
 /// Hidden until then, by "Hide for an hour". Forgotten when Lens closes.
 static RESTS_UNTIL: Mutex<Option<Instant>> = Mutex::new(None);
 /// The person holds it, from the moment they start to drag it.
@@ -59,8 +63,12 @@ static GRAB: Mutex<Option<Grab>> = Mutex::new(None);
 /// Its talk box or its menu is open.
 static TYPING: AtomicBool = AtomicBool::new(false);
 static KEYBOARD: Borrowed = Borrowed::new();
-/// It was asked to go somewhere else, or to be another size.
+/// It was put somewhere else, or is to be another size.
 static SENT: AtomicBool = AtomicBool::new(false);
+/// The Dock slid away or came back: look at once whether that moves it.
+static LOOK: AtomicBool = AtomicBool::new(false);
+/// Its body, as its page last said.
+static BODY: Mutex<Body> = Mutex::new(Body { lines: LINES, sits: false });
 
 /// What Buddy's pages show about it on the desktop.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -71,6 +79,17 @@ pub struct DeskNow {
     pub filmed: bool,
     /// How big the person has it, 1 as it first comes out.
     pub big: f64,
+    /// It comes along with the pointer.
+    pub follows: bool,
+}
+
+/// What its page knows about the body it has now.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct Body {
+    #[serde(flatten)]
+    pub lines: Lines,
+    /// It sits on the floor, and gets up before it goes anywhere.
+    pub sits: bool,
 }
 
 /// How the PC is, as far as the Buddy on the desktop needs to know.
@@ -80,9 +99,11 @@ pub struct DeskPc {
     pub shown: bool,
     /// Nobody has touched the PC for a while.
     pub away: bool,
+    /// Nor for a shorter while: long enough to have left it, too short to fall asleep.
+    pub idle: bool,
     /// Do Not Disturb, a meeting or Battery saver: it keeps still.
     pub quiet: bool,
-    /// The edge of the screen it peeks out from.
+    /// The edge of the screen it peeks out from, or the Dock while it sits on that.
     pub side: Option<Side>,
     /// How big its window has room for: as the person has it, or less on a small screen.
     pub big: f64,
@@ -114,6 +135,7 @@ fn pc_from(e: &crate::pets::PetEnv, resting: bool) -> DeskPc {
     DeskPc {
         shown: !e.fullscreen && !e.game && !e.locked && !e.presenting && !resting,
         away: e.idle_ms >= AWAY_MS,
+        idle: e.idle_ms >= IDLE_MS,
         quiet: e.dnd || e.meeting || e.battery_saver,
         side: None,
         big: 1.0,
@@ -132,7 +154,8 @@ pub(super) fn covered() -> bool {
 
 fn now() -> DeskNow {
     let k = keep::load();
-    DeskNow { on: k.desk && !resting(), filmed: k.filmed, big: k.big() }
+    let on = k.desk && !resting();
+    DeskNow { on, filmed: k.filmed, big: k.big(), follows: on && going::follows() }
 }
 
 fn tell(app: &AppHandle) {
@@ -169,10 +192,27 @@ fn held_at(grab: (f64, f64), scale: f64, big: f64, cursor: (i32, i32), screens: 
     on_the_way(enough)
 }
 
+/// How much larger than a px of its page one of the screen is. Windows' text size makes a page's own larger too.
+fn scale_of(win: &tauri::WebviewWindow) -> f64 {
+    win.fast_scale_factor().unwrap_or(1.0) * crate::syssettings::text_zoom()
+}
+
+fn screens(app: &AppHandle) -> (Vec<crate::pets::Display>, usize) {
+    let (mut displays, home) = crate::pets::win::display_list(app);
+    let zoom = crate::syssettings::text_zoom();
+    displays.iter_mut().for_each(|d| d.scale *= zoom);
+    (displays, home)
+}
+
+fn corner(win: &tauri::WebviewWindow) -> Option<(i32, i32)> {
+    win.fast_outer_position().ok().map(|p| (p.x, p.y))
+}
+
 impl Room {
     fn now(app: &AppHandle) -> Self {
-        let (displays, home) = crate::pets::win::display_list(app);
-        Room { displays, home, dock: crate::pets::win::dock_pill(app), big: keep::load().big() }
+        let (displays, home) = screens(app);
+        let lines = BODY.lock().unwrap_or_else(|e| e.into_inner()).lines;
+        Room { displays, home, dock: crate::pets::win::dock_pill(app), away: !crate::pets::lab::dock_is_shown(), big: keep::big(), lines }
     }
 
     /// Let go at `at`: where it stays, and the edge it was pushed behind.
@@ -252,7 +292,16 @@ impl Stands {
             crate::app::place::place_window(win, at.0, at.1, size.0 as u32, size.1 as u32);
             say(app, |pc| (pc.big, pc.sizing) = (big, false));
         }
-        Stands { spot, left }
+        let stands = Stands { spot, left };
+        stands.over_the_dock(app, win);
+        stands
+    }
+
+    /// Sitting on the Dock its legs are before it, so its window has to be.
+    fn over_the_dock(&self, app: &AppHandle, win: &tauri::WebviewWindow) {
+        if let Some(dock) = app.get_webview_window("dock").filter(|_| self.side() == Some(Side::Dock)) {
+            platform::above(win, &dock);
+        }
     }
 
     fn side(&self) -> Option<Side> {
@@ -263,9 +312,9 @@ impl Stands {
         self.spot.map_or(1.0, |s| s.big)
     }
 
-    /// The Dock it peeks over grew, shrank or went away.
+    /// What it stands on, sits on or peeks over is somewhere else: the Dock grew, shrank, slid away or came back.
     fn moved(&self, app: &AppHandle) -> bool {
-        self.left.1.is_some() && Room::now(app).stand(self.left.0, self.left.1, GAP) != self.spot
+        Room::now(app).stand(self.left.0, self.left.1, GAP) != self.spot
     }
 }
 
@@ -283,17 +332,17 @@ fn glide(win: &tauri::WebviewWindow, to: (i32, i32)) {
 /// Follows the pointer until the button is let go, and remembers where that was. `calm`: Windows'
 /// animations are off.
 fn carry(app: &AppHandle, win: &tauri::WebviewWindow, grab: Grab, big: f64, calm: bool) -> Stands {
-    let (list, _) = crate::pets::win::display_list(app);
-    let screens: Vec<(Area, f64)> = list.iter().map(|d| ((d.x, d.y, d.w, d.h), d.scale)).collect();
+    going::follow(app, false);
+    let screens: Vec<(Area, f64)> = screens(app).0.iter().map(|d| ((d.x, d.y, d.w, d.h), d.scale)).collect();
     let began = Instant::now();
     while env::button_down() && wanted_now() {
-        if let (Some(cursor), Ok(scale)) = (env::cursor(), win.fast_scale_factor()) {
-            let (x, y) = held_at(grab.now(began.elapsed(), calm), scale, big, cursor, &screens);
+        if let Some(cursor) = env::cursor() {
+            let (x, y) = held_at(grab.now(began.elapsed(), calm), scale_of(win), big, cursor, &screens);
             platform::move_to(win, x, y);
         }
         std::thread::sleep(STEP);
     }
-    let left = win.fast_outer_position().ok().and_then(|p| Room::now(app).left((p.x, p.y), env::cursor()));
+    let left = corner(win).and_then(|at| Room::now(app).left(at, env::cursor()));
     if let Some((place, side)) = left {
         keep::change(|k| (k.place, k.side) = (Some(place), side));
         // Told first, its page tucks it in while the window slides to the edge.
@@ -326,21 +375,74 @@ fn lets_through(app: &AppHandle, win: &tauri::WebviewWindow, through: bool) -> b
     done
 }
 
+/// What its window takes.
+struct Touch {
+    /// The pointer goes through to what is behind it.
+    through: bool,
+    /// It has the keyboard, for its talk box or its menu.
+    typing: bool,
+}
+
+impl Touch {
+    /// Takes the keyboard once its talk box or its menu is open, and gives it back after that.
+    fn keys(&mut self, win: &tauri::WebviewWindow) {
+        let asked = TYPING.load(Ordering::Relaxed);
+        if asked {
+            KEYBOARD.note(win);
+        }
+        if asked != self.typing {
+            self.typing = asked;
+            if asked {
+                platform::activates(win, true);
+                keyboard::take(win);
+            } else {
+                KEYBOARD.give_back(win);
+                platform::activates(win, false);
+            }
+        }
+    }
+
+    /// Takes the pointer on the Buddy and lets it through everywhere else. Whether it is anywhere near.
+    fn pointer(&mut self, app: &AppHandle, win: &tauri::WebviewWindow, big: f64) -> bool {
+        let (Some(c), Some(at)) = (env::cursor(), corner(win)) else { return false };
+        let scale = scale_of(win);
+        // Held, it keeps the pointer until the button is up. While Lens presses something in an app its clicks go
+        // through, so it can never press the Buddy by mistake.
+        let take = (over(at, scale, c) && !crate::presence::pressing()) || (!self.through && env::button_down());
+        if self.through == take && lets_through(app, win, !take) {
+            self.through = !take;
+        }
+        let (w, h) = size_at(scale, big);
+        (c.0 - at.0 - w / 2).abs() < w && (c.1 - at.1 - h / 2).abs() < h
+    }
+
+    /// It goes out of sight.
+    fn let_go(&mut self, app: &AppHandle, win: &tauri::WebviewWindow) {
+        self.through = lets_through(app, win, true) || self.through;
+        if self.typing {
+            self.typing = false;
+            platform::activates(win, false);
+        }
+        TYPING.store(false, Ordering::Relaxed);
+    }
+}
+
 /// Runs while it is out. False when its window couldn't be built.
 fn run(app: &AppHandle) -> bool {
     let Some(win) = build(app) else { return false };
     WAKE.register();
     TYPING.store(false, Ordering::Relaxed);
     *GRAB.lock().unwrap_or_else(|e| e.into_inner()) = None;
-    let (mut shown, mut through, mut typing) = (false, true, false);
+    *HITS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    let (mut shown, mut touch, mut trail) = (false, Touch { through: true, typing: false }, going::Trail::default());
     let mut stands = Stands::there(app, &win, true);
-    let mut calm = false;
+    let (mut calm, mut quiet) = (false, false);
     let mut rested = resting();
     let mut screens = crate::window_store::display_version();
     let mut checked: Option<Instant> = None;
     while wanted_now() {
-        let sent = SENT.swap(false, Ordering::Relaxed);
-        if sent || checked.is_none_or(|t| t.elapsed() >= Duration::from_secs(1)) {
+        let (sent, look) = (SENT.swap(false, Ordering::Relaxed), LOOK.swap(false, Ordering::Relaxed));
+        if sent || look || checked.is_none_or(|t| t.elapsed() >= Duration::from_secs(1)) {
             checked = Some(Instant::now());
             if app.get_webview_window(LABEL).is_none() {
                 return true; // closed some other way: it comes back the next time it is put out
@@ -352,22 +454,19 @@ fn run(app: &AppHandle) -> bool {
             rested = rests;
             let mut pc = env::sample();
             pc.meeting &= !super::sense::hears();
-            calm = pc.reduced_motion;
             let now = pc_from(&pc, rests);
+            (calm, quiet) = (pc.reduced_motion, now.quiet);
             let screens_now = crate::window_store::display_version();
             if sent || (now.shown && (!shown || screens_now != screens || stands.moved(app))) {
                 screens = screens_now;
-                stands = Stands::there(app, &win, !shown || calm);
+                stands = Stands::there(app, &win, !shown || !now.shown || calm);
             }
+            stands.over_the_dock(app, &win);
             if now.shown && !shown {
                 platform::show_noactivate(&win);
             } else if !now.shown && (shown || win.fast_is_visible().unwrap_or(false)) {
-                through = lets_through(app, &win, true) || through;
-                if typing {
-                    typing = false;
-                    platform::activates(&win, false);
-                }
-                TYPING.store(false, Ordering::Relaxed);
+                touch.let_go(app, &win);
+                going::ends(app);
                 let _ = crate::app::place::hide_window(&win);
             }
             shown = now.shown;
@@ -377,44 +476,29 @@ fn run(app: &AppHandle) -> bool {
             std::thread::park_timeout(Duration::from_secs(1));
             continue;
         }
-        let asked = TYPING.load(Ordering::Relaxed);
-        if asked {
-            KEYBOARD.note(&win);
-        }
-        if asked != typing {
-            typing = asked;
-            if typing {
-                platform::activates(&win, true);
-                keyboard::take(&win);
-            } else {
-                KEYBOARD.give_back(&win);
-                platform::activates(&win, false);
-            }
-        }
+        touch.keys(&win);
         let grab = GRAB.lock().unwrap_or_else(|e| e.into_inner()).take();
         if let Some(grab) = grab {
             stands = carry(app, &win, grab, stands.big(), calm);
             continue;
         }
-        let (down, cursor) = (env::button_down(), env::cursor());
-        let near = match (cursor, win.fast_outer_position()) {
-            (Some(c), Ok(p)) => {
-                let scale = win.fast_scale_factor().unwrap_or(1.0);
-                let over = over((p.x, p.y), scale, c);
-                // Held, it keeps the pointer until the button is up. While Lens presses something in
-                // an app its clicks go through, so it can never press the Buddy by mistake.
-                let take = (over && !crate::presence::pressing()) || (!through && down);
-                if through == take && lets_through(app, &win, !take) {
-                    through = !take;
-                }
-                let (w, h) = size_at(scale, stands.big());
-                (c.0 - p.x - w / 2).abs() < w && (c.1 - p.y - h / 2).abs() < h
+        if let Some(to) = going::due(app, &win, &mut trail, quiet) {
+            if let Some(there) = going::go(app, &win, &stands, &mut touch, to, calm) {
+                stands = there;
             }
-            _ => false,
-        };
-        std::thread::park_timeout(Duration::from_millis(if near || down { 33 } else { 150 }));
+            continue;
+        }
+        let near = touch.pointer(app, &win, stands.big()) || env::button_down();
+        std::thread::park_timeout(Duration::from_millis(if near { 33 } else { 150 }));
     }
+    going::ends(app);
     true
+}
+
+/// The Dock slid away or came back. Whoever is on it goes along.
+pub(crate) fn look() {
+    LOOK.store(true, Ordering::Relaxed);
+    WAKE.wake();
 }
 
 /// The switch as this run sees it: read once from the file, then kept in memory by `keep`.
@@ -458,6 +542,16 @@ pub(crate) fn buddy_desk_film(app: AppHandle, on: bool) {
     tell(&app);
 }
 
+/// A backup put its settings back: it comes out, goes away or changes size as they say.
+pub(super) fn restored(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window(LABEL) {
+        platform::capture(&w, keep::load().filmed);
+    }
+    tell(app);
+    SENT.store(true, Ordering::Relaxed);
+    start(app);
+}
+
 /// Hides it for an hour. It comes back by itself, or at once from the same switch that puts it out.
 #[tauri::command]
 pub(crate) fn buddy_desk_rest(app: AppHandle) {
@@ -469,12 +563,15 @@ pub(crate) fn buddy_desk_rest(app: AppHandle) {
     WAKE.wake();
 }
 
-/// Where the Buddy and its talk box are in the window, in px of the screen. The pointer goes through
-/// everywhere else. Answers with how the PC is, for a page that has only just opened.
+/// Where the Buddy and its talk box are in the window, in px of the screen, and what its body is like. The
+/// pointer goes through everywhere else. Answers with how the PC is, for a page that has only just opened.
 #[tauri::command]
-pub(crate) fn buddy_desk_hit(window: tauri::WebviewWindow, rects: Vec<PetRect>) -> DeskPc {
+pub(crate) fn buddy_desk_hit(window: tauri::WebviewWindow, rects: Vec<PetRect>, body: Option<Body>) -> DeskPc {
     if window.label() == LABEL {
-        let s = window.fast_scale_factor().unwrap_or(1.0);
+        if let Some(body) = body.filter(|b| b.lines.fine()) {
+            *BODY.lock().unwrap_or_else(|e| e.into_inner()) = body;
+        }
+        let s = scale_of(&window);
         let rects = rects.into_iter().take(4).map(|r| PetRect { x: r.x / s, y: r.y / s, w: r.w / s, h: r.h / s }).collect();
         *HITS.lock().unwrap_or_else(|e| e.into_inner()) = Some((Instant::now(), rects));
     }
@@ -486,11 +583,21 @@ pub(crate) fn buddy_desk_hit(window: tauri::WebviewWindow, rects: Vec<PetRect>) 
 #[tauri::command]
 pub(crate) fn buddy_desk_drag(window: tauri::WebviewWindow, x: f64, y: f64, off: (f64, f64)) {
     if window.label() == LABEL {
-        let s = window.fast_scale_factor().unwrap_or(1.0);
+        let s = scale_of(&window);
         let (w, h) = edge::window(PC.lock().unwrap_or_else(|e| e.into_inner()).big);
         let within = |x: f64, y: f64| ((x / s).clamp(0.0, w), (y / s).clamp(0.0, h));
         *GRAB.lock().unwrap_or_else(|e| e.into_inner()) = Some(Grab { from: within(x, y), to: within(x - off.0, y - off.1) });
         WAKE.wake();
+    }
+}
+
+/// Where its window is, or was, with the edge it is at, and whether anyone can see it there.
+fn stood(app: &AppHandle, room: &Room) -> Option<(super::goal::Now, bool)> {
+    let (kept, pc) = (keep::load(), *PC.lock().unwrap_or_else(|e| e.into_inner()));
+    let out = kept.desk && !resting() && RUNNING.load(Ordering::SeqCst);
+    match app.get_webview_window(LABEL).filter(|_| out).and_then(|w| corner(&w)) {
+        Some(at) => Some((super::goal::Now { at, side: pc.side }, pc.shown)),
+        None => room.stand(kept.place, None, GAP).map(|s| (super::goal::Now { at: s.at, side: None }, false)),
     }
 }
 
@@ -501,14 +608,18 @@ pub(crate) fn buddy_desk_peek(app: AppHandle, side: Option<Side>) -> bool {
     if !super::available() {
         return false;
     }
-    let (room, kept) = (Room::now(&app), keep::load());
-    let there = || app.get_webview_window(LABEL).filter(|_| kept.desk).and_then(|w| w.fast_outer_position().ok()).map(|p| (p.x, p.y));
-    let Some(at) = there().or_else(|| room.stand(kept.place, None, GAP).map(|s| s.at)) else { return false };
+    going::follow(&app, false);
+    let room = Room::now(&app);
+    let Some((now, seen)) = stood(&app, &room) else { return false };
     let place = match side {
-        Some(s) => room.sent(s, at),
-        None => kept.side.map(|_| at),
+        Some(s) => room.sent(s, now.at),
+        None => now.side.map(|_| now.at),
     };
     let Some((x, y)) = place else { return false };
+    if let Some(side) = side.filter(|_| seen) {
+        going::send(going::To::Behind(side));
+        return true;
+    }
     keep::change(|k| (k.place, k.side, k.desk) = (Some([x, y]), side, k.desk || side.is_some()));
     if side.is_some() {
         *RESTS_UNTIL.lock().unwrap_or_else(|e| e.into_inner()) = None;
@@ -602,8 +713,9 @@ mod tests {
     #[test]
     fn let_go_it_stays_where_it_is_or_behind_the_edge_it_was_pushed_to() {
         let home = crate::pets::Display { x: 0, y: 0, w: 1920, h: 1080, work: (0, 32, 1920, 968), scale: 1.0 };
-        let room = Room { displays: vec![home], home: 0, dock: Some((560, 1006, 1360, 1070)), big: 1.0 };
-        assert_eq!(room.left((800, 640), None), Some(([800, 566], Some(Side::Bottom))));
+        let room = Room { displays: vec![home], home: 0, dock: Some((560, 1006, 1360, 1070)), away: false, big: 1.0, lines: LINES };
+        assert_eq!(room.left((800, 740), None), Some(([800, 566], Some(Side::Bottom))));
+        assert_eq!(room.left((800, 620), None), Some(([800, 639], Some(Side::Dock))), "with its feet on the Dock it sits down there");
         assert_eq!(room.left((700, 200), None), Some(([700, 200], None)));
         assert_eq!(room.left((700, -200), None), Some(([700, 32], None)));
     }
@@ -621,7 +733,7 @@ mod tests {
     #[test]
     fn it_hides_for_what_fills_the_screen_and_keeps_still_when_asked_to() {
         let e = crate::pets::PetEnv::default();
-        assert_eq!(pc_from(&e, false), DeskPc { shown: true, away: false, quiet: false, side: None, big: 1.0, sizing: false });
+        assert_eq!(pc_from(&e, false), DeskPc { shown: true, away: false, idle: false, quiet: false, side: None, big: 1.0, sizing: false });
         assert!(!pc_from(&e, true).shown, "hidden for an hour");
         for hide in [
             crate::pets::PetEnv { fullscreen: true, ..e.clone() },
@@ -636,10 +748,13 @@ mod tests {
             crate::pets::PetEnv { meeting: true, ..e.clone() },
             crate::pets::PetEnv { battery_saver: true, ..e.clone() },
         ] {
-            assert_eq!(pc_from(&quiet, false), DeskPc { shown: true, away: false, quiet: true, side: None, big: 1.0, sizing: false });
+            assert_eq!(pc_from(&quiet, false), DeskPc { shown: true, away: false, idle: false, quiet: true, side: None, big: 1.0, sizing: false });
         }
-        assert!(pc_from(&crate::pets::PetEnv { idle_ms: AWAY_MS, ..e.clone() }, false).away);
-        assert!(!pc_from(&crate::pets::PetEnv { idle_ms: AWAY_MS - 1, ..e }, false).away);
+        let after = |idle_ms| {
+            let pc = pc_from(&crate::pets::PetEnv { idle_ms, ..e.clone() }, false);
+            (pc.idle, pc.away)
+        };
+        assert_eq!([IDLE_MS - 1, IDLE_MS, AWAY_MS - 1, AWAY_MS].map(after), [(false, false), (true, false), (true, false), (true, true)]);
     }
 
     #[test]

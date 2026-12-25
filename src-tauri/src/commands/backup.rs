@@ -46,6 +46,9 @@ pub(crate) fn import_backup_cmd(
         if report.restored.iter().any(|name| name == crate::voice::config::FILE) {
             crate::voice::apply(crate::voice::config::VoiceConfig::load(), false)?;
         }
+        if report.restored.iter().any(|name| name == crate::buddy::keep::FILE) {
+            crate::buddy::restored(&app);
+        }
         let cfg = config::replace(config::load_config_for_run());
         apply_theme_to_system(&cfg, true);
         position_dock_and_bars(&app, &cfg);

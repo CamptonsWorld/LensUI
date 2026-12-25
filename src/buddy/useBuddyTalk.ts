@@ -11,10 +11,10 @@ import type { TalkPorts } from "./talk/ports";
 import { birthdayFrom } from "./talk/remember";
 import { TEMPER_HELLO } from "./temper";
 import type { CopyPort } from "./talk/copying";
+import type { TalkDesk } from "./talk/runner";
 import { useTalk, type Talk } from "./talk/useTalk";
 import type { BuddySettingsHandle } from "./useBuddySettings";
 import { wearNow } from "./wear";
-import type { DeskSwitch } from "./useDesk";
 
 const birthdayIsToday = (memory: readonly string[]): boolean => dayNow(birthdayFrom(memory)?.at ?? null, new Date()) === "birthday";
 
@@ -28,7 +28,7 @@ export function useBuddyTalk(
   ports: TalkPorts,
   { settings, patch }: Pick<BuddySettingsHandle, "settings" | "patch">,
   onKept: (text: string) => void,
-  { desk, onDress, clip, copying }: { desk?: DeskSwitch | null; onDress?: () => void; clip?: (wish: ClipWish) => void; copying?: CopyPort } = {},
+  { desk, onDress, clip, copying }: { desk?: TalkDesk | null; onDress?: () => void; clip?: (wish: ClipWish) => void; copying?: CopyPort } = {},
 ): Talk {
   const { brain, claude, speak, voice, speed, pitch, acts, followUp, temper, level } = settings;
   const dress = ({ name, ...to }: Dressing) => {

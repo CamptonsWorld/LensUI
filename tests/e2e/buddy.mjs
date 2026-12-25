@@ -758,6 +758,116 @@ try {
     await closeTalk(front);
   });
 
+  await part("goes", "it comes to your pointer, sits on the Dock and goes down with it, comes along with you, walks there and back, and stops when it is told to", async () => {
+    if (await desk.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)) throw new Error("Windows' animations are off on this PC, so it never walks");
+    const ways = await hear(desk, "lens://buddy/desk-way");
+    const place = async () => ((w) => ({ x: w.x, y: w.y, middle: w.x + w.w / 2, foot: w.y + w.h }))(await d(`win ${PAGE}`));
+    const near = (a, b, by = 3) => Math.abs(a - b) <= by;
+    /** Looks at its window all the way there: how long that takes, how evenly, and how far it is from where its page has it at that moment. */
+    const along = async (what, start, { picture, at = 1200 } = {}) => {
+      const had = (await ways.read()).length, seen = [], t0 = Date.now();
+      let there = false, told = [];
+      const watching = (async () => {
+        while (!there && Date.now() - t0 < 20000) {
+          await sleep(120);
+          told = (await ways.read()).slice(had).map((e) => e.payload);
+          there = told.length > 1 && told.at(-1) === null;
+        }
+      })();
+      const taking = picture ? sleep(at).then(() => desktop(picture)) : null;
+      const started = start();
+      while (!there && Date.now() - t0 < 20000) {
+        const from = Date.now(), w = await sampler(`win ${PAGE}`);
+        seen.push([(from + Date.now()) / 2, w.x, w.y]);
+      }
+      await Promise.all([started, watching, taking]);
+      if (!there) throw new Error(`${what}: ${told.length ? "it was not there after 20 s" : "it never went"}`);
+      const is = await place();
+      const { secs, off } = await desk.evaluate(async ([legs, at, seen, x, y]) => {
+        const { moved, longOf } = await import("/src/buddy/way.ts");
+        const got = (t) => legs.reduce((all, l) => { const m = moved(l, Math.min(Math.max(t, 0), l.secs)); t -= l.secs; return [all[0] + m.x, all[1] + m.y]; }, [0, 0]);
+        const secs = longOf(legs), all = got(secs), from = [x - all[0], y - all[1]];
+        const during = seen.filter(([t]) => t >= at && t <= at + secs * 1000);
+        return { secs, off: during.map(([t, wx, wy]) => { const [dx, dy] = got((t - at) / 1000); return Math.round(Math.hypot(wx - from[0] - dx, wy - from[1] - dy)); }).sort((a, b) => a - b) };
+      }, [told.at(-2).legs, told.at(-2).at, seen, is.x, is.y]);
+      const moves = seen.filter((s, i) => i && (s[1] !== seen[i - 1][1] || s[2] !== seen[i - 1][2])).length;
+      note(`${what}: ${secs.toFixed(1)} s, ${told.at(-2).legs.map((l) => l.kind).join(" ")}; its window moved ${Math.round(moves / secs)} times a second, ${off[Math.floor(off.length / 2)]} px from its page in the middle, ${off.at(-1)} at most (${off.length} looks)`);
+      if (moves / secs < 8) throw new Error(`${what}: its window hardly moved on the way`);
+      return { ...is, secs };
+    };
+    const tells = (say) => async () => note(`"${say}": ${(await ask(studio, say)).text}`);
+    /** Said to Lens instead of to it. */
+    const lens = (text) => async () => {
+      const intent = await invoke(dock, "ai_intent", { text });
+      if (intent?.action !== "ask_buddy") throw new Error(`"${text}" was read as ${JSON.stringify(intent)}`);
+      await invoke(dock, "ai_run_intent", { intent });
+    };
+    const side = async () => (await invoke(dock, "buddy_desk_hit", { rects: [] })).side;
+
+    await d("move 1180 330");
+    const came = await along("come here", tells("come here"), { picture: "goes-walk" });
+    await sleep(700);
+    await desktop("goes-came");
+    if (Math.abs(came.middle - 1180) > 230 || came.y > 330 || came.foot < 330) throw new Error(`the pointer is at 1180, 330 and it stands at ${JSON.stringify(came)}`);
+
+    // Where its seat is over the foot of its window (edge.rs `under`), on this screen.
+    const SEAT = 73;
+    const sat = await along("sit on the Dock", tells("sit on the Dock"), { picture: "goes-leap" });
+    const top = (await d("win Lens Dock")).y + (await dock.evaluate(() => Math.round(document.querySelector(".dock-pill").getBoundingClientRect().top * devicePixelRatio)));
+    note(`it sits at ${sat.foot - SEAT}, on a Dock whose top is at ${top}`);
+    await until("it is on the Dock", side, (x) => x === "dock", 3000);
+    await sleep(900);
+    await desktop("goes-dock");
+    if (!near(sat.foot - SEAT, top)) throw new Error("it does not sit on the Dock's top edge");
+    // The Dock slides away under it, and comes back.
+    const was = (await invoke(dock, "get_config")).dock.autoHide;
+    const onFloor = async () => ({ ...(await place()), floor: ((w) => w.y + w.h)(await d("work")) });
+    try {
+      await d("move 800 80");
+      await setConfig(s, (c) => { c.dock.autoHide = "always"; });
+      await until("it goes down with the Dock", onFloor, (p) => near(p.foot - SEAT, p.floor), 8000);
+      await sleep(600);
+      await desktop("goes-dock-away");
+    } finally {
+      await setConfig(s, (c) => { c.dock.autoHide = was; });
+    }
+    await until("it comes up with the Dock", place, (p) => near(p.foot - SEAT, top), 8000);
+
+    // Real words in its own talk box, which closes by itself: it is in the way of someone who is to be followed.
+    const front = await fg();
+    await openTalk();
+    await typeDesk("follow me");
+    await until('it says "After you."', line, (t) => t === "After you.", 4000);
+    await until("its talk box closes by itself", () => desk.locator(".bst-talk-box").count(), (n) => n === 0, 7000);
+    await until("the app in front before has the keyboard again", fg, (t) => t === front, 5000);
+    const with1 = await along("follow me", () => d("move 330 420"));
+    if (Math.abs(with1.middle - 330) > 230) throw new Error(`the pointer is at 330 and it came to ${with1.middle}`);
+    const with2 = await along("and again", () => d("move 1250 420"));
+    if (Math.abs(with2.middle - 1250) > 230) throw new Error(`the pointer is at 1250 and it came to ${with2.middle}`);
+    await desktop("goes-follows");
+    await tells("stay here")();
+    await d("move 330 420");
+    await sleep(2500);
+    if (!near((await place()).x, with2.x)) throw new Error("it came along after it was told to stay");
+
+    const before = await place(), walked = await along("go for a walk", tells("go for a walk"));
+    if (!near(walked.x, before.x) || !near(walked.y, before.y)) throw new Error(`it walked from ${before.x}, ${before.y} and came back to ${walked.x}, ${walked.y}`);
+    const ran = await along("take Buddy for a run, and stop", async () => {
+      await lens("take Buddy for a run")();
+      await sleep(900);
+      await tells("stay here")();
+    });
+    note(`told to stay, it stands at ${ran.x}, ${ran.y}`);
+    await sleep(1000);
+    if (near(ran.x, walked.x, 20) || !near((await place()).x, ran.x)) throw new Error("it did not stop on its way");
+
+    const home = await along("put Buddy back in his corner", lens("put Buddy back in his corner"));
+    await desktop("goes-home");
+    note(`its corner: ${home.x}, ${home.y}`);
+    await d("move 800 80");
+    await ways.stop();
+  });
+
   await part("called", "said to it by name in Lens search, it answers where it is: on the desktop, or in the studio", async () => {
     const call = async (text, where, want) => {
       const intent = await invoke(dock, "ai_intent", { text });

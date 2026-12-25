@@ -10,9 +10,11 @@ use std::sync::Mutex;
 pub mod called;
 pub mod desk;
 pub mod edge;
+pub mod goal;
 pub mod keep;
 pub mod sense;
 pub mod sticker;
+pub mod way;
 
 /// The studio window's label (src-tauri/tauri.conf.json).
 pub const LABEL: &str = "buddy";
@@ -75,6 +77,14 @@ pub fn for_phone() -> Option<String> {
         return None;
     }
     Some(SHARED.lock().ok().and_then(|s| s.clone()).unwrap_or_default())
+}
+
+/// A backup put its settings back (win_backup.rs): its pages and the one on the desktop follow them.
+pub fn restored(app: &tauri::AppHandle) {
+    if available() {
+        keep::restored(app);
+        desk::restored(app);
+    }
 }
 
 #[cfg(test)]

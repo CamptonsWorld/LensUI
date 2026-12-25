@@ -48,12 +48,14 @@ export function usePillReport(
         }
         // Magnified icons grow past the Dock's edge: include that headroom in the hit-test rect.
         const magId = normalizeMagnification(dock?.magnification);
+        /** Only room over the Dock's own top line: what stands on the Dock stands under it. */
+        let over = 0;
         if (magId !== "off") {
           const scale = DOCK_MAGNIFICATION.find((m) => m.id === magId)?.scale ?? 1;
           const iconPx = el.querySelector(".dock-item")?.getBoundingClientRect().width ?? 40;
           const head = Math.ceil((scale - 1) * iconPx);
           const e = normalizeEdge(dock?.position);
-          if (e === "bottom") top -= head;
+          if (e === "bottom") top -= over = head;
           else if (e === "top") bottom += head;
           else if (e === "left") right += head;
           else left -= head;
@@ -67,6 +69,7 @@ export function usePillReport(
           y: top,
           w: right - left,
           h: bottom - top,
+          head: over,
         }), "Dock", "report where it is");
       }
     };

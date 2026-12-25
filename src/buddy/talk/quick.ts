@@ -11,7 +11,8 @@ import { moveNamed } from "./moving";
 export const goodNight = (say: string): boolean => /^(good ?night|night night|sleep (well|tight))$/.test(bare(say));
 
 const DESKTOP = "(?:(?:out |over |up )?(?:on|onto|to) (?:my|the) desktop)";
-const OUT = new RegExp(`^(?:come (?:on )?(?:out|over|here|back)(?: here| now)?|(?:come|go|get|stand|sit|live|stay|walk|hop|jump) ${DESKTOP}|come out ${DESKTOP})$`);
+/** Being there already, some of this means more ("come back", going.ts). */
+const OUT = new RegExp(`^(?:come (?:on )?(?:out|back)(?: here| now)?|(?:come|go|get|stand|sit|live|stay|walk|hop|jump) ${DESKTOP}|come out ${DESKTOP})$`);
 const AWAY = /^(?:(?:go|move|step) away|go home|hide(?: yourself)?|put yourself away|leave(?: (?:my|the) desktop)?|(?:get|go) off (?:my|the) (?:desktop|screen))$/;
 const HOUR = /^(?:go away|hide(?: yourself)?|leave|rest) for (?:an|one|1) hour$/;
 const FILM = "(?:(?:my|the) )?(?:screen )?(?:recordings?|screenshots?|videos?)";

@@ -12,12 +12,13 @@ import { MOVES, moveById, type MoveId } from "../buddy/moves";
 import { arrange } from "../buddy/render/arrange";
 import { BUILDS, J, bodyRig, legsOf, newBodyRig, restAnkleY, soleY, type Build } from "../buddy/render/body";
 import { graspBox, graspOf } from "../buddy/render/grasp";
-import { SHOTS, fitFigure, headIn, layoutFor, onHead, pxLower, seatedFrame } from "../buddy/render/layout";
+import { DESK_BOX, deskLines } from "../buddy/deskSize";
+import { SHOTS, fitFigure, headIn, layoutFor, onHead, seatedFrame, standsIn } from "../buddy/render/layout";
 import { NO_FLOOR, WEAR_LOOSE } from "../buddy/render/loose";
 import { Paper } from "../buddy/render/paper";
 import { buildFor, noShape } from "../buddy/render/shape";
 import { buildBodyWear } from "../buddy/render/wearMeshes";
-import { SIT_S, UP_S, offItsFeet, seatDrop, sitting } from "../buddy/seat";
+import { SIT_S, UP_S, edgeY, offItsFeet, seatDrop, sitting } from "../buddy/seat";
 import { MovesTab } from "../buddy/studio/MovesTab";
 import { hintFor, statusOf } from "../buddy/studio/model";
 import { styleFor } from "../buddy/style";
@@ -118,6 +119,76 @@ describe("sitting down on the floor", () => {
     const none = noDelta();
     sitting(none, "floor", 0);
     expect(none).toEqual(noDelta());
+  });
+});
+
+/** On the Dock (src/surfaces/DeskBuddySurface.tsx). */
+const onEdge = (over: Partial<BuddyEngine> = {}): BuddyEngine => {
+  const e = standing(over);
+  e.sit("edge");
+  run(e, 2.5);
+  return e;
+};
+
+describe("sitting on an edge", () => {
+  test("its thighs lie on it, its legs hang over it and its hands are on it beside it, on every body", () => {
+    const rig = newBodyRig();
+    for (const { name, b } of builds()) {
+      const line = edgeY(b), hang: boolean[] = [];
+      const e = onEdge();
+      // Its feet swing now and then: they hang there all the while.
+      run(e, 14, (p) => {
+        bodyRig(p, b, rig);
+        const at = (j: number) => ({ x: rig.joints[j * 2], y: rig.joints[j * 2 + 1], z: rig.depths[j] });
+        const over = [at(J.kneeL), at(J.kneeR)].every((k) => k.z > 0.25), down = [at(J.ankleL), at(J.ankleR)].every((a) => a.y > line + 0.2 && a.y < soleY(b) + 0.02);
+        const seat = [at(J.hipL), at(J.hipR)].every((h) => line - h.y > 0.04 && line - h.y < 0.13);
+        const hands = Math.abs(at(J.handL).y - line) < 0.19 && Math.abs(at(J.handR).y - line) < 0.19 && at(J.handL).x < at(J.hipL).x - 0.1 && at(J.handR).x > at(J.hipR).x + 0.1;
+        hang.push(over && down && seat && hands);
+      });
+      expect({ name, hangs: hang.every(Boolean) }).toEqual({ name, hangs: true });
+    }
+  }, 20_000);
+
+  test("put down there it only has to let go, and on its way off it takes its time", () => {
+    const takes = (on: "edge" | null, quick: boolean): number => {
+      const e = on ? standing() : onEdge();
+      let long = 0;
+      e.sit(on, Infinity, quick);
+      run(e, 2, (p, t) => Math.abs(p.sink - (on ? seatDrop("edge") : 0)) > 0.02 && (long = t));
+      return long;
+    };
+    expect(takes("edge", true)).toBeLessThan(0.65);
+    expect(takes("edge", false)).toBeGreaterThan(0.75);
+    expect(takes(null, false)).toBeGreaterThan(0.45);
+  });
+
+  test("there is no floor under its feet there, in a hand or in a leap", () => {
+    const e = standing();
+    expect([e.pose.aloft, e.pose.edge]).toEqual([0, 0]);
+    expect([onEdge().pose.aloft, onEdge().pose.edge]).toEqual([1, 1]);
+    // On the floor its light is under it.
+    expect([seated().pose.aloft, seated().pose.edge]).toEqual([0, 0]);
+    e.desk(carried(1, { x: 0, y: 0 }, 1));
+    run(e, 0.1);
+    expect([e.pose.aloft, e.pose.edge]).toEqual([1, 0]);
+    const light = (engine: BuddyEngine) => {
+      const style = styleFor("ray");
+      return arrange({ pose: { ...engine.pose }, rig: { ...engine.rig }, style, paint: paintFor(style, false, [0.4, 0.5, 1]), light: false, frame: { zoom: 0.4, aim: 0.95, whole: true }, held: null }, 200, 240).floor;
+    };
+    expect(light(standing())).toBeGreaterThan(0);
+    expect([light(onEdge()), light(e)]).toEqual([0, 0]);
+  });
+
+  test("Lens Core stands and seats it by the same lines, before its page has said which body it has", () => {
+    const [, soles, seat] = /pub const LINES: Lines = Lines \{ soles: ([\d.]+), seat: ([\d.]+) \};/.exec(readFileSync("src-tauri/src/buddy/edge.rs", "utf8"))!;
+    const ray = deskLines(BUILDS.ray);
+    expect(ray.soles).toBeCloseTo(Number(soles), 0);
+    expect(ray.seat).toBeCloseTo(Number(seat), 0);
+    for (const { name, b } of builds()) {
+      const { soles, seat } = deskLines(b);
+      // Its soles are in its box, and it sits a good way over them.
+      expect({ name, in: soles > 15 && seat - soles > 25 && seat < DESK_BOX.h / 2 }).toEqual({ name, in: true });
+    }
   });
 });
 
@@ -227,6 +298,28 @@ describe("sitting is how it is from then on", () => {
     }
   }, 20_000);
 
+  test("told to set off it is awake and up, and done with what took all of it. A wave goes on", () => {
+    const e = seated();
+    e.nap(true);
+    run(e, 3);
+    e.setOff();
+    expect([e.asleep, e.seated]).toEqual([false, null]);
+    for (const [move, whole] of [["dance", true], ["squats", true], ["hello", false], ["nod", false]] as const) {
+      const d = standing();
+      d.perform(move);
+      run(d, 0.8);
+      expect({ move, whole: d.whole }).toEqual({ move, whole });
+      d.setOff();
+      expect({ move, whole: d.whole }).toEqual({ move, whole: false });
+      run(d, 0.5);
+      expect({ move, goesOn: d.isPlaying(move) }).toEqual({ move, goesOn: !whole });
+    }
+    const joined = standing();
+    joined.join(() => noDelta());
+    joined.setOff();
+    expect(joined.joined).toBe(false);
+  });
+
   test("on its way it is drawn at full speed, and once it sits it rests like any other", () => {
     const e = standing({ level: "passive" } as Partial<BuddyEngine>);
     e.perform("sit");
@@ -272,6 +365,24 @@ describe("what it wears stays off the floor", () => {
           expect({ who, id, shape, solid }).toEqual({ who, id, shape, solid: 0 });
         }
       }
+    }
+  }, 20_000);
+
+  test("on an edge it lies on that, and nothing on its back hangs in front of what is under it", () => {
+    for (const who of BUDDY_WHO) {
+      for (const id of WEAR.filter((w) => w.slot === "back").map((w) => w.id)) {
+        const scene = sceneOf({ back: id }, who, NO_SHAPE, onEdge()), a = arrange(scene, 200, 240);
+        expect(a.ground).toBeCloseTo(a.l.y + edgeY(a.build) * a.l.unit, 3);
+      }
+      // Its own light is not on it either.
+      const bare = sceneOf({}, who, NO_SHAPE, onEdge()), caped = sceneOf({ back: "cape" }, who, NO_SHAPE, onEdge()), { ground } = arrange(bare, 200, 240);
+      const under = (scene: typeof bare) => {
+        paper.draw(scene, 200, 240);
+        let some = 0;
+        for (let i = Math.ceil(ground + 1) * 200 * 4; i < paper.pixels.length; i += 4) if (paper.pixels[i + 3] > 40) some++;
+        return some;
+      };
+      expect(Math.abs(under(caped) - under(bare))).toBeLessThan(12);
     }
   }, 20_000);
 
@@ -332,14 +443,15 @@ describe("the view goes down with it", () => {
 
   test("on the desktop its talk box comes down with it: as many px as its head", () => {
     for (const { b } of builds()) {
-      const l = layoutFor(150, 204, fitFigure("full", SHOTS.full, soleY(b))), e = seated();
-      expect(e.lower * pxLower(150, 204, b)).toBeCloseTo((bodyRig(e.pose, b).headY - bodyRig(standing().pose, b).headY) * l.unit, 0);
+      const { unit } = standsIn(DESK_BOX.w, DESK_BOX.h, b), e = seated();
+      expect(e.lower * unit * legsOf(b)).toBeCloseTo((bodyRig(e.pose, b).headY - bodyRig(standing().pose, b).headY) * unit, 0);
     }
     const css = readFileSync("src/surfaces/deskBuddy.css", "utf8"), page = readFileSync("src/surfaces/DeskBuddySurface.tsx", "utf8");
     // The page measures the figure's box as the stylesheet has it.
-    expect(css).toContain("width: calc(150px * var(--dbd-size, 1));");
-    expect(css).toContain("height: calc(204px * var(--dbd-size, 1));");
-    expect(page).toContain("pxLower(150 * big, 204 * big,");
+    expect(css).toContain(`width: calc(${DESK_BOX.w}px * var(--dbd-size, 1));`);
+    expect(css).toContain(`height: calc(${DESK_BOX.h}px * var(--dbd-size, 1));`);
+    expect(page).toContain("standsIn(DESK_BOX.w, DESK_BOX.h, build).unit");
+    expect(page).toContain("unit.current * big * legsOf(build)");
     expect(css).toMatch(/\.dbd-panel \{[^}]*z-index: 1;\s*translate: 0 var\(--dbd-lower, 0px\);/);
     expect(page).toContain('setProperty("--dbd-lower"');
   });

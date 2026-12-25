@@ -176,6 +176,7 @@ static PILL_X: AtomicI32 = AtomicI32::new(0);
 static PILL_Y: AtomicI32 = AtomicI32::new(0);
 static PILL_W: AtomicI32 = AtomicI32::new(0);
 static PILL_H: AtomicI32 = AtomicI32::new(0);
+static PILL_HEAD: AtomicI32 = AtomicI32::new(0);
 
 /// Called by the Dock (via a command) whenever its pill moves or resizes.
 pub fn set_pill_rect(x: f64, y: f64, w: f64, h: f64) {
@@ -183,6 +184,18 @@ pub fn set_pill_rect(x: f64, y: f64, w: f64, h: f64) {
     PILL_Y.store(y.round() as i32, Ordering::Relaxed);
     PILL_W.store(w.round().max(0.0) as i32, Ordering::Relaxed);
     PILL_H.store(h.round().max(0.0) as i32, Ordering::Relaxed);
+}
+
+/// How much at the top of a pill at the foot of the screen is only room for magnified icons, in CSS px.
+pub fn set_pill_head(head: f64) {
+    PILL_HEAD.store(head.round().max(0.0) as i32, Ordering::Relaxed);
+}
+
+/// The pill as it looks while nothing is magnified: what stands on the Dock stands on its own top line.
+pub fn plain_pill_css() -> (i32, i32, i32, i32) {
+    let ((x, y, w, h), head) = (pill_rect_css(), PILL_HEAD.load(Ordering::Relaxed));
+    let head = head.clamp(0, h.max(0));
+    (x, y + head, w, h - head)
 }
 
 // The open flyout's rect (hover card, context menu, in-Dock search), CSS px in the Dock window.

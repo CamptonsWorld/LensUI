@@ -635,6 +635,11 @@ fn what_is_said_to_buddy_by_name_goes_to_it_whole() {
         ("Buddy, open Notepad and type hello", "open Notepad and type hello"),
         ("ask Buddy to mute Spotify", "mute Spotify"),
         ("make Buddy blue", "blue"),
+        // Where it goes there is its own as well, however that is said.
+        ("Buddy, come here", "come here"),
+        ("let Buddy sit on the Dock", "sit on the Dock"),
+        ("bring Buddy here", "come here"),
+        ("put my buddy on the dock", "sit on the Dock"),
     ] {
         assert_eq!(read(t), Some(("ask_buddy".into(), say.into())), "{t}");
     }

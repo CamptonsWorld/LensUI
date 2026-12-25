@@ -6,12 +6,17 @@ import { join } from "node:path";
 
 const calls: { cmd: string; args?: Record<string, unknown> }[] = [];
 let note = "";
+/** A backup put that note there, and no page has read it yet. */
+let putBack = false;
 mock.module("@tauri-apps/api/core", () => ({
-  invoke: async (cmd: string, args?: Record<string, unknown>) => (calls.push({ cmd, args }), cmd === "buddy_note" ? note : null),
+  invoke: async (cmd: string, args?: Record<string, unknown>) => (calls.push({ cmd, args }), cmd === "buddy_note" ? note : cmd === "buddy_note_set" ? !putBack : null),
 }));
 
 const { HOLD_S, Pointer, pointing, wayTo } = await import("../buddy/pointing");
-const { DeskLife, GROOVE, alongWith, carried, landing, peeking, timerLine, toldLine, voicePhase } = await import("../buddy/deskLife");
+const { DeskLife, GROOVE, alongWith, carried, peeking, timerLine, toldLine, voicePhase } = await import("../buddy/deskLife");
+const { landing } = await import("../buddy/gait");
+import type { DeskPc } from "../buddy/deskLife";
+import type { Leg } from "../buddy/way";
 const { grooving } = await import("../buddy/groove");
 const { BuddyEngine } = await import("../buddy/engine");
 const { restoreNote } = await import("../buddy/keepNote");
@@ -82,6 +87,15 @@ describe("its life on the desktop", () => {
     let asked: ReturnType<typeof grooving> | null = null;
     const body = {
       level, calm, asleep: false,
+      seated: null as "floor" | "edge" | null,
+      sit: (on: "floor" | "edge" | null) => {
+        if (body.seated !== on) did.push(on ? `sits on the ${on}` : "gets up");
+        body.seated = on;
+      },
+      setOff: () => {
+        did.push("sets off");
+        body.seated = null;
+      },
       react: (id: string) => void did.push(id),
       nap: (on: boolean) => {
         if (body.asleep !== on) did.push(on ? "asleep" : "awake");
@@ -89,16 +103,19 @@ describe("its life on the desktop", () => {
       },
       desk: (d: typeof asked) => void (asked = d),
     };
-    const life = new DeskLife(body);
+    /** The clock that Lens Core has too, in ms. */
+    const clock = { now: 1_000_000 };
+    const life = new DeskLife(body, () => clock.now);
     const run = (s: number) => {
       const seen: NonNullable<typeof asked>[] = [];
       for (let t = 0; t < s; t += 1 / 30) {
+        clock.now += 1000 / 30;
         life.frame(1 / 30);
         if (asked) seen.push(asked);
       }
       return seen;
     };
-    return { life, body, did, run, asks: () => asked };
+    return { life, body, did, run, clock, asks: () => asked };
   }
   const most = (all: { sway: number }[]) => Math.max(0, ...all.map((d) => Math.abs(d.sway)));
 
@@ -163,6 +180,13 @@ describe("its life on the desktop", () => {
     for (let i = 0; i < 10 * 60 + 5; i++) s.life.frame(1);
     s.life.pc(CALM);
     expect(s.did.slice(2)).toEqual(["asleep", "awake", "hello"]);
+  });
+
+  test("back after a moment, or from a locked screen: its sign that they are away is over, and it never slept", () => {
+    const s = stand(), back = (pc: DeskPc) => (s.life.pc(pc), s.life.back);
+    expect([{ ...CALM, idle: true }, { ...CALM, idle: true, quiet: true }, CALM, CALM].map(back)).toEqual([false, false, true, false]);
+    expect([{ ...CALM, shown: false }, CALM].map(back)).toEqual([false, true]);
+    expect(s.did).toEqual([]);
   });
 
   test("a timer that rings gets a jump and one line, once; one that rang before it was looking does not", () => {
@@ -303,6 +327,106 @@ describe("its life on the desktop", () => {
     }
   });
 
+  // ── Sent somewhere (src-tauri/src/buddy/desk/going.rs takes its window there) ──
+  const walks = (dx: number, secs = 2): Leg => ({ kind: "feet", secs, dx, dy: 0, up: 0.35, down: 0.35, top: 0, px: 1 });
+  const sits: Leg = { kind: "seat", secs: 1.15, dx: 0, dy: 39, up: 0, down: 0, top: 0, px: 1 };
+  const UNIT = 65;
+
+  test("sent somewhere it goes on its own feet, and there it is itself again", () => {
+    const s = stand();
+    s.life.goes({ at: s.clock.now, legs: [walks(300)] }, UNIT);
+    expect([s.did, s.life.onItsWay, s.life.moves]).toEqual([["sets off"], true, true]);
+    const way = s.run(1.9);
+    // Its legs are where the way says, to the frame, and it faces that way.
+    expect(way.every((d) => d.sure === 1)).toBe(true);
+    expect(Math.max(...way.map((d) => d.turn))).toBeGreaterThan(1.1);
+    s.run(0.15);
+    expect([s.life.onItsWay, s.life.moves]).toEqual([false, true]);
+    s.run(1);
+    expect([s.life.moves, s.asks(), s.did]).toEqual([false, null, ["sets off"]]);
+    s.life.goes(null, UNIT);
+    expect(s.life.moves).toBe(false);
+  });
+
+  test("on the way nothing else has its body, and after it the music does again", () => {
+    const plain = stand(), music = stand();
+    music.life.music(true);
+    music.run(3);
+    for (const s of [plain, music]) s.life.goes({ at: s.clock.now, legs: [walks(-400)] }, UNIT);
+    plain.run(0.5);
+    music.run(0.5);
+    const [a, b] = [plain.run(1), music.run(1)];
+    expect(a.length).toBeGreaterThan(25);
+    for (const [i, d] of a.entries()) for (const part of ["sway", "turn", "stepOnL", "stepUpR", "armL"] as const) expect(b[i][part]).toBeCloseTo(d[part], 6);
+    expect(most(music.run(4).slice(-60))).toBeGreaterThan(0.01);
+    // An arm that points comes down as it sets off, and up again there.
+    const points = stand();
+    points.life.at({ x: 1, y: 0 }, 9);
+    points.run(1);
+    const out = points.asks()!.armR;
+    points.life.goes({ at: points.clock.now, legs: [walks(-400)] }, UNIT);
+    points.run(1);
+    expect(points.asks()!.armR).toBeLessThan(out * 0.6);
+  });
+
+  test("onto the Dock it sits down once it is on it, and not a moment before", () => {
+    const s = stand(), leap: Leg = { kind: "leap", secs: 0.8, dx: 200, dy: 100, up: 0, down: 0, top: 60, px: 1 };
+    s.life.goes({ at: s.clock.now, legs: [leap, sits] }, UNIT);
+    s.run(0.75);
+    expect(s.did).toEqual(["sets off"]);
+    s.run(0.1);
+    expect(s.did).toEqual(["sets off", "sits on the edge"]);
+    s.run(3);
+    expect([s.did.length, s.body.seated, s.life.moves]).toEqual([2, "edge", false]);
+    // Up from it, it only gets up: that is no way to anywhere.
+    s.life.goes({ at: s.clock.now, legs: [{ ...sits, secs: 0.85, dy: -39 }] }, UNIT);
+    expect([s.did.at(-1), s.life.onItsWay]).toEqual(["gets up", false]);
+  });
+
+  test("stopped on the way, or sent somewhere else, it goes over from one into the other", () => {
+    const s = stand(), jump = (all: { stepOnL: number; turn: number }[]) => Math.max(0, ...all.map((d, i) => (i ? Math.abs(d.stepOnL - all[i - 1].stepOnL) : 0)));
+    s.life.goes({ at: s.clock.now, legs: [walks(800), sits] }, UNIT);
+    const first = s.run(1);
+    // Lens Core has it brake: other legs, that began this moment.
+    s.life.goes({ at: s.clock.now, legs: [{ ...walks(30, 0.3), up: 0, down: 0.3 }] }, UNIT);
+    const brakes = s.run(0.25);
+    expect(jump([first.at(-1)!, ...brakes])).toBeLessThan(jump(first));
+    s.run(0.1);
+    expect(s.life.onItsWay).toBe(false);
+    s.life.goes(null, UNIT);
+    s.run(3);
+    // It never got to the Dock, so it doesn't sit down.
+    expect([s.did.filter((d) => d.startsWith("sits")), s.life.moves]).toEqual([[], false]);
+  });
+
+  test("picked up on the way, or off the Dock, that is over", () => {
+    const s = stand();
+    s.life.goes({ at: s.clock.now, legs: [walks(800), sits] }, UNIT);
+    s.run(0.5);
+    s.life.pickUp();
+    expect(s.life.onItsWay).toBe(false);
+    s.run(0.6);
+    expect([s.asks()!.aloft > 0.95, s.asks()!.sure, s.life.moves]).toEqual([true, 0, false]);
+    s.life.drop();
+    s.run(4);
+    expect(s.did).toEqual(["sets off"]);
+    s.body.seated = "edge";
+    s.life.pickUp();
+    expect(s.did.at(-1)).toBe("gets up");
+    // On the floor it sits down again where it is put.
+    s.body.seated = "floor";
+    s.life.pickUp();
+    expect(s.body.seated).toBe("floor");
+  });
+
+  test("a clock that is hours off doesn't lose it on the way", () => {
+    const s = stand();
+    s.life.goes({ at: s.clock.now - 7_200_000, legs: [walks(300)] }, UNIT);
+    expect(s.life.onItsWay).toBe(true);
+    s.run(1);
+    expect(s.asks()!.sure).toBe(1);
+  });
+
   test("pointing keeps the arm steady while music plays", () => {
     const s = stand("showtime");
     s.life.music(true);
@@ -386,6 +510,23 @@ describe("its choices, kept by Lens Core", () => {
     expect(JSON.parse(calls[0].args!.note as string).name).toBe("New");
   });
 
+  test("one a backup put back goes before what this PC has, and is taken once", async () => {
+    fresh();
+    note = writeSettings({ ...defaultSettings(), name: "Pip" });
+    stored.set(SETTINGS_KEY, writeSettings({ ...defaultSettings(), name: "Max" }));
+    putBack = true;
+    await restoreNote();
+    putBack = false;
+    expect(calls.map((c) => c.cmd)).toEqual(["buddy_note_set", "buddy_note"]);
+    expect(loadSettings().name).toBe("Pip");
+    expect(sent).toContainEqual({ type: "storage", key: SETTINGS_KEY });
+    await restoreNote();
+    expect(JSON.parse(calls.at(-1)!.args!.note as string).name).toBe("Pip");
+    // Open pages hear of it at once, by the same name in both places.
+    const [, heard] = /const EVT_NOTE: &str = "([^"]+)";/.exec(read("src-tauri/src/buddy/keep.rs"))!;
+    expect(read("src/buddy/keepNote.ts")).toContain(`listen("${heard}", `);
+  });
+
   test("a first run has nothing to bring back and writes nothing", async () => {
     fresh();
     note = "";
@@ -432,6 +573,15 @@ describe("the window it stands in", () => {
     expect(sizeOf(1.5).id).toBe("large");
   });
 
+  test("where it is on the Dock and on the floor, its page and Lens Core say by the same words", () => {
+    const page = read("src/surfaces/DeskBuddySurface.tsx"), going = read("src-tauri/src/buddy/desk/going.rs");
+    const [, way] = /const EVT_WAY: &str = "([^"]+)";/.exec(going)!;
+    expect(page).toContain(`listen<Way | null>("${way}"`);
+    // On the Dock it takes no clicks under its seat: those are for the apps there. On its feet, none under its soles.
+    expect(page).toContain("(onDock ? seat : Math.max(0, soles - TOES_PX)) * big");
+    expect(page).toContain("const body = { soles, seat, sits: engine.seated === \"floor\" };");
+  });
+
   test("at an edge the window and the figure in it move as one", () => {
     const desk = read("src-tauri/src/buddy/desk.rs"), css = read("src/surfaces/deskBuddy.css");
     const [, ms] = /const GLIDE: Duration = Duration::from_millis\((\d+)\);/.exec(desk)!;
@@ -467,11 +617,13 @@ describe("the window it stands in", () => {
   });
 
   test("putting it away names the way back, and the way back is there", () => {
-    expect(deskMenu(false).find((m) => m.id === "away")!.line).toBe("Bring it back in Settings › Lens Buddy.");
-    expect(deskMenu(false).map((m) => m.id)).toEqual(["studio", "peek", "size", "film", "hour", "away"]);
+    expect(deskMenu({ filmed: false }).find((m) => m.id === "away")!.line).toBe("Bring it back in Settings › Lens Buddy.");
+    expect(deskMenu({ filmed: false }).map((m) => m.id)).toEqual(["studio", "peek", "size", "film", "hour", "away"]);
     // The ones that turn something on or off say what a press does.
-    expect([false, true].map((filmed) => deskMenu(filmed)[3].label)).toEqual(["Show in recordings", "Leave out of recordings"]);
-    expect([false, true].map((peeks) => deskMenu(false, peeks)[1].label)).toEqual(["Peek over the Dock", "Stand in the open"]);
+    expect([false, true].map((filmed) => deskMenu({ filmed })[3].label)).toEqual(["Show in recordings", "Leave out of recordings"]);
+    expect([false, true].map((peeks) => deskMenu({ filmed: false, peeks })[1].label)).toEqual(["Peek over the Dock", "Stand in the open"]);
+    // While it comes along with the pointer, the way out of that is there instead, so the menu stays as long as it was.
+    expect(deskMenu({ filmed: false, follows: true }).map((m) => m.id)).toEqual(["studio", "stay", "size", "film", "hour", "away"]);
     for (const place of ["src/settings/pages/BuddyPage.tsx", "src/buddy/studio/MoreTab.tsx"]) expect(read(place)).toContain("DESK_COPY");
     expect(DESK_COPY.out).toBe("Stand on my desktop");
   });

@@ -497,7 +497,7 @@ export type BodyPose = Pick<
   BuddyPose,
   "armL" | "foreL" | "armR" | "foreR" | "hop" | "sway" | "crouch" | "bodyShift" | "breath"
 > &
-  Partial<Pick<BuddyPose, "armOnL" | "foreOnL" | "armOnR" | "foreOnR" | "wristL" | "wristOnL" | "twistL" | "wristR" | "wristOnR" | "twistR" | "hips" | "shrugL" | "shrugR" | "stepOutL" | "stepUpL" | "stepOnL" | "toeL" | "stepOutR" | "stepUpR" | "stepOnR" | "toeR" | "knees" | "sink">>;
+  Partial<Pick<BuddyPose, "armOnL" | "foreOnL" | "armOnR" | "foreOnR" | "wristL" | "wristOnL" | "twistL" | "wristR" | "wristOnR" | "twistR" | "hips" | "shrugL" | "shrugR" | "stepOutL" | "stepUpL" | "stepOnL" | "toeL" | "stepOutR" | "stepUpR" | "stepOnR" | "toeR" | "knees" | "ahead" | "sink">>;
 
 /** A foot this far off the floor carries no weight. */
 const LIFTED = 0.05;
@@ -506,7 +506,7 @@ const FLOATS = [0.15, 0.5] as const;
 /** An ankle this near the middle and this far in front of it, on a leg with its knee turned out, is over it and under the other leg. */
 const CROSSED = { aside: [0.08, 0.02], on: [0.07, 0.11] } as const;
 /** The two ways a foot points, as angles from its own side round to the front, and how long the first of them is written. */
-const FOOT_WAY = [Math.atan2(FOOT.way[1], FOOT.way[0]), Math.atan2(FOOT.crossed[1], FOOT.crossed[0])] as const, FOOT_LONG = Math.hypot(...FOOT.way);
+const STRAIGHT_ON = 1.45, FOOT_WAY = [Math.atan2(FOOT.way[1], FOOT.way[0]), Math.atan2(FOOT.crossed[1], FOOT.crossed[0])] as const, FOOT_LONG = Math.hypot(...FOOT.way);
 /** How long the legs are that every move was written for. */
 const LEGS = BUILDS.ray.thigh + BUILDS.ray.shin;
 /** How long this body's legs are against those: its hips come down by so much more, or less. */
@@ -614,8 +614,8 @@ export function bodyRig(pose: BodyPose, b: Build, out: BodyRig = newBodyRig()): 
     const [kx, ky, kz] = kneeOf(dx, dy, dz, b.thigh, b.shin, side * mix(KNEE_OUT[0], KNEE_OUT[1], smooth(0, 2 * LIFTED, high)), open);
     const toe = left ? pose.toeL ?? 0 : pose.toeR ?? 0, toes = FOOT.toes[0] * b.foot, under = (FOOT.sole - FOOT.toes[1]) * b.foot;
     out.toes[i] = toe;
-    // It goes round by the front as the leg crosses the other one.
-    const way = mix(FOOT_WAY[0], FOOT_WAY[1], open * smooth(...CROSSED.aside, side * (hx + dx)) * smooth(...CROSSED.on, dz));
+    // It goes round by the front as the leg crosses the other one, and points straight on where it walks.
+    const way = mix(mix(FOOT_WAY[0], FOOT_WAY[1], open * smooth(...CROSSED.aside, side * (hx + dx)) * smooth(...CROSSED.on, dz)), STRAIGHT_ON, pose.ahead ?? 0);
     const aside = side * Math.cos(way) * FOOT_LONG, on = Math.sin(way) * FOOT_LONG;
     out.feet[i * 2] = aside;
     out.feet[i * 2 + 1] = on;

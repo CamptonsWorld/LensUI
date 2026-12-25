@@ -11,6 +11,8 @@ import type { Seat } from "../seat";
 import { BUDDY_FILE_EXT, buddyFileName } from "../share";
 import { STICKERS, type StickerEdge, type StickerFor } from "../sticker";
 import type { StudioTab } from "../store";
+import type { Goal } from "../../types/generated";
+import { STAY_HERE } from "../talk/going";
 import type { Bubble, TalkState } from "../talk/machine";
 import { TAUGHT_MAX, TAUGHT_SECONDS, type TaughtMove } from "../taught";
 import type { TogetherKind } from "../together";
@@ -251,6 +253,8 @@ export function statusOf(s: {
   together?: TogetherKind | null;
   /** The hand it holds up for theirs, and what it sits on. */
   offers?: Five | null; seated?: Seat | null;
+  /** It walks over the desktop. */
+  walks?: boolean;
   /** The step the answer is on, if it is doing something. */
   doing?: string; waits?: boolean;
 }): string {
@@ -260,6 +264,7 @@ export function statusOf(s: {
   if (s.talk === "speaking") return "Speaking";
   if (s.together) return TOGETHER_COPY.status[s.together];
   if (s.offers) return FIVE_COPY[s.offers].status;
+  if (s.walks) return "On its way";
   if (s.asleep) return "Asleep";
   switch (s.magic) {
     case "thinking": return "Thinking";
@@ -419,7 +424,11 @@ export const CONTRAST_COPY = {
 export const DESK_COPY = {
   title: "On the desktop",
   out: "Stand on my desktop",
-  line: "Click it to talk, drag it to move it, or drag it behind the Dock and it peeks out. It hides for games and full screen.",
+  line: "Click it to talk, and drag it to move it. On the Dock it sits, behind the Dock it peeks out. It hides for games and full screen.",
+  goesLine: "It comes out for these. You can say them to it too.",
+  /** The keys that send it there, and what the longest of them says to it in full (talk/going.ts). */
+  places: { pointer: "Come here", follow: "Follow me", dock: "On the Dock", walk: "Go for a walk" } satisfies Partial<Record<Goal, string>>,
+  dockSay: "Sit on the Dock",
   size: "Size",
   /** It answers to its name in the whole of Lens (src-tauri/src/buddy/called.rs). */
   call: (name: string): string => `Type "${name}, dance" in Lens search, or say it to Lens Voice, and it answers there.`,
@@ -435,12 +444,19 @@ export const SPOKEN_COPY = {
   key: (name: string, there: boolean): string => `${there ? "Hide" : "Show"} ${name}`,
 } as const;
 
-export type DeskMenuId = "studio" | "sign" | "peek" | "size" | "film" | "hour" | "away";
-/** A right click on it there. A plain one opens its talk box. `peeks`: it peeks out from an edge of the screen now. `signed`: it holds a sign. Size has two keys of its own. */
-export const deskMenu = (filmed: boolean, peeks = false, signed = false): readonly { id: DeskMenuId; label: string; line?: string }[] => [
+export type DeskMenuId = "studio" | "sign" | "stay" | "peek" | "size" | "film" | "hour" | "away";
+/** How it is on the desktop: it shows in recordings, peeks out from an edge of the screen, holds a sign, comes along with the pointer. */
+export interface DeskIs {
+  filmed: boolean;
+  peeks?: boolean;
+  signed?: boolean;
+  follows?: boolean;
+}
+/** A right click on it there. A plain one opens its talk box. Size has two keys of its own. */
+export const deskMenu = ({ filmed, peeks, signed, follows }: DeskIs): readonly { id: DeskMenuId; label: string; line?: string }[] => [
   { id: "studio", label: "Open the studio" },
   ...(signed ? [{ id: "sign" as const, label: "Put the sign down" }] : []),
-  { id: "peek", label: peeks ? "Stand in the open" : "Peek over the Dock" },
+  follows ? { id: "stay", label: STAY_HERE.label! } : { id: "peek", label: peeks ? "Stand in the open" : "Peek over the Dock" },
   { id: "size", label: "Size" },
   { id: "film", label: filmed ? "Leave out of recordings" : "Show in recordings" },
   { id: "hour", label: "Hide for an hour" },
@@ -462,6 +478,8 @@ export const TRY_PLAYING: readonly string[] = ["rock paper scissors", "Simon say
 
 /** Moves in a row (talk/moving.ts), which no key can play. Offered in the Moves panel. */
 export const TRY_MOVING: readonly string[] = ["do a backflip, then take a bow", "do ten jumping jacks", "dance for a minute", "hug me for ten seconds", "sit down and give me a high five"];
+/** Where there is a desktop to stand on. */
+export const TRY_GOING: readonly string[] = ["go for a walk", "sit on the Dock and wave"];
 
 /** Words that got no answer go back in the talk box, unless the person has typed something new there. */
 export const backInBox = (typed: string, unanswered: string): string => (typed.trim() ? typed : unanswered);

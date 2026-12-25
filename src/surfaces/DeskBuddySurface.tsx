@@ -11,21 +11,22 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, primaryMonitor } from "@tauri-apps/api/window";
-import { ArrowDownToLine, Clock, Ellipsis, Eye, EyeOff, Minus, Plus, Scaling, Sparkles, Video } from "lucide-react";
+import { ArrowDownToLine, Clock, Ellipsis, Eye, EyeOff, MapPin, Minus, Plus, Scaling, Sparkles, Video } from "lucide-react";
 import { BuddyView } from "../buddy/BuddyView";
 import { DeskLife, SIGN_DOWN_LINE, voicePhase, type DeskPc, type DeskSide, type DeskTimer } from "../buddy/deskLife";
-import { nextSize, sizeOf } from "../buddy/deskSize";
+import { DESK_BOX, deskLines, nextSize, sizeOf } from "../buddy/deskSize";
 import { BuddyEngine, LEVEL_FPS } from "../buddy/engine";
 import { useKeptNote } from "../buddy/keepNote";
 import { wayTo } from "../buddy/pointing";
-import { pxLower } from "../buddy/render/layout";
+import { legsOf } from "../buddy/render/body";
+import { standsIn } from "../buddy/render/layout";
 import { buildFor } from "../buddy/render/shape";
 import { holdsSign, putDownSign, saysAway } from "../buddy/sign";
 import { nameNow, styleNow } from "../buddy/store";
 import { SpeechBubble } from "../buddy/studio/SpeechBubble";
 import { TalkBox, useCalled, useVoiceKey } from "../buddy/studio/TalkBox";
 import { TalkNews } from "../buddy/studio/TalkNews";
-import { type DeskMenuId, backInBox, deskMenu, pictureLabel, statusOf } from "../buddy/studio/model";
+import { type DeskIs, type DeskMenuId, backInBox, deskMenu, pictureLabel, statusOf } from "../buddy/studio/model";
 import { meet } from "../buddy/talk/fives";
 import { lensTalkPorts } from "../buddy/talk/lensPorts";
 import { bubbleOf, isKept, makesRoom, type Bubble, type Offer } from "../buddy/talk/machine";
@@ -38,11 +39,12 @@ import { useDrawingLog } from "../buddy/useDrawingLog";
 import { useLensDoing } from "../buddy/useLensDoing";
 import { useOutside } from "../buddy/useOutside";
 import { useWish } from "../buddy/useWish";
+import type { Way } from "../buddy/way";
 import { wearNow } from "../buddy/wear";
 import { logFail, quiet } from "../failsafe/calls";
 import { GUIDE_EVENTS, type PlaceShown } from "../guide/coach";
 import { EVT_STEP, type PresenceEvent } from "../presence/types";
-import type { NotificationCenterState } from "../types/generated";
+import type { Goal, NotificationCenterState, Went } from "../types/generated";
 import { IconButton } from "../ui";
 import { oops } from "../ui/oops";
 import { useLensVoice } from "../buddy/useLensVoice";
@@ -58,6 +60,8 @@ const BUBBLE_MS = 12_000;
 const OVER_MS = 5_000;
 /** Asked to peek out from an edge, it says so there for this long, and then goes behind it. */
 const SENT_MS = 3500;
+/** A way that began has been told of by then. */
+const THERE_MS = 900;
 /** Lens Core drops a place it hasn't heard of for three seconds. */
 const REPORT_MS = 1000;
 const ICON = { size: 14, strokeWidth: 2.2, "aria-hidden": true } as const;
@@ -67,6 +71,10 @@ const SHOWN_S = 6;
 const QUIET_FPS = 15;
 /** Slow moves need this many to look slow, not halting: while it breathes or stretches with someone it has them. */
 const WITH_YOU_FPS = 30;
+/** On its way every picture of the screen counts: its feet stand still on it while its window goes by. */
+const ON_ITS_WAY_FPS = 240;
+/** Its toes are a little lower than its soles are when it stands. */
+const TOES_PX = 3;
 /** Ctrl and the wheel change its size, one step in this long at most. */
 const WHEEL_MS = 350;
 const NOWHERE = { x: 0, y: 0 };
@@ -81,7 +89,7 @@ interface OwnLine {
 }
 
 const same = (a: DeskPc, b: DeskPc): boolean =>
-  a.shown === b.shown && a.away === b.away && a.quiet === b.quiet && (a.side ?? null) === (b.side ?? null) && a.big === b.big && !a.sizing === !b.sizing;
+  a.shown === b.shown && a.away === b.away && !a.idle === !b.idle && a.quiet === b.quiet && (a.side ?? null) === (b.side ?? null) && a.big === b.big && !a.sizing === !b.sizing;
 
 /** Where its head is on the desktop, in physical px: a little above the middle of the figure, and `lower` (px of the page) while it sits. */
 async function itsHead(figure: HTMLElement | null, lower: number): Promise<{ x: number; y: number }> {
@@ -110,6 +118,7 @@ async function wayToNotices(figure: HTMLElement | null, lower: number): Promise<
 const MENU_ICON: Record<DeskMenuId, React.ReactNode> = {
   studio: <Sparkles {...ICON} />,
   sign: <ArrowDownToLine {...ICON} />,
+  stay: <MapPin {...ICON} />,
   peek: <Eye {...ICON} />,
   size: <Scaling {...ICON} />,
   film: <Video {...ICON} />,
@@ -118,7 +127,7 @@ const MENU_ICON: Record<DeskMenuId, React.ReactNode> = {
 };
 
 /** What a right click on it offers. */
-const DeskMenu: React.FC<{ name: string; filmed: boolean; peeks: boolean; signed: boolean; big: number; onPick: (id: DeskMenuId) => void; onSize: (up: boolean) => void }> = ({ name, filmed, peeks, signed, big, onPick, onSize }) => {
+const DeskMenu: React.FC<{ name: string; is: DeskIs; big: number; onPick: (id: DeskMenuId) => void; onSize: (up: boolean) => void }> = ({ name, is, big, onPick, onSize }) => {
   const list = useRef<HTMLDivElement>(null);
   const keys = () => [...(list.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
   useEffect(() => keys()[0]?.focus({ preventScroll: true }), []);
@@ -132,7 +141,7 @@ const DeskMenu: React.FC<{ name: string; filmed: boolean; peeks: boolean; signed
   };
   return (
     <div className="dbd-menu" role="menu" aria-label={name} ref={list} onKeyDown={onKeyDown}>
-      {deskMenu(filmed, peeks, signed).map((m) =>
+      {deskMenu(is).map((m) =>
         m.id === "size" ? (
           <div key={m.id} className="dbd-menu-row dbd-menu-size" role="none">
             {MENU_ICON.size}
@@ -180,6 +189,16 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   useKeptNote();
   useDrawingLog("the desktop");
   const life = useMemo(() => new DeskLife(engine), [engine]);
+  const build = useMemo(() => buildFor(style.who, style.shape), [style.who, style.shape]);
+  /** A block unit of the figure at its first size, in px of the page. */
+  const unit = useRef(0);
+  unit.current = standsIn(DESK_BOX.w, DESK_BOX.h, build).unit;
+  /** It is on its way somewhere, or just coming to rest there. */
+  const [moves, setMoves] = useState(false);
+  /** On its way it has been told to stop already, for something that takes all of it. */
+  const stays = useRef(false);
+  /** It has sat down on the Dock since Lens Core put it there. */
+  const satThere = useRef(false);
 
   const [open, setOpen] = useState(startOpen);
   const [menu, setMenu] = useState(startMenu);
@@ -212,14 +231,38 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   }, []);
 
   const giveBack = useCallback((text: string) => setTyped((now) => backInBox(now, text)), []);
-  /** The question in which it was sent to an edge. */
+  /** The question in which it was sent to an edge, or along with the pointer: its box is in the way of that. */
   const [sent, setSent] = useState(-1);
+  /** And the one in which it was called while the pointer was on it. */
+  const calledIn = useRef(-1);
+  /** What it does once it is where it was sent. */
+  const there = useRef<(() => void) | null>(null);
   const peek = async (to: DeskSide | null): Promise<boolean> => {
+    there.current = null;
     const went = (await desk?.peek(to)) ?? false;
     if (went && to) setSent(talkNow.current.state.ask);
     return went;
   };
-  const talk = useBuddyTalk(engine, ports, choices, giveBack, { desk: desk && { ...desk, peek }, copying: "studio" });
+  const go = async (to: Goal, x?: number, y?: number): Promise<Went | null> => {
+    there.current = null;
+    const { ask } = talkNow.current.state, went = (await desk?.go(to, x, y)) ?? null;
+    if (to === "follow" && went) setSent(ask);
+    calledIn.current = went === "waits" ? ask : -1;
+    return went;
+  };
+  const once = useCallback(
+    (does: () => void) => {
+      there.current = does;
+      // With Windows' animations off it is there already, and no way there was told of.
+      window.setTimeout(() => {
+        if (there.current !== does || life.moves || calledIn.current >= 0) return;
+        there.current = null;
+        does();
+      }, THERE_MS);
+    },
+    [life],
+  );
+  const talk = useBuddyTalk(engine, ports, choices, giveBack, { desk: desk && { ...desk, peek, go, here: true, once }, copying: "studio" });
   const talkNow = useRef(talk);
   talkNow.current = talk;
   const { phase, ask, together } = talk.state;
@@ -266,7 +309,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   const typing = open || menu;
   // Peeking out from an edge, it comes all the way out for a talk, for something to say, while Lens
   // works, for a hand that comes near, and for as long as it holds up a sign.
-  const side = held ? null : (pc.side ?? null);
+  const side = held || pc.side === "dock" ? null : (pc.side ?? null), onDock = !held && pc.side === "dock";
   const out = typing || near || signed || bubble !== null || phase !== "idle" || engine.magic !== "idle";
   useEffect(() => life.peek(side, out), [life, side, out]);
   // ── How big it is there. The window follows, or is that big already (src-tauri/src/buddy/desk.rs) ──
@@ -340,20 +383,38 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
     };
   }, [toggle]);
 
+  // ── Sitting on the Dock, and up from it (src-tauri/src/buddy/edge.rs) ──
+  const { seated, joined } = engine;
+  useEffect(() => {
+    if (!onDock) return;
+    // Dragged there it is put down on it. By itself it sits there already.
+    if (!satThere.current) engine.sit("edge", Infinity, true);
+    // Up for a dance, for a breath together, or because it was asked to: it stands on the Dock.
+    else if (seated !== "edge" || joined) void deskNow.current?.go("off");
+    satThere.current = true;
+  }, [engine, onDock, seated, joined]);
+  useEffect(() => {
+    if (!onDock) satThere.current = false;
+  }, [onDock]);
+
   // ── Where it takes the pointer ──
+  const { soles, seat } = useMemo(() => deskLines(build), [build]);
   /** How much lower its head is while it sits, in px of the page, and whether it is still on its way there. */
   const lower = useRef({ px: 0, moves: false });
   const report = useCallback(() => {
     // In px of the screen: Windows' text size makes a page's own px bigger than the window's.
     const px = window.devicePixelRatio || 1;
+    // Its legs hang before the Dock's apps, and under its soles there is nothing of it: clicks go to what is there.
+    const under = side ? 0 : (onDock ? seat : Math.max(0, soles - TOES_PX)) * big;
     const rects = [figure.current, panel.current].flatMap((el) => {
-      const r = el?.getBoundingClientRect(), top = el === figure.current ? lower.current.px : 0;
-      return r && r.width > 0 && r.height > top ? [{ x: r.x * px, y: (r.y + top) * px, w: r.width * px, h: (r.height - top) * px }] : [];
+      const r = el?.getBoundingClientRect(), [top, foot] = el === figure.current ? [lower.current.px, under] : [0, 0], h = (r?.height ?? 0) - top - foot;
+      return r && r.width > 0 && h > 0 ? [{ x: r.x * px, y: (r.y + top) * px, w: r.width * px, h: h * px }] : [];
     });
     // The answer is how the PC is, for the moment before the first event about it.
-    invoke<DeskPc | null>("buddy_desk_hit", { rects }).then((now) => now && setPc((was) => (same(was, now) ? was : now)), quiet);
-  }, []);
-  useEffect(report, [report, open, menu, bubble?.text, side, out, big]);
+    const body = { soles, seat, sits: engine.seated === "floor" };
+    invoke<DeskPc | null>("buddy_desk_hit", { rects, body }).then((now) => now && setPc((was) => (same(was, now) ? was : now)), quiet);
+  }, [engine, soles, seat, big, side, onDock]);
+  useEffect(report, [report, open, menu, bubble?.text, out, seated]);
   useEffect(() => {
     const t = window.setInterval(report, REPORT_MS);
     return () => window.clearInterval(t);
@@ -373,7 +434,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
   }, [together, spoken]);
   useEffect(() => {
     if (still) return;
-    const line = life.pc(beside ? { ...pc, away: false } : pc), now = styled.current;
+    const line = life.pc(beside ? { ...pc, away: false, idle: false } : pc), now = styled.current;
     // "Back in five" is over once they are.
     const over = life.back && holdsSign(now) && saysAway(now.sign);
     if (over) restyle(putDownSign(now));
@@ -397,6 +458,14 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
     invoke<DeskTimer[] | null>("coreapp_timers").then(timers, missed);
     const offs = [
       listen<DeskPc>("lens://buddy/desk-pc", (e) => setPc(e.payload)),
+      // It is taken somewhere, or is there. Its px are those of the figure at its first size.
+      listen<Way | null>("lens://buddy/desk-way", ({ payload: way }) => {
+        life.goes(way, unit.current * (way?.legs[0]?.px ?? 1));
+        setMoves(life.moves);
+        // The pointer has come to rest somewhere: that is said and done.
+        if (way && calledIn.current >= 0) setHidden(calledIn.current);
+        calledIn.current = -1;
+      }),
       listen("lens://buddy/desk-dropped", () => {
         setHeld(false);
         life.drop();
@@ -442,11 +511,25 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
       for (const off of offs) void off.then((stop) => stop()).catch(quiet);
     };
   }, [engine, life, still]);
-  /** For each block unit that the engine has its head lower, in px of the page. The box is deskBuddy.css's. */
-  const perUnit = useMemo(() => pxLower(150 * big, 204 * big, buildFor(style.who, style.shape)), [big, style.who, style.shape]);
+  /** For each block unit that the engine has its head lower, in px of the page. */
+  const perUnit = unit.current * big * legsOf(build);
   const onFrame = useCallback(
     (dt: number) => {
       if (!still) life.frame(dt);
+      // Asked for a dance on the way, it stops for it.
+      if (!life.onItsWay) stays.current = false;
+      else if (engine.whole && !stays.current) {
+        stays.current = true;
+        void deskNow.current?.go("stay");
+      }
+      if (moves && !life.moves) {
+        setMoves(false);
+        // Not on the Dock after all.
+        if (engine.seated === "edge" && !onDock) engine.sit(null);
+        const does = there.current;
+        there.current = null;
+        does?.();
+      }
       // Its talk box and its bubble stay over its head: they come down with it when it sits.
       const now = lower.current, px = Math.round(engine.lower * perUnit);
       if (px !== now.px) {
@@ -457,7 +540,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
         report();
       }
     },
-    [engine, life, still, perUnit, report],
+    [engine, life, still, perUnit, report, moves, onDock],
   );
 
   // ── Drag it to move it (Lens Core moves the window, and says when it is let go); click it to talk ──
@@ -471,6 +554,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
     press.current = null;
     const off = offBy(figure.current);
     setHeld(true);
+    there.current = null;
     life.pickUp();
     const px = window.devicePixelRatio || 1;
     invoke("buddy_desk_drag", { x: from.x * px, y: from.y * px, off }).catch((e: unknown) => {
@@ -490,9 +574,10 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
     setMenu(false);
     if (id === "studio") void invoke("open_surface", { label: "buddy" }).catch(oops("open the Lens Buddy studio"));
     else if (id === "sign") restyle(putDownSign(style));
+    else if (id === "stay") void desk?.go("stay");
     else if (id === "peek" && desk) {
       toggle(false);
-      if (pc.side) void desk.peek(null);
+      if (side) void desk.peek(null);
       else void peekFrom(desk, ["bottom", "left", "right"]).then((at) => at ?? tell("There's no edge here to hide behind."));
     }
     else if (id === "film") desk?.film(!desk.filmed);
@@ -502,12 +587,12 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
 
   const status = statusOf({
     asleep: engine.asleep, magic: engine.magic, attention: "idle", level: settings.level, reel: false, talk: phase, together: together?.kind, doing: talk.state.doing, waits: talk.state.waits,
-    offers: engine.offers, seated: engine.seated,
+    offers: engine.offers, seated: engine.seated, walks: life.onItsWay,
   });
   return (
     <div className="dbd" data-side={side ?? undefined} data-out={out ? "" : undefined} data-sizing={sizing ? "" : undefined}>
       <div className="dbd-panel" ref={panel}>
-        {menu ? <DeskMenu name={name} filmed={!!desk?.filmed} peeks={!!pc.side} signed={signed} big={desk?.big ?? 1} onPick={pick} onSize={onSize} /> : null}
+        {menu ? <DeskMenu name={name} is={{ filmed: !!desk?.filmed, peeks: !!side, signed, follows: desk?.follows }} big={desk?.big ?? 1} onPick={pick} onSize={onSize} /> : null}
         {bubble && !menu ? (
           <SpeechBubble
             bubble={bubble}
@@ -552,7 +637,7 @@ export const DeskBuddySurface: React.FC<{ ports?: TalkPorts; engine?: BuddyEngin
             shot="full"
             follow={settings.follow}
             label={pictureLabel(name, worn, status)}
-            maxFps={Math.max(engine.joined ? WITH_YOU_FPS : 0, pc.quiet || pc.away ? QUIET_FPS : LEVEL_FPS[settings.level])}
+            maxFps={moves ? ON_ITS_WAY_FPS : Math.max(engine.joined ? WITH_YOU_FPS : 0, pc.quiet || pc.away ? QUIET_FPS : LEVEL_FPS[settings.level])}
             paused={still}
             onFrame={onFrame}
             onMeet={(five) => meet(five, engine, talk)}

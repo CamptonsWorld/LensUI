@@ -986,7 +986,7 @@ describe("where it is only offered", () => {
   test("three pictures in the Moves panel say it for the person", () => {
     const none = () => undefined;
     const html = renderToStaticMarkup(
-      <MovesTab style={styleFor("ray")} temper="calm" onTemper={none} sight={null} taught={[]} onTaught={none} asleep={false} magic="idle" onMove={none} onLens={none} onTogether={none} at="body" />,
+      <MovesTab style={styleFor("ray")} temper="calm" onTemper={none} sight={null} taught={[]} onTaught={none} asleep={false} magic="idle" onMove={none} onLens={none} onSay={none} at="body" />,
     );
     const at = Object.values(TOGETHER_OFFERS).map((o) => html.indexOf(o.label!));
     expect(at.every((i) => i > html.indexOf(TOGETHER_COPY.title))).toBe(true);

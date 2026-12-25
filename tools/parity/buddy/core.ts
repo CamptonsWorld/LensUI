@@ -40,14 +40,16 @@ export async function invoke<T = unknown>(cmd: string, args?: Record<string, unk
   }
   // The switch that puts it on the desktop: there is no desktop here, so only where a picture asks.
   if (cmd === "buddy_desk") {
-    const desk = new URLSearchParams(location.search).get("desk");
-    return (desk === null ? null : { on: desk === "1", filmed: false, big: bigNow() }) as T;
+    const asked = new URLSearchParams(location.search), desk = asked.get("desk");
+    return (desk === null ? null : { on: desk === "1", filmed: false, big: bigNow(), follows: asked.has("follows") }) as T;
   }
   // Which edge of the screen it peeks out from and how big it is, where a picture asks.
   if (cmd === "buddy_desk_hit") {
     const side = new URLSearchParams(location.search).get("side");
     return (side || bigNow() !== 1 ? { shown: true, away: false, quiet: false, side, big: bigNow() } : null) as T;
   }
+  // Sent somewhere it says that it is on its way, or what a picture asks for. A page that films it takes it there (__deskGo).
+  if (cmd === "buddy_desk_go") return ((window as { __deskGo?: (to: unknown) => string }).__deskGo?.(args) ?? new URLSearchParams(location.search).get("went") ?? "goes") as T;
   if (cmd === "claude_plan_status") return planFrom(new URLSearchParams(location.search).get("plan")) as T;
   // Claude Code's sign-in is a window of its own on a PC. Here there is nothing to open.
   if (cmd === "claude_plan_sign_in") return null as T;

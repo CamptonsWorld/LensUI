@@ -317,7 +317,7 @@ describe("onto the desktop by saying so", () => {
   }
 
   test("the ways to say it", () => {
-    for (const s of ["come out", "Come out on the desktop.", "come here", "please come back", "stand on my desktop", "can you sit on the desktop"]) expect([s, deskAsked(s)]).toEqual([s, "out"]);
+    for (const s of ["come out", "Come out on the desktop.", "come back here", "please come back", "stand on my desktop", "can you sit on the desktop"]) expect([s, deskAsked(s)]).toEqual([s, "out"]);
     for (const s of ["go away", "hide", "put yourself away", "leave the desktop", "get off my desktop"]) expect([s, deskAsked(s)]).toEqual([s, "away"]);
     for (const s of ["go away for an hour", "hide for an hour"]) expect([s, deskAsked(s)]).toEqual([s, "hour"]);
     for (const s of ["show yourself in my recordings", "show up in screenshots", "be in the video"]) expect([s, deskAsked(s)]).toEqual([s, "filmed"]);

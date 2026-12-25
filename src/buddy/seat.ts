@@ -2,7 +2,7 @@
 // it: how it gets there and back, what goes on top of that, and what gets it up. Pure, like its moves.
 import { HANGING, TURN, arm, between, handAt, withHand } from "./arms";
 import { foot } from "./bigMoves";
-import { BUILDS, restAnkleY } from "./render/body";
+import { BUILDS, legsOf, restAnkleY, type Build } from "./render/body";
 import { DEG, mix, smooth } from "./spring";
 import type { PoseDelta } from "./types";
 
@@ -32,6 +32,9 @@ const downAt = (e: number): number => smooth(0.1, 1, e);
 /** How far its head comes down with them (block units), `e` (0…1) of the way there. */
 export const seatDrop = (seat: Seat, e = 1): number => (seat === "floor" ? FLOOR.sink : EDGE.sink) * downAt(e);
 
+/** The line it sits on with its legs over an edge, in block units: the underside of its thighs. */
+export const edgeY = (b: Build): number => b.hip[1] + EDGE.sink * legsOf(b) + 0.9 * b.legThick[0];
+
 /** It sits, `e` (0…1) of the way there from standing. `t` counts on while it sits there: over an edge a foot swings now and then. */
 export function sitting(d: PoseDelta, seat: Seat, e: number, t = 0): void {
   if (e <= 0) return;
@@ -53,6 +56,8 @@ export function sitting(d: PoseDelta, seat: Seat, e: number, t = 0): void {
     return;
   }
   d.sink += EDGE.sink * down;
+  d.aloft = Math.max(d.aloft, legs);
+  d.edge = Math.max(d.edge, hands);
   // One foot and then the other, in no hurry, and then for a while neither.
   const swings = smooth(0.9, 1, e) * (0.5 - 0.5 * Math.cos((TURN * t) / 13)) ** 2;
   for (const [side, way] of [["L", 1], ["R", -1]] as const) {

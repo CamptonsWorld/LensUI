@@ -3,22 +3,25 @@
 // answers given in. Then everything it can do, one part of it at a time, as the Outfit panel shows one
 // place at a time: each move a small picture of this Buddy in the middle of it, with the keyboard key
 // that plays it from anywhere in the window. What it shows while Lens works is the last part. What it
-// does together with the person (talk/together.ts) has three pictures of its own.
+// does together with the person (talk/together.ts) has three pictures of its own, and where it goes on
+// the desktop (talk/going.ts) four.
 import React, { useId, useState } from "react";
-import { ArrowLeftRight, ArrowUpDown, Hand, Music2, PersonStanding, Smile, Sparkles, UserRound } from "lucide-react";
+import { ArrowLeftRight, ArrowUpDown, Footprints, Hand, MousePointer2, Music2, PersonStanding, Smile, Sparkles, UserRound } from "lucide-react";
 import type { Playable } from "../engine";
 import { MOVES } from "../moves";
 import type { TaughtMove } from "../taught";
+import { STAY_HERE } from "../talk/going";
 import { TOGETHER_OFFERS } from "../talk/together";
 import type { TogetherKind } from "../together";
 import { BUDDY_TEMPERS, type BuddyStyle, type BuddyTemper, type MagicState } from "../types";
+import type { DeskSwitch } from "../useDesk";
 import { useLensLook } from "../useLensLook";
 import { Choices, tabWord } from "./Choices";
 import { CopyMe } from "./CopyMe";
 import { KeyPad, type PadKey } from "./KeyPad";
-import { LENS_STATES, MOVE_PARTS, MOVES_COPY, TEMPER_COPY, TOGETHER_COPY, TRY_MOVING, type MovePart } from "./model";
+import { DESK_COPY, LENS_STATES, MOVE_PARTS, MOVES_COPY, TEMPER_COPY, TOGETHER_COPY, TRY_GOING, TRY_MOVING, type MovePart } from "./model";
 import { Sayings } from "./Sayings";
-import { useThumbs } from "./thumbs";
+import { useThumbs, type GoesAct } from "./thumbs";
 import type { Sight } from "./useSight";
 
 const PART = { size: 16, strokeWidth: 2, "aria-hidden": true } as const;
@@ -79,6 +82,31 @@ const Together: React.FC<{ style: BuddyStyle; onSay: (say: string) => void }> = 
   );
 };
 
+const PLACES = Object.keys(DESK_COPY.places) as GoesAct[];
+/** What a picture of it on its feet can't show. */
+const PLACE_SIGN: Partial<Record<GoesAct, React.ReactNode>> = { pointer: <MousePointer2 {...SIGN} />, follow: <Footprints {...SIGN} /> };
+
+/** Where it goes on the desktop. A press says so to it. */
+const Goes: React.FC<{ style: BuddyStyle; follows: boolean; onSay: (say: string) => void }> = ({ style, follows, onSay }) => {
+  const id = useId();
+  const theme = useLensLook();
+  const pictures = useThumbs(PLACES.map((to) => ({ id: to, style, act: to })), theme.light, theme.accent);
+  return (
+    <section className="bst-sec" aria-labelledby={id}>
+      <h2 id={id}>{DESK_COPY.title}</h2>
+      <p className="bst-line is-lead">{DESK_COPY.goesLine}</p>
+      <KeyPad
+        labelledBy={id}
+        pictures={4}
+        keys={PLACES.map((to) => {
+          const stays = to === "follow" && follows, label = stays ? STAY_HERE.label! : DESK_COPY.places[to];
+          return { id: to, label, lit: stays, picture: pictures[to], sign: PLACE_SIGN[to], onPress: () => onSay(to === "dock" ? DESK_COPY.dockSay : label) };
+        })}
+      />
+    </section>
+  );
+};
+
 interface Doing {
   style: BuddyStyle;
   asleep: boolean;
@@ -126,12 +154,14 @@ export const MovesTab: React.FC<
     onTaught: (moves: readonly TaughtMove[]) => void;
     /** Puts something to say in the talk box. */
     onTry?: (say: string) => void;
-    /** Says to it what to do together. */
-    onTogether?: (say: string) => void;
+    /** Says something to it: what to do together, or where to go. */
+    onSay?: (say: string) => void;
+    /** The desktop, where there is one to go to. */
+    desk?: Pick<DeskSwitch, "follows"> | null;
     /** The part to open on. Left out, it is the one that was open last. */
     at?: MovePart;
   }
-> = ({ temper, onTemper, reel, sight, taught, onTaught, onTry, onTogether, at, ...doing }) => {
+> = ({ temper, onTemper, reel, sight, taught, onTaught, onTry, onSay, desk, at, ...doing }) => {
   const panel = useId();
   const [part, setPart] = useState<MovePart>(at ?? lastPart);
   const go = (next: MovePart) => {
@@ -141,7 +171,8 @@ export const MovesTab: React.FC<
   return (
     <div className="bst-tab">
       <CopyMe sight={sight} taught={taught} onTaught={onTaught} onMove={doing.onMove} />
-      {onTogether ? <Together style={doing.style} onSay={onTogether} /> : null}
+      {onSay ? <Together style={doing.style} onSay={onSay} /> : null}
+      {onSay && desk ? <Goes style={doing.style} follows={desk.follows} onSay={onSay} /> : null}
       <Personality style={doing.style} temper={temper} onTemper={onTemper} />
       <section className="bst-sec" aria-labelledby={`${panel}-all`}>
         <div className="bst-sec-top is-keyed">
@@ -172,7 +203,7 @@ export const MovesTab: React.FC<
         <section className="bst-sec" aria-labelledby={`${panel}-row`}>
           <h2 id={`${panel}-row`}>{MOVES_COPY.row}</h2>
           <p className="bst-line is-lead">{MOVES_COPY.rowLine}</p>
-          <Sayings label="Moves to say" list={TRY_MOVING} onTry={onTry} />
+          <Sayings label="Moves to say" list={desk ? [...TRY_MOVING, ...TRY_GOING] : TRY_MOVING} onTry={onTry} />
         </section>
       ) : null}
     </div>

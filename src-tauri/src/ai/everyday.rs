@@ -578,7 +578,7 @@ fn buddy(t: &str) -> Option<RawIntent> {
             one(&["[hide|keep|leave|take] {b} [from|in|out of] {film}", "[dont|do not] [show|include|put] {b} in {film}", "[dont|do not] [record|film] {b}"], |_| Some(intent("desk_buddy", &[("do", say("unfilmed"))], 0.95))),
             one(&["[hide|put away|dismiss|send away] {b}", "[put|send] {b} away", "[take|get] {b} off {the}[desktop|screen]", "{b} go away", "make {b} go away"], |_| Some(intent("desk_buddy", &[("do", say("away"))], 0.95))),
             one(
-                &["[show|show me|bring out|bring back|let out|unhide|get] {b}[ back|]", "[put|show|stand] {b} on {the}desktop", "[bring|let|call] {b} [out|back|over|here]", "{b} [come|come on] [out|back|over|here]", "[tell |]{b}[ to|] stop [peeking|peeping|hiding]"],
+                &["[show|show me|bring out|bring back|let out|unhide|get] {b}[ back|]", "[put|show|stand] {b} on {the}desktop", "[bring|let|call] {b} [out|back]", "{b} [come|come on] [out|back]", "[tell |]{b}[ to|] stop [peeking|peeping|hiding]"],
                 |_| Some(intent("desk_buddy", &[("do", say("out"))], 0.95)),
             ),
         ]

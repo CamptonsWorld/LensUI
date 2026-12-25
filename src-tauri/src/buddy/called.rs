@@ -48,8 +48,45 @@ fn tidy(s: &str) -> &str {
     s.trim_start_matches([',', ':', '!', '.', ' ']).trim_end()
 }
 
+const POLITE: [&str; 4] = ["please", "can you", "could you", "would you"];
+const SENDS: [&str; 11] = ["bring", "call", "get", "fetch", "send", "move", "put", "sit", "take", "walk", "run"];
+/// The words that a place on the screen is said with, and those that make it one.
+const WITH: [&str; 28] = [
+    "to", "in", "into", "on", "onto", "over", "the", "my", "your", "of", "screen", "monitor", "display", "side", "edge", "half", "hand", "left-hand", "right-hand", "back", "a", "bit", "little", "more", "all", "way", "far", "own",
+];
+const PLACE: [&str; 21] = [
+    "left", "right", "top", "bottom", "upper", "lower", "middle", "centre", "center", "corner", "spot", "other", "next", "main", "second", "first", "up", "down", "higher", "further", "floor",
+];
+
+/// "Bring Buddy here", "put Buddy on the Dock", "send Buddy to the other screen": what it is told itself for
+/// that (src/buddy/talk/going.ts). None when it isn't somewhere that it goes.
+fn sent(to: &str) -> Option<String> {
+    let to = to.to_lowercase();
+    let to = to.trim_end_matches(['.', '!', '?', ' ']);
+    let to = to.strip_suffix("please").map_or(to, |t| t.trim_end_matches([',', ' ']));
+    let on = |ways: &[&str]| ways.iter().any(|w| to.strip_prefix(w).is_some_and(|rest| ["the dock", "my dock", "the taskbar", "my taskbar"].contains(&rest.trim_start())));
+    if on(&["on ", "onto ", "on top of "]) {
+        return Some("sit on the Dock".into());
+    }
+    if on(&["off ", "down from "]) {
+        return Some("get off the Dock".into());
+    }
+    let words: Vec<&str> = to.split_whitespace().map(|w| if ["its", "his", "her", "their"].contains(&w) { "your" } else { w }).collect();
+    let say = match to {
+        "here" | "over" | "over here" | "back here" | "right here" | "to me" | "over to me" | "back to me" | "closer" => "come here",
+        "to my mouse" | "to the mouse" | "to my pointer" | "to the pointer" | "to my cursor" | "to the cursor" => "come here",
+        "for a walk" => "go for a walk",
+        "for a run" => "go for a run",
+        "out of the way" | "out of my way" | "aside" | "to one side" => "get out of the way",
+        "to sleep" | "to bed" => "go to sleep",
+        _ if words.iter().any(|w| PLACE.contains(w)) && words.iter().all(|w| PLACE.contains(w) || WITH.contains(w)) => return Some(format!("go {}", words.join(" "))),
+        _ => return None,
+    };
+    Some(say.into())
+}
+
 /// Reads a sentence that calls the Buddy: "Buddy, tell me a joke", "hey Buddy what time is it", "ask Buddy
-/// to dance", "make Buddy blue". `name` is what the person calls it. Typed, a name in front needs a comma
+/// to dance", "make Buddy blue", "bring Buddy here". `name` is what the person calls it. Typed, a name in front needs a comma
 /// or a hail, because "buddy holly" is a search. `aloud`, there is no telling whether there was a comma.
 pub fn read(text: &str, name: &str, aloud: bool) -> Option<Read> {
     let t = text.trim();
@@ -60,6 +97,14 @@ pub fn read(text: &str, name: &str, aloud: bool) -> Option<Read> {
         let say: String = tidy(say).chars().filter(|c| !c.is_control()).take(MAX).collect();
         (!say.is_empty()).then_some(Read { called: Called { say, make, aloud }, sure })
     };
+    let t = POLITE.iter().find_map(|p| after(t, p)).map_or(t, tidy);
+    for rest in SENDS.iter().filter_map(|verb| after(t, verb)).map(tidy) {
+        let rest = ["my", "the", "lens"].iter().find_map(|w| after(rest, w)).map_or(rest, tidy);
+        let to = named(rest).and_then(|(n, own)| Some((sent(tidy(&rest[n..]))?, own)));
+        if let Some((say, own)) = to {
+            return made(&say, false, own);
+        }
+    }
     for (verb, make) in [("ask", false), ("tell", false), ("get", false), ("make", true), ("let", true), ("have", true)] {
         let Some(rest) = after(t, verb).map(tidy) else { continue };
         let Some((n, own)) = named(rest) else { continue };
@@ -168,6 +213,17 @@ mod tests {
             ("tell Pip that I like tea", "I like tea"),
             ("tell Buddy my name is Dana", "my name is Dana"),
             ("get Buddy to sit down", "sit down"),
+            ("can you ask Buddy to come here", "come here"),
+            ("bring Buddy here", "come here"),
+            ("call Pip over!", "come here"),
+            ("please bring my Buddy over here", "come here"),
+            ("put Buddy on the Dock", "sit on the Dock"),
+            ("get Lens Buddy off my dock", "get off the Dock"),
+            ("take Buddy for a walk", "go for a walk"),
+            ("move Buddy out of the way", "get out of the way"),
+            ("send Buddy to the other screen", "go to the other screen"),
+            ("move Buddy a bit to the left, please", "go a bit to the left"),
+            ("put Buddy back in his corner", "go back in your corner"),
         ] {
             assert_eq!(typed(t), Some((say.to_string(), false)), "{t}");
         }
@@ -178,7 +234,12 @@ mod tests {
 
     #[test]
     fn typed_a_name_alone_is_a_search_and_aloud_it_is_a_call() {
-        for t in ["buddy holly", "buddy", "hey buddy", "pip install requests", "buddy's list", "get buddy a hat", "the buddy movie", "tell me a joke", "make a list", "pipeline, stalled", "hey", ""] {
+        let not = [
+            "buddy holly", "buddy", "hey buddy", "pip install requests", "buddy's list", "get buddy a hat", "the buddy movie", "tell me a joke", "make a list", "pipeline, stalled", "hey", "",
+            // Someone else, somewhere else, or out and away, which is Lens's own (`everyday`).
+            "send buddy to Dana", "move buddy to the trash", "bring buddy to work", "call buddy", "put Buddy on my screen", "put Buddy behind the Dock", "take buddy off the screen", "bring Buddy back", "move the window here", "put the Dock on the left",
+        ];
+        for t in not {
             assert_eq!(typed(t), None, "{t}");
         }
         assert_eq!(spoken("Buddy tell me a joke."), Some("tell me a joke.".into()));

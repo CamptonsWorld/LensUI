@@ -19,6 +19,7 @@ import { DESK_SIZES, type DeskSize, sizeOf } from "../deskSize";
 import { holdsSign } from "../sign";
 import { type DeskSwitch, peekFrom } from "../useDesk";
 import type { AiTalkPart } from "../../ai/contract";
+import type { Went } from "../../types/generated";
 import type { Loudness } from "../../voice/loudness";
 import type { BuddyPitch, BuddySound, BuddySpeed } from "../sounds";
 import { TAUGHT_MAX, withTaught } from "../taught";
@@ -29,6 +30,7 @@ import { CARE, needsCare } from "./care";
 import { COPY_SAYS, copyingAsked, movesAsked, untaughtAsked, type CopyAsk, type CopyPort, type TaughtPort } from "./copying";
 import { dressAsked, plainAsk, type Dressing, type Itself } from "./dress";
 import { FIVE_SAYS, handUp } from "./fives";
+import { STAY_HERE, goAsked, goLine, type GoAsk } from "./going";
 import { playAsked, type Game, type Played } from "./games";
 import { wallpaperAsked } from "./restyle";
 import { asksHow, cited, withoutMarks, type GuideFound, type HowAsked, type ShowPlace } from "./guide";
@@ -44,6 +46,12 @@ import { voiceAsked, voiceFor } from "./sounding";
 import { tellAsked } from "./tell";
 import { TOGETHER_SAYS, couldHelp, togetherAsked, type CompanyWord, type TogetherAsk } from "./together";
 import { LEFT_LINE, allLine, didLine, endLine, outOf, stepLine, walkAsked, walkWord, type WalkFound } from "./walk";
+
+/**
+ * The switch that puts it on the desktop. `here`: the Buddy that talks is the one standing there, and `once`
+ * does something as soon as that is where it was sent.
+ */
+export type TalkDesk = DeskSwitch & { here?: boolean; once?: (there: () => void) => void };
 
 export interface TalkOptions {
   /** What the Buddy is called. */
@@ -66,7 +74,7 @@ export interface TalkOptions {
   /** What the person asked it to remember, and how to change that. */
   memory?: { now: readonly string[]; change: (to: readonly string[]) => void };
   /** The switch that puts it on the desktop, where there is one. */
-  desk?: DeskSwitch | null;
+  desk?: TalkDesk | null;
   /** Its camera, to copy the person and be taught by them. Left out where there is none to be had. */
   copying?: CopyPort;
   /** The moves they taught it. */
@@ -212,6 +220,16 @@ const soundIn = ({ speak, voice, speed, pitch }: Dressing): Pick<Answer, "sound"
   ...(speak === undefined ? {} : { speak }),
 });
 
+/** What it does once it is where it was sent, and what it says when it is there already. */
+interface Next {
+  line: string;
+  does: () => void;
+}
+function onceThere(desk: TalkDesk, went: Went | null, { does }: Next): void {
+  if (went === "here" || ((went === "goes" || went === "waits") && !desk.once)) does();
+  else if (went === "goes" || went === "waits") desk.once?.(does);
+}
+
 /** What it does with its last line, at the end of something they did together. */
 const WELL_DONE: Record<TogetherKind, MoveId> = { breathe: "smile", stretch: "thumbsUp", eyes: "winkRight" };
 
@@ -342,7 +360,7 @@ export class TalkRunner {
     const lets = quietly && word === "stop" && !during && !ends && !step && typeof copying === "object" && copying.on;
     if (!during && !step && !ends && !lets && (word === "stop" || (word === "forget" && !this.latest))) {
       this.quit();
-      if (word === "stop") this.body.still?.();
+      if (word === "stop") this.stands();
       return;
     }
     if (word === "clear") {
@@ -463,6 +481,16 @@ export class TalkRunner {
       return { text: this.company.begin(together, q.aloud), walk: null };
     }
 
+    // Somewhere to go on the desktop, and what to do once it is there.
+    const go = desk ? goAsked(say, desk) : null, next = desk && go?.then ? this.next(desk, go.then) : null;
+    if (desk && go && (next || !go.then)) return this.goes(desk, go, next);
+    // Called over for something else, it comes, and answers that.
+    if (desk?.here && go?.then && go.to === "pointer") {
+      const rest = say.slice(Math.max(0, say.toLowerCase().lastIndexOf(go.then)));
+      void desk.go(go.to);
+      return this.answer({ ...q, say: rest, word: wordFor(rest) });
+    }
+
     // Its moves, one or a row of them. A name the person has given to one of theirs is that one.
     const { copying: camera, taught } = this.options;
     const { seated = null, offers = null } = this.body;
@@ -478,7 +506,7 @@ export class TalkRunner {
       return { text: moving.line, ...(moving.quiet ? { speak: false } : {}), ...(five ? { offer: FIVE_SAYS[five].key } : {}) };
     }
     if (this.body.still && stillAsked(say)) {
-      this.body.still();
+      this.stands();
       return { text: "There." };
     }
     const lost = taught ? untaughtAsked(say, taught.now) : null;
@@ -995,6 +1023,40 @@ export class TalkRunner {
     return where === "out"
       ? { text: "I'm on your desktop now. Click me there to talk.", back: back(false, "I'm off your desktop.") }
       : { text: "I'm off your desktop. Say \"come out\" to have me back.", back: back(true, "Here I am.") };
+  }
+
+  /** It stops moving, and stays where it is on the desktop. */
+  private stands(): void {
+    const { desk } = this.options;
+    this.body.still?.();
+    if (desk?.on) void desk.go("stay");
+  }
+
+  /** The rest of "go left, then wave" for when it is there: its moves, or the next place to go. Null when it is neither. */
+  private next(desk: TalkDesk, say: string): Next | null {
+    const moving = movingAsked(say, this.options.taught?.now, this.ports.chance);
+    if (moving) {
+      const [first, ...then] = moving.moves;
+      return { line: moving.line, does: () => this.body.perform?.(first, ...then) };
+    }
+    // Only the one on the desktop knows when it is there.
+    const go = desk.once ? goAsked(say, { ...desk, on: true }) : null, after = go?.then ? this.next(desk, go.then) : null;
+    if (!go || (go.then && !after)) return null;
+    return { line: goLine(go.to, "goes"), does: () => void desk.go(go.to, go.x, go.y).then((went) => after && onceThere(desk, went, after)) };
+  }
+
+  /** Somewhere else on the desktop, on its own feet, and then what it does there. */
+  private async goes(desk: TalkDesk, { to, x, y }: GoAsk, next: Next | null): Promise<Answer> {
+    const { on } = desk;
+    if (to === "stay") this.body.still?.();
+    const went = await desk.go(to, x, y), comes = went === "goes" || went === "waits";
+    if (next) onceThere(desk, went, next);
+    return {
+      text: went === "here" && next ? next.line : goLine(to, went),
+      offer: to === "follow" && (comes || went === "here") ? STAY_HERE : null,
+      // Put away, it came out for this.
+      ...(!on && comes ? { back: () => (this.options.desk?.set(false), "I'm off your desktop.") } : {}),
+    };
   }
 
   /** Copies the person or stops, or is taught a move by them. The camera is the studio's, so elsewhere it says so. */

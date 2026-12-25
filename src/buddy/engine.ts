@@ -15,7 +15,7 @@ import { ENTER_SECONDS, STATE_FACE, enterGrow, mouthFor, mouthOpen, stateFor, st
 import { TAUGHT_SECONDS, sampleTaught, type TaughtMove } from "./taught";
 import { TEMPER_FEEL, type TemperFeel } from "./temper";
 import {
-  DEFAULT_RIG, GAZE_TURN, NOTHING_AROUND, addDelta, noDelta,
+  DEFAULT_RIG, GAZE_TURN, NOTHING_AROUND, addDelta, eased, noDelta,
   type Around, type AttentionSource, type BuddyLevel, type BuddyPose, type BuddyRig, type BuddyTemper, type MagicState, type PoseDelta, type TalkPhase, type Vec2,
 } from "./types";
 import { propById, type Hold } from "./wear";
@@ -144,6 +144,8 @@ interface Clip {
 const STILL_S = 0.35;
 /** A move in a row begins this much before the one ahead of it is over, so one runs into the next. */
 const RUNS_ON_S = 0.5;
+/** Put down on its seat it is there so many times sooner than when it sits down by itself. */
+const PUT_DOWN = 3.5;
 /** This far of the way up from its seat it is steady enough to go on. */
 const ON_ITS_FEET = 0.75;
 /** What a move takes in a row of them. It is down, or up, before the next one runs on from it. */
@@ -183,7 +185,7 @@ const startPose = (): BuddyPose => ({
   eyeScale: 1, glow: DEFAULT_RIG.glow, glowWidth: DEFAULT_RIG.glowWidth, bodyShift: 0, bodyTurn: 0, breath: 0,
   armL: REST_ARM, armOnL: 0, foreL: REST_FORE, foreOnL: 0, armR: REST_ARM, armOnR: 0, foreR: REST_FORE, foreOnR: 0,
   wristL: 0, wristOnL: 0, twistL: 0, wristR: 0, wristOnR: 0, twistR: 0, curlL: 0, curlR: 0, fingerL: 0, fingerR: 0, thumbL: 0, thumbR: 0, hop: 0, sway: 0, hips: 0, shrugL: 0, shrugR: 0, crouch: 0,
-  stepOutL: 0, stepUpL: 0, stepOnL: 0, toeL: 0, stepOutR: 0, stepUpR: 0, stepOnR: 0, toeR: 0, knees: 0, sink: 0, flip: 0, glide: 0,
+  stepOutL: 0, stepUpL: 0, stepOnL: 0, toeL: 0, stepOutR: 0, stepUpR: 0, stepOnR: 0, toeR: 0, knees: 0, ahead: 0, sink: 0, flip: 0, glide: 0, aloft: 0, edge: 0,
   cloud: 0, energy: 0.6, iris: 0, presence: 0, grow: 1, face: 1, inner: 0, mouth: 0,
   trailX: 0, trailY: 0, trailYaw: 0, trailTurn: 0, trailHandX: 0, trailHandY: 0, tossUp: 0, tossTurn: 0, time: 0,
 });
@@ -241,6 +243,7 @@ export class BuddyEngine {
   /** What it was told to sit on, and until when. How it sits this moment: on what, how far down it is (0…1), and since when it has been there. */
   private _seated: Seat | null = null;
   private sitsTill = Infinity;
+  private sitsQuick = 1;
   private readonly seat = { on: "floor" as Seat, k: 0, at: 0 };
   /** What of a high five the last step showed (`offers`, `fives`). */
   private five: { offers: Five | null; fives: boolean } = { offers: null, fives: false };
@@ -276,7 +279,7 @@ export class BuddyEngine {
     armOnL: new Spring(), foreOnL: new Spring(), armOnR: new Spring(), foreOnR: new Spring(), sway: new Spring(), hips: new Spring(), stands: new Spring(), shrugL: new Spring(), shrugR: new Spring(), crouch: new Spring(), lids: new Spring(), pet: new Spring(),
     curlL: new Spring(), curlR: new Spring(), fingerL: new Spring(), fingerR: new Spring(), thumbL: new Spring(), thumbR: new Spring(),
     stepOutL: new Spring(), stepUpL: new Spring(), stepOnL: new Spring(), toeL: new Spring(), stepOutR: new Spring(), stepUpR: new Spring(), stepOnR: new Spring(), toeR: new Spring(),
-    knees: new Spring(), sink: new Spring(), turned: new Spring(), over: new Spring(), glide: new Spring(),
+    knees: new Spring(), ahead: new Spring(), sink: new Spring(), turned: new Spring(), over: new Spring(), glide: new Spring(),
     // Its own breathing, and the air of the breath it takes together with someone.
     own: new Spring(1), air: new Spring(),
     // Where the loose end of what hangs on it is.
@@ -354,6 +357,10 @@ export class BuddyEngine {
   /** One of its hands is busy with the person's, from going up until it hangs again. */
   get fives(): boolean {
     return this.clips.some((c) => isFive(idOf(c.move)) && this.time >= c.start);
+  }
+  /** It is in a move that takes all of it, or about to be. */
+  get whole(): boolean {
+    return this.clips.some((c) => isWhole(c.move) && c.ends === undefined);
   }
   /** Which state shows now: loading, idle, searching or its entrance (states.ts). */
   get state(): BuddyState {
@@ -447,13 +454,26 @@ export class BuddyEngine {
     }
   }
 
-  /** Sits down, for so long or until it is told to get up (null). What it was doing together with the person is over. */
-  sit(on: Seat | null, seconds = Infinity): void {
+  /**
+   * Sits down, for so long or until it is told to get up (null). What it was doing together with the person is over.
+   * `quick`: it is put there, and only has to let go.
+   */
+  sit(on: Seat | null, seconds = Infinity, quick = false): void {
     this.sitsTill = this.time + seconds;
     if (on === this._seated) return;
     if (on) this.leaves();
     this._seated = on;
+    this.sitsQuick = quick ? PUT_DOWN : 1;
     this.changed();
+  }
+
+  /** It is about to go somewhere on its own feet: awake, up, and done with what took all of it. A wave goes on. */
+  setOff(): void {
+    this.leaves();
+    if (this._asleep) this.wake();
+    this.sit(null);
+    this.clips = this.clips.filter((c) => c.start <= this.time || !isWhole(c.move));
+    for (const c of this.clips) if (isWhole(c.move) && idOf(c.move) !== "backflip") c.ends ??= this.time + STILL_S;
   }
 
   /**
@@ -789,7 +809,7 @@ export class BuddyEngine {
     const { seat } = this;
     const wants = joined || (this.asked?.upright ?? 0) > 0.5 ? null : this._seated;
     if (wants && seat.k === 0) Object.assign(seat, { on: wants, at: now });
-    seat.k = clamp(seat.k + (wants === seat.on ? temper.tempo * dt / SIT_S : -temper.tempo * dt / UP_S), 0, 1);
+    seat.k = clamp(seat.k + (wants === seat.on ? this.sitsQuick * temper.tempo * dt / SIT_S : -temper.tempo * dt / UP_S), 0, 1);
     const sat = smooth(0, 0.35, seat.k);
     const d = noDelta();
     const lay = (under: PoseDelta, over: PoseDelta): PoseDelta => {
@@ -860,6 +880,13 @@ export class BuddyEngine {
     const p = this._pose;
     const beat = 1 + BRISK * clamp(d.brisk, 0, 1);
     const quick = (this.copiesFace ? COPY_QUICK : this.copied || joined ? 1 : temper.quick) * beat;
+    /** A part on its way to where it is told to be, or there at once, by as much as it has to be. */
+    const sure = clamp(d.sure, 0, 1);
+    const goesTo = (part: keyof typeof s, to: number, omega: number): number => {
+      const at = s[part].step(to, dt, omega);
+      if (sure) s[part].set(mix(at, to, sure));
+      return s[part].value;
+    };
     p.eyeX = s.eyeX.step(eyeX, dt, 17 * mix(1, quick, 0.5));
     p.eyeY = s.eyeY.step(eyeY, dt, 17 * mix(1, quick, 0.5));
     // A turn by hand is sprung by itself, so the figure follows the drag closely and still lands softly.
@@ -873,7 +900,7 @@ export class BuddyEngine {
     if (whole) for (const one of [s.turned, s.looseTurn, s.looseYaw]) one.value -= whole;
     s.over.value -= wholeTurns(s.over.value - over);
     p.flip = s.over.step(over, dt, 30);
-    const turnX = s.turnX.step(this.turn.x, dt, 14) + s.turned.step(round, dt, 14);
+    const turnX = s.turnX.step(this.turn.x, dt, 14) + goesTo("turned", round, 14);
     const turnY = s.turnY.step(clamp(this.turn.y, -TURN_UP, TURN_UP), dt, 14);
     p.bodyTurn = turnX;
     p.yaw = s.yaw.step(look.x * GAZE_TURN.yaw + d.yaw, dt, 6 * quick) + turnX;
@@ -940,9 +967,10 @@ export class BuddyEngine {
       p[`wristOn${side}`] = held.wristOn;
       p[`twist${side}`] = held.twist;
     }
-    for (const part of ["stepOutL", "stepOnL", "stepOutR", "stepOnR"] as const) p[part] = s[part].step(clamp(d[part], -STEP_MOST, STEP_MOST), dt, feet);
-    for (const part of ["stepUpL", "stepUpR"] as const) p[part] = Math.max(0, s[part].step(clamp(d[part], 0, STEP_MOST), dt, feet));
-    for (const part of ["toeL", "toeR"] as const) p[part] = s[part].step(clamp(d[part], -TOE_BEND, TOE_BEND), dt, feet);
+    for (const part of ["stepOutL", "stepOnL", "stepOutR", "stepOnR"] as const) p[part] = goesTo(part, clamp(d[part], -STEP_MOST, STEP_MOST), feet);
+    for (const part of ["stepUpL", "stepUpR"] as const) p[part] = Math.max(0, goesTo(part, clamp(d[part], 0, STEP_MOST), feet));
+    for (const part of ["toeL", "toeR"] as const) p[part] = goesTo(part, clamp(d[part], -TOE_BEND, TOE_BEND), feet);
+    p.ahead = clamp(goesTo("ahead", clamp(d.ahead, 0, 1), 14), 0, 1);
     p.knees = clamp(s.knees.step(clamp(d.knees, 0, 1), dt, 12), 0, 1);
     p.sink = Math.max(0, s.sink.step(clamp(d.sink, 0, SINK_MOST), dt, 14));
     p.glide = s.glide.step(clamp(d.glide, -GLIDE_MOST, GLIDE_MOST), dt, 10);
@@ -957,9 +985,11 @@ export class BuddyEngine {
     const stands = s.stands.step(steps ? 0 : this.stands * idle, dt, 2.4);
     p.hips = s.hips.step(clamp(d.hips, -HIPS_MAX, HIPS_MAX), dt, 12 * beat) + STANDS.hips * stands;
     for (const [part, side] of [["shrugL", -1], ["shrugR", 1]] as const) p[part] = s[part].step(clamp(d[part], SHRUGS[0], SHRUGS[1]), dt, 12 * limbs) - STANDS.shoulder * side * stands;
-    p.crouch = clamp(s.crouch.step(clamp(d.crouch, 0, 1), dt, 16), 0, 1);
+    p.crouch = clamp(goesTo("crouch", clamp(d.crouch, 0, 1), 16), 0, 1);
     // Feet are not sprung: a hop lands when it was written to.
     p.hop = clamp(d.hop, 0, HOP_MAX);
+    p.aloft = clamp(d.aloft, 0, 1);
+    p.edge = clamp(d.edge, 0, 1);
     // The billow runs faster while Lens works and slower asleep. Integrated, so changing speed never
     // makes the colours jump (the rule lens-cloud.css keeps for the orb). Still under reduced motion.
     if (!this.calm) p.cloud += dt * clamp(0.4 + p.energy, 0.3, 2);
@@ -1102,13 +1132,6 @@ function scaled(d: PoseDelta, k: number, g: number): PoseDelta {
     stepOutL: d.stepOutL * g, stepUpL: d.stepUpL * g, stepOnL: d.stepOnL * g, toeL: d.toeL * g,
     stepOutR: d.stepOutR * g, stepUpR: d.stepUpR * g, stepOnR: d.stepOnR * g, toeR: d.toeR * g,
   };
-}
-
-/** All of what a move adds, `k` (0…1) of it: where it looks is one place, and only how much it counts goes down. */
-function eased(d: PoseDelta, k: number): PoseDelta {
-  const out = { ...d };
-  for (const part of Object.keys(out) as (keyof PoseDelta)[]) if (part !== "look") out[part] = d[part] * k;
-  return out;
 }
 
 /**

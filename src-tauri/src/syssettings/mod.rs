@@ -221,6 +221,13 @@ pub fn text_scale_from(value: Option<u32>) -> Option<u32> {
     }
 }
 
+/// How many times larger Windows' "Text size" makes everything on a page, 1 as it comes. A page's own scale is that
+/// of its display times this one.
+pub fn text_zoom() -> f64 {
+    let size = text_scale_from(imp::read_dword(r"Software\Microsoft\Accessibility", "TextScaleFactor"));
+    f64::from(size.unwrap_or(100)) / 100.0
+}
+
 fn backup_path() -> std::path::PathBuf {
     crate::config::config_dir().join("syssettings-backup.json")
 }

@@ -705,7 +705,8 @@ export const BuddyStudio: React.FC<BuddyStudioProps> = ({ ports, engine: given, 
                 taught={settings.taught}
                 onTaught={(taught) => patch({ taught })}
                 onTry={toSay}
-                onTogether={(say) => {
+                desk={desk}
+                onSay={(say) => {
                   showBubbleAgain();
                   talk.send(say);
                 }}

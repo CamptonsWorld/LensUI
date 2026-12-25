@@ -1,11 +1,21 @@
 //! What Lens Core keeps about the Buddy, in `buddy.json` beside Lens's other settings: every choice
 //! its pages made (their own note, as text: src/buddy/store.ts reads and checks it), whether it is
 //! out on the desktop, where it stands, and whether recordings show it. The windows' own storage
-//! holds the same note for speed; this file is what survives when that storage is cleared.
+//! holds the same note for speed; this file is what survives when that storage is cleared, and what
+//! goes along in a backup (win_backup.rs).
 
 use serde::{Deserialize, Serialize};
-use std::sync::atomic::{AtomicU8, Ordering};
+use serde_json::{Map, Value};
+use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
 use std::sync::Mutex;
+use tauri::{AppHandle, Emitter};
+
+/// The file, in Lens's data folder.
+pub const FILE: &str = "buddy.json";
+/// A backup put the note back: its open pages take it over the one they had.
+const EVT_NOTE: &str = "lens://buddy/note";
+/// What the person told it about themselves, in the note (src/buddy/talk/remember.ts).
+const TOLD: &str = "memory";
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -20,11 +30,43 @@ pub struct BuddyKeep {
     /// Screenshots, recordings and screen sharing show it on the desktop.
     pub filmed: bool,
     pub note: String,
+    /// A backup put the note here and no page has read it yet, so it goes before what a page has.
+    pub fresh: bool,
+}
+
+/// The note as an object, when it is one and not a huge one.
+fn opened(note: &str) -> Option<Map<String, Value>> {
+    (note.len() <= NOTE_MAX).then(|| serde_json::from_str(note).ok()).flatten()
 }
 
 impl BuddyKeep {
     pub fn big(&self) -> f64 {
         if self.size > 0.0 { self.size.clamp(super::edge::SIZES.0, super::edge::SIZES.1) } else { 1.0 }
+    }
+
+    /// As a backup holds it. Where it stands belongs to these screens. What the person told it about
+    /// themselves stays out: a line they had it forget would live on in the file.
+    pub fn for_backup(self) -> Self {
+        let note = opened(&self.note).map(|mut n| {
+            n.remove(TOLD);
+            Value::Object(n).to_string()
+        });
+        BuddyKeep { place: None, side: None, fresh: false, note: note.unwrap_or_default(), ..self }
+    }
+
+    /// The Buddy in a backup, for this PC: it stands where it does `here`, and still knows what it was
+    /// told here. None when a page could not read its note.
+    pub fn from_backup(self, here: &Self) -> Option<Self> {
+        let spot = BuddyKeep { place: here.place, side: here.side, ..self };
+        if spot.note.is_empty() {
+            return Some(BuddyKeep { note: here.note.clone(), fresh: false, ..spot });
+        }
+        let mut note = opened(&spot.note)?;
+        note.remove(TOLD);
+        if let Some(told) = opened(&here.note).and_then(|mut n| n.remove(TOLD)) {
+            note.insert(TOLD.into(), told);
+        }
+        Some(BuddyKeep { note: Value::Object(note).to_string(), fresh: true, ..spot })
     }
 }
 
@@ -34,12 +76,14 @@ const NOTE_MAX: usize = 64 * 1024;
 static ONE: Mutex<()> = Mutex::new(());
 /// The desktop switch without reading the file: 0 not read yet, 1 off, 2 on.
 static DESK: AtomicU8 = AtomicU8::new(0);
+/// And how big it is there, as the bits of that number: 0 not read yet.
+static BIG: AtomicU64 = AtomicU64::new(0);
 
 /// What the person calls it, read from the note once: Lens search asks at every key.
 static NAME: Mutex<Option<String>> = Mutex::new(None);
 
 fn name_in(note: &str) -> String {
-    serde_json::from_str::<serde_json::Value>(note).ok().and_then(|n| Some(n.get("name")?.as_str()?.trim().chars().take(40).collect())).unwrap_or_default()
+    opened(note).and_then(|n| Some(n.get("name")?.as_str()?.trim().chars().take(40).collect())).unwrap_or_default()
 }
 
 /// What the person calls it, or "" while there is no note.
@@ -48,11 +92,12 @@ pub fn name() -> String {
 }
 
 fn path() -> std::path::PathBuf {
-    crate::config::config_dir().join("buddy.json")
+    crate::config::config_dir().join(FILE)
 }
 
 fn remember(k: &BuddyKeep) {
     DESK.store(1 + k.desk as u8, Ordering::Relaxed);
+    BIG.store(k.big().to_bits(), Ordering::Relaxed);
 }
 
 pub fn load() -> BuddyKeep {
@@ -65,6 +110,14 @@ pub fn desk_on() -> bool {
     match DESK.load(Ordering::Relaxed) {
         0 => load().desk,
         v => v == 2,
+    }
+}
+
+/// How big the person has it on the desktop.
+pub fn big() -> f64 {
+    match BIG.load(Ordering::Relaxed) {
+        0 => load().big(),
+        v => f64::from_bits(v),
     }
 }
 
@@ -81,28 +134,44 @@ pub fn change(f: impl FnOnce(&mut BuddyKeep)) {
     }
 }
 
-/// A note worth keeping: a JSON object, not a huge one.
-fn is_note(note: &str) -> bool {
-    note.len() <= NOTE_MAX && serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(note).is_ok()
-}
-
 /// The choices as they were last kept, or "" when there are none.
 #[tauri::command]
 pub(crate) fn buddy_note() -> String {
-    if super::available() { load().note } else { String::new() }
+    if !super::available() {
+        return String::new();
+    }
+    change(|k| k.fresh = false);
+    load().note
 }
 
+/// Keeps the choices as a page has them. False when a backup has put others back since that page read
+/// them: it is to read those first.
 #[tauri::command]
-pub(crate) fn buddy_note_set(note: String) -> Result<(), String> {
+pub(crate) fn buddy_note_set(note: String) -> Result<bool, String> {
     if !super::available() {
-        return Ok(());
+        return Ok(true);
     }
-    if !is_note(&note) {
+    if opened(&note).is_none() {
         return Err("That isn't the Buddy's note.".into());
     }
-    *NAME.lock().unwrap_or_else(|e| e.into_inner()) = Some(name_in(&note));
-    change(|k| k.note = note);
-    Ok(())
+    let (name, mut kept) = (name_in(&note), true);
+    change(|k| {
+        kept = !k.fresh;
+        if kept {
+            k.note = note;
+        }
+    });
+    if kept {
+        *NAME.lock().unwrap_or_else(|e| e.into_inner()) = Some(name);
+    }
+    Ok(kept)
+}
+
+/// A backup put the file back: what Lens Core has in mind of it, and the pages that are open, follow.
+pub fn restored(app: &AppHandle) {
+    load();
+    *NAME.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    let _ = app.emit(EVT_NOTE, ());
 }
 
 #[cfg(test)]
@@ -111,12 +180,41 @@ mod tests {
 
     #[test]
     fn only_a_note_is_kept() {
-        assert!(is_note(r#"{"name":"Pip","edition":3}"#));
+        assert!(opened(r#"{"name":"Pip","edition":3}"#).is_some());
         for bad in ["", "Pip", "[1]", "null"] {
-            assert!(!is_note(bad), "{bad:?}");
+            assert!(opened(bad).is_none(), "{bad:?}");
         }
-        assert!(!is_note(&format!(r#"{{"name":"{}"}}"#, "a".repeat(NOTE_MAX))));
+        assert!(opened(&format!(r#"{{"name":"{}"}}"#, "a".repeat(NOTE_MAX))).is_none());
         assert_eq!([r#"{"name":" Pip "}"#, r#"{"name":3}"#, "{}", ""].map(name_in), ["Pip", "", "", ""]);
+    }
+
+    #[test]
+    fn a_backup_holds_the_buddy_and_not_where_it_stands_or_what_it_was_told() {
+        let read = |k: &BuddyKeep| opened(&k.note).unwrap();
+        let there = BuddyKeep {
+            desk: true,
+            place: Some([-1200, 40]),
+            side: Some(crate::buddy::edge::Side::Left),
+            size: 1.4,
+            filmed: true,
+            note: r#"{"name":"Pip","memory":["I like tea"],"edition":4}"#.into(),
+            fresh: true,
+        };
+        let kept = there.clone().for_backup();
+        assert_eq!((kept.desk, kept.place, kept.side, kept.size, kept.filmed, kept.fresh), (true, None, None, 1.4, true, false));
+        assert!(!kept.note.contains("tea") && read(&kept)["name"] == "Pip" && read(&kept)["edition"] == 4);
+
+        // On another PC, whose Buddy is somewhere else and knows something else.
+        let here = BuddyKeep { place: Some([30, 60]), note: r#"{"name":"Max","memory":["Call me Sam"]}"#.into(), ..Default::default() };
+        let back = kept.clone().from_backup(&here).unwrap();
+        assert_eq!((back.desk, back.place, back.side, back.size, back.fresh), (true, Some([30, 60]), None, 1.4, true));
+        assert_eq!((read(&back)["name"].as_str(), read(&back)[TOLD][0].as_str()), (Some("Pip"), Some("Call me Sam")));
+        // A line somebody wrote into the file by hand is not something the person told it here.
+        assert_eq!(read(&there.clone().from_backup(&BuddyKeep::default()).unwrap()).get(TOLD), None);
+        // One that was only ever put on the desktop has no note, and the one here stays.
+        let bare = BuddyKeep { desk: true, ..Default::default() }.for_backup().from_backup(&here).unwrap();
+        assert_eq!((bare.desk, bare.note, bare.fresh), (true, here.note.clone(), false));
+        assert_eq!(BuddyKeep { note: "[1]".into(), ..Default::default() }.from_backup(&here), None);
     }
 
     #[test]

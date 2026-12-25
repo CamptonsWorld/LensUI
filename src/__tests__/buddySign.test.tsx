@@ -121,8 +121,8 @@ describe("up and down", () => {
   });
 
   test("on the desktop its menu puts it down, and only offers that while it is up", () => {
-    expect(deskMenu(true, true, true).map((m) => m.id)).toContain("sign");
-    expect(deskMenu(true, true, false).map((m) => m.id)).not.toContain("sign");
+    expect(deskMenu({ filmed: true, peeks: true, signed: true }).map((m) => m.id)).toContain("sign");
+    expect(deskMenu({ filmed: true, peeks: true }).map((m) => m.id)).not.toContain("sign");
   });
 });
 

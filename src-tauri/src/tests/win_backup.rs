@@ -88,6 +88,22 @@ fn migration_secret_scrub_and_backup_round_trip() {
     let voice: Value = serde_json::from_str(&fs::read_to_string(dst.join("voice.json")).unwrap()).unwrap();
     assert_eq!((&voice["enabled"], &voice["wake_phrase"], &voice["whisper_server_path"]), (&json!(false), &json!("Hey Buddy"), &json!("C:\\here\\server.exe")));
     assert_eq!(restore_backup(&dst, r##"{"lensbackup":1,"files":{"voice.json":[1]}}"##, false).unwrap().skipped, vec!["voice.json (not Lens Voice's settings)"]);
+    // The Buddy too, without where it stands and what it was told (buddy/keep.rs has the rest).
+    fs::write(src.join("buddy.json"), r##"{"desk":true,"place":[9,9],"size":1.4,"note":"{\"name\":\"Pip\",\"memory\":[\"I like tea\"]}"}"##).unwrap();
+    fs::write(dst.join("buddy.json"), r##"{"place":[30,60],"note":"{\"name\":\"Max\",\"memory\":[\"Call me Sam\"]}"}"##).unwrap();
+    let (p4, s4) = export_backup_to(&src, &root.join("out").join("b.lensbackup"), false).unwrap();
+    assert!(s4.files.contains(&"buddy.json".to_string()));
+    let t4 = fs::read_to_string(&p4).unwrap();
+    assert!(t4.contains("Pip") && !t4.contains("tea"));
+    assert!(restore_backup(&dst, &t4, false).unwrap().restored.contains(&"buddy.json".to_string()));
+    let buddy: Value = serde_json::from_str(&fs::read_to_string(dst.join("buddy.json")).unwrap()).unwrap();
+    let note: Value = serde_json::from_str(buddy["note"].as_str().unwrap()).unwrap();
+    assert_eq!((&buddy["desk"], &buddy["place"], &buddy["size"], &buddy["fresh"]), (&json!(true), &json!([30, 60]), &json!(1.4), &json!(true)));
+    assert_eq!((&note["name"], &note["memory"]), (&json!("Pip"), &json!(["Call me Sam"])));
+    for bad in [r##"[1]"##, r##"{"note":"[1]"}"##] {
+        let r = restore_backup(&dst, &format!(r##"{{"lensbackup":1,"files":{{"buddy.json":{bad}}}}}"##), false).unwrap();
+        assert_eq!(r.skipped, vec!["buddy.json (not a Buddy's settings)"]);
+    }
     // hostile backups
     let evil = r##"{"lensbackup":1,"files":{"../../evil.txt":"x","themes/../../x.lenstheme":{"a":1},"themes/ok.lenstheme":{"a":1},"config.json":{"configVersion":2,"theme":{},"apiKey":"leak"}}}"##;
     let r = restore_backup(&dst, evil, false).unwrap();

@@ -16,7 +16,9 @@ import { afterFirstFigure, BuddyRenderError } from "../render/renderer";
 import { buildFor, headScale, shapeKey } from "../render/shape";
 import { riseOver } from "../render/wearMeshes";
 import type { ClipAct } from "../clip";
+import { goingFor } from "../gait";
 import { moveById, type MoveGroup, type MoveId } from "../moves";
+import { edgeY } from "../seat";
 import { holdsSign, signNow } from "../sign";
 import { STRETCHES, togetherPose, type Step, type TogetherKind } from "../together";
 import { type Around, type BuddyPose, type BuddyRig, type BuddyShot, type BuddyStyle, type BuddyTemper, type MagicState, type WearSlot } from "../types";
@@ -46,7 +48,7 @@ export function thumbKey(style: BuddyStyle, light: boolean, accent: RGB): string
 }
 
 /** What it does in a picture of a move: one of its own, what it shows for Lens, or standing there to be looked at from every side. */
-export type ThumbAct = ClipAct | MoveId | Exclude<MagicState, "idle"> | TogetherKind;
+export type ThumbAct = ClipAct | MoveId | Exclude<MagicState, "idle"> | TogetherKind | GoesAct;
 
 /** What shows a temper best in a still picture: a move, and how far into it. */
 const TEMPER_POSE: Record<BuddyTemper, [MoveId, number]> = { calm: ["blink", 1], curious: ["peek", 1], sleepy: ["doze", 1.15], playful: ["winkRight", 0.42] };
@@ -56,6 +58,11 @@ const forLens = (act: ThumbAct): act is Exclude<MagicState, "idle"> => act in LE
 /** What shows best what it does together with the person: half a breath in, one of the stretches, and a look out of the window. */
 const TOGETHER_BEST: Record<TogetherKind, Pick<Step, "pose" | "best" | "air">> = { breathe: { air: 0.5 }, stretch: STRETCHES.leanL, eyes: STRETCHES.away };
 const withYou = (act: ThumbAct): act is TogetherKind => act in TOGETHER_BEST;
+/** Where it can be sent on the desktop: to the pointer, along with it, onto the Dock, for a walk (`Goal`). */
+export type GoesAct = "pointer" | "follow" | "dock" | "walk";
+/** What shows each best: so many block units a second, to the right or the left, and so long into it. On the Dock it sits. */
+const GOES_BEST: Record<GoesAct, { speed: number; t: number }> = { pointer: { speed: 6.4, t: 1.12 }, follow: { speed: -1.9, t: 1.3 }, dock: { speed: 0, t: 1.2 }, walk: { speed: 1.9, t: 1.3 } };
+const goesThere = (act: ThumbAct): act is GoesAct => act in GOES_BEST;
 
 /** How the Buddy stands for a picture: at rest, with its arm holding something, in the manner of a temper, or in the middle of a move. */
 function poseFor(hold: Hold | null, temper?: BuddyTemper, act?: ThumbAct): { pose: BuddyPose; rig: BuddyRig } {
@@ -76,6 +83,19 @@ function poseFor(hold: Hold | null, temper?: BuddyTemper, act?: ThumbAct): { pos
     const step: Step = { say: "", how: "", aloud: "", seconds: 5, ...TOGETHER_BEST[act] };
     engine.join(() => togetherPose(act, [step], { step: 0, t: step.seconds, since: step.seconds, waits: null, over: null, from: null }, true));
     run(1.5);
+  } else if (act && goesThere(act)) {
+    const { speed, t } = GOES_BEST[act];
+    if (speed) {
+      // As fast as that all the while: a leg of a way, in block units.
+      const does = goingFor([{ kind: "feet", secs: 3, dx: speed * 3, dy: 0, up: 0, down: 0, top: 0, px: 1 }], 1);
+      for (let i = 0; i <= t * 60; i++) {
+        engine.desk(does(i / 60));
+        engine.step(1 / 60);
+      }
+    } else {
+      engine.sit("edge");
+      run(t);
+    }
   } else if (act && act !== "round") {
     if (forLens(act)) engine.setMagic(act);
     else engine.perform(byItself(act));
@@ -125,7 +145,7 @@ const LEAST: Record<MoveGroup, number> = { eyes: 0.5, face: 0.7, head: 0.8, rest
 const RAISED = 0.72;
 /** What each is looked at as. A sulk is mostly its folded arms, and with a sign in its hands what is on that is to be read. */
 const groupOf = (act: ThumbAct, sign: boolean): MoveGroup => {
-  const group = act === "round" || withYou(act) ? "body" : forLens(act) || act === "sulk" ? "hands" : moveById(act).group;
+  const group = act === "round" || withYou(act) || goesThere(act) ? "body" : forLens(act) || act === "sulk" ? "hands" : moveById(act).group;
   return sign && LEAST[group] < LEAST.hands ? "hands" : group;
 };
 
@@ -160,8 +180,17 @@ function standFor(hold: string, held: Hold | null, { temper, act }: Pick<Thumb, 
 /** What makes one picture a different one: what it is of, and how it is drawn. */
 const pictureKey = ({ style, item, temper, act }: Thumb, light: boolean, accent: RGB): string => `${item ?? ""}|${temper ?? ""}|${act ?? ""}#${thumbKey(style, light, accent)}`;
 
-/** A canvas a picture is turned on, for a move that goes over. */
+/** A canvas a picture is put on that has more to it: one that is turned, for a move that goes over, or with a Dock to sit on. */
 let table: HTMLCanvasElement | null = null;
+function onTable(paint: (g: CanvasRenderingContext2D) => void): HTMLCanvasElement | null {
+  table ??= document.createElement("canvas");
+  table.width = table.height = THUMB_PX;
+  const g = table.getContext("2d");
+  if (g) paint(g);
+  return g && table;
+}
+/** The Dock in a picture, as thick as this and drawn in this. */
+const DOCK_PX = 30, DOCK_INK = { light: "rgba(24, 28, 38, 0.16)", dark: "rgba(255, 255, 255, 0.2)" };
 
 /** A picture of the Buddy, as a data URL, or null where the Buddy can't be drawn. */
 export function thumbFor(of: Thumb, light: boolean, accent: RGB): string | null {
@@ -183,20 +212,21 @@ export function thumbFor(of: Thumb, light: boolean, accent: RGB): string | null 
     : withHeadroom(THUMB_FRAME, riseOver(HEADS[style.who], style.hair, style.wear.head), THUMB_PX, THUMB_PX, b.rig.size * headScale(style.shape));
   const paint = paintFor(style, light, accent);
   b.renderer.draw({ pose: stand.pose, rig: stand.rig, style, paint, light, frame, held, words: held && signNow(style, ON_SIGN.around, ON_SIGN.at) }, 2);
-  const over = goneOver(layoutFor(THUMB_PX, THUMB_PX, frame, 1, 1, stand.pose.glide), frame, stand.pose, paint.squares > 0);
-  let canvas = b.canvas;
-  if (over) {
-    table ??= document.createElement("canvas");
-    table.width = table.height = THUMB_PX;
-    const g = table.getContext("2d");
-    if (g) {
-      g.translate(over.x, over.y);
-      g.rotate(over.angle);
-      g.drawImage(canvas, -over.x, -over.y);
-      canvas = table;
-    }
-  }
-  const url = canvas.toDataURL("image/png");
+  const l = layoutFor(THUMB_PX, THUMB_PX, frame, 1, 1, stand.pose.glide), over = goneOver(l, frame, stand.pose, paint.squares > 0);
+  const turned = over && onTable((g) => {
+    g.translate(over.x, over.y);
+    g.rotate(over.angle);
+    g.drawImage(b.canvas, -over.x, -over.y);
+  });
+  // Its legs hang before it.
+  const sat = act === "dock" && onTable((g) => {
+    g.fillStyle = DOCK_INK[light ? "light" : "dark"];
+    g.beginPath();
+    g.roundRect(6, l.y + edgeY(buildFor(style.who, style.shape)) * l.unit, THUMB_PX - 12, DOCK_PX, 10);
+    g.fill();
+    g.drawImage(b.canvas, 0, 0);
+  });
+  const url = (turned || sat || b.canvas).toDataURL("image/png");
   if (made.size >= KEEP) made.delete(made.keys().next().value as string);
   made.set(key, url);
   return url;

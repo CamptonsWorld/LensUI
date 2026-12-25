@@ -183,8 +183,8 @@ export function fitFigure(shot: BuddyShot, frame: Frame, sole: number, hands = f
   return { zoom: frame.zoom * Math.min(1, tall), aim: frame.aim + (sole - FRAMED_SOLE) / 2 };
 }
 
-/** How many px the head comes down in a full shot `w` by `h`, for each block unit that Ray's comes down. */
-export const pxLower = (w: number, h: number, b: Build): number => layoutFor(w, h, fitFigure("full", SHOTS.full, soleY(b))).unit * legsOf(b);
+/** Where everything is in a full shot `w` by `h` of this body, standing there with nothing on its head. */
+export const standsIn = (w: number, h: number, b: Build): Layout => layoutFor(w, h, fitFigure("full", SHOTS.full, soleY(b)));
 
 /**
  * A shot of one that sits, its head `lower` by so much (block units). The close ones go down with it. The

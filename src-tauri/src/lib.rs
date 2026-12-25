@@ -414,6 +414,7 @@ pub fn run() {
             buddy::desk::buddy_desk_typing,
             buddy::desk::buddy_desk_peek,
             buddy::desk::buddy_desk_size,
+            buddy::desk::going::buddy_desk_go,
             buddy::called::buddy_called,
             buddy::sense::buddy_sense,
             buddy::sticker::buddy_copy_file,

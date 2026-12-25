@@ -5,6 +5,7 @@
 //
 // Meshes are built the first time they are needed and kept, one of each for every view in a window.
 import { cloudAt, type CloudBlobNow, type LookPaint, type RGB } from "../looks";
+import { edgeY } from "../seat";
 import type { BuddyPose, BuddyRig, BuddyStyle, BuddyWho, WearSlot } from "../types";
 import { wearMain, type WearItem } from "../wear";
 import { DEPTH, J, bodyRig, handShape, newBodyRig, type BodyRig, type Build } from "./body";
@@ -242,7 +243,8 @@ export function arrange(scene: Scene, w: number, h: number, joints: BodyRig = ne
   flat[12] = (2 * (l.x + at.shoulderX * l.unit)) / w - 1;
   flat[13] = 1 - (2 * (l.y + at.drop * l.unit)) / h;
   const spun = rotationY(pose.bodyTurn);
-  const onFloor = Math.abs(pose.flip) < 0.002;
+  // What is on its back meets the floor it stands on, or the edge it sits on.
+  const onFloor = Math.abs(pose.flip) < 0.002, floorY = lerp(at.ground[1], edgeY(build), pose.edge);
   const grasp = graspOf(hold, build, at), handX = grasp.x - at.shoulderX, handY = at.drop - grasp.y;
   const handSeen = facing * grasp.z - Math.sin(pose.bodyTurn) * handX;
   // The body is wider than it is deep, so turned, its near half is not simply what is nearer the
@@ -269,7 +271,7 @@ export function arrange(scene: Scene, w: number, h: number, joints: BodyRig = ne
     if (slot === "hand" && pose.tossTurn) own.push(translation(0, TOSS_MIDDLE + pose.tossUp, 0), rotationX(-pose.tossTurn), translation(0, -TOSS_MIDDLE, 0));
     const placed = sized(slot, chain(...own));
     const loose = WEAR_LOOSE[id], bend = bendOf(loose, spun, slot === "hand" ? trailOf.hand(pose) : trailOf.body(pose));
-    const floor = loose?.lies && onFloor ? (at.drop - at.ground[1] + LYING.over) / placed[5] : NO_FLOOR;
+    const floor = loose?.lies && onFloor ? (at.drop - floorY + LYING.over) / placed[5] : NO_FLOOR;
     return { mesh, main: mainOf(slot), see: chain(flat, placed), turn: chain(translation(0, 0, -FAR_OFF), placed), away: FAR_OFF, part, melt: 1 - full, bend, floor };
   };
   const back = onBody("back", style.wear.back);
@@ -280,7 +282,7 @@ export function arrange(scene: Scene, w: number, h: number, joints: BodyRig = ne
   const faces = inHand && scene.words ? inHand.turn[10] : 0, shown = smooth(0.4, 1, full) * smooth(0, 0.75, pose.presence);
   const written = inHand && scene.words && faces > 0.02 && shown > 0.004 ? { words: scene.words, ink: inkFor(paint), paper: paint.pencil > 0 ? paint.natural[0] : null, see: inHand.see, shown } : null;
   return {
-    rig, l, facing, build, at, hands, toes: [Math.cos(toeL), Math.sin(toeL), Math.cos(toeR), Math.sin(toeR)], floor: paint.floorStrength * floorUnder(pose.flip), ground: onFloor ? l.y + (at.ground[1] + ENDS_UNDER) * l.unit : Infinity, full, see, turn, trailing,
+    rig, l, facing, build, at, hands, toes: [Math.cos(toeL), Math.sin(toeL), Math.cos(toeR), Math.sin(toeR)], floor: paint.floorStrength * floorUnder(pose.flip) * (1 - pose.aloft), ground: onFloor ? l.y + (floorY + ENDS_UNDER * (1 - pose.edge)) * l.unit : Infinity, full, see, turn, trailing,
     neckX: ((neck[0] * 0.5 + 0.5) * w - l.x) / l.unit,
     neckY: ((0.5 - neck[1] * 0.5) * h - l.y) / l.unit,
     head: meshes.head(style.who),
