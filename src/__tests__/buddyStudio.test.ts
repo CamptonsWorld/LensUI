@@ -2344,7 +2344,7 @@ describe("sensing (CAMPTON_PHILOSOPHY §7.4)", () => {
   });
 
   test("the loudness microphone is opened in one place, and only by the person's own switch", () => {
-    const asks = sources().filter((f) => f.text.includes("getUserMedia")).map((f) => f.rel);
+    const asks = sources().filter((f) => f.text.includes("getUserMedia")).map((f) => f.rel).sort();
     // The other one is the camera's, which asks for no sound (below).
     expect(asks).toEqual(["src/buddy/sight.ts", "src/buddy/voice.ts"]);
     const opens = sources().filter((f) => /\bopenMic\s*\(/.test(f.text.replace(/export async function openMic\(/, ""))).map((f) => f.rel);

@@ -16,12 +16,21 @@ Theme & Look → **Living themes** has live tiles for all nine, the location, a 
 | `living-golden-hour` | Golden Hour | Cream by day; amber with sunbeams peaking at your real sunset |
 | `living-weather` | Weather Window | The sky through a window with clear / cloudy / rain / snow / fog / storm |
 | `living-tides` | Tides of Light | Sea that mirrors the sky; glitter path under the Sun or Moon; shore follows a Moon-driven tide |
-| `living-city-night` | City Night | Skyline whose windows light up after sunset and thin out after midnight |
+| `living-city-night` | City Night | A real photo of a city, relit by the Sun and Moon: street lights, then windows one by one after sunset, thinning after midnight (photoreal since 2026-12; see below) |
 | `living-aurora` | Northern Lights | Aurora curtains on dark nights (stronger at high latitude) over snowy peaks |
 | `living-desert` | Desert Day | Dunes whose lit faces and cast shadows follow the Sun's azimuth and altitude |
 
 Each pack has light and dark behaviour (see Tint below), a token palette (`src/themes/living/packs.ts`;
 `base`/`accent` are the night look) and a static frame for reduced motion.
+
+## City Night is a photo
+
+In 0.6 the living wallpapers retired into Backdrop Lab, except **City Night**, which came back as a
+real photograph (Joburg Central at dusk, Poly Haven, CC0) relit live by the Sun and Moon. It is the
+only living card in the Wallpaper picker. Two baked layers (`public/wallpapers/photo-city/`, made
+by `tools/media/photo-city/`) and one WebGL2 pass (`src/playground/living/photoCity.ts`); the pixel
+painter stays as its fallback for previews, software GPUs and while the images load. Plan and
+cost notes: [docs/plans/photo-city.md](plans/photo-city.md). Stills: `tools/parity/photo-city/`.
 
 ## Code
 
@@ -29,6 +38,7 @@ Each pack has light and dark behaviour (see Tint below), a token palette (`src/t
 src/playground/living/astro.ts     NOAA Sun, lunar phase/position, twilight stages
 src/playground/living/sky.ts       shared sky painter (gradient, Sun, Moon, stars, clouds), projection
 src/playground/living/themes.ts    the nine painters
+src/playground/living/photoCity.ts City Night as a relit photo (WebGL2)
 src/playground/living/module.ts    Playground scene modules (registered in src/playground/registry.ts)
 src/playground/living/settings.ts  local settings, location, preview time
 src/playground/living/weather.ts   opt-in Open-Meteo
