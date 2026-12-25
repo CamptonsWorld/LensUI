@@ -77,6 +77,8 @@ export interface VoiceResultEvent {
   early?: boolean;
   /** What they asked for is shown and spoken by itself (an answer, a window read out): a talk leaves this line out. */
   unspoken?: boolean;
+  /** `message` is what they asked to hear ("what did I miss"). A notification shows it in full. */
+  answer?: boolean;
 }
 
 export interface VoiceHeardEvent {

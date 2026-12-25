@@ -8,7 +8,7 @@
 
 | Say | Lens |
 | --- | --- |
-| what did I miss, did I miss anything, what happened while I was away | You were away for 25 minutes. Blender has closed. 4 notifications: 3 from Slack and 1 from Outlook. The newest, from Slack: Dana, Are you coming? |
+| what did I miss, tell me what I missed, what happened while I was away | You were away for 25 minutes. Blender has closed. 4 notifications: 3 from Slack and 1 from Outlook. The newest, from Slack: Dana, Are you coming? |
 | what's my day like, what do I have today | It's Thursday, December 24. It's 8° and raining in Bergen. On your calendar: Dentist at 2:00 PM. An alarm at 5:00 PM: take my pills. At 8:00 PM Lens will turn on dark mode. |
 | what's on tomorrow | Tomorrow is Friday, December 25. Nothing on your Lens calendar, and no alarms. |
 
@@ -33,6 +33,8 @@
   up to 6 seconds for its line. Lens Buddy uses the same two files itself.
 - Being away is looked at once a minute, on a round that wakes anyway.
 - The answer isn't a notification you missed, so it is shown but not put behind the bell.
+- Asked by voice with **Read answers aloud** on, it is read out as well. `Esc` stops it, and "read that back" says it
+  again. The notification holds all of it: the Dock has room for a few words. In a talk it stays in the talk's own window (`voice/mod.rs`, `answers`).
 
 ## Checked
 
@@ -41,4 +43,5 @@
 - [x] Away: a game, a film, a PC that slept, back for a minute and gone again
 - [x] A long answer in its notification, all of it there to read, light and dark (`tools/parity/notices/check.mjs`)
 - [x] On GitHub's Windows PC: asked in Buddy's studio and in search (2026-12-24, `tests/e2e/buddy.mjs`)
+- [x] Asked aloud: it counts as an answer, not as something Lens did (`voice/mod.rs`, `upkeep_tests`)
 - [ ] On a real PC: Slack and Outlook notifications after a break

@@ -126,6 +126,8 @@ pub struct ResultEvent {
     /// What the person asked for is shown and spoken by itself (an answer, a window read out), so a
     /// talk leaves this line out.
     pub unspoken: bool,
+    /// `message` is what the person asked to hear ("what did I miss"), not what Lens did.
+    pub answer: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -368,12 +370,14 @@ fn result(mut ev: ResultEvent) {
         }
     }
     // Read aloud only what the user needs to hear (questions, answers, refusals).
-    if speak && (matches!(ev.status, "confirm" | "suggest" | "refused") || ev.command.as_deref() == Some("calculate")) {
+    let (sum, answer) = (ev.command.as_deref() == Some("calculate"), ev.answer);
+    if speak && (matches!(ev.status, "confirm" | "suggest" | "refused") || sum || answer) {
         let text = if ev.status == "confirm" { format!("{} Say yes or no.", ev.label) } else { ev.message.clone() };
-        // "Read that back" is for answers: a question or a refusal doesn't take their place.
-        let answers = ev.command.as_deref() == Some("calculate");
         std::thread::spawn(move || {
-            if let Err(e) = say_line(&text, &AskedManner::default(), answers) {
+            // An answer can be long, so there is a key that stops it. "Read that back" is for sums and
+            // answers: a question or a refusal doesn't take their place.
+            let said = if answer { read_out(&text) } else { say_line(&text, &AskedManner::default(), sum) };
+            if let Err(e) = said {
                 crate::tester::log("warn", "voice", &format!("Not read aloud: {e}"));
             }
         });
@@ -1364,8 +1368,25 @@ fn help(open: bool) {
     apply_ui("help", json!({ "open": open }));
 }
 
+/// Pure: whether a command is a question Lens answers itself: "what did I miss", "what's on tomorrow",
+/// "what are you waiting for". (A sum is its own label: "12 × 7 = 84".)
+fn answers(cmd: &VoiceCommand) -> bool {
+    let asks = |i: &crate::ai::intent::RawIntent| i.action == "catch_up" || i.action == "waiting" && i.arg_str("do") == Some("list");
+    match cmd {
+        VoiceCommand::Intent(i) => asks(i),
+        VoiceCommand::Chain(all) => all.iter().any(asks),
+        _ => false,
+    }
+}
+
 fn done(heard: String, cmd: &VoiceCommand, confidence: f32, message: String, undo: Option<String>) {
     use VoiceCommand::*;
+    let answer = answers(cmd);
+    // The Dock has room for a few words, and the voice panel for a line or two. All of it is in a
+    // notification, as when it is asked in search. A talk shows it in its own window.
+    if let Some(app) = app().filter(|_| answer && !voice().machine.in_conversation()) {
+        crate::commands::notifications::push_with(&app, "Lens", &message, "Lens", crate::win_notifications::ANSWER, Vec::new());
+    }
     result(ResultEvent {
         status: "done",
         heard,
@@ -1375,6 +1396,7 @@ fn done(heard: String, cmd: &VoiceCommand, confidence: f32, message: String, und
         confidence,
         undo,
         unspoken: matches!(cmd, Ask(_) | Summarize(_) | ReadBack | Converse(_)),
+        answer,
         ..Default::default()
     });
     feed(Input::ActionDone);
@@ -2419,6 +2441,17 @@ mod bench {
 #[cfg(test)]
 mod upkeep_tests {
     use super::*;
+
+    #[test]
+    fn a_question_lens_answers_gives_its_answer() {
+        let asks = |say: &str| grammar::interpret(say, &grammar::Options::default()).command.map(|c| answers(&c));
+        for say in ["What did I miss?", "What's my day like?", "What's on tomorrow?", "What are you waiting for?", "Open Notepad and tell me what I missed"] {
+            assert_eq!(asks(say), Some(true), "{say}");
+        }
+        for say in ["Mute Spotify.", "Stop waiting.", "Tell me when the download is done.", "What's twelve times seven?", "Set an alarm for seven."] {
+            assert_eq!(asks(say), Some(false), "{say}");
+        }
+    }
 
     #[test]
     fn what_follows_hey_lens_on_its_own_needs_no_wake_phrase() {

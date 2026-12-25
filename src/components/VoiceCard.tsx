@@ -406,7 +406,7 @@ export function VoiceCard({ initialStatus }: VoiceCardProps) {
         <Row label="Sounds" desc="A short tone when listening starts and stops.">
           <Toggle on={cfg.sounds} label="Sounds" onChange={(v) => save({ sounds: v })} />
         </Row>
-        <Row label="Read answers aloud" desc="Questions, results and refusals, with a Windows voice.">
+        <Row label="Read answers aloud" desc="Questions, answers and refusals, with a Windows voice.">
           <Toggle on={cfg.tts_enabled} label="Read answers aloud" onChange={(v) => save({ tts_enabled: v })} />
         </Row>
         {speaks && (

@@ -189,8 +189,8 @@ export function hudView(s: HudState): HudView {
     case "failed":
       return card({ tone: "error", title: r.label || "Didn't catch that", detail: r.message, buttons: ["help"] });
     default:
-      // The list of what to say speaks for itself.
-      if (r.command === "help") return HIDDEN;
+      // The list of what to say speaks for itself, and an answer has a notification.
+      if (r.command === "help" || r.answer) return HIDDEN;
       return card({
         tone: "ok",
         title: r.label || r.message,

@@ -135,6 +135,13 @@ describe("voice HUD", () => {
     expect(hudView(reduceHud({ ...read, result: null }, st("idle", { dock_ui: true }))).visible).toBe(false);
   });
 
+  test("an answer is in its notification, and here is only the key that stops it", () => {
+    const missed = res("done", { label: "Say what you missed", message: "You were away for 25 minutes. Blender has closed.", answer: true });
+    expect(hudView(run([st("idle"), missed])).visible).toBe(false);
+    expect(hudView(run([st("idle", { dock_ui: true }), missed])).visible).toBe(false);
+    expect(hudView(run([missed, st("idle", { dock_ui: true, reading: true })]))).toMatchObject({ visible: true, tone: "reading", buttons: ["stop"] });
+  });
+
   test("a question nobody waits for any more goes", () => {
     const asked = run([st("thinking"), res("confirm", { label: "Lock the PC?" }), st("confirming")]);
     expect(hudView(asked).tone).toBe("ask");

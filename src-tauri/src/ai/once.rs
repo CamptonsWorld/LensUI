@@ -123,18 +123,8 @@ fn tidy(say: &str) -> &str {
 
 /// "Remind me to stretch every hour", "every 20 minutes tell me to look away from the screen".
 fn every_so_often(t: &str) -> Option<RawIntent> {
-    const ASKING: &[(&str, &str)] = &[
-        ("set an hourly reminder ", "remind me every hour "),
-        ("set hourly reminders ", "remind me every hour "),
-        ("remind me hourly ", "remind me every hour "),
-        ("set a reminder ", "remind me "),
-        ("set reminders ", "remind me "),
-        ("set up a reminder ", "remind me "),
-        ("create a reminder ", "remind me "),
-        ("make a reminder ", "remind me "),
-        ("give me a reminder ", "remind me "),
-    ];
-    let t = ASKING.iter().find_map(|(said, plain)| t.strip_prefix(said).map(|rest| format!("{plain}{rest}"))).unwrap_or_else(|| t.to_string());
+    let hourly = ["set an hourly reminder ", "set hourly reminders ", "remind me hourly "].iter().find_map(|p| t.strip_prefix(p));
+    let t = hourly.map_or_else(|| everyday::reminding(t), |rest| format!("remind me every hour {rest}"));
     let t = t.strip_suffix(" hourly").map_or(t.clone(), |rest| format!("{rest} every hour"));
     let spaced = format!(" {t}");
     let i = spaced.find(" every ")?;
@@ -173,13 +163,17 @@ fn span(s: &str) -> Option<i64> {
 /// "Turn on dark mode every day at 8", "every weekday at 9 open Slack".
 fn on_days(t: &str) -> Option<RawIntent> {
     let (rest, days, half) = everyday::take_days(t)?;
-    // "Every morning at 9 remind me to take my pills" is an alarm, and has its own sentence.
-    if let Some((time, what)) = rest.strip_prefix("at ").and_then(|r| r.split_once(" remind me ")) {
-        let time = time.trim_end_matches(',');
-        let (h, m, either) = time_of(time)?;
+    // An alarm is Lens Timer's: "set an alarm every weekday at 7" doesn't open Timer at 7.
+    if let Some(alarm) = everyday::alarm(t) {
+        return Some(alarm);
+    }
+    // So is one said the other way round: "every morning at 9 remind me to take my pills".
+    let turned = |asking: &str| rest.strip_prefix("at ")?.split_once(asking).map(|(time, what)| (time.trim_end_matches(',').to_string(), format!("{}{what}", asking.trim_start())));
+    if let Some((time, asked)) = [" remind me ", " wake me up", " set an alarm"].iter().find_map(|a| turned(a)) {
+        let (h, m, either) = time_of(&time)?;
         let h = if either && !half.is_empty() { everyday::in_half(h as i64, half) } else { h as i64 };
-        let time = if either && half.is_empty() { time.to_string() } else { format!("{h:02}:{m:02}") };
-        return intent::parse(&format!("remind me {what} at {time}{}", everyday::days_words(days as i64).to_lowercase()));
+        let time = if either && half.is_empty() { time } else { format!("{h:02}:{m:02}") };
+        return everyday::alarm(&format!("{asked} at {time}{}", everyday::days_words(days as i64).to_lowercase()));
     }
     let found = condition_first(&rest).or_else(|| command_first(&rest))?;
     let (_, mut args) = tools::tool_for_intent(&found)?;
@@ -483,6 +477,14 @@ mod tests {
         for said in ["remind me at 9 every morning to take my pills", "every morning at 9 remind me to take my pills"] {
             let i = intent::parse(said).unwrap();
             assert_eq!((i.action, i.arg_num("hour"), i.arg_num("days"), i.arg_str("label")), ("set_alarm", Some(9.0), Some(127.0), Some("take my pills")), "{said}");
+        }
+        // It rings: opening Timer at 7 is not what they asked for.
+        for said in [
+            "set an alarm every weekday at 7", "set an alarm at 7 every weekday", "set an alarm for 7 every weekday", "alarm every weekday at 7", "alarm at 7 every weekday", "every weekday at 7 set an alarm", "at 7 every weekday, set an alarm",
+            "wake me up every weekday at 7", "every weekday at 7 wake me up",
+        ] {
+            let i = intent::parse(said).unwrap_or_else(|| panic!("{said}"));
+            assert_eq!((i.action, i.arg_num("hour"), i.arg_num("days")), ("set_alarm", Some(7.0), Some(31.0)), "{said}");
         }
         for said in ["every day is a new day", "what happens every night at 11"] {
             assert_eq!(read(said), "nothing", "{said}");

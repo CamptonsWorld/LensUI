@@ -39,7 +39,7 @@ const ASKS: readonly [Tell, RegExp][] = [
   ["date", /^(?:what day is (?:it|today)|what(?:'s| is) (?:the date|today'?s date|the date today|today)|the date|what date is it)$/],
   ["today", dayAsked("today", true)],
   ["tomorrow", dayAsked("tomorrow", false)],
-  ["missed", new RegExp(`^(?:what (?:did|have|all did) i miss(?:ed)?(?: today| this morning|${GONE})?|(?:did|have) i miss(?:ed)? (?:anything|something|much)(?: important)?(?: today| this morning|${GONE})?|(?:what|did anything|anything) (?:happen(?:ed)?|came in|come in)${GONE}|(?:anything|what(?:'s| is)) new${GONE}|catch me up|fill me in)$`)],
+  ["missed", new RegExp(`^(?:what (?:did|have|all did) i miss(?:ed)?(?: today| this morning|${GONE})?|(?:show me )?what i (?:have )?missed(?: today| this morning| so far|${GONE})?|(?:did|have) i miss(?:ed)? (?:anything|something|much)(?: important)?(?: today| this morning|${GONE})?|(?:what|did anything|anything) (?:happen(?:ed)?|came in|come in)${GONE}|(?:anything|what(?:'s| is)) new${GONE}|catch me up|fill me in)$`)],
   ["playing", /^(?:what(?:'s| is) (?:playing|this song|this track|the song|the name of this song|this song called)|what (?:song|track|music) is (?:this|playing|on)|who(?:'s| is) (?:this|singing|playing|this by)|who sings this(?: song)?|name (?:this|that) (?:song|tune))$/],
   ["timers", /^(?:how (?:long|much time) (?:is |do i have |have i got )?(?:left|to go)(?: on (?:my|the) .+)?|how long (?:until|till) (?:my|the) .+|(?:show |list )?(?:my|the) timers|what timers (?:are (?:on|running|set)|do i have)|how(?:'s| is) my timer)$/],
   ["notices", /^(?:(?:do i have )?any (?:new )?notifications|do i have (?:new )?notifications|(?:read|show|check|tell me)(?: me)? my notifications|my notifications|what(?:'s| is) new|anything new)$/],

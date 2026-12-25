@@ -44,9 +44,9 @@ const status = {
 };
 
 export const COMMANDS = [
-  { id: "window_action", group: "Windows", title: "Minimise, restore, maximise, pin", examples: ["minimise this", "restore", "pin this on top"], risk: "low" },
+  { id: "window_action", group: "Windows", title: "Minimise, restore, pin", examples: ["minimise this", "restore", "pin this on top"], risk: "low" },
   { id: "close_app", group: "Windows", title: "Close a window or app", examples: ["close this window", "close notepad"], risk: "confirm" },
-  { id: "snap_window", group: "Windows", title: "Snap the window", examples: ["snap left", "snap right"], risk: "low" },
+  { id: "snap_window", group: "Windows", title: "Snap or maximise the window", examples: ["snap left", "maximise this"], risk: "low" },
   { id: "move_window", group: "Windows", title: "Move to another monitor or workspace", examples: ["move this to the next monitor"], risk: "low" },
   { id: "open_app", group: "Apps", title: "Open an app", examples: ["open spotify"], risk: "low" },
   { id: "switch_app", group: "Apps", title: "Switch to an app", examples: ["switch to chrome"], risk: "low" },

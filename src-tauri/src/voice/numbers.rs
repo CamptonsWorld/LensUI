@@ -41,7 +41,7 @@ const TENS: &[(&str, u32)] = &[
 /// Words after which a number is expected.
 const BEFORE: &[&str] = &[
     "volume", "brightness", "workspace", "desktop", "to", "at", "for", "by", "timer", "number", "monitor", "screen", "level",
-    "in", "of", "past", "until", "till",
+    "in", "of", "past", "until", "till", "times", "plus", "minus",
 ];
 
 /// Words that mark the preceding words as a number.
@@ -142,6 +142,14 @@ mod tests {
         assert_eq!(convert("volume to a hundred"), "volume to 100");
         assert_eq!(convert("dnd for ninety minutes"), "dnd for 90 minutes");
         assert_eq!(convert("do not disturb until five"), "do not disturb until 5");
+    }
+
+    #[test]
+    fn sums() {
+        assert_eq!(convert("whats twelve times seven"), "whats 12 times 7");
+        assert_eq!(convert("forty five plus thirty"), "45 plus 30");
+        assert_eq!(convert("a hundred minus sixteen"), "100 minus 16");
+        assert_eq!(convert("eighty divided by four"), "80 divided by 4");
     }
 
     #[test]

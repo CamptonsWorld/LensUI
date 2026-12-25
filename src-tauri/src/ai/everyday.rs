@@ -859,8 +859,9 @@ pub(super) fn take_days(t: &str) -> Option<(String, u8, &'static str)> {
     }
     let spaced = format!(" {t} ");
     for (words, days) in named {
-        if let Some(i) = spaced.find(&format!("{words} ")) {
-            let rest = format!("{}{}", &spaced[..i], &spaced[i + words.len()..]);
+        let at = [" ", ", "].iter().find_map(|end| spaced.find(&format!("{words}{end}")).map(|i| (i, i + words.len() + end.len())));
+        if let Some((from, to)) = at {
+            let rest = format!("{} {}", &spaced[..from], &spaced[to..]);
             let half = ["morning", "evening", "night"].into_iter().find(|w| words.contains(w)).unwrap_or("");
             return Some((rest.split_whitespace().collect::<Vec<_>>().join(" "), days, half));
         }
@@ -904,12 +905,20 @@ fn day_of(t: &str) -> (String, Option<OneDay>) {
     (t.to_string(), None)
 }
 
+/// "Set a reminder to call mum at 5" is "remind me to call mum at 5".
+pub(super) fn reminding(t: &str) -> String {
+    const WAYS: [&str; 6] = ["set a reminder ", "set reminders ", "set up a reminder ", "create a reminder ", "make a reminder ", "give me a reminder "];
+    WAYS.iter().find_map(|p| t.strip_prefix(p)).map_or_else(|| t.to_string(), |rest| format!("remind me {rest}"))
+}
+
 /// "set an alarm for 7:30", "wake me up at 6 tomorrow", "remind me on friday at 5pm to pay the rent".
-fn alarm(t: &str) -> Option<RawIntent> {
-    let (t, day) = day_of(t);
+pub(super) fn alarm(t: &str) -> Option<RawIntent> {
+    let t = reminding(t);
+    // "Every monday" comes off first, or its Monday is taken for the one day it is for.
+    let (t, days, each) = take_days(&t).unwrap_or((t, 0, ""));
+    let (t, day) = day_of(&t);
     // "An alarm for 6" gets somebody up; "remind me at 6" is after work.
     let dawn = if t.starts_with("remind me") { 7 } else { 5 };
-    let (t, days, each) = take_days(&t).unwrap_or((t, 0, ""));
     let make = |time: &str, label: &str| {
         let (mut h, m, mut either) = time_of(time)?;
         if days != 0 && day.is_some() {
@@ -954,7 +963,7 @@ fn alarm(t: &str) -> Option<RawIntent> {
         };
     }
     let rest = t.strip_prefix("remind me ")?;
-    if let Some((time, label)) = rest.strip_prefix("at ").and_then(|r| r.split_once(" to ").filter(|(time, _)| time_of(time).is_some())) {
+    if let Some((time, label)) = rest.strip_prefix("at ").or_else(|| rest.strip_prefix("for ")).and_then(|r| r.split_once(" to ").filter(|(time, _)| time_of(time).is_some())) {
         return make(time, label);
     }
     let (label, time) = rest.strip_prefix("to ").unwrap_or(rest).rsplit_once(" at ")?;
@@ -2127,6 +2136,17 @@ mod tests {
         assert_eq!(alarm("remind me at 9 every evening to take my pills").unwrap().arg_str("label"), Some("take my pills"));
         assert_eq!(each("remind me at 5 on weekdays to stretch"), Some((17, 0x1F, false)));
         assert_eq!(each("set an alarm for 7"), Some((7, 0, true)));
+        // Wherever the day of the week stands, "every Monday" is every one of them.
+        for said in ["remind me to take the bins out every monday at 9", "remind me every monday at 9 to take the bins out", "remind me at 9 every monday to take the bins out", "remind me to take the bins out on mondays at 9", "set a reminder to take the bins out every monday at 9"] {
+            assert_eq!((each(said), alarm(said).unwrap().arg_str("label")), (Some((9, 1, false)), Some("take the bins out")), "{said}");
+        }
+        assert_eq!(each("remind me every sunday at 10 to water the plants"), Some((10, 1 << 6, false)));
+        assert_eq!(each("wake me up every monday at 6"), Some((6, 1, false)));
+        assert_eq!(each("set an alarm every weekday at 7"), Some((7, 0x1F, false)));
+        // "Set a reminder" is asked the same way.
+        assert_eq!(day("set a reminder to call mum at 5pm"), is(17, "", "call mum"));
+        assert_eq!(day("set a reminder for 5pm to call mum"), is(17, "", "call mum"));
+        assert_eq!(day("set a reminder for 9 tomorrow to pay the rent"), is(9, "tomorrow", "pay the rent"));
         assert_eq!(days_until("tomorrow", 2, false), 1);
         assert_eq!(days_until("today", 2, true), 0);
         assert_eq!((days_until("friday", 0, true), days_until("monday", 4, false)), (4, 3));

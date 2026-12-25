@@ -17,9 +17,9 @@ pub const GROUPS: &[&str] = &["Windows", "Apps", "Desktop", "Look", "System", "S
 
 pub const COMMANDS: &[CommandInfo] = &[
     // Windows
-    CommandInfo { id: "window_action", group: "Windows", title: "Minimise, restore, maximise, pin", examples: &["minimise this", "restore", "maximise this", "pin this on top", "unpin this window", "minimise chrome"], risk: "low" },
+    CommandInfo { id: "window_action", group: "Windows", title: "Minimise, restore, pin", examples: &["minimise this", "restore", "pin this on top", "unpin this window", "minimise chrome"], risk: "low" },
     CommandInfo { id: "close_app", group: "Windows", title: "Close a window or app", examples: &["close this window", "close notepad"], risk: "confirm" },
-    CommandInfo { id: "snap_window", group: "Windows", title: "Snap the window", examples: &["snap left", "snap right", "move window to the top left", "centre this"], risk: "low" },
+    CommandInfo { id: "snap_window", group: "Windows", title: "Snap or maximise the window", examples: &["snap left", "maximise this", "snap right", "move window to the top left", "centre this"], risk: "low" },
     CommandInfo { id: "move_window", group: "Windows", title: "Move to another monitor or workspace", examples: &["move this to the next monitor", "move this window to workspace two"], risk: "low" },
     CommandInfo { id: "arrange_windows", group: "Windows", title: "Arrange windows", examples: &["arrange windows", "grid layout", "side by side"], risk: "low" },
     CommandInfo { id: "show_desktop", group: "Windows", title: "Show the desktop", examples: &["show desktop", "minimise everything"], risk: "low" },
@@ -165,6 +165,43 @@ mod tests {
                 assert_eq!(id_for_action(i.action), c.id, "\"{said}\"");
                 assert!(tool_for_intent(&i).is_some(), "\"{said}\"");
             }
+        }
+    }
+
+    /// Every sentence in the list works, said as it is written there.
+    #[test]
+    fn every_example_does_what_it_is_listed_under() {
+        use crate::voice::grammar::{interpret, Options, VoiceCommand};
+        let mut wrong = Vec::new();
+        for c in COMMANDS.iter().chain(BUDDY.iter().filter(|_| crate::buddy::available())) {
+            for said in c.examples {
+                let read = interpret(said, &Options::default()).command;
+                let id = match &read {
+                    Some(VoiceCommand::Intent(i)) => id_for_action(i.action),
+                    Some(other) => other.id(),
+                    None => "nothing",
+                };
+                if id != c.id {
+                    wrong.push(format!("\"{said}\" is {id}, not {}", c.id));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
+    /// What testers are asked to type and say works, and the question among it does nothing.
+    #[test]
+    fn every_sentence_in_the_testers_list_works() {
+        use crate::voice::grammar::{interpret, Options, VoiceCommand};
+        let list: serde_json::Value = serde_json::from_str(include_str!("../../../docs/tester/LATEST.json")).unwrap();
+        let texts = |key: &str, field: &str| list[key].as_array().unwrap().iter().map(|s| s[field].as_str().unwrap_or_default().to_string()).collect::<Vec<_>>();
+        let said: Vec<String> = [texts("changes", "detail"), texts("test_steps", "steps")].concat().iter().flat_map(|t| t.split('"').skip(1).step_by(2).map(str::to_string).collect::<Vec<_>>()).collect();
+        assert!(said.len() > 8, "{said:?}");
+        for s in &said {
+            // A setting to look for, and a question.
+            let only_words = ["icon size", "what is focus mode"].contains(&s.as_str());
+            let read = interpret(s, &Options::default()).command;
+            assert_eq!(matches!(read, None | Some(VoiceCommand::Ask(_))), only_words, "\"{s}\" is {read:?}");
         }
     }
 
