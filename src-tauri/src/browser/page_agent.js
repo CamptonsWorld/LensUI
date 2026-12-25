@@ -33,12 +33,10 @@
 
   // ---- What only a person can do ----
   // The right-click menu, Lens's shortcuts, Magic, Alt+click and the site buttons act on a real
-  // press or key. `hear` lets only the browser's own events through (`isTrusted` can't be set by a
-  // script), and everything between that press and Lens (the queue, the menu, the flyout) uses only
-  // language syntax and the natives taken here, before any page script runs. So it works the same
-  // whatever a page has changed about arrays, objects, events or elements. Two habits keep it so:
-  // lists grow with `put` and are walked by index, and an object that a missing key is read from
-  // starts with `__proto__: null`.
+  // press or key, heard through `hear`. Everything between that press and Lens (the queue, the menu,
+  // the flyout) uses language syntax and the natives taken here, before the page loads, so it works
+  // the same on every site. Two habits keep it so: lists grow with `put` and are walked by index,
+  // and an object that a missing key is read from starts with `__proto__: null`.
   const apply = Reflect.apply;
   const define = Object.defineProperty;
   const hasOwn = Object.hasOwn;
@@ -97,6 +95,13 @@
   const heightOf = getter(HTMLElement, "offsetHeight");
   const animate = method(Element, "animate");
   const styleNow = W.getComputedStyle.bind(W);
+  const boxOf = method(Element, "getBoundingClientRect");
+  const boxX = getter(DOMRectReadOnly, "x"), boxY = getter(DOMRectReadOnly, "y"), boxW = getter(DOMRectReadOnly, "width"), boxH = getter(DOMRectReadOnly, "height");
+  // The engine's own word on whether an element is on screen with nothing over it.
+  const Watcher = W.IntersectionObserver;
+  const watch = method(Watcher, "observe");
+  const unwatch = method(Watcher, "disconnect");
+  const isShown = getter(IntersectionObserverEntry, "isVisible");
   const viewWidth = reader(W, "innerWidth");
   const viewHeight = reader(W, "innerHeight");
   // The names of Lens's own elements, taken here so a page can't give them a class of its own.
@@ -876,6 +881,7 @@
   let menuPlate = null; // the drawn menu inside menuHost's closed root; never handed to the page
   let menuRows = []; // the rows that can be pressed, top to bottom
   let menuAt = -1; // which of them the arrow keys are on
+  let menuSeen = null; // says whether the open menu is on screen where it was drawn, with nothing over it
   const SPRING = "linear(0, 0.019, 0.067, 0.134, 0.214, 0.298, 0.384, 0.467, 0.546, 0.618, 0.684, 0.742, 0.793, 0.837, 0.874, 0.906, 0.931, 0.952, 0.969, 0.982, 0.992, 1, 1.005, 1.009, 1.011, 1.012, 1.013, 1.013, 1.012, 1.011, 1.01, 1.009, 1.008, 1.007, 1.006, 1.005, 1.004, 1.004, 1.003, 1.002, 1)";
   const TEXT_INPUTS = /^(text|search|email|url|tel|password|number)$/i;
   const pushEvent = (ev) => tell({ isYouTube: status().isYouTube, ...ev });
@@ -883,7 +889,7 @@
     const host = menuHost;
     if (!host) return;
     const m = menuPlate;
-    menuHost = menuPlate = null;
+    menuHost = menuPlate = menuSeen = null;
     menuRows = [];
     menuAt = -1;
     // Close: 150 ms on the soft exit curve (mirrors --lens-dur-exit / --lens-ease-exit; the page
@@ -1030,10 +1036,12 @@
     out.page = D.body ? clip(D.body.innerText || "", 400000) : "";
     return out;
   }
-  function runRow(r, ctx) {
+  function runRow(r, ctx, seen) {
     const c = menuCtx || {};
     const vid = c.vid;
     switch (r.id) {
+      // The caret goes back first: when Lens can't paste, it says to press Ctrl+V.
+      case "paste": restoreField(); pushEvent({ action: "paste", seen }); return;
       case "copy": if (c.field) { restoreField(); D.execCommand("copy"); } else { restoreSelection(); if (!D.execCommand("copy")) copyText(ctx.selection); } return;
       case "cut": restoreField(); D.execCommand("cut"); return;
       case "undo": restoreField(); D.execCommand("undo"); return;
@@ -1111,8 +1119,10 @@
         button:hover:not([disabled]),button:focus-visible{background:rgba(9,9,11,.07)} button:focus-visible{outline-color:rgba(9,9,11,.5)}
         .sep{background:rgba(9,9,11,.1)} .kb{color:#71717a} .lh{color:#3f3f46}
       }
-    </style><div class="m" role="menu" tabindex="-1" aria-label="${esc(set.title)}">${groupsHtml}${lensHtml}</div>`);
+      .see{position:fixed;z-index:2147483647;pointer-events:none}
+    </style><div class="m" role="menu" tabindex="-1" aria-label="${esc(set.title)}">${groupsHtml}${lensHtml}</div><div class="see" aria-hidden="true"></div>`);
     const m = rootFind(root, ".m");
+    const see = rootFind(root, ".see");
     // Every row in the order it was drawn, so a press runs the row that was built for that button.
     const rows = [];
     each(set.groups, (g) => each(g, (r) => put(rows, r)));
@@ -1125,8 +1135,9 @@
       put(live, button);
       hear(button, "click", () => {
         if (menuHost !== host) return;
+        const seen = menuSeen();
         closeMenu(true);
-        runRow(r, ctx);
+        runRow(r, ctx, seen);
       });
     });
     // Keep the page's selection and focus while the pointer is on the menu.
@@ -1144,6 +1155,20 @@
     css(m, "left", `${atX}px`);
     css(m, "top", `${atY}px`);
     menuStats.rect = { x: atX, y: atY, w, h };
+    // A clear sheet over the plate stands in for it: it doesn't take part in the opening motion,
+    // so the engine can judge it from the first frame.
+    each([["left", atX], ["top", atY], ["width", w], ["height", h]], (p) => css(see, p[0], `${p[1]}px`));
+    let shown = false;
+    const watcher = new Watcher((list) => {
+      if (menuHost !== host) return unwatch(watcher);
+      shown = isShown(list[list.length - 1]) === true;
+    }, { __proto__: null, trackVisibility: true, delay: 100 });
+    watch(watcher, see);
+    menuSeen = () => {
+      const box = boxOf(see);
+      const near = (a, b) => a - b < 1 && b - a < 1;
+      return shown && near(boxX(box), atX) && near(boxY(box), atY) && near(boxW(box), w) && near(boxH(box), h);
+    };
     const fromLeft = left >= x - 1, fromTop = top >= y - 1;
     css(m, "transform-origin", `${fromLeft ? "left" : "right"} ${fromTop ? "top" : "bottom"}`);
     if (!reduceMotion()) {
@@ -1919,10 +1944,8 @@
   // (`learn`); translations Lens Magic made come back with the "learn" op. Only the kinds below
   // can be queued, and Lens checks each again (src/browser/learn.ts).
   //
-  // A page can call `__lensAgent.run` itself, so what is waiting for Lens (op "events"), the menu's
-  // settings (op "menu"), the marks, and the settings, replies and actions for language learning
-  // count only with the key Lens filled in here when it built this script (new every time Lens
-  // starts, host.rs `page_agent_script`).
+  // The ops that change something in Lens carry the key Lens filled in here when it built this
+  // script (new every time Lens starts, host.rs `page_agent_script`).
   const LEARN_KEY = "" /*__LENS_LEARN_KEY__*/;
   const learnKeyed = (k) => LEARN_KEY !== "" && k === LEARN_KEY;
   const LEARN_KINDS = ["learn_translate", "learn_save", "learn_known", "learn_never"];
@@ -1965,6 +1988,7 @@
   };
 
   const handlers = {
+    __proto__: null,
     snapshot: () => snapshot(),
     compact: (c) => compact(c.max),
     readable: () => ({ url: location.href, title: D.title, text: readable() }),
@@ -1986,14 +2010,15 @@
     },
     paste: (c) => pasteText(clip(String(c.text || ""), 1000000)),
     // What the right-click menu showed last (the parity check; its shadow root is closed).
-    menuStatus: () => ({ on: menuEnabled, open: !!menuHost, ...menuStats }),
+    menuStatus: () => ({ on: menuEnabled, open: !!menuHost, seen: !!menuSeen && menuSeen(), ...menuStats }),
     pip: () => { const v = D.querySelector("video"); if (!v || !v.requestPictureInPicture) return { ok: false }; v.requestPictureInPicture().catch(() => {}); return { ok: true }; },
     pipState: () => ({ ok: true, on: !!D.pictureInPictureElement }),
     find: (c) => find(c),
     // Ctrl+P from the frame and the command palette's Print (the page handles its own Ctrl+P in
     // the key listener above).
     print: () => { setTimeout(() => W.print(), 0); return { ok: true }; },
-    menu: (c) => {
+    menu: (said) => {
+      const c = { __proto__: null, ...said };
       if (!learnKeyed(c.learnKey)) return { ok: false };
       menuEnabled = !!c.on; aiItems = c.ai !== false; transcriptItems = c.transcripts !== false; if (!menuEnabled) closeMenu();
       if (typeof c.magic === "boolean") { magicOn = c.magic; if (!magicOn) magicCancel(); }
@@ -2202,7 +2227,7 @@
     // Returns a JSON string. Lens matches `nonce` so a page can't pass off its own reply.
     run(nonce, cmd) {
       try {
-        const c = typeof cmd === "string" ? JSONp(cmd) : cmd || {};
+        const c = { __proto__: null, ...(typeof cmd === "string" ? JSONp(cmd) : cmd) };
         // What the person chose since Lens last asked. Finished text already, and only for Lens.
         if (c.op === "events") return `{"nonce":${JSONs(nonce)},"ok":true,"data":${learnKeyed(c.key) ? collect() : "[]"},"error":null}`;
         const h = handlers[c.op];

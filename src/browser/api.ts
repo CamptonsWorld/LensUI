@@ -461,6 +461,8 @@ export interface MenuEvent {
   at: number;
   /** Site buttons' "Copy post": whether the page already put it on the clipboard. */
   copied?: boolean;
+  /** Paste: whether the menu was on screen, with nothing over it, when it was picked. */
+  seen?: boolean;
 }
 
 export const EVT_BROWSER_STATE = "lens://browser/state";

@@ -91,7 +91,7 @@
   function hold(root) {
     for (let i = 0; i < HELD.length; i++) on(root, HELD[i], (e) => halt(e));
   }
-  /** A closed root: only this script can reach what is inside. */
+  /** A closed root, so a page doesn't come across what is inside. */
   const shut = (host) => apply(natAttach, host, [{ mode: "closed" }]);
 
   /** A closed-shadow bar: { host, bar, draw(buttons), flash(id) }. `onPick(id, button)` on click. */

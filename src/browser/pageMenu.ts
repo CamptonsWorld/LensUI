@@ -61,7 +61,9 @@ export async function runPageMenu(ev: MenuEvent, deps: PageMenuDeps): Promise<bo
   const fail = (what: string) => (e: unknown) => deps.flash(String(e).replace(/^Error:\s*/, "") || `Couldn't ${what}. Try again.`);
   switch (ev.action as PageMenuAction) {
     case "paste":
-      await paste().catch(fail("paste"));
+      // The page has something over the menu, or moved it: Windows' own paste works all the same.
+      if (ev.seen !== true) deps.flash("Something on this page covers the menu. Press Ctrl+V to paste.");
+      else await paste().catch(fail("paste"));
       return true;
     case "search_web": {
       const to = searchAddress(ev.selection || "", deps.searchUrl);

@@ -1115,7 +1115,7 @@ pub async fn browser_events(app: AppHandle) -> Result<Value, String> {
             active.as_ref().map(|(id, _)| r.state.split_mates(id)).unwrap_or_default().into_iter().filter_map(|p| r.views.get(&p).cloned().map(|v| (p, v))).collect()
         };
         for (pid, pview) in mates {
-            if let Ok(Value::Array(evs)) = host::eval_op(&pview, json!({ "op": "events" }), Duration::from_millis(500)) {
+            if let Ok(Value::Array(evs)) = host::eval_op(&pview, json!({ "op": "events", "key": crate::browser::learn::page_key() }), Duration::from_millis(500)) {
                 if evs.iter().any(|e| e.get("action").and_then(Value::as_str) == Some("focus")) {
                     let now = host::now();
                     let _ = rt().state.activate(&pid, now);
@@ -1128,7 +1128,7 @@ pub async fn browser_events(app: AppHandle) -> Result<Value, String> {
         }
         match active {
             Some((_, view)) => {
-                let v = host::eval_op(&view, json!({ "op": "events" }), Duration::from_millis(800))?;
+                let v = host::eval_op(&view, json!({ "op": "events", "key": crate::browser::learn::page_key() }), Duration::from_millis(800))?;
                 Ok(match v {
                     Value::Array(evs) => Value::Array(evs.into_iter().filter(|e| e.get("action").and_then(Value::as_str) != Some("focus")).collect()),
                     other => other,

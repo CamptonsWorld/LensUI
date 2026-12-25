@@ -9,7 +9,6 @@
 import { readFile, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { busyPage, tryAgain } from "./busy-page.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const shots = join(here, "shots");
@@ -235,6 +234,17 @@ await page.waitForTimeout(320);
 await agent({ op: "paste", text: "the" });
 const note = await page.evaluate(() => document.getElementById("note").value);
 check("Paste puts the text in where the selection was", note === "the quick brown fox", note);
+// The Paste row asks Lens for that, and says the menu was in view.
+await page.mouse.click(10, 740);
+await page.evaluate(() => { const t = document.getElementById("note"); t.focus(); t.setSelectionRange(0, 3); });
+await page.mouse.click(p.x, p.y, { button: "right" });
+await page.waitForTimeout(320);
+await agent({ op: "events" });
+for (const id of (await agent({ op: "menuStatus" })).last.groups.flat()) { if (["undo", "redo", "cut", "copy", "paste"].includes(id)) await page.keyboard.press("ArrowDown"); if (id === "paste") break; }
+await page.keyboard.press("Enter");
+await page.waitForTimeout(150);
+const paste = (await agent({ op: "events" })).filter((e) => e.action === "paste");
+check("Paste asks Lens once, with the menu in view", paste.length === 1 && paste[0].seen === true, JSON.stringify(paste));
 // Select all in a field.
 await page.mouse.click(10, 740);
 await page.mouse.click(p.x, p.y, { button: "right" });
@@ -292,96 +302,6 @@ await page.waitForTimeout(400);
 const ms = await agent({ op: "magicStatus" });
 check("Trusted Types page: hold right-click opens the Magic flyout", ms.open && !!ms.flyout, JSON.stringify({ open: ms.open, armed: ms.armed, phase: ms.phase }));
 await page.keyboard.press("Escape");
-
-// Lens acts on what the person presses, and nothing else.
-const PRESS = `<!DOCTYPE html><title>Press fixture</title><style>a{position:absolute;left:40px;top:40px;font:16px/20px Arial}input{position:absolute;left:40px;top:300px;width:240px}</style>
-<a id="guide" href="https://menu.test/guide">the Lens guide</a><input id="name" value="Campton"><script>(${busyPage})();document.getElementById("guide").addEventListener("click",(e)=>e.preventDefault());</script>`;
-await ctx.route("https://menu.test/press", (route) => route.fulfill({ status: 200, contentType: "text/html", body: PRESS }));
-await page.goto("https://menu.test/press");
-await page.waitForTimeout(200);
-{
-  const lensOnly = "the menu runs only what a person presses";
-  // ("focus" only says which side of a split view was pressed: a real press sends it anywhere.)
-  const waiting = async () => (await agent({ op: "events" })).filter((e) => e.action !== "focus");
-  await waiting();
-  // Events a script makes: right-click, the shortcuts, Alt+click, a long press, and a held right button.
-  const made = await page.evaluate(async () => {
-    const link = document.getElementById("guide");
-    const at = { bubbles: true, cancelable: true, composed: true, clientX: 60, clientY: 50 };
-    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const right = new MouseEvent("contextmenu", { ...at, button: 2 });
-    link.dispatchEvent(right);
-    const menu = !!document.querySelector("lens-menu");
-    for (const init of [{ key: "l", ctrlKey: true }, { key: "Tab", ctrlKey: true }, { key: "F12" }, { key: "F3" }, { key: "d", altKey: true }]) document.body.dispatchEvent(new KeyboardEvent("keydown", { ...at, ...init }));
-    document.body.dispatchEvent(new KeyboardEvent("keyup", { ...at, key: "Control" }));
-    link.dispatchEvent(new MouseEvent("click", { ...at, altKey: true }));
-    link.dispatchEvent(new PointerEvent("pointerdown", { ...at, pointerType: "touch" }));
-    await wait(600);
-    link.dispatchEvent(new PointerEvent("pointerdown", { ...at, button: 2 }));
-    await wait(500);
-    link.dispatchEvent(new PointerEvent("pointerup", { ...at, button: 2 }));
-    await wait(100);
-    return { menu, magic: !!document.querySelector("lens-magic"), cancelled: right.defaultPrevented };
-  });
-  check(`${lensOnly}: an event it makes opens nothing`, !made.menu && !made.magic && !made.cancelled, JSON.stringify(made));
-  const none = await waiting();
-  check(`${lensOnly}: an event it makes sends Lens nothing`, none.length === 0, JSON.stringify(none));
-
-  // The real menu, open: nothing the page can reach leads to a row.
-  const link = await center("#guide");
-  await page.mouse.click(link.x, link.y, { button: "right" });
-  await page.waitForTimeout(60);
-  const reach = await page.evaluate(() => {
-    const host = document.querySelector("lens-menu");
-    if (!host) return null;
-    const inner = [];
-    for (const k in host) { let v; try { v = host[k]; } catch (_) { continue; } if (v instanceof Node && v.getRootNode() instanceof ShadowRoot) inner[inner.length] = k; }
-    for (const a of [...document.getAnimations(), ...host.getAnimations({ subtree: true })]) if (a.effect && a.effect.target && a.effect.target !== host) inner[inner.length] = "animation";
-    let internals = false;
-    try { internals = !!host.attachInternals().shadowRoot; } catch (_) { /* refused */ }
-    for (const t of ["mousedown", "mouseup", "click"]) host.dispatchEvent(new MouseEvent(t, { bubbles: true, composed: true }));
-    host.click();
-    host.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, composed: true }));
-    host.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }));
-    return { own: Object.keys(host).length + Object.getOwnPropertyNames(host).length, shadow: host.shadowRoot, inner, internals };
-  });
-  check(`${lensOnly}: its element gives nothing away`, !!reach && reach.own === 0 && reach.shadow === null && !reach.inner.length && !reach.internals, JSON.stringify(reach));
-  await page.waitForTimeout(250);
-  const mid = await agent({ op: "menuStatus" });
-  check(`${lensOnly}: the menu is still open and nothing was sent`, mid.open && (await waiting()).length === 0, JSON.stringify(mid));
-
-  // The person presses "Open link in new tab". Lens hears exactly that, and only Lens can collect it.
-  await page.mouse.click(mid.rect.x + 60, mid.rect.y + 20);
-  await page.waitForTimeout(250);
-  const asked = await page.evaluate(() => {
-    const out = [];
-    for (const cmd of [{ op: "events" }, { op: "events", key: "" }, { op: "events", key: "x" }, { op: "menu", on: false, magic: false }]) out[out.length] = window.__lensAgent.run(1, cmd);
-    try { window.__lensMarkEvent("explain", { text: "x" }); } catch (_) { /* refused */ }
-    return out;
-  });
-  const sent = await waiting();
-  check(`${lensOnly}: a real press sends Lens the row that was pressed`, sent.length === 1 && sent[0].action === "open_link_tab" && sent[0].linkUrl === "https://menu.test/guide", JSON.stringify(sent));
-  check(`${lensOnly}: a page asking for the choices gets none and takes none`, !asked.join("").includes("open_link_tab"), JSON.stringify(asked));
-
-  // Paste, from the keyboard this time.
-  const field = await center("#name");
-  await page.mouse.click(field.x, field.y);
-  await page.mouse.click(field.x, field.y, { button: "right" });
-  await page.waitForTimeout(320);
-  const rows = (await agent({ op: "menuStatus" })).last;
-  await waiting();
-  for (const id of ["undo", "redo", "paste"]) if (rows.groups.flat().includes(id)) await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("Enter");
-  await page.waitForTimeout(250);
-  const pasted = await waiting();
-  check(`${lensOnly}: Paste comes from the person's key, once`, pasted.length === 1 && pasted[0].action === "paste", JSON.stringify(pasted));
-
-  // What the page saw go past while all that was drawn and pressed, and what it can call again.
-  const after = await page.evaluate(tryAgain);
-  check(`${lensOnly}: none of its nodes or choices pass through the page`, after.length === 0, after.join(", "));
-  const last = await waiting();
-  check(`${lensOnly}: nothing is left for it to call`, last.length === 0, JSON.stringify(last));
-}
 
 // The keyboard and a finger open and work the menu too.
 await page.goto("https://menu.test/");

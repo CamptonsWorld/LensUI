@@ -142,8 +142,13 @@ fn safe_ext(ext: &str) -> String {
     }
 }
 
+/// How many addresses a link may be passed along before Lens gives up, as in other browsers.
+const MAX_HOPS: usize = 10;
+
 fn client() -> Result<reqwest::blocking::Client, String> {
     reqwest::blocking::Client::builder()
+        // `fetch` follows them, so that each address gets its own cookies and no other's.
+        .redirect(reqwest::redirect::Policy::none())
         .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 Edg/131.0")
         .connect_timeout(Duration::from_secs(15))
         .timeout(Duration::from_secs(60 * 30))
@@ -151,14 +156,18 @@ fn client() -> Result<reqwest::blocking::Client, String> {
         .map_err(|e| e.to_string())
 }
 
-/// The `Cookie` header the tab would send with a link opened from `page`: nothing Secure over plain
-/// http, a SameSite=Strict cookie only to the page's own site (the same host, or one inside the
-/// other), and nothing a header can't carry.
-fn cookie_header(cookies: &[Cookie<'_>], url: &Url, page: Option<&str>) -> Option<String> {
+/// Is `url` on the page's own site: the same host, or one inside the other?
+fn own_site(url: &Url, page: Option<&str>) -> bool {
     let to = url.host_str().unwrap_or("");
     let from = page.and_then(|p| Url::parse(p).ok()).and_then(|p| p.host_str().map(str::to_string)).unwrap_or_default();
     let inside = |a: &str, b: &str| a.strip_suffix(b).is_some_and(|rest| rest.ends_with('.'));
-    let own = !to.is_empty() && !from.is_empty() && (to == from || inside(to, &from) || inside(&from, to));
+    !to.is_empty() && !from.is_empty() && (to == from || inside(to, &from) || inside(&from, to))
+}
+
+/// The `Cookie` header the tab would send with a link opened from `page`: nothing Secure over plain
+/// http, a SameSite=Strict cookie only to the page's own site, and nothing a header can't carry.
+fn cookie_header(cookies: &[Cookie<'_>], url: &Url, page: Option<&str>) -> Option<String> {
+    let own = own_site(url, page);
     let plain = |t: &str| t.bytes().all(|b| (0x20..0x7f).contains(&b) && b != b';');
     let sent: Vec<String> = cookies
         .iter()
@@ -170,21 +179,45 @@ fn cookie_header(cookies: &[Cookie<'_>], url: &Url, page: Option<&str>) -> Optio
     (!sent.is_empty()).then(|| sent.join("; "))
 }
 
-/// A request for `url` as the open page would make it: the page as its referrer, and the tab's own
-/// cookies for that address, so a file behind a sign-in comes through. Not on the main thread.
-fn request(url: &str, page: Option<&str>, view: Option<&Webview>) -> Result<reqwest::blocking::RequestBuilder, String> {
-    let mut req = client()?.get(url);
-    if let Some(p) = page {
-        req = req.header("Referer", p);
-    }
-    if let (Some(view), Ok(to)) = (view, Url::parse(url)) {
-        let cookies = view.cookies_for_url(to.clone()).unwrap_or_default();
-        if let Some(c) = cookie_header(&cookies, &to, page) {
-            // (The client drops it again if the site sends the request on to another host.)
+/// The tab's own cookies for `url`: none when the tab has closed since. Not on the main thread.
+fn tab_cookies(view: Option<&Webview>, url: &Url) -> Vec<Cookie<'static>> {
+    let Some(view) = view else { return Vec::new() };
+    // Asking a tab that closes at that moment panics inside the webview library, so it is caught.
+    crate::failsafe::guard::guard("browser.cookies", || view.cookies_for_url(url.clone())).and_then(Result::ok).unwrap_or_default()
+}
+
+/// Gets `url` as the open page would: the page as its referrer, and at every address it is passed
+/// along to, the cookies `jar` has for that address, so a file behind a sign-in comes through.
+/// `lost` is what to say when the site can't be reached.
+fn fetch(url: &str, page: Option<&str>, jar: impl Fn(&Url) -> Vec<Cookie<'static>>, lost: &str) -> Result<reqwest::blocking::Response, String> {
+    let client = client()?;
+    let mut to = Url::parse(url).map_err(|_| lost.to_string())?;
+    // Once another site has passed the request along, it no longer counts as the page's own.
+    let mut from = page;
+    for _ in 0..=MAX_HOPS {
+        let mut req = client.get(to.clone());
+        if let Some(p) = page {
+            req = req.header("Referer", p);
+        }
+        if let Some(c) = cookie_header(&jar(&to), &to, from) {
             req = req.header("Cookie", c);
         }
+        let resp = req.send().map_err(|_| lost.to_string())?;
+        let next = match resp.status().as_u16() {
+            301 | 302 | 303 | 307 | 308 => resp.headers().get("location").and_then(|v| std::str::from_utf8(v.as_bytes()).ok()),
+            _ => None,
+        };
+        let Some(next) = next else { return Ok(resp) };
+        if !own_site(&to, page) {
+            from = None;
+        }
+        to = to.join(next).map_err(|_| lost.to_string())?;
+        if !matches!(to.scheme(), "http" | "https") {
+            return Err("Lens can only save links from the web.".into());
+        }
+        accept(to.as_str())?;
     }
-    Ok(req)
+    Err("That site keeps passing the link along. Open it in a tab instead.".into())
 }
 
 /// What Windows keeps beside a file from the internet (its `Zone.Identifier` stream), so SmartScreen
@@ -236,7 +269,7 @@ pub async fn browser_save_url(app: AppHandle, url: String, page: Option<String>)
     let view = host::view_for(None).ok().map(|(_, v)| v);
     std::thread::spawn(move || {
         let result = (|| -> Result<PathBuf, String> {
-            let mut resp = request(&url, page.as_deref(), view.as_ref())?.send().map_err(|_| "Couldn't reach that site. Check your connection and try again.".to_string())?;
+            let mut resp = fetch(&url, page.as_deref(), |to| tab_cookies(view.as_ref(), to), "Couldn't reach that site. Check your connection and try again.")?;
             if !resp.status().is_success() {
                 return Err(format!("That site wouldn't send it (error {}). Try again later.", resp.status().as_u16()));
             }
@@ -307,7 +340,7 @@ pub async fn browser_copy_image(url: String, page: Option<String>) -> Result<(),
         } else {
             let page = page.filter(|p| p.starts_with("https://") || p.starts_with("http://"));
             let view = host::view_for(None).ok().map(|(_, v)| v);
-            let resp = request(&url, page.as_deref(), view.as_ref())?.send().map_err(|_| "Couldn't reach that image. Check your connection.".to_string())?;
+            let resp = fetch(&url, page.as_deref(), |to| tab_cookies(view.as_ref(), to), "Couldn't reach that image. Check your connection.")?;
             if !resp.status().is_success() {
                 return Err(format!("That site wouldn't send it (error {}). Try again later.", resp.status().as_u16()));
             }
@@ -381,8 +414,8 @@ fn decode_picture(bytes: &[u8]) -> Result<crate::snip::stitch::Img, String> {
 /// and Lens hears of it within a second.
 const RECENT_INPUT_MS: u64 = 5_000;
 
-/// Paste reads the clipboard only for a person at Lens Browser: its window is in front, and the
-/// keyboard, mouse or touch was used a moment ago.
+/// Paste works while Lens Browser is the window in front and in use: the keyboard, mouse or touch
+/// was used a moment ago.
 fn paste_allowed(idle_ms: u64, in_front: bool) -> bool {
     in_front && idle_ms <= RECENT_INPUT_MS
 }
@@ -407,7 +440,7 @@ fn browser_in_front() -> bool {
 pub async fn browser_paste() -> Result<bool, String> {
     blocking(move || {
         if !paste_allowed(crate::win_desktop_input::idle_ms(), browser_in_front()) {
-            return Err("Nothing was pasted. Choose Paste again.".into());
+            return Err("Nothing was pasted. Press Ctrl+V to paste.".into());
         }
         let text = clipboard_text().ok_or("There's no text on the clipboard to paste.")?;
         let (_, view) = host::view_for(None)?;
@@ -519,8 +552,72 @@ mod tests {
         assert_eq!(cookie_header(&[], &to("https://a.com/x"), None), None);
     }
 
+    /// A small site: answers each request with the next of `answers`, and says what it was asked.
+    fn site(answers: Vec<String>) -> (u16, std::thread::JoinHandle<Vec<String>>) {
+        let door = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = door.local_addr().unwrap().port();
+        let asked = std::thread::spawn(move || {
+            answers
+                .into_iter()
+                .map(|answer| {
+                    let (mut to, _) = door.accept().unwrap();
+                    let (mut said, mut buf) = (Vec::new(), [0u8; 1024]);
+                    while !said.windows(4).any(|w| w == b"\r\n\r\n") {
+                        let n = to.read(&mut buf).unwrap();
+                        said.extend_from_slice(&buf[..n]);
+                    }
+                    to.write_all(answer.as_bytes()).unwrap();
+                    String::from_utf8(said).unwrap().to_ascii_lowercase()
+                })
+                .collect()
+        });
+        (port, asked)
+    }
+
     #[test]
-    fn paste_needs_a_person_at_the_browser() {
+    fn every_address_gets_its_own_cookies() {
+        let on = |to: &str| format!("HTTP/1.1 302 Found\r\nLocation: {to}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        let done = "HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\nfile".to_string();
+        let (other, there) = site(vec![on("/two"), done.clone()]);
+        let (own, here) = site(vec![on("/moved"), on(&format!("http://localhost:{other}/one"))]);
+        let jar = |to: &Url| {
+            let sid = if to.host_str() == Some("localhost") { "there" } else { "here" };
+            vec![Cookie::new("sid", sid), Cookie::build(("strict", sid)).same_site(SameSite::Strict).build()]
+        };
+        let page = format!("http://127.0.0.1:{own}/list");
+        let resp = fetch(&format!("http://127.0.0.1:{own}/file"), Some(&page), jar, "lost").unwrap();
+        assert_eq!(resp.url().as_str(), format!("http://localhost:{other}/two"));
+        assert_eq!(resp.text().unwrap(), "file");
+        for asked in here.join().unwrap() {
+            assert!(asked.contains("cookie: sid=here; strict=here\r\n"), "{asked}");
+        }
+        for asked in there.join().unwrap() {
+            assert!(asked.contains("cookie: sid=there\r\n") && !asked.contains("here;") && !asked.contains("strict"), "{asked}");
+        }
+        // Coming back from another site, a cookie kept for the page's own site stays home.
+        let (own, here) = site(vec![done]);
+        let (other, there) = site(vec![on(&format!("http://127.0.0.1:{own}/file"))]);
+        fetch(&format!("http://localhost:{other}/go"), Some(&format!("http://127.0.0.1:{own}/list")), jar, "lost").unwrap();
+        there.join().unwrap();
+        let asked = here.join().unwrap().remove(0);
+        assert!(asked.contains("cookie: sid=here\r\n") && !asked.contains("strict"), "{asked}");
+    }
+
+    #[test]
+    fn a_link_that_leaves_the_web_or_never_ends_is_not_followed() {
+        let on = |to: &str| format!("HTTP/1.1 302 Found\r\nLocation: {to}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        for to in ["file:///C:/Windows/win.ini", "data:image/png;base64,iVBORw0KGgo=", "https://user:pw@example.com/a"] {
+            let (port, asked) = site(vec![on(to)]);
+            assert!(fetch(&format!("http://127.0.0.1:{port}/"), None, |_| Vec::new(), "lost").is_err(), "{to}");
+            asked.join().unwrap();
+        }
+        let (port, asked) = site(vec![on("/again"); MAX_HOPS + 1]);
+        assert!(fetch(&format!("http://127.0.0.1:{port}/"), None, |_| Vec::new(), "lost").is_err());
+        asked.join().unwrap();
+    }
+
+    #[test]
+    fn paste_works_while_lens_browser_is_in_front() {
         assert!(paste_allowed(0, true));
         assert!(paste_allowed(RECENT_INPUT_MS, true));
         assert!(!paste_allowed(RECENT_INPUT_MS + 1, true));
