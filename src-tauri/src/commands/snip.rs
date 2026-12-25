@@ -1,7 +1,7 @@
 //! Lens Snip commands: capture, the pre-save studio's actions, pins, history, recording and
 //! scrolling capture. See docs/SNIP.md.
 //!
-//! Nothing runs until Lens Snip is turned on (Settings › Theme & Look… › Snip). Every action is one
+//! Nothing runs until Lens Snip is turned on (Settings › Lens Magic › Lens Snip). Every action is one
 //! the user picks: nothing is uploaded, shared or sent on its own.
 
 use crate::app::page_share::LensArgs;

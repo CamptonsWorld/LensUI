@@ -85,7 +85,7 @@ Types are in `src/types/generated.ts`, which is regenerated.
 
 Not touched: `config.rs`, `lens.ts`, `useLensState.ts`, `ControlCenterSurface.tsx`.
 `WindowRulesCard` now renders the **Focus & Borders** card followed by the existing rules card, so the
-existing mount in Settings › Windows shows both.
+existing mount in Settings › Windows & Keys shows both.
 
 ## Snippets for the integrator
 

@@ -143,7 +143,7 @@ Protection is layered:
 
 **Streaming.** When a request sets `"stream": true` (the side panel uses `connectNative`), the host polls Lens for the request's state. It sends `{type:"delta"}`, `{type:"state"}` and finally `{type:"done"}` frames, which carry the engine label.
 
-**Install and remove.** Use Settings › Connections › Browser extension › *Install bridge…* or *Remove*. Install writes two manifest files to `%APPDATA%\LensUI\bridge\`, plus one HKCU key per chosen browser:
+**Install and remove.** Use Settings › Lens Magic › Connections › Browser extension › *Install bridge…* or *Remove*. Install writes two manifest files to `%APPDATA%\LensUI\bridge\`, plus one HKCU key per chosen browser:
 
 - `Software\Google\Chrome\NativeMessagingHosts\com.lensui.bridge`
 - `Software\Microsoft\Edge\…`
@@ -184,7 +184,7 @@ The Command surface renders these. `lens://bridge/update {id, state, engine, err
 
 ## File Explorer right-click
 
-Install from Settings › Connections › *File Explorer right-click › Add…*. It previews the keys first and applies them only after you confirm.
+Install from Settings › Lens Magic › Connections › *File Explorer right-click › Add…*. It previews the keys first and applies them only after you confirm.
 
 | Where | Menu | Runs |
 | --- | --- | --- |
@@ -217,7 +217,7 @@ See `scripts/ai/README.md` for `lens-ask.ps1` (pipe text in), the AutoHotkey v2 
 
 ## Connect to Claude
 
-**Claude Desktop.** Settings › Connections › *Connect Claude Desktop…* finds the config file. It tries `%APPDATA%\Claude\claude_desktop_config.json`, or the Store install's `…\Packages\Claude_*\LocalCache\Roaming\Claude\…`. It then shows a diff of the one change:
+**Claude Desktop.** Settings › Lens Magic › Connections › *Connect Claude Desktop…* finds the config file. It tries `%APPDATA%\Claude\claude_desktop_config.json`, or the Store install's `…\Packages\Claude_*\LocalCache\Roaming\Claude\…`. It then shows a diff of the one change:
 
 ```json
 "lens-ui": { "args": ["--mcp-stdio", "--app", "<token>"], "command": "C:\\…\\lens-ui.exe" }

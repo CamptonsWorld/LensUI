@@ -281,7 +281,7 @@ const scan = await safetyScan(ocr.lines.map((l, i) => ({ id: i, text: l.text, so
 
 ### Control Center
 
-Mount the card in **AI & Command**, below the approvals or permissions card:
+Mount the card in **Lens Magic**, below the approvals or permissions card:
 
 ```tsx
 import { AgentSafetyCard } from "../agentsafe/AgentSafetyCard";

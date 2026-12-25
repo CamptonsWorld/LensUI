@@ -3949,7 +3949,7 @@
         "voice": [],
         "urlScheme": null
       },
-      "notes": "Lens Settings › AI & Command › Transcription sets it up with a pinned, checksum-verified download.",
+      "notes": "Lens Settings › Lens Magic › Transcription sets it up with a pinned, checksum-verified download.",
       "sources": [
         "https://github.com/ggml-org/whisper.cpp"
       ],

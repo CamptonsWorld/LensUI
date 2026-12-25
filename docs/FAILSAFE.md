@@ -499,7 +499,7 @@ A failure is logged and never stops Lens.
 
 One way to take Lens off a PC and leave nothing behind: `lens-ui.exe --uninstall-completely`
 (`full_uninstall.rs`). It is in the Start menu (Lens › **Uninstall Lens completely**), beside
-lens-ui.exe in the install folder, and in Settings › Back up & restore. In order:
+lens-ui.exe in the install folder, and in Settings › Help & Feedback › Back up & restore. In order:
 
 1. Asks once (Cancel is the default button), then whether to keep a settings backup in Documents.
    `--yes` skips both questions for scripts; add `--keep-backup` to keep one.

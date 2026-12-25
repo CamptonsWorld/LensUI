@@ -51,6 +51,6 @@ Tests: `lensIdPicture.test.ts`, and the picture case in `lensServer.test.ts`. Sc
 ## Not built yet
 
 - **Moving your ID to another PC**, and a recovery sheet. Until then the ID lives and dies with this Windows account.
-- **Settings › Account**: the same sheet should open from Settings, with your devices listed.
+- **An Account page in Settings**: the same sheet should open from Settings, with your devices listed.
 - **Pictures in Lens Chat** for people (the chat already draws photos and initials; it needs the contacts work first).
 - **A pet as your face**, once Pets are out of hiding.

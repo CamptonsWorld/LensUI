@@ -1,5 +1,5 @@
 /**
- * Theme & Look → Living themes: live tiles for the nine living packs, location, a time-lapse
+ * Appearance → Living themes: live tiles for the nine living packs, location, a time-lapse
  * scrubber for the previews, "Tint Lens with the sky", motion and weather. See docs/LIVING_THEMES.md.
  */
 import "./living.css";

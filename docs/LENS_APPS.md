@@ -103,7 +103,7 @@ These are not applied by this PR. Each is a small, additive edit.
 ```tsx
 import { LensApps } from "../apps/LensApps";
 import { AppsCard } from "../components/AppsCard";
-// tabs: add { id: "apps", label: "Apps", icon: <LayoutGrid size={16} /> } after "AI & Command"
+// tabs: add { id: "apps", label: "Apps", icon: <LayoutGrid size={16} /> } after "Lens Magic"
 {tab === "apps" && (
   <>
     <div className="cc-card" style={{ position: "relative" }}><LensApps /></div>

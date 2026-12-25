@@ -12,9 +12,9 @@ catches a moving wash of light. It's the Lens wallpaper, so it sits behind the d
 - **Off for existing users.** New users see a pre-ticked *Animated backdrop (subtle)* box on the Setup
   Wizard's *Pick a look* step; it is applied only when they press **Finish** (Escape or skipping
   setup changes nothing).
-- **One switch** in Theme & Look's current-theme hero; **Motion** (Still / Subtle / Lively) and a
+- **One switch** in Appearance's current-theme hero; **Motion** (Still / Subtle / Lively) and a
   **Scene** override under Customise › Wallpaper.
-- Theme cards in Theme & Look and the gallery show each pack's backdrop running at ~6–8 fps while on
+- Theme cards in Appearance and the gallery show each pack's backdrop running at ~6–8 fps while on
   screen.
 
 ## How it works
@@ -205,7 +205,7 @@ Shared files touched (small, additive): `src/playground/registry.ts` (register),
 
 ## Snippet for the settings hub (feature/settings-hub, Appearance page)
 
-The hub is rebuilding Theme & Look as an Appearance page. Mount the same two components; both read
+Appearance (once Theme and Look) is its page. Mount the same two components; both read
 and write the wallpaper settings themselves:
 
 ```tsx
@@ -226,7 +226,7 @@ Settings search entries: "Animated backdrop", "Backdrop motion", "Backdrop scene
 
 ## Tester Hub steps
 
-1. **High** — Theme & Look → turn on *Animated backdrop*. The desktop shows the theme's backdrop
+1. **High** — Appearance → turn on *Animated backdrop*. The desktop shows the theme's backdrop
    within a second; desktop icons stay clickable. Turn it off: the previous wallpaper comes back.
 2. **High** — With the backdrop on, open a game or a fullscreen video, then turn on Windows battery
    saver: Task Manager shows Lens's WebView CPU near 0 % while either is active.

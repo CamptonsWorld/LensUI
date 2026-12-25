@@ -1,14 +1,14 @@
 # Guide
 
 The Guide is the built-in helper that teaches Lens: Settings, the dock, Command, the browser
-bridge and Windows basics. It is **off until the user turns it on** (Settings › Windows & Quick ›
+bridge and Windows basics. It is **off until the user turns it on** (Settings › Lens Magic ›
 Guide card, or the first time someone opens it). It works fully offline. When Lens AI is on,
 it can also answer in plain sentences, but only from Lens's own help text.
 
 ## What it does
 
 - **Search.** Type "how do I…" and get the top three matching settings, lessons or commands. Each
-  result shows where it lives (`Settings › Theme & Look › Mouse pointer`) and has a **Show me**
+  result shows where it lives (`Settings › Appearance › Mouse pointer`) and has a **Show me**
   button.
 - **Show me.** Opens the right surface and tab, waits until that page is drawn, opens the section,
   the card's own tab or More options where the control is, scrolls to it and draws a calm ring round
@@ -135,7 +135,7 @@ import { GuideDrawer } from "../guide/GuideDrawer";
 import { GuideCard } from "../components/GuideCard";
 import { openGuide } from "../guide/coach";
 
-// Windows & Quick tab, next to <BackupRestoreCard />:
+// Help & Feedback page, next to <BackupRestoreCard />:
 <GuideCard />
 
 // Last child of the Control Center root, so it overlays every tab:
@@ -239,6 +239,6 @@ Parity (`tools/parity/guide/`) renders each scene in obsidian and alabaster-dayl
 
 - `home`, `search`, `answer`, `lesson`
 - `coach`: the real Control Center with a Show-me highlight on Hot Corners
-- `drawer`: the drawer over Theme & Look
+- `drawer`: the drawer over Appearance
 
 `coach` fails if the ring doesn't find its target.

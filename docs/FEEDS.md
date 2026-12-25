@@ -70,7 +70,7 @@ A source is a `SourceCfg { id, kind, label, enabled, url, host, account, vaultKe
 
 ## Snippets for shared files (not edited on this branch)
 
-**Settings hub** (`src/surfaces/…Settings` pages) — add two cards under *AI & Command* (or a new *Feeds & Messages* page):
+**Settings hub** (`src/surfaces/…Settings` pages) — add two cards under *Lens Magic* (or a new *Feeds & Messages* page):
 
 ```tsx
 import { FeedsCard } from "../components/FeedsCard";

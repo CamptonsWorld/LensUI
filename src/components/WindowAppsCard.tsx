@@ -18,7 +18,7 @@ const SIDES: { id: string; label: string }[] = [
 ];
 
 /**
- * Settings › Windows › Apps and window buttons. One list of the apps Lens has seen: a switch for
+ * Settings › Windows & Keys › Apps and window buttons. One list of the apps Lens has seen: a switch for
  * Lens's window buttons per app (stored in `windowControls.excludedProcesses`), which apps a rule
  * leaves alone, and a locked "Protected" badge on the apps Lens never touches (anti-cheat games,
  * Windows shell hosts and Lens itself; `win_rules::is_protected_process`). Also which side the

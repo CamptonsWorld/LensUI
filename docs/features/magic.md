@@ -124,7 +124,7 @@ this into a Dashboard, a Magic Mouse mode, a Magic Start button, Shelf → Notes
   (DuckDuckGo HTML + Wikipedia through the approved-site fetch path; stubbed in E2E). Reachable
   from the bar, Command ("magic search …"), the Magic window / Lens › panels (`magic_search`
   action) and an optional hotkey. In Lens Browser it goes to the browser's side panel.
-- Settings: AI & Command › Selection bar (`SelectionBarCard.tsx`, `config.selectionBar`).
+- Settings: Lens Magic › Selection bar (`SelectionBarCard.tsx`, `config.selectionBar`).
 - Tests: Rust units in the files above; `selectionBar.test.ts`, `magicSearch.test.ts`; parity
   `tools/parity/magic` scenes `selbar*`, `msearch*`; goldens `selection-bar-*`, `magic-search-*`;
   E2E `selection-bar` (Notepad).

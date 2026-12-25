@@ -217,7 +217,7 @@ LRCLIB timings drift on live versions and radio edits. The lyrics header (and Im
 Settings › Music › Synced lyrics › **Offer translations** adds Translate to the lyrics header. Translating:
 
 1. Looks for a saved translation of these lines into this language first (`music_translation_get(key)`; the key is made from the lines and the language, `translate.ts › translationKey`, 32 hex characters).
-2. Otherwise asks Lens AI (`ai_ask`, tools off): the local model when one is running on this PC, else the provider chosen in Settings › AI. The privacy mode applies unchanged: Local only refuses cloud providers; Ask each time shows the shared Send / Don't send card in Now Playing; the usage log records it. Only the numbered lyric lines are sent.
+2. Otherwise asks Lens AI (`ai_ask`, tools off): the local model when one is running on this PC, else the provider chosen in Settings › Lens Magic › AI engine. The privacy mode applies unchanged: Local only refuses cloud providers; Ask each time shows the shared Send / Don't send card in Now Playing; the usage log records it. Only the numbered lyric lines are sent.
 3. Saves the answer (`music_translation_put`) with the provider's name, which is shown under the lyrics ("Translated by Ollama · llama3.2, on this PC · saved on this PC").
 
 "Translate into" defaults to the Windows display language. Original / Translated / Both switches what the lyrics show (saved as `lyricsView`). The built-in script assistant can't translate and says so.

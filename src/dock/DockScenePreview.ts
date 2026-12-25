@@ -1,5 +1,5 @@
 /**
- * A miniature screen with the Dock drawn in a given style, used by the Theme & Look hero, the Dock
+ * A miniature screen with the Dock drawn in a given style, used by the Appearance hero, the Dock
  * tab's style cards and the setup wizard. Pure CSS shapes, so it follows the active theme tokens.
  * (The compact 112×64 SVG used in option lists is `DockStylePreview` in ./DockStylePreview.)
  */

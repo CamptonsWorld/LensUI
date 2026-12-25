@@ -5,7 +5,7 @@ details (suggested by local OCR), copy its text, translate it in place, frame it
 copy, save, pin, keep it in the Lens clipboard, paste it to Claude, ask about it, or hand it to an
 app. Research and the feature ranking are in [SNIP_RESEARCH.md](SNIP_RESEARCH.md).
 
-Everything is **off until you turn it on** (Settings › Lens Snip), local, and reversible.
+Everything is **off until you turn it on** (Settings › Lens Magic › Lens Snip), local, and reversible.
 
 ## What's in it
 

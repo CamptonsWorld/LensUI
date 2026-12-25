@@ -16,7 +16,7 @@ const parseHhmm = (s: string) => {
 
 type Connect = "rss" | "bluesky" | "mastodon" | "github" | "x" | null;
 
-/** Settings › Feeds. Credentials go straight to the sealed vault; this card never reads them back. */
+/** Settings › Focus & Notifications › Feeds. Credentials go straight to the sealed vault; this card never reads them back. */
 export function FeedsCard() {
   const [s, setS] = useState<FeedsSettings | null>(null);
   const [sources, setSources] = useState<SourceView[]>([]);

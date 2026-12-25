@@ -17,8 +17,8 @@ B wins on friendliness: one obvious place to look, nothing covers the page, deep
 ## How it works
 
 - **The pill:** one Simple / Advanced pill sits at the top of the sidebar. It's a radiogroup; the arrow keys switch it, and the thumb slides with a transform.
-- **Simple sidebar:** Quick, Appearance, Dock & Bar, Windows & Keys, AI & Command, Music, Display, Sound, Network, Power, Accessibility and Privacy. The other pages fold under **··· More (N pages)**. A folded page you open from search or a link still shows.
-- **Card pages** (Appearance, Dock & Bar, Windows & Keys, AI & Command) open on visual cards. The whole original page sits below under **More options**, which reveals with a fade and slide (transform and opacity only). Nothing above it moves.
+- **Simple sidebar:** Quick, Appearance, Dock & Bar, Windows & Keys, Lens Magic, Music, Display, Sound, Network, Power, Accessibility and Privacy. The other pages fold under **··· More (N pages)**. A folded page you open from search or a link still shows.
+- **Card pages** (Appearance, Dock & Bar, Windows & Keys, Lens Magic) open on visual cards. The whole original page sits below under **More options**, which reveals with a fade and slide (transform and opacity only). Nothing above it moves.
 - **Pages left as they are:** Music, Display, Sound (the mixer with its white fill bars), Network and Power are already essentials-only, so they show unchanged in Simple.
 - **Search** always searches everything. In Simple mode, results that are folded away or live under More options carry an **Advanced** tag. Opening one opens More options at that section.
 - **Default:** new users start Simple; existing users keep Advanced so nothing disappears. A first setup's Finish or Skip writes `"simple"` when no mode was picked (`markSeen`, src/setup/flow.ts): left empty, the mode read as Advanced the moment setup was done, so a new user's Settings opened on everything (0.7.2 real-PC check). A one-time chip ("New here? Simple shows the essentials." / "Too much? Try Simple") offers the other mode until one is picked.
@@ -32,7 +32,7 @@ B wins on friendliness: one obvious place to look, nothing covers the page, deep
 | Appearance | Theme (8 real pack previews, "All themes ›"); Light/Dark/Auto; Accent (8 swatches); Living wallpaper (animated spectrum, opens Creator); Dock style and material (the eight Dock styles as real mini Docks, then material and rim; the same pickers as Dock & Bar, added 2026-12-09) |
 | Dock & Bar | Dock style (6 real mini Docks); Size (slider and live icon preview); Auto-hide (animated window and Dock illustration and choice); Screen edge (4 edge diagrams) |
 | Windows & Keys | Window buttons (real dots: Yellow·Green·Red default, Green first, Mac order, Windows buttons); Start with Windows (respects the dev-build guard); Hot corners (corner pulse); Alt + drag (moving window and Alt key) |
-| AI & Command | Lens assistant on/off with engine tiles (Offline / On this PC / Claude, "Connect Claude ›"); Lens Command (mini bar); Magic right-click (mini menu); Voice (try it / settings) |
+| Lens Magic | Lens assistant on/off with engine tiles (Offline / On this PC / Claude, "Connect Claude ›"); Lens Command (mini bar); Magic right-click (mini menu); Voice (try it / settings) |
 
 **Reset** (in the open More options row): Dock goes back to 40 px, bottom edge and auto-hide off. Windows & Keys goes back to Yellow·Green·Red, with hot corners and Alt+drag off.
 
@@ -43,7 +43,7 @@ Everything shown in Simple now has a visual. The remaining Advanced-only setting
 - **Appearance › Customise:** fonts, folder icon style, shape style (the shape style has chips but no preview).
 - **Dock & Bar:** top bar height, clock format, magnification amount (a number only).
 - **Windows & Keys:** hotkey list, window rules, shell mode.
-- **AI & Command:** engine privacy modes, permissions, context packs, the right-click order editor.
+- **Lens Magic:** engine privacy modes, permissions, context packs, the right-click order editor.
 - **Desktop:** sessions and widgets (text rows).
 - **Windows pages:** Focus, Privacy, Update, Time, Accessibility and Gaming are mostly rows and toggles. They are fine for Advanced, but a few would benefit from icons.
 

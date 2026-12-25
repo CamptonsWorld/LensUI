@@ -130,7 +130,7 @@ export const NotePreview: React.FC<{ items: Item[]; date?: Date; demo?: boolean 
           Send to a contact
         </label>
         {contacts && contacts.length === 0 ? (
-          <p className="snp-note">Sending works with Matrix rooms you've connected in Settings › Notifications › Messages.</p>
+          <p className="snp-note">Sending works with Matrix rooms you've connected in Settings › Focus & Notifications › Messages.</p>
         ) : (
           <div className="snp-row">
             <select id="snp-to" className="snp-select" value={to} onChange={(e) => setTo(e.target.value)} disabled={send.stage === "awaiting"}>

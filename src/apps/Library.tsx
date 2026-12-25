@@ -191,7 +191,7 @@ export function Library({
         </div>
       )}
       {m.updates.length > 0 && (
-        <Section title="Updates" subtitle={ctl.autoUpdate ? "Apps Lens installed update on their own (Settings › Apps)" : "Nothing updates until you press Update"} count={m.updates.length}>
+        <Section title="Updates" subtitle={ctl.autoUpdate ? "Apps Lens installed update on their own (Settings › Lens Apps)" : "Nothing updates until you press Update"} count={m.updates.length}>
           <div className="la-lib-list" role="list" aria-label="Apps with an update">
             {m.updates.map((r) => (
               <Row key={r.app.id} row={r} ctl={ctl} live={live} onOpen={onOpen} />

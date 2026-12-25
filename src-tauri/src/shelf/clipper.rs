@@ -89,7 +89,7 @@ pub fn is_approved(folder: &str, approved: &[String]) -> bool {
 pub fn note_path(folder: &str, sub: Option<&str>, name: &str, approved: &[String], exists: &dyn Fn(&Path) -> bool) -> Result<PathBuf, String> {
     let f = normalise_folder(folder)?;
     if !is_approved(&f, approved) {
-        return Err("Approve this folder first (Settings › Clipper).".into());
+        return Err("Approve this folder first (Settings › Lens Magic › Context packs & clipper).".into());
     }
     let mut dir = PathBuf::from(&f);
     if let Some(s) = sub.map(str::trim).filter(|s| !s.is_empty()) {

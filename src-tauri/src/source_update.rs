@@ -796,7 +796,7 @@ fn build_release(plan: &BuildPlan, step: &(dyn Fn(&str, u8) + Sync)) -> Result<(
     if let Some(l) = log {
         msg.push_str(&format!(" Full log: {l}"));
     }
-    msg.push_str(" Check now in Settings › Updates offers it again.");
+    msg.push_str(" Check now in Settings › Help & Feedback › Updates offers it again.");
     Err(msg)
 }
 
@@ -1030,7 +1030,7 @@ pub fn restart_into_build(app: &tauri::AppHandle) -> Result<String, String> {
     let from_dev = side.is_some();
     let exe = side.unwrap_or_else(|| new_exe_path(&current));
     if !exe.exists() {
-        return Err("The new build isn't there any more. Check now in Settings › Updates offers it again.".into());
+        return Err("The new build isn't there any more. Check now in Settings › Help & Feedback › Updates offers it again.".into());
     }
     let ready = std::env::temp_dir().join(format!("lens-swap-ready-{}", std::process::id()));
     let _ = std::fs::remove_file(&ready);

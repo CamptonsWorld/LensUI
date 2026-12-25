@@ -85,7 +85,7 @@ export const HeroTile: React.FC<{
   );
 };
 
-/** Collapsible section with a one-line summary, the same pattern as Theme & Look › Customise. */
+/** Collapsible section with a one-line summary, the same pattern as Appearance › Customise. */
 export const Section: React.FC<{
   id: string;
   title: string;

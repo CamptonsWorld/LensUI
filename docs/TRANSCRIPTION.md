@@ -6,7 +6,7 @@ Lens turns audio and video into text on this PC. Nothing is uploaded.
 
 **Where to start a transcription:**
 
-- Settings › Transcription
+- Settings › Lens Magic › Transcription
 - Explorer › right-click a media file › **Transcribe with Lens**
 - the browser's **Lens › Transcribe video**
 - the `transcribe_file` / `transcribe_url` commands
