@@ -1,4 +1,5 @@
-import { burstOf, person, roundTrip } from "../extras";
+import { critterOf, whole } from "../critters";
+import { burstOf, comes, person, roundTrip } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -76,23 +77,23 @@ export function iceRink(): Scene {
     return t;
   };
   const SHOOT: Vec3 = [-0.42, 0, 0.42];
-  const shooter = scene.part({ pivot: SHOOT });
+  const shooter = scene.part({ pivot: SHOOT, near: { reach: 0.3, at: [SHOOT[0], 0.25, SHOOT[2]], turn: 0.55 } });
   scene.put(skater(red, red, { stick: true }), SHOOT, { yaw: -0.9, size: 1.25, part: shooter });
   const PUCK: Vec3 = [-0.76, 0.03, 0.42];
   const puck = scene.part({ pivot: PUCK });
   scene.add(cylinder(...PUCK, 0.052, 0.026, 0.008), black, { part: puck });
   const KEEP: Vec3 = [-1.62, 0, RINK.z];
-  const keeper = scene.part({ pivot: KEEP });
+  const keeper = scene.part({ pivot: KEEP, near: { reach: 0.32, at: [KEEP[0], 0.25, KEEP[2]], move: [0.03, 0, 0.17] } });
   scene.put(skater(blue, blue, { stick: true, pads: true }), KEEP, { yaw: Math.PI / 2, size: 1.25, part: keeper });
-  scene.put(skater(red, red, { stick: true, pads: true }), [1.62, 0, RINK.z], { yaw: -Math.PI / 2, size: 1.25 });
-  scene.put(skater(blue, blue, { stick: true }), [-0.98, 0, 0.88], { yaw: 2.2, size: 1.25 });
-  scene.put(skater(red, red, { stick: true }), [-1.12, 0, -0.32], { yaw: -0.6, size: 1.25 });
-  scene.put(skater(blue, blue, { stick: true }), [0.66, 0, -0.42], { yaw: -1.2, size: 1.25 });
-  scene.put(skater(white, black, { stripes: black }), [-0.2, 0, -0.5], { yaw: -0.3, size: 1.25 });
+  scene.put(skater(red, red, { stick: true, pads: true }), [1.62, 0, RINK.z], { yaw: -Math.PI / 2, size: 1.25, looks: 0.5 });
+  scene.put(skater(blue, blue, { stick: true }), [-0.98, 0, 0.88], { yaw: 2.2, size: 1.25, looks: 0.7 });
+  scene.put(skater(red, red, { stick: true }), [-1.12, 0, -0.32], { yaw: -0.6, size: 1.25, looks: 0.7 });
+  scene.put(skater(blue, blue, { stick: true }), [0.66, 0, -0.42], { yaw: -1.2, size: 1.25, looks: 0.7 });
+  scene.put(skater(white, black, { stripes: black }), [-0.2, 0, -0.5], { yaw: -0.3, size: 1.25, looks: 0.9 });
 
   // A figure skater in the middle, one leg behind them.
   const FIG: Vec3 = [0.36, 0, 0.34];
-  const figure = scene.part({ pivot: FIG });
+  const figure = scene.part({ pivot: FIG, near: { reach: 0.32, at: [FIG[0], 0.3, FIG[2]], turn: 2.6 } });
   scene.put(new Thing()
     .add(together(capsule([0, 0.04, 0], [0, 0.22, 0], 0.026), capsule([0, 0.22, 0], [0.02, 0.2, -0.2], 0.024)), skin)
     .add(together(box(0, 0.016, 0.02, 0.012, 0.016, 0.06), box(0.02, 0.2, -0.23, 0.012, 0.05, 0.014)), { mat: metal, tone: 1.25 })
@@ -112,11 +113,18 @@ export function iceRink(): Scene {
 
   // A dog who isn't allowed in here.
   const DOG: Vec3 = [1.28, 0, 0.98];
-  const dog = scene.part({ pivot: DOG });
+  const dog = scene.part({ pivot: DOG, near: { reach: 0.3, at: [DOG[0], 0.12, DOG[2]], move: [-0.36, 0, -0.06], turn: 2.4 } });
   scene.put(new Thing()
     .add(melted(0.025, ellipsoid(0, 0.09, 0, 0.075, 0.055, 0.14), sphere(0, 0.17, 0.14, 0.07), ellipsoid(0, 0.15, 0.215, 0.035, 0.03, 0.035), capsule([-0.05, 0.05, 0.08], [-0.15, 0.022, 0.15], 0.022), capsule([0.05, 0.05, 0.08], [0.15, 0.022, 0.13], 0.022), capsule([-0.05, 0.05, -0.08], [-0.15, 0.022, -0.14], 0.022), capsule([0.05, 0.05, -0.08], [0.15, 0.022, -0.16], 0.022), capsule([0, 0.11, -0.12], [0.04, 0.2, -0.2], 0.018)), (x, _y, z) => ({ mat: fract(x * 4 + z * 3.1 + 0.2) < 0.36 ? wood : white, tone: 1 }))
     .add(together(ellipsoid(-0.065, 0.17, 0.12, 0.022, 0.055, 0.035), ellipsoid(0.065, 0.17, 0.12, 0.022, 0.055, 0.035)), wood)
     .add(together(sphere(0, 0.165, 0.247, 0.016), sphere(-0.03, 0.195, 0.2, 0.012), sphere(0.03, 0.195, 0.2, 0.012)), black), DOG, { yaw: -0.4, size: 1.2, part: dog });
+
+  // ── the home team's bear, who skates to whoever points ──
+  const BEAR: Vec3 = [-1.5, 0.035, 1.2];
+  const mascot = whole(critterOf(kit, "bear", { fur: white, pale: white, coat: red, scarf: blue, left: "up", right: "side" }));
+  for (const s of [-1, 1]) mascot.add(box(s * 0.05, -0.014, 0.01, 0.013, 0.016, 0.085), { mat: metal, tone: 1.2 });
+  const { who: bear } = comes(scene, mascot, BEAR, { yaw: 1.2, size: 1.75, waddles: [0.13, 0.95], from: [-1.75, BEAR[1], 1.18], to: [0.3, BEAR[1], 1.26], speed: 2.0, strolls: 6 });
+  scene.spot("Let the bear do a pirouette", { who: bear, at: [BEAR[0], 0.4, BEAR[2]] }, 0.3, act.spin({ who: bear, through: BEAR, along: [0, 1, 0] }, 2.4, 4), act.hop({ who: bear }, 0.9, 0.3, { after: 0.7 }));
 
   // ── the ice machine ──
   const MACH: Vec3 = [1.32, 0, -0.42];
@@ -131,7 +139,7 @@ export function iceRink(): Scene {
   // ── the stands ──
   const ROWS = [0, 1, 2, 3].map((i) => ({ y: 0.34 + i * 0.2, z: -0.98 - i * 0.19 }));
   scene.add(together(...ROWS.map(({ y, z }) => box(-0.3, y / 2, z - 0.02, 1.98, y / 2, 0.115))), (x, y, _z, _nx, ny) => ({ mat: ny > 0.5 ? blue : metal, tone: ny > 0.5 ? (fract((x + 9) / 0.62) < 0.1 ? 1.4 : 0.8) : fract(y / 0.2) < 0.2 ? 0.6 : 0.85 }));
-  const crowd = [-1, 0, 1].map((k) => scene.part({ pivot: [-0.3 + k * 1.32, 0.5, -1.2] }));
+  const crowd = [-1, 0, 1].map((k) => scene.part({ pivot: [-0.3 + k * 1.32, 0.5, -1.2], near: { reach: 0.95, at: [-0.3 + k * 1.32, 0.8, -1.25], move: [0, 0.08, 0] } }));
   const coats = [red, blue, gold, pink, kit.mat("mint", { surface: "grass", glow: 0.3 }), white, kit.mat("teal", { surface: "pine", glow: 0.3 })];
   ROWS.forEach(({ y, z }, row) => {
     for (let i = 0; i < 15; i += 1) {
@@ -159,7 +167,7 @@ export function iceRink(): Scene {
   figureAt(":", 0.0, 0.075);
   figureAt("1", 0.38, 0.075);
   const HORN: Vec3 = [B[0] + 1.08, B[1] + 0.08, B[2]];
-  const horn = scene.part({ pivot: HORN });
+  const horn = scene.part({ pivot: HORN, near: { reach: 0.24, turn: 0.18 } });
   scene.add(together(tipped(cone(HORN[0], HORN[1], HORN[2] + 0.06, 0.035, 0.13, 0.11), [HORN[0], HORN[1], HORN[2] + 0.06], [1, 0, 0], Math.PI / 2 - 0.15), pole([HORN[0] - 0.2, HORN[1], HORN[2]], [HORN[0], HORN[1], HORN[2]], 0.026)), (x, y, z, _nx, _ny, nz) => ({ mat: nz > 0.75 && flat(x - HORN[0], y - HORN[1]) < 0.105 ? dark : gold, tone: z > HORN[2] ? 1.1 : 0.9 }), { part: horn });
 
   // Teddy bears wait inside the stands until everybody throws theirs.
@@ -177,7 +185,7 @@ export function iceRink(): Scene {
   scene.add(tipped(box(H[0], 1.0, H[2] + 0.02, 0.46, 0.025, 0.3, 0.01), [H[0], 1.0, H[2]], [1, 0, 0], 0.32), (x) => ({ mat: fract((x + 9) / 0.23) < 0.5 ? red : white, tone: 1.05 }));
   scene.put(person(kit, { coat: "leaf", legs: dark, skin, hatMat: white }), [H[0] - 0.02, 0.1, H[2] - 0.12], { yaw: -0.2, size: 1.25 });
   const CUP: Vec3 = [H[0] - 0.2, 0.4, H[2] + 0.1];
-  const cup = scene.part({ pivot: CUP });
+  const cup = scene.part({ pivot: CUP, near: { reach: 0.22, at: [CUP[0], CUP[1] + 0.1, CUP[2]], move: [0, 0.07, 0], turn: 0.8 } });
   scene.add(together(cone(CUP[0], CUP[1] + 0.07, CUP[2], 0.055, 0.075, 0.07), cylinder(CUP[0] + 0.24, CUP[1] + 0.035, CUP[2], 0.045, 0.035)), (_x, y) => ({ mat: y > CUP[1] + 0.125 ? wood : red, tone: y > CUP[1] + 0.125 ? 0.7 : 1.1 }), { part: cup });
   scene.put(kit.steam(7, 0.03), [CUP[0], CUP[1] + 0.16, CUP[2]]);
 

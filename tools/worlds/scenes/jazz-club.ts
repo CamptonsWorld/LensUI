@@ -1,9 +1,9 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { burstOf, leaning, person, spelt, upright } from "../extras";
+import { burstOf, comes, leaning, person, spelt, upright } from "../extras";
 import { Kit, type Colour } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
-import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, noise, pole, shape, sphere, step, tipped, together, without, type Vec3 } from "../shapes";
+import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, noise, pole, shape, sphere, step, tipped, together, unit, type Vec3, without } from "../shapes";
 
 const [WIDE, DEEP] = [2.25, 1.3];
 /** The floor of the club, its stage, and how far the street above reaches to the front. */
@@ -85,7 +85,7 @@ export function jazzClub(): Scene {
 
   // ── on the street: a taxi, and a cat that knows the tune ──
   const X: Vec3 = [-1.45, ROAD, -0.5];
-  const taxi = scene.part({ pivot: X });
+  const taxi = scene.part({ pivot: X, near: { reach: 0.38, at: [X[0], 0.2, X[2]], wakes: true }, axis: [0, 0, 1], swing: 0.014, beats: 38 });
   scene.put(new Thing()
     .add(melted(0.03, box(0, 0.16, 0, 0.13, 0.07, 0.31, 0.04), box(0, 0.27, -0.02, 0.105, 0.075, 0.15, 0.04)), (x, y, z) => {
       if (y > 0.235 && y < 0.31 && z > -0.15 && z < 0.12) return Math.abs(z + 0.02) < 0.012 || Math.abs(y - 0.232) < 0.01 ? gold : { mat: blue, tone: 1.2 };
@@ -96,14 +96,14 @@ export function jazzClub(): Scene {
     .add(box(0, 0.365, -0.02, 0.05, 0.025, 0.025, 0.01), glow, { shadow: false })
     .add(together(sphere(-0.08, 0.17, 0.31, 0.024), sphere(0.08, 0.17, 0.31, 0.024)), glow, { shadow: false })
     .add(together(sphere(-0.09, 0.17, -0.31, 0.02), sphere(0.09, 0.17, -0.31, 0.02)), red, { shadow: false }), X, { yaw: Math.PI / 2, size: 1.12, part: taxi });
-  const guest = scene.part({ pivot: [0.12, PATH, -0.98] });
-  scene.put(new Thing()
+  // Somebody with an umbrella walks along the wet pavement to whoever points.
+  const { who: guest } = comes(scene, new Thing()
     .with(person(kit, { coat: "bloom", legs: "dark", skin, hat: "none", wave: true }), [0, 0, 0])
     .add(shape((x, y, z) => Math.max(Math.abs(flat(flat(x - 0.02, z), (y - 0.4) * 1.1) - 0.2) - 0.013, 0.5 - y) * 0.8, [0.02, 0.56, 0], 0.22), (x, _y, z) => ({ mat: blue, tone: fract((Math.atan2(z, x - 0.02) / Math.PI) * 4) < 0.14 ? 0.7 : 1.15 }))
-    .add(pole([0.1, 0.36, 0.02], [0.03, 0.58, 0], 0.01), black), [0.12, PATH, -0.98], { yaw: 0.2, size: 1.05, part: guest });
+    .add(pole([0.1, 0.36, 0.02], [0.03, 0.58, 0], 0.01), black), [0.12, PATH, -1.0], { yaw: 1.1, size: 1.1, hops: [0.03, 0.34], from: [-1.1, PATH, -1.08], to: [2.0, PATH, -1.06], speed: 0.95, strolls: 9 });
   const C: Vec3 = [1.52, TOP, FACE - 0.04];
   const cat = scene.part({ pivot: C });
-  scene.put(kit.cat(kit.mat("tom", { surface: "roof", gain: 1, glow: 0.62 })), C, { yaw: 0.2, size: 0.95, part: cat });
+  scene.put(kit.cat(kit.mat("tom", { surface: "roof", gain: 1, glow: 0.62 })), C, { yaw: 0.2, size: 0.95, part: cat, looks: 0.8 });
   const song = (at: Vec3, mats: number[], after = 0, tall = 1) => mats.flatMap((mat, k) => NOTE.flatMap((row, j) => [...row].flatMap((c, i) => (c === "1" ? [{ at: [at[0] - 0.1 + k * 0.17 + i * 0.042, at[1] + (0.04 + 0.13 * (k % 2)) * tall - j * 0.042, at[2]] as Vec3, faces: [0.3, 0.1, 1] as Vec3, r: 0.029, mat, start: after + k * 0.36 }] : []))));
   const meow = burstOf(scene, { speed: 0.02, gravity: -0.34, seconds: 2.6 }, song([C[0], C[1] + 0.6, C[2] + 0.1], [orange, white]));
 
@@ -163,7 +163,7 @@ export function jazzClub(): Scene {
     .add(melted(0.02, cone(0, 0.13, 0, 0.1, 0.05, 0.13), cone(0, 0.28, 0, 0.045, 0.055, 0.05)), (x, y, z) => ({ mat: red, tone: noise(x * 30, y * 30, z * 30) > 0.35 ? 1.6 : 1.05 }))
     .add(together(sphere(0, 0.4, 0.005, 0.055), capsule([0, 0.32, 0], [0, 0.36, 0], 0.024), capsule([-0.055, 0.31, 0], [-0.1, 0.24, 0.08], 0.018), capsule([0.055, 0.31, 0], [0.13, 0.42, 0.05], 0.018)), skin)
     .add(melted(0.02, ellipsoid(0, 0.425, -0.016, 0.062, 0.05, 0.056), sphere(-0.045, 0.37, -0.03, 0.036), sphere(0.045, 0.37, -0.03, 0.036)), { mat: black, tone: 1.1 })
-    .add(sphere(0.05, 0.445, 0.02, 0.022), { mat: kit.mat("bloom", { glow: 0.5 }), tone: 1.1 }), N, { yaw: 0.1, size: 1.12, part: singer });
+    .add(sphere(0.05, 0.445, 0.02, 0.022), { mat: kit.mat("bloom", { glow: 0.5 }), tone: 1.1 }), N, { yaw: 0.1, size: 1.12, part: singer, looks: 0.4 });
   scene.add(together(pole([N[0] - 0.02, STAGE, N[2] + 0.13], [N[0] - 0.02, STAGE + 0.38, N[2] + 0.13], 0.01), sphere(N[0] - 0.02, STAGE + 0.41, N[2] + 0.12, 0.026), cylinder(N[0] - 0.02, STAGE + 0.012, N[2] + 0.13, 0.06, 0.01)), { mat: steel, tone: 1.2 });
   const Z: Vec3 = [1.72, STAGE, -0.02];
   const sax = scene.part({ pivot: Z, axis: [1, 0, 0] });
@@ -174,7 +174,9 @@ export function jazzClub(): Scene {
   const wail = burstOf(scene, { speed: 0.02, gravity: -0.4, seconds: 2.4 }, song([Z[0] + 0.02, STAGE + 0.86, Z[2] + 0.24], [gold, blue]));
   for (const [x, z, y] of [[0.7, -0.35, 0.95], [1.55, -0.3, 0.95]]) scene.lamp([x, FLOOR + y, z], { reach: 1.5, power: 1, group: 1, halo: 0 });
 
-  scene.put(leaning(kit.beam(1.06, 0.03, 0.2, { count: 90, group: 1, r: 0.011 }), [1, 0, 0], 1.3), [N[0], KERB - 0.05, N[2] - 0.28]);
+  // The spotlight looks for whoever points.
+  const SPOT: Vec3 = [N[0], KERB - 0.05, N[2] - 0.28];
+  scene.put(leaning(kit.beam(1.06, 0.03, 0.2, { count: 90, group: 1, r: 0.011 }), [1, 0, 0], 1.3), SPOT, { part: scene.part({ pivot: SPOT, watch: { front: unit([0, -Math.sin(1.3), Math.cos(1.3)]), most: 0.8 } }) });
 
   // ── the bar, and what happens behind it ──
   const R: Vec3 = [-1.36, FLOOR, -0.62];
@@ -191,11 +193,11 @@ export function jazzClub(): Scene {
     .with(person(kit, { coat: "white", legs: "dark", skin, hat: "none" }), [0, 0, 0])
     .add(ellipsoid(0, 0.4, -0.012, 0.062, 0.042, 0.06), { mat: orange, tone: 0.75 })
     .add(together(capsule([-0.018, 0.345, 0.062], [0.018, 0.345, 0.062], 0.012), box(0, 0.285, 0.052, 0.026, 0.01, 0.01)), { mat: black, tone: 1 })
-    .add(melted(0.01, cylinder(0.1, 0.34, 0.1, 0.03, 0.05, 0.01), cylinder(0.1, 0.405, 0.1, 0.018, 0.02)), { mat: steel, tone: 1.4 }), [R[0] - 0.08, FLOOR + 0.2, R[2] - 0.22], { yaw: 0.25, size: 1.15, part: barman });
+    .add(melted(0.01, cylinder(0.1, 0.34, 0.1, 0.03, 0.05, 0.01), cylinder(0.1, 0.405, 0.1, 0.018, 0.02)), { mat: steel, tone: 1.4 }), [R[0] - 0.08, FLOOR + 0.2, R[2] - 0.22], { yaw: 0.25, size: 1.15, part: barman, looks: 0.5 });
   const fizz = scene.burst({ at: [R[0] + 0.06, FLOOR + 0.72, R[2] - 0.05], count: 60, mat: [glow, kit.mat("bloom"), blue], r: 0.021, speed: 0.75, gravity: 0.5, seconds: 1.9, spread: 0.7, wide: 0.05, way: [0.1, 1, 0.3] });
   for (const [x, mat] of [[-1.72, blue], [-1.0, red]] as const) {
     scene.add(together(cylinder(x, FLOOR + 0.24, R[2] + 0.27, 0.075, 0.02, 0.01), pole([x, FLOOR, R[2] + 0.27], [x, FLOOR + 0.23, R[2] + 0.27], 0.018)), { mat: gold, tone: 0.9 });
-    scene.put(person(kit, { coat: mat, legs: "dark", skin, hat: "cap", hatMat: mat, sits: true }), [x, FLOOR + 0.24, R[2] + 0.27], { yaw: Math.PI + (x < -1.4 ? 0.7 : -0.7), size: 1.08 });
+    scene.put(person(kit, { coat: mat, legs: "dark", skin, hat: "cap", hatMat: mat, sits: true }), [x, FLOOR + 0.24, R[2] + 0.27], { yaw: Math.PI + (x < -1.4 ? 0.7 : -0.7), size: 1.08, looks: 0.6 });
   }
 
   // ── tables with candles ──
@@ -210,17 +212,17 @@ export function jazzClub(): Scene {
     for (const [a, coat, hat] of people) {
       const at: Vec3 = [x + Math.sin(a) * 0.32, FLOOR + 0.17, z - Math.cos(a) * -0.32];
       scene.add(together(cylinder(at[0], FLOOR + 0.15, at[2], 0.075, 0.015), pole([at[0], FLOOR, at[2]], [at[0], FLOOR + 0.15, at[2]], 0.02)), wood);
-      scene.put(person(kit, { coat, legs: "dark", skin, hat, hatMat: coat, sits: true }), at, { yaw: a + Math.PI, size: 1.05 });
+      scene.put(person(kit, { coat, legs: "dark", skin, hat, hatMat: coat, sits: true }), at, { yaw: a + Math.PI, size: 1.05, looks: 0.6 });
     }
   }
   const ROSE: Vec3 = [0.74, FLOOR + 0.5, 0.92];
-  const rose = scene.part({ pivot: ROSE, axis: [0.3, 0, 1] });
+  const rose = scene.part({ pivot: ROSE, axis: [0.3, 0, 1], near: { reach: 0.2, move: [0, 0.05, 0], turn: 0.4 } });
   scene.add(sphere(...ROSE, 0.034), { mat: red, tone: 1.4 }, { part: rose, shadow: false });
   scene.add(capsule([ROSE[0], ROSE[1] - 0.03, ROSE[2]], [ROSE[0] + 0.02, ROSE[1] - 0.13, ROSE[2]], 0.01), green, { part: rose, shadow: false });
 
   // ── two who dance ──
   const G: Vec3 = [DANCE[0], FLOOR, DANCE[1]];
-  const dancers = scene.part({ pivot: G, axis: [0, 1, 0], swing: 0.35, beats: 4 });
+  const dancers = scene.part({ pivot: G, axis: [0, 1, 0], swing: 0.35, beats: 4, near: { reach: 0.34, at: [G[0], G[1] + 0.3, G[2]], turn: 1.6 } });
   scene.put(new Thing()
     .with(person(kit, { coat: "black", legs: "black", skin, hat: "cap", hatMat: "black" }), [-0.075, 0, 0], Math.PI / 2, 1.05)
     .add(melted(0.02, cone(0.09, 0.14, 0, 0.15, 0.04, 0.12), cone(0.09, 0.29, 0, 0.04, 0.052, 0.05)), (_x, y) => ({ mat: gold, tone: fract(y / 0.045) < 0.3 ? 0.85 : 1.25 }))
@@ -232,7 +234,7 @@ export function jazzClub(): Scene {
   const M: Vec3 = [-0.24, FLOOR, -0.98];
   scene.add(without(ellipsoid(M[0], FLOOR + 0.02, -DEEP + 0.09, 0.14, 0.18, 0.05), ellipsoid(M[0], FLOOR + 0.02, -DEEP + 0.13, 0.1, 0.14, 0.05)), { mat: gold, tone: 0.8 });
   scene.add(ellipsoid(M[0], FLOOR + 0.03, -DEEP + 0.1, 0.1, 0.13, 0.012), { mat: black, tone: 0.6 });
-  const mouse = scene.part({ pivot: M, shown: [0, 0, 0.16] });
+  const mouse = scene.part({ pivot: M, shown: [0, 0, 0.16], near: { reach: 0.26, at: [M[0], FLOOR + 0.12, -DEEP + 0.15], move: [0, 0, 0.22], stays: 1 } });
   scene.put(leaning(new Thing()
     .add(melted(0.015, ellipsoid(0, 0.065, 0, 0.05, 0.065, 0.045), sphere(0, 0.148, 0.01, 0.045)), { mat: steel, tone: 1.25 })
     .add(together(sphere(-0.046, 0.2, 0, 0.032), sphere(0.046, 0.2, 0, 0.032)), { mat: skin, tone: 1 })
@@ -252,7 +254,7 @@ export function jazzClub(): Scene {
   scene.spot("Spin the dancers round", [G[0], G[1] + 0.3, G[2]], 0.3, act.spin(dancers, 3.4, 3), act.burst(glitter, 0.5));
   scene.spot("Switch the lights in the club", [0.32, STAGE - 0.06, 0.22], 0.2, act.lamps(1));
   scene.spot("Switch the sign over the door", SIGN, 0.42, act.lamps(0));
-  scene.spot("Hail the taxi", [X[0], 0.2, X[2]], 0.36, act.go(taxi, 5.4, { move: [1.25, 0, 0] }), act.hop(guest, 0.6, 0.12), act.hop(guest, 0.6, 0.12, { after: 0.7 }));
+  scene.spot("Hail the taxi", [X[0], 0.2, X[2]], 0.36, act.go(taxi, 5.4, { move: [1.25, 0, 0] }), act.hop({ who: guest }, 0.6, 0.12), act.hop({ who: guest }, 0.6, 0.12, { after: 0.7 }));
   scene.spot("Let the cat sing along", [C[0], C[1] + 0.18, C[2]], 0.2, act.burst(meow), act.hop(cat, 0.6, 0.07, { turn: 0.3 }), act.hop(cat, 0.6, 0.07, { turn: -0.3, after: 0.8 }));
   scene.lamp([-0.1, FLOOR + 1.0, 0.5], { reach: 1.2, power: clamp(0.55, 0, 1), group: 1, halo: 0 });
   return scene;

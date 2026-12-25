@@ -1,4 +1,4 @@
-import { burstOf, person, upright } from "../extras";
+import { burstOf, comes, person, upright } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
 import { skyLike } from "../skies";
@@ -52,7 +52,7 @@ export function tailorsShop(): Scene {
   scene.add(melted(0.02, box(T[0] + 0.18, T[1] + 0.022, T[2] + 0.04, 0.6, 0.02, 0.36, 0.012), box(T[0] + 0.18, T[1] - 0.16, T[2] + 0.45, 0.6, 0.2, 0.018, 0.01)), (x, y, z) => ({ mat: slit(x, z) && y > T[1] ? wood : red, tone: y > T[1] ? (Math.abs(z - T[2] - 0.05) < 0.014 && fract(x / 0.075) < 0.5 ? 1.6 : 1) : 0.92 + 0.14 * Math.sin(x * 26) }));
   const CUT: Vec3 = [T[0] + 0.42, T[1] + 0.12, T[2] + 0.05];
   const blades = [-1, 1].map((s) => {
-    const part = scene.part({ pivot: CUT, axis: [0.25, 1, 0] });
+    const part = scene.part({ pivot: CUT, axis: [0.25, 1, 0], near: { reach: 0.32, turn: s * 0.24 } });
     scene.put(new Thing()
       .add(shape((x, y, z) => Math.max(Math.abs(y) - 0.02, x - 0.02, -0.44 - x, s * z - 0.052 * clamp((x + 0.44) / 0.3, 0, 1), -s * z - 0.012) * 0.8, [-0.2, 0, 0], 0.26), { mat: steel, tone: 1.15 })
       .add(together(pole([0, 0, 0], [0.17, 0, -s * 0.085], 0.024), shape((x, y, z) => flat(flat((x - 0.27) / 1.25, z + s * 0.115) - 0.072, y) - 0.024, [0.27, 0, -s * 0.115], 0.13)), teal), CUT, { part, yaw: s * 0.22, size: 1.05 });
@@ -62,7 +62,7 @@ export function tailorsShop(): Scene {
 
   // A needle that sews on its own, with its thread in a loop behind it.
   const N: Vec3 = [T[0] - 0.12, T[1] + 0.24, T[2] + 0.28];
-  const needle = scene.part({ pivot: N, axis: [0, 0, 1] });
+  const needle = scene.part({ pivot: N, axis: [0, 0, 1], near: { reach: 0.22, move: [0, 0.08, 0] } });
   scene.add(tipped(together(cone(N[0], N[1], N[2], 0.005, 0.024, 0.2), sphere(N[0], N[1] + 0.21, N[2], 0.032)), N, [0, 0, 1], -0.35), { mat: steel, tone: 1.25 }, { part: needle, shadow: false });
   const loop = (u: number): Vec3 => [N[0] + 0.075 - 0.52 * u, N[1] + 0.2 + 0.24 * Math.sin(u * Math.PI * 1.35), N[2] + 0.05 * Math.sin(u * 7)];
   for (let i = 0; i < 46; i += 1) scene.disc({ at: loop(i / 45), faces: [0.2, 0.3, 1], r: 0.019, mat: gold, tone: 1.2, moves: 32 + needle });
@@ -79,7 +79,7 @@ export function tailorsShop(): Scene {
   // ── the tailor, asleep ──
   const A: Vec3 = [-1.92, 0, -0.92];
   scene.put(new Thing().add(melted(0.04, box(0, 0.17, 0, 0.27, 0.14, 0.24, 0.05), box(0, 0.45, -0.22, 0.27, 0.36, 0.07, 0.07), box(-0.27, 0.27, 0.02, 0.06, 0.2, 0.24, 0.05), box(0.27, 0.27, 0.02, 0.06, 0.2, 0.24, 0.05)), (x, y) => ({ mat: green, tone: fract((x + 9) / 0.12) < 0.14 || fract(y / 0.12) < 0.12 ? 0.75 : 1 })), A, { yaw: 0.55 });
-  const tailor = scene.part({ pivot: [A[0] + 0.04, 0.3, A[2] + 0.06] });
+  const tailor = scene.part({ pivot: [A[0] + 0.04, 0.3, A[2] + 0.06], near: { reach: 0.42, at: [A[0] + 0.05, 0.62, A[2] + 0.1], move: [0, 0.03, 0], turn: 0.16 } });
   scene.put(new Thing()
     .with(person(kit, { coat: white, legs: dark, skin, hat: "none", sits: true }), [0, 0, 0])
     .add(melted(0.01, cone(0, 0.09, 0.012, 0.076, 0.05, 0.06), sphere(0, 0.14, 0.01, 0.045)), (x, _y, z) => ({ mat: z > 0.045 && Math.abs(x) < 0.018 ? white : lilac, tone: 1 }))
@@ -95,7 +95,7 @@ export function tailorsShop(): Scene {
   scene.add(melted(0.025, box(M[0], M[1] + 0.03, M[2], 0.33, 0.028, 0.12, 0.015), box(M[0] + 0.24, M[1] + 0.17, M[2], 0.06, 0.14, 0.07, 0.02), box(M[0] - 0.02, M[1] + 0.3, M[2], 0.29, 0.05, 0.062, 0.03), box(M[0] - 0.26, M[1] + 0.25, M[2], 0.05, 0.075, 0.055, 0.02)), (x, y, z) => ({ mat: (z > M[2] + 0.05 && Math.abs(y - M[1] - 0.3 - 0.012 * Math.sin(x * 40)) < 0.014) || (z > M[2] + 0.1 && y < M[1] + 0.04 && y > M[1] + 0.02) ? gold : black, tone: 1.15 }));
   scene.add(together(cylinder(M[0] - 0.1, M[1] + 0.4, M[2], 0.036, 0.045), cylinder(M[0] - 0.1, M[1] + 0.355, M[2], 0.045, 0.01)), { mat: red, tone: 1.1 });
   const WHEEL: Vec3 = [M[0] + 0.33, M[1] + 0.27, M[2]];
-  const wheel = scene.part({ pivot: WHEEL, axis: [1, 0, 0] });
+  const wheel = scene.part({ pivot: WHEEL, axis: [1, 0, 0], near: { reach: 0.4, at: [M[0], M[1] + 0.2, M[2]], turn: 1.4 } });
   scene.add(without(upright(WHEEL[0], WHEEL[1], WHEEL[2], 0.105, 0.024), ...[0, 1, 2].map((i) => upright(WHEEL[0], WHEEL[1] + 0.055 * Math.cos(i * 2.094), WHEEL[2] + 0.055 * Math.sin(i * 2.094), 0.026, 0.1))), { mat: gold, tone: 1.1 }, { part: wheel });
   const punch = scene.part({ pivot: [M[0] - 0.26, M[1] + 0.13, M[2]] });
   scene.add(together(pole([M[0] - 0.26, M[1] + 0.07, M[2]], [M[0] - 0.26, M[1] + 0.2, M[2]], 0.015), box(M[0] - 0.26, M[1] + 0.09, M[2] + 0.01, 0.028, 0.01, 0.03)), { mat: steel, tone: 1.2 }, { part: punch });
@@ -105,7 +105,7 @@ export function tailorsShop(): Scene {
   // ── a gown and a suit with nobody in them ──
   const G: Vec3 = [1.06, 0, -0.92];
   scene.add(together(cylinder(G[0], 0.02, G[2], 0.17, 0.022, 0.01), pole([G[0], 0, G[2]], [G[0], 0.55, G[2]], 0.024)), wood);
-  const gown = scene.part({ pivot: G });
+  const gown = scene.part({ pivot: G, near: { reach: 0.46, at: [G[0], 0.6, G[2]], turn: 1 } });
   scene.add(shape((x, y, z) => {
     const [r, a] = [flat(x - G[0], z - G[2]), Math.atan2(z - G[2], x - G[0])];
     const u = clamp((y - 0.14) / 0.56, 0, 1);
@@ -117,7 +117,7 @@ export function tailorsShop(): Scene {
   scene.add(together(cylinder(G[0], 1.03, G[2], 0.036, 0.05), sphere(G[0], 1.1, G[2], 0.042)), wood, { part: gown });
   const U: Vec3 = [1.96, 0, -0.78];
   scene.add(cylinder(U[0], 0.02, U[2], 0.17, 0.022, 0.01), wood);
-  const suit = scene.part({ pivot: U });
+  const suit = scene.part({ pivot: U, near: { reach: 0.46, at: [U[0], 0.62, U[2]], turn: -0.55, move: [0, 0.03, 0] } });
   scene.put(new Thing()
     .add(together(...[-1, 1].map((s) => melted(0.01, capsule([s * 0.075, 0.06, 0], [s * 0.065, 0.46, 0], 0.062), ellipsoid(s * 0.08, 0.035, 0.05, 0.05, 0.035, 0.095)))), (_x, y, z) => ({ mat: y < 0.075 ? black : lilac, tone: y < 0.075 ? 1.3 : fract(_x / 0.036) < 0.3 && z > 0 ? 0.75 : 0.95 }))
     .add(melted(0.03, box(0, 0.65, 0, 0.13, 0.2, 0.075, 0.03), box(0, 0.8, 0, 0.17, 0.05, 0.075, 0.03), capsule([-0.18, 0.8, 0], [-0.25, 0.52, 0.06], 0.05), capsule([0.18, 0.8, 0], [0.32, 0.66, 0.12], 0.05), box(-0.06, 0.42, -0.07, 0.05, 0.14, 0.018, 0.01), box(0.06, 0.42, -0.07, 0.05, 0.14, 0.018, 0.01)), (x, y, z): Paint => ({ mat: z > 0.05 && Math.abs(x) < 0.02 + (y - 0.55) * 0.22 && y > 0.55 ? white : blue, tone: z > 0.05 && Math.abs(Math.abs(x) - 0.035 - (y - 0.55) * 0.24) < 0.016 ? 0.6 : 0.8 }))
@@ -138,23 +138,41 @@ export function tailorsShop(): Scene {
   // ── a cat, and wool ──
   const C: Vec3 = [-0.5, 0, 1.06];
   const cat = scene.part({ pivot: C });
-  scene.put(kit.cat(kit.mat("tabby", { surface: "wood", gain: 1.5, glow: 0.4 })), C, { yaw: 1.05, size: 1.15, part: cat });
+  scene.put(kit.cat(kit.mat("tabby", { surface: "wood", gain: 1.5, glow: 0.4 })), C, { yaw: 1.05, size: 1.15, part: cat, looks: 0.8 });
   const Y: Vec3 = [0.02, 0.13, 1.2];
-  const ball = scene.part({ pivot: Y, axis: [0, 0, -1] });
+  const ball = scene.part({ pivot: Y, axis: [0, 0, -1], near: { reach: 0.24, move: [0.15, 0, 0], turn: 1.15 } });
   scene.add(sphere(...Y, 0.13), (x, y, z) => ({ mat: pink, tone: fract((x - Y[0] + (y - Y[1]) * 0.8) / 0.045) < 0.34 || fract((z - Y[2] - (y - Y[1]) * 0.7) / 0.05) < 0.2 ? 0.66 : 1.08 }), { part: ball });
   scene.add(together(...Array.from({ length: 14 }, (_, i) => { const at = (k: number): Vec3 => [Y[0] - 0.08 - k * 0.068, 0.016, Y[2] + 0.12 + 0.07 * Math.sin(k * 0.9)]; return capsule(at(i), at(i + 1), 0.018); })), { mat: pink, tone: 1 });
+
+  // ── a measuring tape that creeps over the floor like a snake ──
+  const TAPE: Vec3 = [-0.75, 0.012, 1.61];
+  const LONG = 0.105;
+  const ticks = (s: number): Paint => ({ mat: fract(s / 0.05) < 0.3 ? black : gold, tone: 1.1 });
+  const rears: [number, number][] = [[-0.075, 0.012], [-0.01, 0.018], [0.04, 0.07], [0.05, 0.14], [0.052, 0.2], [0.09, 0.245], [0.15, 0.25]];
+  const cobra = new Thing()
+    .add(together(...rears.slice(1).flatMap(([z, y], i) => [-0.028, 0, 0.028].map((x) => pole([x, rears[i][1], rears[i][0]], [x, y, z], 0.017)))), (_x, y, z) => ticks(y + z))
+    .add(box(0, 0.252, 0.172, 0.046, 0.014, 0.03, 0.005), { mat: steel, tone: 1.35 })
+    .add(together(sphere(-0.03, 0.283, 0.125, 0.023), sphere(0.03, 0.283, 0.125, 0.023)), { mat: white, tone: 1.1 })
+    .add(together(sphere(-0.033, 0.287, 0.144, 0.0125), sphere(0.033, 0.287, 0.144, 0.0125)), black);
+  const { who: creeps } = comes(scene, cobra, TAPE, { yaw: Math.PI / 2, size: 1.3, rocks: 0.1, beats: 6, from: [-2.1, TAPE[1], 1.6], to: [1.75, TAPE[1], 1.63], speed: 0.95, strolls: 8 });
+  for (let k = 1; k <= 8; k += 1) {
+    const at: Vec3 = [TAPE[0] - 0.06 - k * LONG, TAPE[1], TAPE[2]];
+    const who = scene.follower({ home: at, front: [1, 0, 0], after: { who: creeps, gap: 0.06 + k * LONG } });
+    const part = scene.part({ pivot: at, axis: [0, 1, 0], swing: 0.4, move: [0, 0, 0.026], start: k * 0.9, with: { who, pace: 15 } });
+    scene.put(new Thing().add(box(0, 0, 0, LONG * 0.62, 0.008, 0.046, 0.004), (x) => ticks(x + k * LONG)), at, { part });
+  }
 
   // ── a top hat on its boxes, and who lives under it ──
   const H: Vec3 = [2.12, 0, 1.24];
   scene.add(together(cylinder(H[0], 0.13, H[2], 0.27, 0.13, 0.01), cylinder(H[0], 0.245, H[2], 0.285, 0.03, 0.01)), (x, y, z) => ({ mat: y > 0.215 ? gold : fract(Math.atan2(z - H[2], x - H[0]) * 2.55) < 0.5 ? white : lilac, tone: 1 }));
   const MOUSE: Vec3 = [H[0], 0.275, H[2]];
-  const mouse = scene.part({ pivot: MOUSE });
+  const mouse = scene.part({ pivot: MOUSE, near: { reach: 0.34, at: [H[0], 0.42, H[2]], turn: 0.5, stays: 1 } });
   scene.put(new Thing()
     .add(melted(0.015, ellipsoid(0, 0.065, 0, 0.055, 0.065, 0.05), sphere(0, 0.148, 0.01, 0.048), cone(0, 0.138, 0.06, 0.012, 0.012, 0.012)), { mat: steel, tone: 1.05 })
     .add(together(sphere(-0.048, 0.2, 0, 0.034), sphere(0.048, 0.2, 0, 0.034), sphere(0, 0.14, 0.075, 0.014)), pink)
     .add(together(sphere(-0.02, 0.16, 0.052, 0.011), sphere(0.02, 0.16, 0.052, 0.011)), black)
     .add(ellipsoid(0, 0.055, 0.025, 0.05, 0.045, 0.036), red), MOUSE, { yaw: -0.1, size: 1.1, part: mouse });
-  const hat = scene.part({ pivot: [H[0], 0.3, H[2]], axis: [0.3, 0, 1] });
+  const hat = scene.part({ pivot: [H[0], 0.3, H[2]], axis: [0.3, 0, 1], near: { reach: 0.34, at: [H[0], 0.42, H[2]], move: [-0.03, 0.1, 0], turn: 0.3, stays: 1 } });
   scene.add(without(together(cylinder(H[0], 0.45, H[2], 0.135, 0.165, 0.02), cylinder(H[0], 0.295, H[2], 0.225, 0.016, 0.01)), cylinder(H[0], 0.4, H[2], 0.112, 0.17)), (_x, y) => ({ mat: Math.abs(y - 0.345) < 0.03 ? red : black, tone: 1.25 }), { part: hat });
 
   // ── light ──

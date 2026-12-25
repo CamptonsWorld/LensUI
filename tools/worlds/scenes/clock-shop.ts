@@ -1,8 +1,9 @@
-import { burstOf, gear, leaning, person } from "../extras";
+import { burstOf, gear, leaning, person, route } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
 import { skyLike } from "../skies";
 import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, noise, pole, shape, sphere, tipped, together, without, type Shape, type Vec3 } from "../shapes";
+import { birdOf, flies } from "../wings";
 
 const TAU = Math.PI * 2;
 const [WIDE, DEEP, TALL] = [2.0, 1.42, 2.36];
@@ -76,7 +77,7 @@ export function clockShop(): Scene {
   const pendulum = scene.part({ pivot: [G[0], 1.1, G[2] + 0.06], axis: [0, 0, 1], swing: 0.13, beats: 10 });
   scene.add(together(pole([G[0], 1.08, G[2] + 0.06], [G[0], 0.56, G[2] + 0.06], 0.012), disk(G[0], 0.54, G[2] + 0.07, 0.066, 0.016)), { mat: gold, tone: 1.25 }, { part: pendulum, shadow: false });
   const M: Vec3 = [G[0] + 0.27, 0, G[2] + 0.29];
-  const mouse = scene.part({ pivot: M });
+  const mouse = scene.part({ pivot: M, near: { reach: 0.24, at: [M[0], 0.14, M[2]], move: [0, 0.05, 0], turn: 0.7 } });
   scene.put(new Thing()
     .add(melted(0.015, ellipsoid(0, 0.065, 0, 0.055, 0.065, 0.05), sphere(0, 0.148, 0.01, 0.048), cone(0, 0.138, 0.06, 0.012, 0.012, 0.012)), { mat: steel, tone: 1.12 })
     .add(together(sphere(-0.048, 0.2, 0, 0.034), sphere(0.048, 0.2, 0, 0.034), sphere(0, 0.14, 0.075, 0.014), capsule([0, 0.02, -0.04], [0.09, 0.02, -0.11], 0.012)), { mat: skin, tone: 1 })
@@ -96,9 +97,12 @@ export function clockShop(): Scene {
   scene.add(shape((x, y, z) => Math.max(Math.abs(eaves(x, y) - 0.02) - 0.022, Math.abs(x - K[0]) - 0.27, Math.abs(z - K[2]) - 0.14) * 0.8, [K[0], K[1] + 0.2, K[2]], 0.36), (x, y, z) => ({ mat: red, tone: fract(z / 0.07 + 0.3 * noise(x * 9, y * 9, 0)) < 0.2 ? 0.7 : 1 }));
   scene.add(together(...[-0.1, 0, 0.1].map((x) => ellipsoid(K[0] + x, K[1] - 0.245 + Math.abs(x) * 0.3, K[2] + 0.07, 0.045, 0.028, 0.03))), green);
   for (const [x, y] of [[-0.07, 0.62], [0.08, 0.5]]) scene.add(together(pole([K[0] + x, K[1] - 0.2, K[2]], [K[0] + x, K[1] - y, K[2]], 0.009), ellipsoid(K[0] + x, K[1] - y - 0.06, K[2], 0.03, 0.065, 0.03)), (_x, yy) => ({ mat: yy > K[1] - y ? gold : wood, tone: fract(yy / 0.03) < 0.4 ? 0.6 : 1 }));
-  const cuckoo = scene.part({ pivot: [K[0], K[1] + 0.13, K[2]], shown: [0, 0, 0.22] });
-  scene.add(melted(0.015, ellipsoid(K[0], K[1] + 0.11, K[2] - 0.02, 0.036, 0.036, 0.06), sphere(K[0], K[1] + 0.145, K[2] + 0.025, 0.032)), { mat: blue, tone: 1.2 }, { part: cuckoo });
-  scene.add(cone(K[0], K[1] + 0.14, K[2] + 0.07, 0.014, 0.014, 0.012), gold, { part: cuckoo });
+  // The cuckoo sits in its window, and leaves it for whoever points.
+  const small = new Thing();
+  small.add(melted(0.015, ellipsoid(0, -0.02, -0.06, 0.036, 0.036, 0.06), sphere(0, 0.018, -0.015, 0.034)), { mat: blue, tone: 1.2 });
+  small.add(tipped(cone(0, 0.012, 0.032, 0.014, 0.003, 0.018), [0, 0.012, 0.032], [1, 0, 0], Math.PI / 2), gold).add(together(sphere(-0.014, 0.028, 0.014, 0.0085), sphere(0.014, 0.028, 0.014, 0.0085)), black);
+  const WINDOW: Vec3 = [K[0], K[1] + 0.125, K[2] + 0.08];
+  const { who: cuckoo } = flies(scene, birdOf(kit, { coat: blue, belly: white, beak: gold, wing: blue, tips: white, tail: "long" }), WINDOW, { yaw: 0, size: 0.8, flaps: 0.6, beats: 28, rest: new Thing().with(small, [0, 0, 0], 0, 1.25), from: [-1.5, 0.55, 0.28], to: [1.35, 2.05, 0.34], speed: 2.2, strolls: 9 });
   const calls = burstOf(scene, { speed: 0.02, gravity: -0.3, seconds: 2.2 }, [0, 0.6].flatMap((start, k) => ["0011", "0010", "0010", "1110", "1110"].flatMap((row, j) => [...row].flatMap((c, i) => (c === "1" ? [{ at: [K[0] - 0.02 + k * 0.17 + i * 0.045, K[1] + 0.52 + k * 0.08 - j * 0.045, K[2] + 0.2] as Vec3, faces: [-0.4, 0.1, 1] as Vec3, r: 0.031, mat: [red, blue][k], start }] : [])))));
 
   const O: Vec3 = [1.28, 1.64, BACK + 0.12];
@@ -109,7 +113,7 @@ export function clockShop(): Scene {
   });
   scene.add(together(...[-1, 1].map((s) => disk(O[0] + s * 0.082, O[1] + 0.12, O[2] + 0.085, 0.076, 0.016))), (x, y) => ({ mat: flat(Math.abs(x - O[0]) - 0.082, y - O[1] - 0.12) > 0.06 ? gold : white, tone: 1.12 }), { shadow: false });
   scene.add(cone(O[0], O[1] + 0.055, O[2] + 0.105, 0.012, 0.028, 0.032), gold);
-  const eyes = scene.part({ pivot: [O[0], O[1] + 0.12, O[2] + 0.1], move: [0.027, 0, 0], beats: 8 });
+  const eyes = scene.part({ pivot: [O[0], O[1] + 0.12, O[2] - 0.05], move: [0.027, 0, 0], beats: 8, watch: { front: [0, 0, 1], most: 0.24 } });
   scene.add(together(...[-1, 1].map((s) => disk(O[0] + s * 0.082, O[1] + 0.12, O[2] + 0.106, 0.032, 0.012))), black, { part: eyes, shadow: false });
 
   // ── a shelf of others that wait ──
@@ -146,7 +150,7 @@ export function clockShop(): Scene {
   });
   const S: Vec3 = [T[0] + 0.02, 0.5, T[2] - 0.44];
   scene.add(together(cylinder(S[0], 0.45, S[2], 0.16, 0.03), pole([S[0], 0, S[2]], [S[0], 0.45, S[2]], 0.035)), { mat: wood, tone: 0.8 });
-  const maker = scene.part({ pivot: S, axis: [1, 0, 0] });
+  const maker = scene.part({ pivot: S, axis: [1, 0, 0], near: { reach: 0.36, at: [S[0], S[1] + 0.4, S[2] + 0.1], turn: 0.14 } });
   scene.put(new Thing()
     .with(person(kit, { coat: lilac, legs: "dark", skin, hat: "none", sits: true }), [0, 0, 0])
     .add(box(0, 0.09, 0.052, 0.05, 0.075, 0.02, 0.01), green)
@@ -171,7 +175,7 @@ export function clockShop(): Scene {
 
   // A tin bird with a key in its back.
   const B: Vec3 = [T[0] - 0.66, T[1] + 0.02, T[2] + 0.02];
-  const bird = scene.part({ pivot: B });
+  const bird = scene.part({ pivot: B, near: { reach: 0.26, at: [B[0], B[1] + 0.14, B[2]], turn: 0.8 } });
   scene.put(new Thing()
     .add(melted(0.025, ellipsoid(0, 0.1, 0, 0.07, 0.07, 0.1), sphere(0, 0.19, 0.075, 0.052), ellipsoid(0, 0.13, -0.13, 0.03, 0.018, 0.06)), (_x, y, z) => ({ mat: y < 0.08 ? orange : blue, tone: Math.abs(z - 0.02) < 0.012 ? 0.7 : 1.15 }))
     .add(together(cone(0, 0.185, 0.14, 0.014, 0.014, 0.012), capsule([-0.03, 0.04, 0.01], [-0.03, 0, 0.02], 0.012), capsule([0.03, 0.04, 0.01], [0.03, 0, 0.02], 0.012), capsule([0, 0.16, -0.05], [0, 0.22, -0.08], 0.011), shape((x, y, z) => Math.max(Math.abs(flat(Math.abs(x) - 0.028, y - 0.235) - 0.022) - 0.01, Math.abs(z + 0.082) - 0.012), [0, 0.235, -0.082], 0.07)), gold)
@@ -181,7 +185,7 @@ export function clockShop(): Scene {
   // ── an alarm clock on a stool ──
   const A: Vec3 = [0.92, 0.36, 1.0];
   scene.add(together(cylinder(A[0], A[1] - 0.03, A[2], 0.19, 0.028, 0.01), ...[0.5, 2.6, 4.7].map((a) => pole([A[0] + Math.cos(a) * 0.09, A[1] - 0.05, A[2] + Math.sin(a) * 0.09], [A[0] + Math.cos(a) * 0.16, 0, A[2] + Math.sin(a) * 0.16], 0.022))), { mat: wood, tone: 0.95 });
-  const alarm = scene.part({ pivot: A, axis: [0.35, 0, 0.94] });
+  const alarm = scene.part({ pivot: A, axis: [0.35, 0, 0.94], near: { reach: 0.28, at: [A[0], A[1] + 0.22, A[2]], wakes: true }, swing: 0.06, beats: 40 });
   scene.put(new Thing()
     .add(disk(0, 0.19, 0, 0.155, 0.055), (x, y, _z, _nx, _ny, nz) => {
       const [u, v] = [x, y - 0.19];
@@ -193,7 +197,7 @@ export function clockShop(): Scene {
   // ── an hourglass that turns in its frame ──
   const H: Vec3 = [-0.62, 0.43, 0.86];
   scene.add(together(box(H[0], 0.03, H[2], 0.27, 0.03, 0.15, 0.01), box(H[0] - 0.235, 0.24, H[2], 0.024, 0.22, 0.04), box(H[0] + 0.235, 0.24, H[2], 0.024, 0.22, 0.04), sphere(H[0] - 0.235, H[1], H[2], 0.05), sphere(H[0] + 0.235, H[1], H[2], 0.05)), (_x, y) => ({ mat: y > 0.38 ? gold : wood, tone: 0.9 }));
-  const glass = scene.part({ pivot: H, axis: [1, 0, 0] });
+  const glass = scene.part({ pivot: H, axis: [1, 0, 0], near: { reach: 0.32, turn: 0.42 } });
   scene.add(together(cylinder(H[0], H[1] + 0.3, H[2], 0.17, 0.022, 0.01), cylinder(H[0], H[1] - 0.3, H[2], 0.17, 0.022, 0.01), pole([H[0] - 0.19, H[1], H[2]], [H[0] + 0.19, H[1], H[2]], 0.02)), gold, { part: glass });
   scene.add(shape((x, y, z) => Math.max(flat(x - H[0], z - H[2]) - 0.026 - 0.118 * Math.sin(Math.min(1, Math.abs(y - H[1]) / 0.2) * 1.45) ** 1.3, Math.abs(y - H[1]) - 0.28) * 0.7, H, 0.34), (x, y, z) => {
     const v = y - H[1];
@@ -205,7 +209,7 @@ export function clockShop(): Scene {
   // ── a cat that looks a little too long at a pocket watch ──
   const P: Vec3 = [-1.2, 0.62, 0.74];
   scene.add(together(cylinder(P[0], 0.02, P[2] - 0.24, 0.13, 0.02, 0.01), pole([P[0], 0, P[2] - 0.24], [P[0], 0.76, P[2] - 0.24], 0.02), capsule([P[0], 0.76, P[2] - 0.24], [P[0], 0.79, P[2]], 0.018)), gold);
-  const watch = scene.part({ pivot: [P[0], 0.78, P[2]], axis: [0, 0, 1] });
+  const watch = scene.part({ pivot: [P[0], 0.78, P[2]], axis: [0, 0, 1], near: { reach: 0.36, at: [P[0], 0.45, P[2]], wakes: true }, swing: 0.45, beats: 9 });
   for (let k = 0; k < 8; k += 1) scene.disc({ at: [P[0], 0.77 - k * 0.036, P[2]], faces: [0, 0, 1], r: 0.017, mat: gold, moves: 32 + watch, light: [0.9, 0.8, 0.6, 0] });
   scene.add(together(disk(P[0], P[1] - 0.25, P[2], 0.115, 0.024), sphere(P[0], P[1] - 0.115, P[2], 0.026)), (x, y, _z, _nx, _ny, nz) => {
     const [u, v] = [x - P[0], y - P[1] + 0.25];
@@ -214,7 +218,7 @@ export function clockShop(): Scene {
   const Q: Vec3 = [-1.66, 0.1, 0.66];
   scene.add(ellipsoid(Q[0], 0.06, Q[2], 0.25, 0.07, 0.22), (x, _y, z) => ({ mat: blue, tone: fract(Math.atan2(z - Q[2], x - Q[0]) * 1.9) < 0.12 ? 0.7 : 1 }));
   const cat = scene.part({ pivot: Q });
-  scene.put(kit.cat(kit.mat("tabby", { surface: "roof", gain: 1.12, glow: 0.42 })), Q, { yaw: 0.7, size: 1.2, part: cat });
+  scene.put(kit.cat(kit.mat("tabby", { surface: "roof", gain: 1.12, glow: 0.42 })), Q, { yaw: 0.7, size: 1.2, part: cat, looks: 0.8 });
   const spiral = burstOf(scene, { speed: 0.02, gravity: -0.1, seconds: 3 }, Array.from({ length: 56 }, (_, i) => {
     const [a, r] = [i * 0.34, 0.02 + i * 0.0036];
     return { at: [Q[0] + Math.cos(a) * r, 0.78 + Math.sin(a) * r, Q[2] + 0.1] as Vec3, faces: [-0.4, 0.1, 1] as Vec3, r: 0.02, mat: swirl, start: (i / 56) * 0.7 };
@@ -234,13 +238,13 @@ export function clockShop(): Scene {
     });
   scene.put(cupboard, D, { yaw: -0.62 });
   const hinge = inside(-0.21, 0, 0.18);
-  const door = scene.part({ pivot: hinge });
+  const door = scene.part({ pivot: hinge, near: { reach: 0.46, at: inside(0, 0.62, 0.2), turn: -0.55, stays: 1 } });
   scene.put(new Thing().add(box(0.21, 0.61, 0.012, 0.215, 0.53, 0.02, 0.008), (x, y, _z, _nx, _ny, nz) => {
     if (flat(x - 0.37, y - 0.6) < 0.03 && nz > 0) return gold;
     if (nz > 0.5 && flat((x - 0.21) / 0.8, y - 0.9) < 0.08) return { mat: swirl, tone: 1.1 };
     return { mat: lilac, tone: Math.min(0.215 - Math.abs(x - 0.21), Math.abs(y - 0.62), 0.53 - Math.abs(y - 0.61)) < 0.03 ? 0.66 : 0.98 };
   }), hinge, { yaw: -0.62, part: door });
-  const dino = scene.part({ pivot: inside(0, 0, -0.17), shown: [ds * 0.56, 0, dc * 0.56] });
+  const dino = scene.part({ pivot: inside(0, 0, -0.17), shown: [ds * 0.56, 0, dc * 0.56], near: { reach: 0.46, at: inside(0, 0.62, 0.2), move: [ds * 0.2, 0, dc * 0.2], stays: 0.8 } });
   scene.put(new Thing()
     .add(melted(0.04, ellipsoid(0, 0.24, -0.02, 0.1, 0.13, 0.1), capsule([0, 0.32, 0.02], [0, 0.48, 0.05], 0.066), ellipsoid(0, 0.56, 0.09, 0.09, 0.075, 0.115), ellipsoid(0, 0.535, 0.2, 0.066, 0.045, 0.07), capsule([-0.055, 0.16, 0], [-0.06, 0.03, 0.02], 0.045), capsule([0.055, 0.16, 0], [0.06, 0.03, 0.02], 0.045)), (_x, y, z) => ({ mat: z > 0.06 && y < 0.36 ? gold : green, tone: 1.12 }))
     .add(together(...[-1, 1].map((s) => sphere(s * 0.062, 0.61, 0.12, 0.03)), ...[-0.035, 0, 0.035].map((x) => cone(x, 0.505, 0.255, 0.004, 0.011, 0.014))), white)
@@ -249,7 +253,7 @@ export function clockShop(): Scene {
   const sparkle = scene.burst({ at: inside(0, 0.66, 0.2), count: 80, mat: [swirl, kit.mat("glow"), blue], r: 0.026, speed: 0.7, gravity: -0.05, seconds: 2.6, spread: 1.1, wide: 0.18, way: [ds, 0.3, dc] });
 
   // ── what a person can touch ──
-  scene.spot("Call the cuckoo out", [K[0], K[1] + 0.12, K[2] + 0.1], 0.26, act.go(cuckoo, 1.3, { move: [0, 0, 0.22] }), act.go(cuckoo, 1.3, { move: [0, 0, 0.22], after: 1.4 }), act.burst(calls, 0.2));
+  scene.spot("Call the cuckoo out", [K[0], K[1] + 0.12, K[2] + 0.1], 0.26, act.burst(calls, 0.2), ...route(scene, cuckoo, [[-1.2, 1.25, 0.3], [-0.2, 0.85, 0.3], [1.2, 1.5, 0.3]], 0.1).acts);
   scene.spot("Make the owl roll its eyes", [O[0], O[1] + 0.06, O[2] + 0.1], 0.27, act.hop(eyes, 0.7, 0.036), act.bow(eyes, 0.7, [0, -0.036, 0], 0.7), act.hop(eyes, 0.7, 0.036, { after: 1.4 }), act.bow(eyes, 0.7, [0, -0.036, 0], 2.1));
   scene.spot("Send the mouse up the clock", [M[0], 0.14, M[2]], 0.2, act.go(mouse, 4.2, { move: [-0.2, 1.72, -0.16] }), act.burst(struck, 1.4), ...[0, 0.3, 0.6, 0.9, 1.2, 2.7, 3.0, 3.3].map((after) => act.swing(mouse, 0.3, { turn: 0.3, after })));
   scene.spot("Spin the hands of the clock", C, CR, act.spin(hands[1], 4, -6), act.spin(hands[0], 4, -1));

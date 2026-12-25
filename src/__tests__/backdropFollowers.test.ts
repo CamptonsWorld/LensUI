@@ -73,6 +73,24 @@ describe("somebody who comes to the pointer", () => {
     expect(looks()[2]).toBeGreaterThan(0.95);
   });
 
+  test("levels out after a climb or a dive, and never turns its back on a pointer above it", () => {
+    // Before a wall, and as high as it likes.
+    const bird: Leader = { home: [0, 0, 0], front: [0, 0, 1], from: [-3, 0, 0], to: [3, 4, 0.1], speed: 3 };
+    const { all, run } = outside([bird]);
+    const looks = () => all.carrier(0).turn([0, 0, 1]);
+    run(0.8, [0.3, 4, 0]);
+    expect(looks()[1]).toBeGreaterThan(0.5);
+    run(4, [0.3, 4, 0]);
+    expect(Math.abs(looks()[1])).toBeLessThan(0.03);
+    run(0.8, [0.3, 0, 0]);
+    expect(looks()[1]).toBeLessThan(-0.5);
+    run(4, [0.3, 0, 0]);
+    expect(Math.abs(looks()[1])).toBeLessThan(0.03);
+    // Over the top of its box, and a little behind it.
+    run(5, [0.3, 7, -0.6]);
+    expect(looks()[2]).toBeGreaterThan(0.5);
+  });
+
   test("those behind go the same way, each at their own distance", () => {
     const row = [0.5, 0.9].map((gap): WorldFollower => ({ home: add(dog.home, [0, 0, 1], -gap), front: [0, 0, 1], after: { who: 0, gap } }));
     const { run, jumped } = outside([dog, ...row]);

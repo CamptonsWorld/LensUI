@@ -1,5 +1,5 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { burstOf, leaning, person, wheel } from "../extras";
+import { burstOf, comes, leaning, person, wheel } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -80,7 +80,7 @@ export function driveIn(): Scene {
   const parked = scene.part();
   scene.put(car(red, true), A, { yaw: Math.PI, size: 1.08, part: parked });
   scene.put(car(teal, false).with(couple(kit.mat("cloth"), kit.mat("brass"))), B, { yaw: Math.PI + 0.06, size: 1.08, part: parked });
-  const top = scene.part({ pivot: [C[0], C[1] + 0.29, C[2] + 0.2], axis: [1, 0, 0] });
+  const top = scene.part({ pivot: [C[0], C[1] + 0.29, C[2] + 0.2], axis: [1, 0, 0], near: { reach: 0.32, at: [C[0], C[1] + 0.36, C[2] + 0.05], turn: 0.32, stays: 0.8 } });
   scene.put(car(kit.mat("brass"), false).with(couple(red, teal)), C, { yaw: Math.PI, size: 1.08 });
   scene.add(shape((x, y, z) => { const [u, v, w] = [x - C[0], y - C[1] - 0.41, z - C[2] - 0.08]; return Math.max(Math.abs(u) - 0.145, Math.abs(v + 0.28 * w * w) - 0.018, Math.abs(w) - 0.17) * 0.9; }, [C[0], C[1] + 0.4, C[2] + 0.08], 0.26), cream, { part: top });
   scene.put(car(cream, true), F1, { yaw: Math.PI - 0.05, size: 1.08, part: parked });
@@ -98,7 +98,7 @@ export function driveIn(): Scene {
   scene.add(together(...[0, 1, 2, 3].map((i) => { const a = 0.4 + (i / 4) * Math.PI * 2; return pole([N[0] + Math.cos(a) * 0.32, 0.38, N[2] + Math.sin(a) * 0.32], [N[0] + Math.cos(a) * 0.32, 0.86, N[2] + Math.sin(a) * 0.32], 0.018); })), chrome);
   scene.add(melted(0.03, cylinder(N[0], 0.9, N[2], 0.46, 0.035, 0.02), ellipsoid(N[0], 0.94, N[2], 0.3, 0.1, 0.3)), (x, y, z) => (y < 0.935 && flat(x - N[0], z - N[2]) > 0.42 ? lit : { mat: fract(((Math.atan2(z - N[2], x - N[0]) + 7) / 6.2832) * 14) < 0.5 ? red : cream, tone: 1.05 }));
   const corn = kit.mat("popcorn", { surface: "light", gain: 1.05, glow: 0.3 });
-  const bag = scene.part({ pivot: [N[0], 1.06, N[2]] });
+  const bag = scene.part({ pivot: [N[0], 1.06, N[2]], near: { reach: 0.32, at: [N[0], 1.32, N[2]], move: [0, 0.07, 0], turn: 0.4 } });
   // A paper bag of popcorn on the roof, as large as a person.
   scene.add(shape((x, y, z) => { const v = (y - 1.02) / 0.42; const r = 0.13 + 0.06 * v; return Math.max(Math.abs(x - N[0]) - r, Math.abs(z - N[2]) - r, Math.abs(v - 0.5) * 0.42 - 0.21) * 0.85; }, [N[0], 1.24, N[2]], 0.36), (x, _y, z, nx) => ({ mat: fract(((Math.abs(nx) > 0.5 ? z - N[2] : x - N[0]) + 1) / 0.1) < 0.5 ? red : cream, tone: 1 }), { part: bag });
   scene.add(melted(0.02, ...Array.from({ length: 15 }, (_, i) => { const [a, r] = [i * 2.4, 0.05 * Math.sqrt(i)]; return sphere(N[0] + Math.cos(a) * r * 0.9, 1.45 + 0.07 * Math.cos(r * 6) + (i % 3) * 0.012, N[2] + Math.sin(a) * r * 0.9, 0.05); })), (x, y, z) => ({ mat: corn, tone: 1 + 0.25 * noise(x * 18, y * 18, z * 18) }), { part: bag });
@@ -107,9 +107,9 @@ export function driveIn(): Scene {
   const pops = scene.burst({ at: [N[0], 1.52, N[2]], count: 120, mat: [corn, white], r: 0.036, speed: 1.75, gravity: 2.6, seconds: 2, spread: 0.7, wide: 0.12, light: [1, 1, 0, 0] });
 
   // ── a waitress on roller skates, with a tray ──
-  const K: Vec3 = [1.72, 0, 0.98];
-  const skates = scene.part({ pivot: [0.75, 0, 0.98] });
-  scene.put(person(kit, { coat: teal, legs: "sand", hat: "cap", hatMat: "white", wave: true }).add(shape((x, y, z) => Math.max(Math.abs(y - 0.13 + 0.1 * flat(x, z)) - 0.02, flat(x, z) - 0.13), [0, 0.13, 0], 0.15), teal).add(cylinder(0.14, 0.44, 0.02, 0.085, 0.01, 0.004), chrome).add(together(cylinder(0.11, 0.49, 0.02, 0.022, 0.04), cylinder(0.17, 0.49, 0.04, 0.022, 0.04)), (_x, y) => (y > 0.51 ? cream : red)).add(together(...[-0.035, 0.035].flatMap((x) => [-0.03, 0.03].map((z) => sphere(x, -0.012, z, 0.02)))), red), [K[0], 0.05, K[2]], { yaw: Math.PI, size: 1.05, part: skates });
+  const K: Vec3 = [1.44, 0, -0.1];
+  // She waits by the stand and skates along the front row to whoever points.
+  const { who: skates } = comes(scene, person(kit, { coat: teal, legs: "sand", hat: "cap", hatMat: "white", wave: true }).add(shape((x, y, z) => Math.max(Math.abs(y - 0.13 + 0.1 * flat(x, z)) - 0.02, flat(x, z) - 0.13), [0, 0.13, 0], 0.15), teal).add(cylinder(0.14, 0.44, 0.02, 0.085, 0.01, 0.004), chrome).add(together(cylinder(0.11, 0.49, 0.02, 0.022, 0.04), cylinder(0.17, 0.49, 0.04, 0.022, 0.04)), (_x, y) => (y > 0.51 ? cream : red)).add(together(...[-0.035, 0.035].flatMap((x) => [-0.03, 0.03].map((z) => sphere(x, -0.012, z, 0.02)))), red), [K[0], 0.05, K[2]], { yaw: -1.1, size: 1.12, rocks: 0.1, beats: 7, from: [-1.95, 0.05, -0.4], to: [1.5, 0.05, -0.3], speed: 1.9, strolls: 6 });
 
   // ── the neon sign with an arrow ──
   const G: Vec3 = [-2.2, 0, 1.1];
@@ -128,7 +128,7 @@ export function driveIn(): Scene {
 
   // ── what a touch does ──
   scene.spot("Pop the popcorn", [N[0], 1.3, N[2]], 0.34, act.swing(bag, 1.6, { turn: 0.5 }), act.burst(pops), act.burst(pops, 1.8));
-  scene.spot("Send the skating server round", [K[0], 0.32, K[2]], 0.26, act.spin(skates, 5.5, 1), act.hop(skates, 0.5, 0.12, { after: 2.4 }));
+  scene.spot("Twirl the skating server", { who: skates, at: [K[0], 0.34, K[2]] }, 0.26, act.spin({ who: skates, through: [K[0], 0, K[2]], along: [0, 1, 0] }, 2.2, 4), act.hop({ who: skates }, 0.6, 0.16, { after: 0.7 }));
   scene.spot("Open or close the car roof", [C[0], C[1] + 0.32, C[2] + 0.05], 0.27, act.flip(top, 1.3, { turn: 2.3, move: [0, -0.04, 0.02] }));
   scene.spot("Drive the pink car round", [E1[0], 0.25, E1[2]], 0.38, act.spin(drive, 8, 1));
   scene.spot("Send hearts from the blue car", [B[0], B[1] + 0.36, B[2]], 0.26, act.burst(love), act.hop(parked, 0.4, 0.02));

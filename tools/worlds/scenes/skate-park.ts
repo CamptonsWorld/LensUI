@@ -1,4 +1,4 @@
-import { burstOf, beast, person, roundTrip, upright } from "../extras";
+import { beast, burstOf, comes, person, upright } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -42,7 +42,7 @@ export function skatePark(): Scene {
   const board = (deck: number): Thing => new Thing().add(shape((x, y, z) => Math.max(Math.abs(z) - 0.052, Math.abs(y - 0.045 - 1.4 * Math.max(0, Math.abs(x) - 0.13) ** 2 * 3) - 0.013, Math.abs(x) - 0.2) * 0.8, [0, 0.05, 0], 0.22), deck).add(together(...[-0.11, 0.11].flatMap((x) => [-0.035, 0.035].map((z) => sphere(x, 0.018, z, 0.022)))), white);
   const helmet = (coat: number, mat: number, wave = false): Thing => person(kit, { coat, legs: violet, skin, hat: "none", wave }).add(shape((x, y, z) => Math.max(flat(flat(x, z), y - 0.385) - 0.07, 0.38 - y) * 0.9, [0, 0.41, 0], 0.09), mat);
   // The skater hangs from the pipe's own middle, so the wheels never leave the wood.
-  const drop = scene.part({ pivot: [CX, CY, CZ], axis: [0, 0, 1], swing: 0.05, beats: 2 });
+  const drop = scene.part({ pivot: [CX, CY, CZ], axis: [0, 0, 1], swing: 0.05, beats: 2, near: { reach: 0.5, at: [CX, 0.4, CZ], turn: 0.62 } });
   scene.put(new Thing().with(board(gold), [0, 0, 0]).with(helmet(red, teal, true), [0, 0.055, 0], 0.35), [CX, CY - R + 0.012, CZ + 0.05], { size: 1.12, part: drop });
   const dust = scene.burst({ at: [CX, 0.2, CZ + 0.1], count: 40, mat: [kit.mat("mist"), white], r: 0.032, speed: 0.6, gravity: 0.4, seconds: 1.3, spread: 1, wide: 0.5 });
 
@@ -86,12 +86,12 @@ export function skatePark(): Scene {
   }, { part: fresh, shadow: false });
   const S: Vec3 = [WX - 0.62, 0, WZ + 0.42];
   const sprayer = scene.part({ pivot: S });
-  scene.put(person(kit, { coat: violet, legs: "dark", skin, hat: "hood", hatMat: violet, wave: true }).add(cylinder(0.13, 0.45, 0.03, 0.02, 0.035), red), S, { yaw: 2.6, size: 1.12, part: sprayer });
+  scene.put(person(kit, { coat: violet, legs: "dark", skin, hat: "hood", hatMat: violet, wave: true }).add(cylinder(0.13, 0.45, 0.03, 0.02, 0.035), red), S, { yaw: 2.6, size: 1.12, part: sprayer, looks: 0.7 });
   const paint = burstOf(scene, { speed: 0.4, gravity: 0.15, seconds: 1.7 }, Array.from({ length: 130 }, (_, i) => ({ at: [WX - 0.8 + kit.rnd() * 1.6, 0.15 + kit.rnd() * 0.95, WZ + 0.13] as Vec3, faces: [kit.between(-0.5, 0.5), kit.between(-0.3, 0.6), 1] as Vec3, r: kit.between(0.03, 0.08), mat: [pink, violet, gold, white][i % 4], start: kit.rnd(), light: [1, 0.9, 0, 0] as [number, number, number, number] })));
 
   // ── a boom box as large as a bench ──
   const B: Vec3 = [0.42, 0, -0.18];
-  const box1 = scene.part({ pivot: [B[0], 0, B[2]], axis: [0, 0, 1] });
+  const box1 = scene.part({ pivot: [B[0], 0, B[2]], axis: [0, 0, 1], near: { reach: 0.36, at: [B[0], 0.25, B[2]], wakes: true }, swing: 0.05, beats: 40 });
   scene.add(box(B[0], 0.19, B[2], 0.36, 0.18, 0.1, 0.03), (x, y, _z, _nx, ny, nz) => {
     const [u, v] = [x - B[0], y - 0.19];
     if (nz < 0.5) return { mat: red, tone: ny > 0.5 ? 1.15 : 0.95 };
@@ -114,8 +114,7 @@ export function skatePark(): Scene {
 
   // ── a dog that rolls along the front ──
   const D: Vec3 = [-2.0, 0, 1.42];
-  const dog = scene.part({ pivot: D });
-  scene.put(new Thing().with(board(teal), [0, 0, 0], 0, 1.25).with(beast(kit, { coat: "ginger", long: 0.13, wide: 0.062, deep: 0.066, legs: 0.1, neck: [0.03, 0.07], head: 0.07, snout: "wall", tail: "long", ears: "side", thick: 0.022 }), [0, 0.06, 0], Math.PI / 2), D, { size: 1.25, part: dog });
+  const { who: dog } = comes(scene, new Thing().with(board(teal), [0, 0, 0], -Math.PI / 2, 1.25).with(beast(kit, { coat: "ginger", long: 0.13, wide: 0.062, deep: 0.066, legs: 0.1, neck: [0.03, 0.07], head: 0.07, snout: "wall", tail: "long", ears: "side", thick: 0.022 }), [0, 0.06, 0]), D, { yaw: Math.PI / 2, size: 1.25, rocks: 0.07, beats: 7, from: [-2.1, 0, 1.42], to: [1.85, 0, 1.47], speed: 2.1, strolls: 6 });
 
   // ── a hoop and a ball ──
   const H: Vec3 = [2.3, 1.12, -0.82];
@@ -124,7 +123,7 @@ export function skatePark(): Scene {
   scene.add(ring(H[0] - 0.02, 1.18, H[2] + 0.08, 0.12, 0.018), kit.mat("cloth"));
   for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2; for (let k = 0; k < 4; k++) if ((i + k) % 2) scene.disc({ at: [H[0] - 0.02 + Math.cos(a) * (0.115 - k * 0.012), 1.14 - k * 0.04, H[2] + 0.08 + Math.sin(a) * (0.115 - k * 0.012)], faces: [Math.cos(a), 0, Math.sin(a)], r: 0.018, mat: white }); }
   const P: Vec3 = [2.3, 0.1, 1.3];
-  const ball = scene.part({ pivot: P, axis: [1, 0, 0] });
+  const ball = scene.part({ pivot: P, axis: [1, 0, 0], near: { reach: 0.26, move: [0, 0, -0.17], turn: -1.7 } });
   scene.add(sphere(P[0], P[1], P[2], 0.1), (x, y, z) => (Math.abs(x - P[0]) < 0.016 || Math.abs(y - P[1]) < 0.016 || Math.abs(Math.abs(z - P[2]) - 0.05) < 0.012 ? black : kit.mat("ball", { surface: "roof", gain: 1.12, glow: 0.12 })), { part: ball });
 
   // ── floodlights, a bench, bins, pigeons ──
@@ -134,7 +133,8 @@ export function skatePark(): Scene {
     scene.lamp([x, 2.1, z + 0.1], { reach: 0.4, power: 0.5, halo: 0.5 });
   }
   scene.put(kit.bench(0.36), [-0.3, 0, 1.66], { yaw: Math.PI });
-  const pigeons = [scene.part(), scene.part()];
+  // They hop aside for a pointer, and for the dog.
+  const pigeons = [-0.12, 0.14].map((x) => scene.part({ near: { reach: 0.34, at: [0.42, 0.1, 1.22], of: [dog], move: [x, 0.16, -0.06], stays: 0.4 } }));
   for (let i = 0; i < 5; i++) scene.put(kit.bird("metal", "rock", "brass"), [0.15 + (i % 3) * 0.2 + (i > 2 ? 0.1 : 0), 0, 1.15 + (i > 2 ? 0.17 : 0)], { yaw: -0.8 + i * 0.6, size: 1.05, part: pigeons[i % 2] });
   const feathers = scene.burst({ at: [0.4, 0.3, 1.2], count: 34, mat: [white, steel], r: 0.028, speed: 0.6, gravity: 0.5, seconds: 2, spread: 1.2, wide: 0.25 });
 
@@ -145,7 +145,7 @@ export function skatePark(): Scene {
   scene.spot("Swap the picture on the wall", [WX, 0.6, WZ + 0.1], 0.66, act.flip(fresh, 1.3, { move: [0, 0, 0.045], after: 0.35 }), act.burst(paint), act.swing(sprayer, 1.8, { turn: 0.5 }));
   scene.spot("Play the boom box", [B[0], 0.25, B[2] + 0.08], 0.34, ...[0, 1, 2, 3, 4, 5].map((i) => act.hop(box1, 0.38, 0.07, { turn: i % 2 ? 0.08 : -0.08, after: i * 0.5 })), act.burst(music));
   scene.spot("Ride the bike round", [ox + Math.sin(A) * or, 0.32, oz + Math.cos(A) * or], 0.32, act.spin(ride, 6, 2));
-  scene.spot("Roll the dog on its board", [D[0], 0.25, D[2]], 0.34, ...roundTrip(dog, 6.4, [3.0, 0, 0]));
+  scene.spot("Make the dog jump and spin", { who: dog, at: [D[0], 0.25, D[2]] }, 0.34, act.spin({ who: dog, through: D, along: [0, 1, 0] }, 0.8, 1, { move: [0, 0.42, 0] }), act.spin({ who: dog, through: [D[0], 0.2, D[2]], along: [0, 0, 1] }, 0.9, -1, { move: [0, 0.5, 0], after: 1.1 }));
   scene.spot("Shoot the ball at the hoop", [P[0], 0.12, P[2]], 0.24, act.go(ball, 3.4, { move: [H[0] - 0.02 - P[0], 0.98, H[2] + 0.08 - P[2]], turn: -Math.PI * 4 }), act.bow(ball, 1.3, [0, 0.62, 0]));
   scene.spot("Scare the pigeons", [0.42, 0.12, 1.22], 0.3, act.go(pigeons[0], 5.2, { move: [-0.8, 1.7, -0.6], turn: 1 }), act.go(pigeons[1], 5.4, { move: [0.7, 1.9, -0.3], turn: -1, after: 0.12 }), act.burst(feathers));
   scene.spot("Switch the floodlights", [-2.45, 2.0, 0.92], 0.36, act.lamps(0));

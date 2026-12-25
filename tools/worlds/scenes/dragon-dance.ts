@@ -1,5 +1,5 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { burstOf, person, roundTrip } from "../extras";
+import { burstOf, comes, person, roundTrip } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -152,7 +152,8 @@ export function dragonDance(): Scene {
 
   const HEAD: Vec3 = [1.46, 0.88, 0.9];
   const [YAW, BIG] = [0.86, 1.36];
-  const nod = { move: [0, 0.028, 0] as Vec3, beats: 9, start: 0.87 };
+  // The head looks round for whoever points, as far as its neck lets it.
+  const nod = { move: [0, 0.028, 0] as Vec3, beats: 9, start: 0.87, watch: { front: [Math.sin(YAW), 0, Math.cos(YAW)] as Vec3, most: 0.4, upright: true as const } };
   const head = scene.part({ pivot: HEAD, ...nod });
   const jaw = scene.part({ pivot: [HEAD[0], HEAD[1] - 0.1, HEAD[2]], axis: [Math.cos(YAW), 0, -Math.sin(YAW)], ...nod });
   scene.add(pole(way(0.01), [HEAD[0] - 0.03, HEAD[1] - 0.01, HEAD[2] - 0.02], 0.13, 0.135), silk, { part: head });
@@ -184,9 +185,35 @@ export function dragonDance(): Scene {
   under(head, [HEAD[0] - 0.06, 0.03, HEAD[2] - 0.05], 0.74, red, YAW);
   const confetti = scene.burst({ at: [HEAD[0] + 0.3, HEAD[1], HEAD[2] + 0.26], count: 90, mat: [red, white, blue, pink, gold, sky], r: 0.027, speed: 1.25, gravity: 1.1, seconds: 2.4, spread: 0.45, wide: 0.04, way: [0.45, 0.6, 0.75] });
 
+  // ── a young one of paper, blue still, that flies to whoever points ──
+  const YOUNG: Vec3 = [-0.9, 1.3, 1.42];
+  const SMALL = 0.62;
+  const youngHead = new Thing()
+    .add(melted(0.045, ellipsoid(0, 0.02, 0, 0.13, 0.115, 0.14), ellipsoid(0, 0.0, 0.17, 0.095, 0.052, 0.12), ellipsoid(0, 0.048, 0.265, 0.072, 0.036, 0.042)), (x, y, z) => (y < -0.025 ? { mat: white, tone: 1.05 } : { mat: blue, tone: fract((x * x * 4 + z) / 0.055) < 0.22 && z < 0.06 ? 0.8 : 1.1 }))
+    .add(pair((s) => sphere(s * 0.086, 0.09, 0.105, 0.052)), { mat: white, tone: 1.1 })
+    .add(pair((s) => sphere(s * 0.1, 0.094, 0.14, 0.028)), black)
+    .add(pair((s) => pole([s * 0.06, 0.11, -0.03], [s * 0.1, 0.27, -0.17], 0.028, 0.014)), { mat: gold, tone: 1.1 })
+    .add(pair((s) => pole([s * 0.06, 0.03, 0.27], [s * 0.2, 0.09, 0.33], 0.015, 0.01)), { mat: gold, tone: 1.1 })
+    .add(ellipsoid(0, -0.075, 0.13, 0.07, 0.026, 0.11), { mat: pink, tone: 1.05 });
+  for (let i = 0; i < 9; i += 1) {
+    const a = -0.4 + (i / 8) * (Math.PI + 0.8);
+    youngHead.add(pole([Math.cos(a) * 0.1, 0.01 + Math.sin(a) * 0.09, -0.06], [Math.cos(a) * 0.21, 0.01 + Math.sin(a) * 0.195, -0.2], 0.036, 0.01), { mat: i % 2 ? sky : pink, tone: 1.1 });
+  }
+  const { who: young } = comes(scene, youngHead, YOUNG, { yaw: 1.2, size: SMALL, rocks: 0.05, bobs: 0.035, beats: 8, from: [-2.0, 0.85, 1.42], to: [2.0, 1.7, 1.46], speed: 1.9, strolls: 7 });
+  for (let k = 1; k <= 8; k += 1) {
+    const gap = 0.03 + k * 0.082;
+    const at: Vec3 = [YOUNG[0] - Math.sin(1.2) * gap, YOUNG[1], YOUNG[2] - Math.cos(1.2) * gap];
+    const who = scene.follower({ home: at, front: [Math.sin(1.2), 0, Math.cos(1.2)], after: { who: young, gap } });
+    const part = scene.part({ pivot: at, move: [0, 0.035, 0], beats: 8, start: -k * 0.75, with: { who } });
+    const r = 0.072 * (1 - 0.72 * (k / 8) ** 2);
+    const piece = new Thing().add(ellipsoid(0, 0, 0, r, r, 0.066), (_x, y, z) => (y < -r * 0.45 ? { mat: white, tone: 1 } : { mat: blue, tone: fract(z / 0.045 + k * 0.4) < 0.25 ? 0.8 : 1.1 })).add(pole([0, r - 0.01, 0.01], [0, r + 0.05 * (1 - k / 11), -0.045], 0.024, 0.006), { mat: k % 2 ? pink : sky, tone: 1.1 });
+    if (k === 8) piece.add(together(...[-1, 0, 1].map((a) => pole([0, 0, -0.03], [a * 0.075, 0.02 + (a ? 0 : 0.03), -0.17], 0.026, 0.007))), { mat: sky, tone: 1.1 });
+    scene.put(piece, at, { yaw: 1.2, part });
+  }
+
   // ── the pearl it is after ──
   const BEARER: Vec3 = [2.02, 0, 1.36];
-  const pearl = scene.part({ pivot: BEARER, axis: [0, 0, 1], swing: 0.06, beats: 5 });
+  const pearl = scene.part({ pivot: BEARER, axis: [0, 0, 1], swing: 0.06, beats: 5, near: { reach: 0.3, at: [BEARER[0] + 0.06, 0.7, BEARER[2]], move: [0, 0.1, 0] } });
   scene.put(new Thing()
     .with(person(kit, { coat: gold, legs: red, skin, hat: "none", wave: true }), [0, 0, 0], -0.5, 1.04)
     .add(ellipsoid(0, 0.425, -0.008, 0.06, 0.034, 0.06), { mat: black, tone: 1.1 })
@@ -208,7 +235,7 @@ export function dragonDance(): Scene {
     return Math.abs(Math.abs(up) - 0.095) < 0.022 ? { mat: gold, tone: 1 } : { mat: red, tone: 1.05 };
   });
   scene.add(together(...[-1, 1].flatMap((s) => [pole([DRUM[0] + s * 0.17, 0.01, DRUM[2] + 0.13], [DRUM[0] + s * 0.2, 0.3, DRUM[2] - 0.02], 0.024), pole([DRUM[0] + s * 0.17, 0.01, DRUM[2] - 0.16], [DRUM[0] + s * 0.2, 0.3, DRUM[2] - 0.02], 0.024)])), wood);
-  const drummer = scene.part({ pivot: [DRUM[0], 0.12, DRUM[2] - 0.3] });
+  const drummer = scene.part({ pivot: [DRUM[0], 0.12, DRUM[2] - 0.3], near: { reach: 0.32, at: [DRUM[0], DRUM[1] + 0.1, DRUM[2] - 0.1], move: [0, 0.07, 0] } });
   scene.put(new Thing()
     .with(person(kit, { coat: white, legs: red, skin, hat: "none" }), [0, 0, 0], 0, 1.08)
     .add(cylinder(0, 0.425, 0.004, 0.066, 0.013), red)
@@ -218,7 +245,7 @@ export function dragonDance(): Scene {
   scene.add(box(DRUM[0], 0.06, DRUM[2] - 0.3, 0.14, 0.06, 0.1, 0.01), { mat: wood, tone: 1.05 });
   const boom = scene.burst({ at: [DRUM[0], DRUM[1] + 0.15, DRUM[2] + 0.16], count: 44, mat: [gold, red, white], r: 0.03, speed: 0.85, gravity: 0.9, seconds: 1.4, spread: 0.9, wide: 0.12, way: [0, 0.8, 0.5] });
   const CLASH: Vec3 = [0.54, 0, 1.3];
-  const cymbals = scene.part({ pivot: CLASH });
+  const cymbals = scene.part({ pivot: CLASH, near: { reach: 0.28, at: [CLASH[0], 0.28, CLASH[2]], move: [0, 0.03, 0], turn: 0.3 } });
   scene.put(new Thing()
     .with(person(kit, { coat: orange, legs: red, skin, hat: "none" }), [0, 0, 0], 0, 1.05)
     .add(ellipsoid(0, 0.43, -0.008, 0.06, 0.036, 0.06), { mat: black, tone: 1.1 })
@@ -235,7 +262,7 @@ export function dragonDance(): Scene {
     const [x, z] = [LION[0] + k * stride + s * 0.115 * Math.sin(lionYaw), LION[2] + s * 0.115 * Math.cos(lionYaw)];
     scene.add(together(pole([x, 0, z], [x, 0.28, z], 0.022), cylinder(x, 0.292, z, 0.07, 0.016, 0.006), cylinder(x, 0.012, z, 0.08, 0.012)), (_x, y) => (y > 0.27 ? { mat: red, tone: 1.1 } : { mat: silver, tone: fract(y / 0.09) < 0.5 ? 1.15 : 0.85 }));
   }
-  const lion = scene.part({ pivot: LION });
+  const lion = scene.part({ pivot: LION, near: { reach: 0.32, at: [LION[0], LION[1] + 0.25, LION[2]], move: [0, 0.12, 0], turn: 0.3 } });
   scene.put(new Thing()
     .add(melted(0.03, ellipsoid(0, 0.2, 0.0, 0.088, 0.075, 0.12), ellipsoid(0, 0.19, -0.13, 0.085, 0.075, 0.09)), (x, _y, z) => ({ mat: [pink, white, orange][Math.floor((z + 9 + 0.3 * x * x) / 0.05) % 3], tone: 1.05 }))
     .add(together(...[-1, 1].flatMap((s) => [capsule([s * 0.045, 0.03, 0.115], [s * 0.042, 0.15, 0.08], 0.034), capsule([s * 0.045, 0.03, -0.115], [s * 0.042, 0.15, -0.12], 0.034)])), (_x, y) => ({ mat: y < 0.03 ? black : y < 0.075 ? white : pink, tone: 1.05 }))
@@ -255,13 +282,13 @@ export function dragonDance(): Scene {
   const basket = (_x: number, y: number) => ({ mat: orange, tone: fract(y / 0.045) < 0.35 ? 0.72 : 1.1 });
   scene.add(cylinder(STALL[0], 0.32, STALL[2], 0.125, 0.06, 0.01), basket);
   scene.add(together(...Array.from({ length: 5 }, (_, i) => sphere(STALL[0] + Math.cos(i * 1.257) * 0.065, 0.395, STALL[2] + Math.sin(i * 1.257) * 0.065, 0.038))), { mat: white, tone: 1.05 });
-  const lid = scene.part({ pivot: [STALL[0], 0.41, STALL[2]], axis: [0, 0, 1] });
+  const lid = scene.part({ pivot: [STALL[0], 0.41, STALL[2]], axis: [0, 0, 1], near: { reach: 0.24, move: [-0.03, 0.04, 0], turn: 0.4, stays: 0.9 } });
   scene.add(melted(0.012, cylinder(STALL[0], 0.425, STALL[2], 0.13, 0.02, 0.01), sphere(STALL[0], 0.465, STALL[2], 0.024)), (_x, y) => ({ mat: orange, tone: y > 0.45 ? 0.7 : 1.15 }), { part: lid });
   const steam = scene.burst({ at: [STALL[0], 0.44, STALL[2]], count: 44, mat: white, r: 0.032, speed: 0.4, gravity: -0.16, seconds: 2.8, spread: 0.5, wide: 0.09, way: [0, 1, 0] });
   scene.put(crowd(teal, { hat: "cap", hatMat: white }), [-1.98, 0, -0.1], { yaw: 0.6 });
 
   const people: [number, number, number, number, boolean?][] = [[-0.72, -0.86, pink, 0.3], [0.44, -0.86, teal, 0.1, true], [0.78, -0.8, orange, -0.1], [-1.0, -0.72, orange, 0.4, true], [2.0, 0.02, teal, -0.9, true], [2.04, 0.36, pink, -0.9], [1.78, -0.2, orange, -0.6], [-1.86, -0.42, blue, 0.8]];
-  people.forEach(([x, z, coat, yaw, wave], i) => scene.put(crowd(coat, { wave, hat: i % 3 ? "none" : "cap" }), [x, 0, z], { yaw, size: 0.92 + 0.14 * fract(i * 0.37) }));
+  people.forEach(([x, z, coat, yaw, wave], i) => scene.put(crowd(coat, { wave, hat: i % 3 ? "none" : "cap" }), [x, 0, z], { yaw, size: 0.92 + 0.14 * fract(i * 0.37), looks: 0.8 }));
   people.forEach(([x, z, , yaw], i) => { if (i % 3) scene.put(new Thing().add(ellipsoid(0, 0.4, -0.01, 0.062, 0.046, 0.06), { mat: i % 2 ? black : wood, tone: 1 }), [x, 0, z], { yaw, size: 0.92 + 0.14 * fract(i * 0.37) }); });
 
   const GIRL: Vec3 = [0.02, 0, 1.34];
@@ -281,7 +308,7 @@ export function dragonDance(): Scene {
   const BOY: Vec3 = [-0.6, 0, 1.36];
   scene.put(person(kit, { coat: blue, legs: "dark", skin, hat: "cap", hatMat: red, wave: true }), BOY, { yaw: 0.4, size: 0.86 });
   const KITE: Vec3 = [BOY[0] + 0.12, 0.38, BOY[2] - 0.04];
-  const floating = scene.part({ pivot: KITE, axis: [0, 0, 1] });
+  const floating = scene.part({ pivot: KITE, axis: [0, 0, 1], near: { reach: 0.24, at: [KITE[0], KITE[1] + 0.1, KITE[2]], move: [0, 0.14, 0] } });
   scene.add(melted(0.03, cone(KITE[0], KITE[1] + 0.1, KITE[2], 0.062, 0.088, 0.08), sphere(KITE[0], KITE[1] + 0.17, KITE[2], 0.07)), (_x, y) => ({ mat: sky, tone: 1.05 - 1.3 * (y - KITE[1]) }), { part: floating, shadow: false });
   scene.add(cylinder(KITE[0], KITE[1] + 0.02, KITE[2], 0.062, 0.012), { mat: red, tone: 1 }, { part: floating, shadow: false });
 
@@ -290,6 +317,7 @@ export function dragonDance(): Scene {
   const wave = (from: number, height: number, seconds: number) => [act.hop(head, seconds, height * 0.7, { after: from }), act.hop(jaw, seconds, height * 0.7, { after: from }), ...body.map((part, k) => act.hop(part, seconds, height, { after: from + (k + 1) * 0.14 }))];
   const to: Vec3 = [0.14, 0.02, 0.12];
   scene.spot("Chase the golden pearl", [BEARER[0] + 0.06, 0.82, BEARER[2]], 0.19, act.hop(pearl, 0.7, 0.22), act.hop(pearl, 0.7, 0.22, { after: 0.8 }), act.burst(sparkle, 0.2), act.bow(head, 1.6, to, 0.3), act.bow(jaw, 1.6, to, 0.3), act.swing(jaw, 1.8, { turn: 0.4, after: 0.3 }), ...body.map((part, k) => act.hop(part, 0.9, 0.1, { after: 0.4 + k * 0.14 })));
+  scene.spot("Make the small dragon loop", { who: young, at: YOUNG }, 0.2, act.spin({ who: young, through: [YOUNG[0], YOUNG[1] + 0.26, YOUNG[2]], along: [0, 0, 1] }, 1.7, 2));
   scene.spot("Twirl the sparkler", TIP, 0.13, act.burst(twirl));
   scene.spot("Let go of the paper lantern", [KITE[0], KITE[1] + 0.1, KITE[2]], 0.14, act.go(floating, 9, { move: [0.5, 2.9, -1.2], turn: 0.2 }));
   scene.spot("Lift the lid off the buns", [STALL[0], 0.42, STALL[2]], 0.17, act.go(lid, 2.8, { move: [-0.12, 0.2, 0], turn: 0.7 }), act.burst(steam, 0.3));

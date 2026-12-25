@@ -1,9 +1,10 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { person } from "../extras";
+import { leaning, person } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
-import { box, clamp, cylinder, ellipsoid, flat, fract, melted, noise, pole, ring, shape, sphere, tipped, together, without, type Vec3 } from "../shapes";
+import { box, capsule, clamp, cylinder, ellipsoid, flat, fract, melted, noise, pole, ring, shape, sphere, tipped, together, type Vec3, without } from "../shapes";
+import { flies } from "../wings";
 
 export function bookshopRain(): Scene {
   const scene = new Scene("bookshop-rain", "Bookshop in the rain", { rock: "#59698C", grass: "#4FA070", wall: "#E8D8C0", roof: "#3E5478", wood: "#8E5634", water: "#4C9CD8", light: "#FFCF70", pine: "#1F6A5C", cloth: "#D8405A", bloom: "#F2A03C", metal: "#8C9CBC", snow: "#EEF4FF" });
@@ -100,7 +101,7 @@ export function bookshopRain(): Scene {
   for (const [x, long] of [[-0.62, 0.3], [-0.55, 0.2], [0.1, 0.34], [0.78, 0.22]] as const) for (let s = 0; s < long; s += 0.018) scene.disc({ at: [pane.x + x + s * 0.6, pane.y - 0.04 + s, F + 0.012], faces: [0, 0, 1], r: 0.0095, mat: glint, tone: 0.9, light: [1, 0.8, 0.3, 0] });
 
   // ── its door, awning, sign, and a table of books in the dry ──
-  const door = scene.part({ pivot: [DOOR[0] - 0.18, G + 0.4, F - 0.01], axis: [0, 1, 0], shown: [0, 0, 0.2] });
+  const door = scene.part({ pivot: [DOOR[0] - 0.18, G + 0.4, F - 0.01], axis: [0, 1, 0], shown: [0, 0, 0.2], near: { reach: 0.3, at: [DOOR[0], G + 0.4, F], turn: -0.42, stays: 0.9 } });
   scene.add(box(DOOR[0], G + 0.39, F - 0.01, 0.178, 0.375, 0.02, 0.004), (x, y) => {
     const [u, v] = [Math.abs(x - DOOR[0]), y - G];
     if (u < 0.12 && v > 0.3 && v < 0.7) return u < 0.012 || Math.abs(v - 0.5) < 0.012 ? { mat: green, tone: 1.3 } : { mat: warm, tone: 0.95 };
@@ -131,7 +132,7 @@ export function bookshopRain(): Scene {
     scene.add(box(T[0] - 0.24 + i * 0.048, G + 0.22 + h / 2, T[2], 0.02, h / 2, 0.075, 0.004), { mat: spines[Math.floor(shadeOf(i, 2) * 4.99)], tone: 1.05 });
   }
   const CAT: Vec3 = [pane.x + 0.72, pane.y - pane.h + 0.005, F - 0.02];
-  const cat = scene.part({ pivot: CAT, axis: [0, 1, 0], swing: 0.05, beats: 2 });
+  const cat = scene.part({ pivot: CAT, axis: [0, 1, 0], swing: 0.05, beats: 2, near: { reach: 0.24, at: [CAT[0], CAT[1] + 0.14, CAT[2]], move: [0, 0.04, 0], turn: 0.55 } });
   scene.put(kit.cat(kit.mat("white cat", { surface: "snow", gain: 1.1, glow: 0.6 })), CAT, { yaw: 0.25, size: 0.86, part: cat });
 
   // ── books that sit on the roof like birds ──
@@ -151,9 +152,9 @@ export function bookshopRain(): Scene {
   // ── people in the rain ──
   const U: Vec3 = [1.5, G, 0.2];
   const wet = kit.mat("raincoat", { surface: "light", gain: 0.95, glow: 0.12 });
-  scene.put(person(kit, { coat: "water", legs: "dark", hat: "none" }), U, { yaw: -0.25, size: 1.4 });
+  scene.put(person(kit, { coat: "water", legs: "dark", hat: "none" }), U, { yaw: -0.25, size: 1.4, looks: 0.5 });
   const TOP: Vec3 = [U[0] + 0.08, G + 0.78, U[2] + 0.04];
-  const umbrella = scene.part({ pivot: TOP, axis: [0.12, 1, 0.1], swing: 0.05, beats: 2 });
+  const umbrella = scene.part({ pivot: TOP, axis: [0.12, 1, 0.1], swing: 0.05, beats: 2, near: { reach: 0.34, turn: 1.3 } });
   scene.add(shape((x, y, z) => {
     const [u, w] = [x - TOP[0], z - TOP[2]];
     const r = flat(u, w);
@@ -164,13 +165,21 @@ export function bookshopRain(): Scene {
   scene.add(together(pole([TOP[0], TOP[1] - 0.55, TOP[2]], [TOP[0], TOP[1] + 0.18, TOP[2]], 0.012), sphere(TOP[0], TOP[1] + 0.19, TOP[2], 0.02)), dark, { part: umbrella });
   const K: Vec3 = [-0.42, ROAD + 0.02, 1.02];
   const child = scene.part({ pivot: K, axis: [0, 1, 0], swing: 0.12, beats: 2 });
-  scene.put(person(kit, { coat: wet, legs: red, hat: "hood", hatMat: "bloom" }), K, { yaw: 0.2, size: 1.05, part: child });
+  scene.put(person(kit, { coat: wet, legs: red, hat: "hood", hatMat: "bloom" }), K, { yaw: 0.2, size: 1.05, part: child, looks: 0.8 });
   const S: Vec3 = [-1.75, ROAD + 0.045, KERB + 0.1];
   const boat = scene.part({ pivot: S, axis: [0, 0, 1], swing: 0.09, move: [0, 0.008, 0], beats: 5 });
   scene.add(together(shape((x, y, z) => { const [u, v, w] = [Math.abs(x - S[0]), y - S[1], Math.abs(z - S[2])]; return Math.max(u - 0.1 - v * 0.75, w - 0.045 - v * 0.2 + u * 0.28, -v - 0.01, v - 0.065) * 0.7; }, [S[0], S[1] + 0.03, S[2]], 0.18), shape((x, y, z) => Math.max(Math.abs(x - S[0]) - (0.19 - (y - S[1])) * 0.5, Math.abs(z - S[2]) - 0.014, S[1] - y, y - S[1] - 0.19) * 0.7, [S[0], S[1] + 0.09, S[2]], 0.13)), { mat: page, tone: 1.15 }, { part: boat });
   const lamp: Vec3 = [1.98, G, 0.36];
   scene.put(kit.lampPost(1.2, { lit: "lit2", post: "iron" }), lamp);
   scene.add(melted(0.02, cylinder(-1.62, G + 0.2, 0.3, 0.085, 0.2, 0.01), ellipsoid(-1.62, G + 0.4, 0.3, 0.1, 0.05, 0.1)), (x, y, z) => ({ mat: Math.abs(y - G - 0.33) < 0.016 && z > 0.36 && Math.abs(x + 1.62) < 0.05 ? black : red, tone: Math.abs(y - G - 0.38) < 0.012 ? 0.7 : 1.05 }));
+
+  // ── a book that waits on the letter box, and flies to whoever points ──
+  // It leans over to show what is on its pages, and its two halves stand up a little.
+  const leans = (t: Thing) => leaning(t, [1, 0, 0], 0.55);
+  const half = (side: number) => leans(leaning(new Thing().add(together(box(side * 0.12, 0, 0, 0.12, 0.009, 0.115, 0.003), box(side * 0.104, 0.017, 0, 0.102, 0.011, 0.093, 0.003)), (x, y, z) => (y > 0.007 && Math.abs(x) < 0.21 && Math.abs(z) < 0.097 ? { mat: page, tone: Math.abs(x) < 0.02 ? 0.55 : fract((z + 1) / 0.046) < 0.4 && Math.abs(x) > 0.045 && Math.abs(x) < 0.18 ? 0.62 : 1.1 } : { mat: spines[2], tone: 1.15 })), [0, 0, 1], side * 0.38));
+  const back = leans(new Thing().add(box(0, -0.002, 0, 0.016, 0.012, 0.1, 0.004), { mat: spines[2], tone: 1.1 }).add(capsule([0, 0.02, 0.08], [0.02, 0.0, 0.19], 0.012), red));
+  const shut = new Thing().add(box(0, 0.026, 0, 0.1, 0.026, 0.085, 0.004), (x, y, _z, nx) => ({ mat: Math.abs(y - 0.026) < 0.016 && nx > -0.6 && x > -0.09 ? page : spines[2], tone: 1.1 }));
+  flies(scene, { body: back, wing: half, shoulder: [0.006, 0, 0] }, [-1.62, G + 0.45, 0.3], { yaw: 0.35, size: 1.45, turns: false, flaps: 0.42, beats: 17, rest: shut, from: [-2.1, G + 0.5, 0.78], to: [2.1, G + 1.9, 0.85], speed: 1.7, strolls: 8 });
 
   // ── the rain ──
   const drop = kit.mat("drop", { surface: "snow", gain: 1.2, glow: 0.3, soft: true });

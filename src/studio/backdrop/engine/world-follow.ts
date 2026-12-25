@@ -451,8 +451,11 @@ export class Followers {
       if (far - step < THERE) [w.goes, w.pace] = [false, 0];
     } else if (front && look) {
       const at = add(look, w.at, -1);
-      const way: Vec3 = [at[0], 0, at[2]];
-      if (long(way) > 0.1) face(w, unit(way), Math.acos(clamp(dot(w.way, unit(way)), -1, 1)) * eased(EASE.turn, dt), UP, dt);
+      const beside = Math.hypot(at[0], at[2]);
+      // Nobody turns their back for something high above them, and whoever climbed or dived comes back to the level.
+      const [x, , z] = beside > Math.max(0.1, at[1]) ? at : add(w.way, w.up, -w.way[1]);
+      const way = unit([x, 0, z]);
+      face(w, way, Math.acos(clamp(dot(w.way, way), -1, 1)) * eased(EASE.turn, dt), UP, dt);
     }
   }
 

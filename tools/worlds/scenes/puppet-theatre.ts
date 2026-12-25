@@ -59,7 +59,7 @@ export function puppetTheatre(): Scene {
   // Its curtains gather at the sides, its top hangs in scallops.
   // Two on each side: one stays, and one with a part hidden in the wall is drawn across.
   const curtain = [-1, 1].map((s) => {
-    const part = scene.part({ pivot: [BX + s * (W - 0.16), STAGE + 0.5, BZ + D - 0.09], axis: [0, 1, 0], shown: [0, 0, 0.5] });
+    const part = scene.part({ pivot: [BX + s * (W - 0.16), STAGE + 0.5, BZ + D - 0.09], axis: [0, 1, 0], shown: [0, 0, 0.5], near: { reach: 0.36, at: [BX + s * (W - 0.26), STAGE + 0.6, BZ + D], move: [-s * 0.12, 0, 0] } });
     for (const [back, wide, own] of [[0.07, 0.2, undefined], [0, 0.3, part]] as const) scene.add(shape((x, y, z) => {
       const u = (x - (BX + s * (W - 0.32))) * s;
       const wave = 0.028 * Math.sin(x * 44);
@@ -114,19 +114,19 @@ export function puppetTheatre(): Scene {
     ).add(capsule([-0.08, 0.2, 0.02], [-0.16, 0.14, 0.08], 0.03), steel).add(shape((x, y, z) => Math.max(Math.hypot(x + 0.17, (y - 0.15) * (y > 0.15 ? 1.05 : 0.8)) - 0.105, Math.abs(z - 0.11) - 0.018), [-0.17, 0.15, 0.11], 0.15), (x, y) => ({ mat: Math.abs(x + 0.17) < 0.022 || Math.abs(y - 0.165) < 0.022 ? brass : red, tone: 1.1 })),
     KNIGHT, { yaw: 0.3, size: 1.12, part: knight });
   const HAND: Vec3 = [KNIGHT[0] + 0.15, KNIGHT[1] + 0.22, KNIGHT[2] + 0.06];
-  const sword = scene.part({ pivot: HAND, axis: [0, 0, 1] });
+  const sword = scene.part({ pivot: HAND, axis: [0, 0, 1], near: { reach: 0.26, at: [KNIGHT[0], KNIGHT[1] + 0.3, KNIGHT[2]], turn: -0.75 } });
   scene.add(together(capsule([HAND[0] - 0.06, HAND[1], HAND[2] - 0.02], HAND, 0.032), box(HAND[0] + 0.03, HAND[1] + 0.05, HAND[2], 0.07, 0.014, 0.018), sphere(HAND[0], HAND[1] - 0.05, HAND[2], 0.02)), brass, { part: sword });
   scene.add(tipped(box(HAND[0] + 0.03, HAND[1] + 0.23, HAND[2], 0.024, 0.18, 0.01, 0.006), [HAND[0] + 0.03, HAND[1] + 0.05, HAND[2]], [0, 0, 1], 0), { mat: steel, tone: 1.5 }, { part: sword });
 
   const CROC: Vec3 = [BX + 0.36, STAGE + 0.02, PZ];
-  const croc = [0, 1].map((k) => scene.part({ pivot: [CROC[0] + 0.12, CROC[1] + 0.2, CROC[2]], axis: [0, 0, 1], swing: k ? 0.05 : -0.03, beats: 2 }));
+  const croc = [0, 1].map((k) => scene.part({ pivot: [CROC[0] + 0.12, CROC[1] + 0.2, CROC[2]], axis: [0, 0, 1], swing: k ? 0.05 : -0.03, beats: 2, near: { reach: 0.28, at: [CROC[0], CROC[1] + 0.25, CROC[2]], turn: k ? -0.42 : 0.06 } }));
   scene.add(melted(0.04, capsule([CROC[0] + 0.12, CROC[1] - 0.12, CROC[2]], [CROC[0] + 0.12, CROC[1] + 0.18, CROC[2]], 0.105), ellipsoid(CROC[0] - 0.08, CROC[1] + 0.15, CROC[2], 0.23, 0.05, 0.095)), (_x, y, _z, _nx, ny) => ({ mat: green, tone: ny > 0.6 && y < CROC[1] + 0.22 ? 0.75 : 1 }), { part: croc[0] });
   scene.add(melted(0.03, ellipsoid(CROC[0] - 0.08, CROC[1] + 0.27, CROC[2], 0.24, 0.055, 0.1), sphere(CROC[0] + 0.1, CROC[1] + 0.3, CROC[2], 0.105), sphere(CROC[0] - 0.27, CROC[1] + 0.31, CROC[2] + 0.04, 0.03), sphere(CROC[0] - 0.27, CROC[1] + 0.31, CROC[2] - 0.04, 0.03)), (x) => ({ mat: green, tone: 1.05 + 0.12 * Math.sin(x * 40) }), { part: croc[1] });
   for (const z of [-0.06, 0.06]) scene.add(sphere(CROC[0] + 0.05, CROC[1] + 0.4, CROC[2] + z, 0.045), (x, y) => ({ mat: x < CROC[0] + 0.03 && y > CROC[1] + 0.38 ? black : white, tone: 1.3 }), { part: croc[1] });
   for (let i = 0; i < 5; i++) for (const k of [0, 1]) scene.add(tipped(cone(CROC[0] - 0.27 + i * 0.075, CROC[1] + (k ? 0.215 : 0.205), CROC[2] + 0.075, 0.018, 0.003, 0.028), [CROC[0] - 0.27 + i * 0.075, CROC[1] + (k ? 0.215 : 0.205), CROC[2] + 0.075], [1, 0, 0], k ? Math.PI : 0), { mat: white, tone: 1.4 }, { part: croc[k] });
 
   const MAID: Vec3 = [BX + 0.02, STAGE + 0.04, PZ - 0.16];
-  const maid = scene.part({ pivot: MAID, axis: [0, 1, 0], shown: [0, 0.62, 0.06] });
+  const maid = scene.part({ pivot: MAID, axis: [0, 1, 0], shown: [0, 0.62, 0.06], near: { reach: 0.36, at: [MAID[0], STAGE + 0.7, MAID[2]], move: [0, 0.17, 0], stays: 1 } });
   scene.put(
     face(new Thing().add(shape((x, y, z) => Math.max(flat(x, z) - 0.06 - 0.08 * clamp((0.24 - y) / 0.3, 0, 1), -0.08 - y, y - 0.24), [0, 0.07, 0], 0.26), (x, y, z) => ({ mat: y < -0.03 ? white : pink, tone: 0.95 + 0.2 * Math.abs(Math.sin(Math.atan2(z, x) * 6)) })), 0.34, (t) => {
       for (const s of [-1, 1]) t.add(melted(0.02, ...[0, 1, 2].map((k) => sphere(s * (0.1 + 0.018 * k), 0.36 - k * 0.075, 0.0, 0.045))), sun);
@@ -137,7 +137,7 @@ export function puppetTheatre(): Scene {
   // ── who came to watch, and the drum ──
   const watcher = (x: number, z: number, coat: number, o: { hat?: "cap" | "straw" | "none"; wave?: boolean; yaw?: number }) => {
     const p = at(x, z);
-    scene.put(person(kit, { coat, legs: "dark", skin, hat: o.hat ?? "none", hatMat: "wood", sits: true, wave: o.wave }), [p[0], p[1] + 0.17, p[2]], { yaw: o.yaw ?? Math.PI + 0.1, size: 0.92 });
+    scene.put(person(kit, { coat, legs: "dark", skin, hat: o.hat ?? "none", hatMat: "wood", sits: true, wave: o.wave }), [p[0], p[1] + 0.17, p[2]], { yaw: o.yaw ?? Math.PI + 0.1, size: 0.92, looks: 0.9 });
   };
   for (const [x0, x1, z] of [[-1.12, -0.02, 0.82], [0.12, 1.02, 0.94]] as const) {
     const [a, b] = [at(x0, z), at(x1, z)];
@@ -148,7 +148,7 @@ export function puppetTheatre(): Scene {
   watcher(-0.2, 0.84, hill, { hat: "straw" });
   watcher(0.34, 0.96, pink, { wave: true });
   const DOG = at(0.78, 0.9);
-  scene.put(kit.cat("ginger", { curled: false }), [DOG[0], DOG[1] + 0.17, DOG[2]], { yaw: Math.PI, size: 0.9 });
+  scene.put(kit.cat("ginger", { curled: false }), [DOG[0], DOG[1] + 0.17, DOG[2]], { yaw: Math.PI, size: 0.9, looks: 0.7 });
   const DRUM = at(1.28, 0.16);
   const drum = scene.part({ pivot: [DRUM[0], DRUM[1] + 0.2, DRUM[2]], axis: [1, 0, 0] });
   scene.add(tipped(cylinder(DRUM[0], DRUM[1] + 0.27, DRUM[2], 0.26, 0.13, 0.01), [DRUM[0], DRUM[1] + 0.27, DRUM[2]], [1, 0, 0], Math.PI / 2 - 0.12), (x, y, z) => {
@@ -157,7 +157,7 @@ export function puppetTheatre(): Scene {
     return { mat: fract(Math.atan2(y - DRUM[1] - 0.27, x - DRUM[0]) * 1.6 + deep * 3.2) < 0.18 ? brass : red, tone: 1.02 };
   }, { part: drum });
   const DRUMMER = at(1.52, -0.14);
-  scene.put(person(kit, { coat: day, legs: "dark", skin, hat: "cap", hatMat: "cloth" }), DRUMMER, { yaw: 0.1, size: 1.35 });
+  scene.put(person(kit, { coat: day, legs: "dark", skin, hat: "cap", hatMat: "cloth" }), DRUMMER, { yaw: 0.1, size: 1.35, looks: 0.45 });
   const sticks = [-1, 1].map((s) => {
     const p: Vec3 = [DRUM[0] + 0.06 + s * 0.1, DRUM[1] + 0.56, DRUM[2] - 0.12];
     const part = scene.part({ pivot: p, axis: [1, 0, 0] });
@@ -167,11 +167,39 @@ export function puppetTheatre(): Scene {
   // A cart with hot chestnuts? A trunk of puppets that nobody has unpacked, and a sign.
   const TRUNK = at(-1.72, 0.42);
   scene.add(box(TRUNK[0], TRUNK[1] + 0.13, TRUNK[2], 0.26, 0.14, 0.17, 0.02), (x, y, z) => ({ mat: Math.abs(fract((x - TRUNK[0]) / 0.26) - 0.5) < 0.09 || y > TRUNK[1] + 0.24 ? brass : wood, tone: 0.95 + 0.1 * noise(x * 9, y * 9, z * 9) }));
-  const lid = scene.part({ pivot: [TRUNK[0], TRUNK[1] + 0.27, TRUNK[2] - 0.17], axis: [1, 0, 0] });
+  const lid = scene.part({ pivot: [TRUNK[0], TRUNK[1] + 0.27, TRUNK[2] - 0.17], axis: [1, 0, 0], near: { reach: 0.36, at: [TRUNK[0], TRUNK[1] + 0.3, TRUNK[2]], turn: -0.6, stays: 1 } });
   scene.add(shape((x, y, z) => Math.max(Math.abs(x - TRUNK[0]) - 0.27, Math.hypot((y - TRUNK[1] - 0.26) * 1.5, z - TRUNK[2]) - 0.18, TRUNK[1] + 0.265 - y) * 0.7, [TRUNK[0], TRUNK[1] + 0.33, TRUNK[2]], 0.34), (x) => ({ mat: Math.abs(fract((x - TRUNK[0]) / 0.26) - 0.5) < 0.09 ? brass : wood, tone: 1.1 }), { part: lid });
-  const jack = scene.part({ pivot: [TRUNK[0], TRUNK[1] + 0.3, TRUNK[2]], axis: [0, 0, 1], shown: [0, 0.4, 0] });
+  const jack = scene.part({ pivot: [TRUNK[0], TRUNK[1] + 0.3, TRUNK[2]], axis: [0, 0, 1], shown: [0, 0.4, 0], near: { reach: 0.36, at: [TRUNK[0], TRUNK[1] + 0.3, TRUNK[2]], move: [0, 0.15, 0], stays: 0.9 } });
   for (let i = 0; i < 44; i++) { const a = i * 0.72; scene.disc({ at: [TRUNK[0] + Math.cos(a) * 0.05, TRUNK[1] - 0.16 + i * 0.008, TRUNK[2] + Math.sin(a) * 0.05], faces: [Math.cos(a), 0.2, Math.sin(a)], r: 0.018, mat: steel, part: jack, tone: 1.2, light: [1, 0.9, 0, 0] }); }
   scene.put(face(new Thing(), 0.34, (t) => t.add(melted(0.02, sphere(0, 0.4, -0.02, 0.11), capsule([-0.06, 0.45, 0], [-0.17, 0.52, 0], 0.045), capsule([0.06, 0.45, 0], [0.17, 0.52, 0], 0.045)), (x) => ({ mat: x < 0 ? day : pink, tone: 1.1 })).add(together(sphere(-0.2, 0.53, 0, 0.03), sphere(0.2, 0.53, 0, 0.03)), brass)), [TRUNK[0], TRUNK[1] - 0.13, TRUNK[2]], { size: 0.95, part: jack });
+
+  // ── a puppet on strings that dances to whoever points ──
+  const P: Vec3 = [-1.2, at(-1.2, 1.14)[1] + 0.02, 1.14];
+  const pulled = scene.follower({ home: P, from: [-1.95, P[1], 1.16], to: [1.75, P[1] + 0.85, 1.22], speed: 1.35, strolls: 8 });
+  const bounces = { move: [0, 0.022, 0] as Vec3, beats: 9, with: { who: pulled } };
+  const BIG = 1.15;
+  const cross = 0.88;
+  const cream = kit.mat("wooden face", { surface: "wood", gain: 1.6, glow: 0.34 });
+  const marionette = new Thing()
+    .add(melted(0.02, cone(0, 0.225, 0, 0.082, 0.05, 0.085), sphere(0, 0.31, 0, 0.04)), (_x, y) => ({ mat: Math.abs(y - 0.215) < 0.016 ? sun : day, tone: 1.1 }))
+    .add(sphere(0, 0.385, 0, 0.074), cream)
+    .add(together(sphere(-0.03, 0.4, 0.062, 0.0145), sphere(0.03, 0.4, 0.062, 0.0145)), black)
+    .add(sphere(0, 0.378, 0.08, 0.021), red)
+    .add(cone(0, 0.485, -0.006, 0.07, 0.006, 0.062), { mat: red, tone: 1.1 })
+    .add(together(capsule([-0.055, 0.29, 0], [-0.15, 0.35, 0.03], 0.021), capsule([0.055, 0.29, 0], [0.15, 0.25, 0.03], 0.021)), day)
+    .add(together(sphere(-0.155, 0.355, 0.03, 0.026), sphere(0.155, 0.248, 0.03, 0.026)), cream)
+    .add(together(box(0, cross, 0, 0.17, 0.013, 0.017, 0.005), box(0, cross + 0.004, 0, 0.017, 0.013, 0.1, 0.005)), { mat: wood, tone: 1.4 });
+  for (const [a, b] of [[[0, 0.54, 0], [0, cross, 0]], [[-0.155, 0.37, 0.03], [-0.15, cross, 0]], [[0.155, 0.27, 0.03], [0.15, cross, 0]]] as [Vec3, Vec3][]) {
+    const n = Math.round((b[1] - a[1]) / 0.0125);
+    for (let i = 0; i <= n; i++) marionette.disc({ at: [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n, a[2] + ((b[2] - a[2]) * i) / n], faces: [0, 0.2, 1], r: 0.0105, mat: white, tone: 1.2, light: [0.92, 0.85, 0, 0] });
+  }
+  const hung = scene.part({ pivot: P, ...bounces });
+  scene.put(marionette, P, { size: BIG, part: hung });
+  for (const s of [-1, 1]) {
+    const hip: Vec3 = [P[0] + s * 0.04 * BIG, P[1] + 0.155 * BIG, P[2]];
+    scene.put(new Thing().add(capsule([0, 0, 0], [0, -0.11, 0.01], 0.024), sun).add(ellipsoid(0, -0.135, 0.022, 0.028, 0.02, 0.042), black), hip, { size: BIG, part: scene.part({ pivot: hip, axis: [1, 0, 0.35 * s], swing: 0.55 * s, ...bounces }) });
+  }
+  scene.spot("Make the puppet somersault", { who: pulled, at: [P[0], P[1] + 0.4, P[2]] }, 0.28, act.spin({ who: pulled, through: [P[0], P[1] + 0.36, P[2]], along: [0, 0, 1] }, 1.5, 2, { move: [0, 0.22, 0] }), act.spin({ who: pulled, through: P, along: [0, 1, 0] }, 1.1, 1, { after: 1.6 }));
 
   // ── lanterns on strings, trees ──
   scene.put(kit.tree(1.55, 0.5, { mat: "leaf", lean: 0.05 }), at(1.66, -0.86));

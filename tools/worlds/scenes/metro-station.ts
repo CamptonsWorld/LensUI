@@ -1,8 +1,9 @@
-import { person } from "../extras";
+import { comes, person } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
 import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, noise, pole, shape, sphere, tipped, together, without, type Vec3 } from "../shapes";
+import { birdOf, flies } from "../wings";
 
 export function metroStation(): Scene {
   const scene = new Scene("metro-station", "Metro station", { rock: "#5C6484", grass: "#58B878", wall: "#EAF0EA", roof: "#E0503C", wood: "#A8743E", water: "#2C9CC8", light: "#FFE2A0", pine: "#1E7A6C", cloth: "#E83E62", bloom: "#FFB43C", metal: "#A4B0CA", snow: "#F6FAFF" });
@@ -133,7 +134,7 @@ export function metroStation(): Scene {
   // The side towards the eye is glass: only its handrail shows.
   for (const [side, tall] of [[-0.25, 0.12], [0.25, 0.03]]) scene.add(shape((x, y, z) => Math.max((Math.abs(y - climb(x) - 0.01 - tall) - tall) * 0.56, Math.abs(z - EZ - side) - 0.018, EX - 0.12 - x, x - EX - RUN - 0.08), middle, 1.4), (x, y) => ({ mat: y > climb(x) + 0.19 ? black : band, tone: 1.1 }));
   for (let x = EX - 0.1; x < EX + RUN + 0.06; x += 0.011) scene.disc({ at: [x, climb(x) + 0.23, EZ + 0.25], faces: [0, 0.4, 1], r: 0.02, mat: black, tone: 1.5 });
-  const riders = scene.part({ pivot: [0.8, 0.2, EZ], axis: [0, 1, 0], shown: [0, 0, 0.2] });
+  const riders = scene.part({ pivot: [0.8, 0.2, EZ], axis: [0, 1, 0], shown: [0, 0, 0.2], near: { reach: 0.34, at: [0.85, climb(0.85) + 0.3, EZ], move: [0.16, climb(0.16) - climb(0), 0] } });
   for (const [i, x] of [0.64, 0.98].entries()) scene.put(person(kit, { coat: i ? pink : blue, legs: "dark", skin, hat: i ? "none" : "cap", hatMat: "dark" }), [x, climb(x) + 0.01, EZ], { yaw: Math.PI / 2, size: 1.0, part: riders });
 
   // ── a saxophone player with a hat for coins ──
@@ -153,20 +154,21 @@ export function metroStation(): Scene {
   const PAPER: Vec3 = [B[0] - 0.09, B[1] + 0.4, B[2] + 0.24];
   scene.add(tipped(box(...PAPER, 0.13, 0.085, 0.008), PAPER, [1, 0, 0], -0.4), (_x, y) => ({ mat: fract(y / 0.036) < 0.3 ? dark : white, tone: 1.1 }));
   const R: Vec3 = [0.3, LOW + 0.012, 1.0];
-  const rat = scene.part({ pivot: R, axis: [0, 1, 0] });
-  scene.put(
+  // The rat runs along the platform to whoever points, slice and all.
+  const { who: rat } = comes(
+    scene,
     new Thing()
       .add(melted(0.02, ellipsoid(0, 0.07, 0, 0.062, 0.06, 0.12), ellipsoid(0, 0.075, 0.13, 0.036, 0.036, 0.065)), kit.mat("fur", { surface: "wood", gain: 1.05, glow: 0.4 }))
       .add(together(sphere(-0.035, 0.12, 0.09, 0.026), sphere(0.035, 0.12, 0.09, 0.026), sphere(0, 0.076, 0.196, 0.011), capsule([0, 0.05, -0.1], [0.05, 0.02, -0.22], 0.011), capsule([0.05, 0.02, -0.22], [-0.01, 0.02, -0.32], 0.009)), pink)
       .add(together(sphere(-0.03, 0.092, 0.15, 0.01), sphere(0.03, 0.092, 0.15, 0.01)), black)
       .add(shape((x, y, z) => Math.max(Math.abs(y - 0.035) - 0.014, Math.abs(x) - (z - 0.2) * 0.5, z - 0.42) * 0.7, [0, 0.035, 0.32], 0.17), (x, _y, z) => ({ mat: z > 0.385 ? wood : flat(x - 0.02, z - 0.31) < 0.03 || flat(x + 0.035, z - 0.355) < 0.026 ? red : yellow, tone: 1.15 })),
-    R, { yaw: -Math.PI / 2, size: 1.25, part: rat }
+    R, { yaw: -Math.PI / 2, size: 1.25, hops: [0.022, 0.2], from: [-0.62, R[1], 1.0], to: [2.05, R[1], 1.06], speed: 1.7, strolls: 7 }
   );
   const GX = -1.02;
   const go = kit.mat("go", { surface: "grass", gain: 1.2, glow: 0.8 });
   for (const s of [-1, 1]) scene.add(box(GX + s * 0.2, LOW + 0.19, 0.96, 0.055, 0.19, 0.13, 0.015), (_x, y, z) => (y > LOW + 0.28 && y < LOW + 0.35 && z > 1.06 ? { mat: s > 0 ? go : red, tone: 1.1 } : { mat: steel, tone: 1.05 }));
   const AXLE: Vec3 = [GX - 0.14, LOW + 0.24, 0.96];
-  const gate = scene.part({ pivot: AXLE, axis: [1, 0, 0] });
+  const gate = scene.part({ pivot: AXLE, axis: [1, 0, 0], near: { reach: 0.26, at: [GX, LOW + 0.26, 0.98], turn: 1.05, stays: 0.6 } });
   scene.add(together(sphere(...AXLE, 0.04), ...[0.5, 2.6, 4.7].map((a) => pole(AXLE, [GX + 0.1, AXLE[1] + Math.cos(a) * 0.12, AXLE[2] + Math.sin(a) * 0.12], 0.016))), { mat: steel, tone: 1.4 }, { part: gate });
 
   // ── the street: houses, a taxi, trees, a lamp, the way down ──
@@ -194,12 +196,15 @@ export function metroStation(): Scene {
     const pane = u < 0.055 && v > 0.01 && v < 0.055;
     return { mat: Math.hypot(u, v) > 0.158 || (cab && !pane) ? white : sign, tone: 1.15 };
   });
+  // A pigeon keeps the sign warm, and flies over the street to whoever points.
+  const perch: Vec3 = [SIGN[0], SIGN[1] + 0.2, SIGN[2]];
+  flies(scene, birdOf(kit, { coat: "white", wing: "white", tips: "metal", beak: "brass" }), [perch[0], perch[1] + 0.08, perch[2]], { yaw: -1.2, size: 0.95, flaps: 0.7, beats: 30, rest: new Thing().with(kit.bird("white", "metal", "brass"), [0, -0.08, 0], 0, 1.35), from: [-2.2, STREET + 0.4, 1.3], to: [2.2, STREET + 1.05, 1.35], speed: 2.0, strolls: 13 });
   scene.lamp([SIGN[0], SIGN[1], SIGN[2] + 0.25], { reach: 0.8, power: 0.5, group: 1, halo: 0.25 });
   scene.put(kit.lampPost(0.7, { lit: "lit2" }), [-2.12, STREET, 0.72]);
   scene.put(kit.tree(0.85, 0.3, { mat: "leaf" }), [-0.42, STREET, 0.74]);
   scene.put(kit.tree(0.74, 0.26, { mat: "leaf" }), [0.46, STREET, 0.8]);
   const TAXI: Vec3 = [-1.5, STREET + 0.02, -0.5];
-  const taxi = scene.part({ pivot: TAXI, axis: [0, 0, 1], shown: [0.6, 0, 0] });
+  const taxi = scene.part({ pivot: TAXI, axis: [0, 0, 1], shown: [0.6, 0, 0], near: { reach: 0.36, at: [TAXI[0], TAXI[1] + 0.2, TAXI[2]], wakes: true }, swing: 0.013, beats: 38 });
   scene.put(
     new Thing()
       .add(melted(0.03, box(0, 0.16, 0, 0.42, 0.09, 0.19, 0.04), box(-0.03, 0.29, 0, 0.22, 0.08, 0.16, 0.05)), (x, y, _z, nx, _ny, nz) => {
@@ -221,7 +226,7 @@ export function metroStation(): Scene {
   scene.spot("Ride the escalator", [1.02, climb(1.02) + 0.26, EZ + 0.1], 0.34, act.go(riders, 6.5, { move: [0.62, (0.62 * (STREET - LOW)) / RUN, 0] }));
   scene.spot("Play the saxophone", [SAX[0], SAX[1] + 0.06, SAX[2]], 0.26, act.swing(sax, 2.6, { turn: 0.3 }), ...[0, 0.6, 1.2, 1.8].map((t) => act.burst(notes, t)));
   scene.spot("Drop a coin in the hat", [HAT[0], HAT[1] + 0.08, HAT[2]], 0.17, act.burst(coins, 0.1), act.burst(coins, 0.5));
-  scene.spot("Chase the pizza rat", [R[0] - 0.1, R[1] + 0.1, R[2]], 0.22, act.go(rat, 5, { move: [-0.95, 0, 0] }), ...[0, 0.3, 0.6, 0.9, 1.2, 1.5].map((t) => act.hop(rat, 0.28, 0.035, { after: t })));
+  scene.spot("Startle the pizza rat", { who: rat, at: [R[0] - 0.1, R[1] + 0.1, R[2]] }, 0.22, act.hop({ who: rat }, 0.5, 0.24), act.spin({ who: rat, through: R, along: [0, 1, 0] }, 0.5, 1), ...[0.6, 0.85, 1.1].map((t) => act.hop({ who: rat }, 0.24, 0.05, { after: t })));
   scene.spot("Turn the ticket gate", [GX, LOW + 0.26, 0.98], 0.2, act.spin(gate, 1.6, 1));
   scene.spot("Call the taxi", [TAXI[0], TAXI[1] + 0.24, TAXI[2] + 0.1], 0.34, act.go(taxi, 5, { move: [2.3, 0, 0] }), act.burst(honk, 0.05), act.burst(honk, 0.35));
   scene.spot("Switch the station lamps", [-0.5, 0.74, 0.54], 0.26, act.lamps(0));

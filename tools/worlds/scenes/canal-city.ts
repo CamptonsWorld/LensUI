@@ -1,5 +1,5 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { beast, burstOf, person, roundTrip } from "../extras";
+import { beast, burstOf, person } from "../extras";
 import { leaper } from "../animals";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -119,7 +119,7 @@ export function canalCity(): Scene {
   scene.add(shape((x, y, z) => Math.max((Math.max(Math.abs(x - T[0]), Math.abs(z - T[2])) - 0.27 * clamp((BY + 1.12 - y) / 0.64, 0, 1)) * 0.86, BY + 0.47 - y), [T[0], BY + 0.78, T[2]], 0.48), (x, y, z) => ({ mat: green, tone: Math.min(fract((x - T[0]) / 0.1), fract((z - T[2]) / 0.1)) < 0.1 && y < BY + 0.9 ? 0.8 : 1.12 }));
   scene.add(together(pole([T[0], BY + 1.06, T[2]], [T[0], BY + 1.3, T[2]], 0.014), sphere(T[0], BY + 1.22, T[2], 0.045)), gold);
   const HANG: Vec3 = [T[0], BY + 0.37, T[2]];
-  const bell = scene.part({ pivot: HANG, axis: [0, 0, 1] });
+  const bell = scene.part({ pivot: HANG, axis: [0, 0, 1], near: { reach: 0.34, at: [T[0], BY + 0.2, T[2]], wakes: true }, swing: 0.32, beats: 7 });
   scene.add(melted(0.02, cone(HANG[0], HANG[1] - 0.14, HANG[2], 0.12, 0.06, 0.09), sphere(HANG[0], HANG[1] - 0.05, HANG[2], 0.06), ring(HANG[0], HANG[1] - 0.23, HANG[2], 0.11, 0.022)), { mat: kit.mat("bell", { surface: "light", gain: 0.95, glow: 0.4 }), tone: 1 }, { part: bell });
   scene.add(sphere(HANG[0], HANG[1] - 0.26, HANG[2], 0.035), kit.mat("iron"), { part: bell });
   const doves = scene.part({ pivot: [T[0], BY - 0.3, T[2]], axis: [0, 1, 0], shown: [0, 1.4, 0.6] });
@@ -127,7 +127,7 @@ export function canalCity(): Scene {
   scene.lamp([T[0], BY + 0.12, T[2] + 0.1], { reach: 0.7, power: 0.6, group: 1, halo: 0.35 });
 
   // ── washing across the narrow water ──
-  const line = scene.part({ shown: [0, 0, 0.6] });
+  const line = scene.part({ pivot: [0.05, QY + 1.28, -0.86], axis: [1, 0, 0], shown: [0, 0, 0.6], swing: 0.3, beats: 9, near: { reach: 0.34, at: [0.05, QY + 1.12, -0.86], wakes: true } });
   const LY = QY + 1.28;
   const LZ = -0.86;
   for (let x = -0.36; x < 0.46; x += 0.02) scene.disc({ at: [x, LY - 0.05 * (1 - ((x - 0.05) / 0.41) ** 2), LZ], faces: [0, 0.3, 1], r: 0.014, mat: kit.mat("wood"), tone: 1.4 });
@@ -143,7 +143,7 @@ export function canalCity(): Scene {
   for (const s of [-1, 1]) scene.add(together(shape((x, y, z) => Math.max(Math.abs(x - B[0]) - 0.62, Math.abs(y - crown(x) - 0.19) - 0.022, Math.abs(z - B[2] - s * 0.16) - 0.024) * 0.8, [B[0], QY + 0.32, B[2] + s * 0.16], 0.66), ...Array.from({ length: 9 }, (_, i) => { const x = B[0] + (i - 4) * 0.145; return cylinder(x, crown(x) + 0.09, B[2] + s * 0.16, 0.019, 0.1); })), trim);
   const V: Vec3 = [B[0] + 0.02, crown(B[0]), B[2] + 0.02];
   scene.put(person(kit, { coat: dark, legs: "black", hat: "none" }).add(ellipsoid(0, 0.405, -0.006, 0.062, 0.036, 0.062), kit.mat("black")).add(tipped(together(ellipsoid(0.1, 0.3, 0.075, 0.03, 0.05, 0.022), pole([0.1, 0.34, 0.075], [0.1, 0.44, 0.075], 0.011)), [0.1, 0.3, 0.075], [0, 0, 1], -0.9), kit.mat("violin", { surface: "roof", gain: 1.1, glow: 0.3 })), V, { yaw: 0.35, size: 0.98 });
-  const bow = scene.part({ pivot: [V[0] + 0.1, V[1] + 0.32, V[2] + 0.1], axis: [0, 0, 1] });
+  const bow = scene.part({ pivot: [V[0] + 0.1, V[1] + 0.32, V[2] + 0.1], axis: [0, 0, 1], swing: 0.16, beats: 15, near: { reach: 0.32, at: [V[0], V[1] + 0.26, V[2]], wakes: true } });
   scene.add(pole([V[0] - 0.06, V[1] + 0.27, V[2] + 0.12], [V[0] + 0.2, V[1] + 0.35, V[2] + 0.1], 0.012), white, { part: bow });
 
   // ── the gondola ──
@@ -159,16 +159,18 @@ export function canalCity(): Scene {
   gondola.with(person(kit, { coat: "leaf", legs: "dark", hat: "none", sits: true }).add(ellipsoid(0, 0.275, -0.012, 0.062, 0.036, 0.06), kit.mat("black")), [0.052, 0.1, -0.12], -0.2, 0.92);
   gondola.with(person(kit, { coat: "white", legs: "black", hat: "straw", hatMat: "brass" }).add(ring(0, 0.2, 0, 0.075, 0.016), red).add(ring(0, 0.27, 0, 0.06, 0.014), red).add(ring(0, 0.415, 0, 0.062, 0.014), red), [0, 0.14, -0.5], 0, 0.98);
   const G: Vec3 = [-1.55, WY + 0.06, 0.62];
-  const boat = scene.part({ pivot: G, axis: [0, 1, 0], swing: 0.02, move: [0, 0.012, 0], beats: 3, shown: [0.6, 0, 0] });
+  // The gondolier rows to whoever points.
+  const rows = scene.follower({ home: G, front: [1, 0, 0], from: [-1.7, G[1], 0.57], to: [-0.28, G[1], 0.88], speed: 0.8, strolls: 11 });
+  const boat = scene.part({ pivot: G, axis: [1, 0, 0], swing: 0.03, move: [0, 0.012, 0], beats: 3, with: { who: rows } });
   scene.put(gondola, G, { yaw: Math.PI / 2, part: boat });
-  const oar = scene.part({ pivot: G, axis: [0, 1, 0], shown: [0.6, 0, 0] });
+  const oar = scene.part({ pivot: [G[0] - 0.5, G[1] + 0.3, G[2] + 0.1], axis: [0, 1, 0], swing: 0.3, with: { who: rows, pace: 9 } });
   scene.add(together(pole([G[0] - 0.56, G[1] + 0.52, G[2] + 0.06], [G[0] - 0.36, G[1] - 0.02, G[2] + 0.26], 0.014), tipped(box(G[0] - 0.35, G[1] - 0.02, G[2] + 0.27, 0.035, 0.07, 0.014, 0.005), [G[0] - 0.35, G[1], G[2] + 0.27], [1, 0, 0], -0.4)), { mat: kit.mat("wood"), tone: 1.5 }, { part: oar });
 
   // ── striped poles, a fruit boat, a paper boat, a fish ──
   const post = (x: number, z: number, h: number, m: number) => { scene.add(pole([x, WY - 0.05, z], [x + 0.012, WY + h, z], 0.034), (px, y, pz) => (fract((y + (0.05 * Math.atan2(pz - z, px - x)) / 1.57) / 0.17) < 0.5 ? m : white)); scene.add(sphere(x + 0.012, WY + h + 0.03, z, 0.044), gold); };
   for (const [x, z, h, m] of [[-1.5, -0.36, 0.72, red], [-1.08, -0.4, 0.62, red], [-0.5, -0.4, 0.66, green], [0.6, -0.4, 0.7, red], [0.98, -0.36, 0.6, red], [1.02, 1.42, 0.62, green], [1.03, 0.98, 0.7, green]] as const) post(x, z, h, m);
   const F: Vec3 = [0.72, WY + 0.05, 1.24];
-  const barge = scene.part({ pivot: F, axis: [0, 0, 1], swing: 0.03, move: [0, 0.012, 0], beats: 2 });
+  const barge = scene.part({ pivot: F, axis: [0, 0, 1], swing: 0.03, move: [0, 0.012, 0], beats: 2, near: { reach: 0.4, at: [F[0], F[1] + 0.15, F[2]], turn: 0.1 } });
   scene.put(kit.boat(0.86, { hull: "pine", stripe: "wall", oars: false }), F, { yaw: 0.5, part: barge });
   const inBoat = (x: number, y: number, z: number): Vec3 => [F[0] + x * Math.cos(0.5) + z * Math.sin(0.5), F[1] + y, F[2] - x * Math.sin(0.5) + z * Math.cos(0.5)];
   for (const [x, y, z, r, m] of [[-0.07, 0.13, 0.12, 0.06, ochre], [0.05, 0.13, 0.14, 0.06, ochre], [-0.01, 0.2, 0.13, 0.056, ochre], [0.07, 0.13, 0.02, 0.056, red], [-0.06, 0.13, 0.0, 0.056, red], [0.0, 0.19, 0.02, 0.054, red], [-0.02, 0.15, -0.16, 0.085, kit.mat("leaf")], [0.08, 0.14, -0.2, 0.07, kit.mat("leaf")]] as const) scene.add(sphere(...inBoat(x, y, z), r), { mat: m, tone: 1.05 }, { part: barge });
@@ -185,9 +187,9 @@ export function canalCity(): Scene {
   for (const [i, x] of [-0.15, -0.05, 0.05].entries()) scene.add(ellipsoid(K[0] + x, K[1] + 0.35, K[2] + 0.04, 0.05, 0.034, 0.06), { mat: [rose, kit.mat("leaf"), kit.mat("wood")][i], tone: 1.15 });
   scene.add(pole([K[0], K[1] + 0.3, K[2] - 0.1], [K[0], K[1] + 0.92, K[2] - 0.1], 0.018), white);
   scene.add(shape((x, y, z) => { const [u, v] = [x - K[0], z - K[2] + 0.06]; const q = flat(u, v); return Math.max(Math.abs(y - K[1] - 0.96 + 0.34 * q * q * 1.8) - 0.02, q - 0.38 + 0.018 * Math.cos(Math.atan2(v, u) * 16)) * 0.8; }, [K[0], K[1] + 0.9, K[2] - 0.06], 0.42), (x, _y, z) => (fract((Math.atan2(z - K[2] + 0.06, x - K[0]) / 6.283) * 8) < 0.5 ? red : white));
-  scene.put(person(kit, { coat: "white", legs: "dark", hat: "cap", hatMat: "white" }), [K[0] + 0.06, K[1], K[2] - 0.24], { yaw: 0.2, size: 0.98 });
+  scene.put(person(kit, { coat: "white", legs: "dark", hat: "cap", hatMat: "white" }), [K[0] + 0.06, K[1], K[2] - 0.24], { yaw: 0.2, size: 0.98, looks: 0.8 });
   const C: Vec3 = [K[0] - 0.44, K[1], K[2] + 0.22];
-  scene.put(person(kit, { coat: "cloth", legs: "water", hat: "cap", hatMat: "cloth" }), C, { yaw: 1.3, size: 0.82 });
+  scene.put(person(kit, { coat: "cloth", legs: "water", hat: "cap", hatMat: "cloth" }), C, { yaw: 1.3, size: 0.82, looks: 0.5 });
   const CONE: Vec3 = [C[0] + 0.14, C[1] + 0.32, C[2] + 0.05];
   scene.add(cone(CONE[0], CONE[1], CONE[2], 0.008, 0.046, 0.07), { mat: ochre, tone: 1.05 });
   const scoops = [rose, kit.mat("leaf"), kit.mat("wood")].map((mat, i) => { const part = scene.part({ pivot: [CONE[0], CONE[1] + 0.1, CONE[2]], shown: [-0.2, 0.2, 0] }); scene.add(sphere(K[0] - 0.15 + i * 0.1, K[1] + 0.37, K[2] + 0.04, 0.046), { mat, tone: 1.2 }, { part }); return part; });
@@ -205,13 +207,13 @@ export function canalCity(): Scene {
   scene.put(person(kit, { coat: kit.mat("gown", { surface: "cloth", gain: 1.05, glow: 0.4 }), skin: face, hat: "none", wave: true }).add(ellipsoid(0, 0.4, -0.012, 0.07, 0.06, 0.062), kit.mat("hair", { surface: "wood", gain: 1, glow: 0.3 })), [S[0], S[1] - 0.14, S[2]], { yaw: 0.25, size: 0.92 });
   const leaves = [-1, 1].map((s) => {
     const hinge: Vec3 = [S[0] + s * 0.14, S[1] + 0.16, HZ + HD + 0.02];
-    const part = scene.part({ pivot: hinge, axis: [0, 1, 0], shown: [s * 0.1, 0, 0.1] });
+    const part = scene.part({ pivot: hinge, axis: [0, 1, 0], shown: [s * 0.1, 0, 0.1], near: { reach: 0.26, at: [S[0], S[1] + 0.16, S[2]], turn: s * 0.5, stays: 1 } });
     scene.add(box(S[0] + s * 0.07, S[1] + 0.16, HZ + HD + 0.02, 0.068, 0.175, 0.016, 0.004), (_x, y) => ({ mat: green, tone: fract(y / 0.06) < 0.35 ? 0.8 : 1.15 }), { part });
     return part;
   });
   flowers(S[0], S[1] - 0.05, HZ + HD + 0.07, 0.17);
   const M: Vec3 = [0.77, QY + 1.045, HZ + HD + 0.11];
-  const mask = scene.part({ pivot: M, axis: [0, 0, 1] });
+  const mask = scene.part({ pivot: M, axis: [0, 0, 1], near: { reach: 0.28, at: [M[0], M[1] + 0.26, M[2]], move: [0, 0.04, 0.03], turn: 0.16 } });
   scene.put(person(kit, { coat: "cloth", legs: "black", skin: face, hat: "none", wave: true }).add(melted(0.02, ellipsoid(0, 0.432, -0.01, 0.085, 0.018, 0.05), ellipsoid(0, 0.455, -0.01, 0.055, 0.042, 0.045)), kit.mat("black")).add(tipped(cone(0, 0.36, 0.1, 0.022, 0.004, 0.05), [0, 0.36, 0.06], [1, 0, 0], Math.PI / 2 + 0.25), gold).add(together(sphere(-0.024, 0.385, 0.055, 0.013), sphere(0.024, 0.385, 0.055, 0.013)), kit.mat("black")).add(ellipsoid(0.05, 0.5, 0, 0.02, 0.05, 0.02), white), M, { yaw: 0.35, size: 1, part: mask });
 
   // ── what flies when something is touched ──
@@ -220,15 +222,13 @@ export function canalCity(): Scene {
   const [bright, pink] = [kit.mat("glow"), kit.mat("note", { surface: "bloom", gain: 1.1, glow: 0.7 })];
   const [tune, aria] = [notes([V[0] + 0.04, V[1] + 0.62, V[2] + 0.1], [white, bright], 3), notes([S[0], S[1] + 0.42, HZ + HD + 0.16], [pink, white], 3)];
   const paper = scene.burst({ at: [M[0], M[1] + 0.5, M[2] + 0.1], count: 170, mat: [red, bright, pink, white, kit.mat("splash"), kit.mat("leaf")], r: 0.024, speed: 0.95, gravity: 0.75, seconds: 2.8, spread: 1.1, wide: 0.08, way: [0.15, 0.9, 0.7], light: [1, 1, 0.5, 0.5] });
-  const wake = scene.burst({ at: [G[0] + 0.1, G[1], G[2] + 0.22], count: 50, mat: [kit.mat("splash"), white], r: 0.022, speed: 0.5, gravity: 1.8, seconds: 0.8, spread: 1.2, wide: 0.22 });
+  const wake = scene.burst({ who: rows, at: [G[0] + 0.1, G[1], G[2] + 0.22], count: 50, mat: [kit.mat("splash"), white], r: 0.022, speed: 0.5, gravity: 1.8, seconds: 0.8, spread: 1.2, wide: 0.22 });
   const plop = scene.burst({ at: [F[0] - 0.46, WY + 0.06, F[2] + 0.1], count: 50, mat: [kit.mat("splash"), white], r: 0.024, speed: 0.8, gravity: 2.2, seconds: 0.8, spread: 0.7, wide: 0.05 });
   const J: Vec3 = [-0.35, WY, 0.05];
   const fish = leaper(scene, kit.fish(0.24, "metal", "cloth"), J, 0.3, { yaw: 1.2, size: 1 });
   const splash = scene.burst({ at: [J[0], WY + 0.05, J[2]], count: 60, mat: [kit.mat("splash"), white], r: 0.022, speed: 0.85, gravity: 2.4, seconds: 0.8, spread: 0.9, wide: 0.2 });
 
-  const ROW = 11;
-  const along: Vec3 = [1.75, 0, 0];
-  scene.spot("Row the gondola out", [G[0] + 0.05, G[1] + 0.24, G[2]], 0.36, ...roundTrip(boat, ROW, along), ...roundTrip(oar, ROW, along), act.burst(wake, 0.2), act.burst(wake, 1.1));
+  scene.spot("Rock the gondola", { who: rows, at: [G[0] + 0.05, G[1] + 0.24, G[2]] }, 0.36, act.swing({ who: rows, along: [1, 0, 0] }, 3, { turn: 0.26 }), act.swing(oar, 2.4, { turn: 0.7 }), act.burst(wake, 0.1), act.burst(wake, 0.8));
   scene.spot("Ring the bell", [T[0], BY + 0.2, T[2]], 0.3, act.swing(bell, 4.4, { turn: 0.75 }), act.spin(doves, 6, 2, { move: [0, 1.4, 0.35] }));
   scene.spot("Open or close the shutters", [S[0], S[1] + 0.16, HZ + HD + 0.05], 0.2, act.flip(leaves[0], 0.8, { turn: -2.5 }), act.flip(leaves[1], 0.8, { turn: 2.5 }), act.burst(aria, 0.6));
   scene.spot("Throw the confetti", [M[0], M[1] + 0.26, M[2]], 0.24, act.hop(mask, 0.6, 0.08), act.swing(mask, 1.6, { turn: 0.18, after: 0.5 }), act.burst(paper, 0.25));
