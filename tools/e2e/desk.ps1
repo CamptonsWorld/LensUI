@@ -44,6 +44,8 @@
 #   at X Y                      -> {"title","part","x","y","w","h"} the window a click there reaches, and
 #                                  which part of it: its class and where that is
 #   animations [on|off]         -> {"was":bool} whether Windows' animations are on, and switches them
+#   layer HOW TITLE             -> {"layered","set","alpha","flags","parts"} a window's layer and the windows
+#                                  inside it. HOW: look, again (off and on), solid (all of it takes clicks)
 #   notepadtext                 -> {"text":".."} what the Notepad in front holds
 #   cpu SECONDS                 -> {"lens":..,"pages":..} percent of one core used meanwhile by Lens
 #                                  and by its web pages
@@ -241,6 +243,27 @@ public static class Desk {
     return "{\"found\":true,\"visible\":" + (IsWindowVisible(h) ? "true" : "false") + ",\"transparent\":" + ((ex & 0x20) != 0 ? "true" : "false")
       + ",\"noactivate\":" + ((ex & 0x08000000) != 0 ? "true" : "false") + ",\"topmost\":" + ((ex & 0x8) != 0 ? "true" : "false") + ",\"affinity\":" + aff + "}";
   }
+  [DllImport("user32.dll")] static extern bool SetLayeredWindowAttributes(IntPtr h, uint key, byte alpha, uint flags);
+  [DllImport("user32.dll")] static extern bool GetLayeredWindowAttributes(IntPtr h, out uint key, out byte alpha, out uint flags);
+  /// A window's layer decides where a click falls through it. Looks at it, or puts it on anew.
+  public static string Layer(string how, string title) {
+    IntPtr top = FindWindowW(null, title);
+    if (top == IntPtr.Zero) return "{\"found\":false}";
+    int ex = GetWindowLongW(top, -20);
+    if (how == "again") { SetWindowLongW(top, -20, ex & ~0x80000); SetWindowLongW(top, -20, ex | 0x80000); }
+    if (how == "solid") SetLayeredWindowAttributes(top, 0, 255, 2);
+    uint key, flags; byte alpha;
+    bool set = GetLayeredWindowAttributes(top, out key, out alpha, out flags);
+    var parts = new StringBuilder();
+    EnumChildWindows(top, delegate(IntPtr h, IntPtr l) {
+      var c = new StringBuilder(120); GetClassNameW(h, c, 120);
+      RECT r; GetWindowRect(h, out r);
+      parts.Append((parts.Length > 0 ? ",\"" : "\"") + c + " " + r.L + "," + r.T + " " + (r.R - r.L) + "x" + (r.B - r.T) + " " + GetWindowLongW(h, -20).ToString("x") + (IsWindowVisible(h) ? "" : " hidden") + "\"");
+      return true;
+    }, IntPtr.Zero);
+    return "{\"found\":true,\"layered\":" + ((ex & 0x80000) != 0 ? "true" : "false") + ",\"ex\":\"" + ex.ToString("x") + "\",\"set\":" + (set ? "true" : "false")
+      + ",\"alpha\":" + alpha + ",\"flags\":" + flags + ",\"parts\":[" + parts + "]}";
+  }
   delegate bool EnumProc(IntPtr h, IntPtr l);
   [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, EnumProc f, IntPtr l);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder s, int n);
@@ -396,6 +419,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       "res" { $out = [Desk]::Res([int]$a[1], [int]$a[2]); Start-Sleep -Milliseconds 800 }
       "type" { [Desk]::TypeText($line.Substring(5)); $out = '{"ok":true}' }
       "style" { $out = [Desk]::Style($line.Substring(6)) }
+      "layer" { $out = [Desk]::Layer($a[1], $a[2]) }
       "notepadtext" {
         $g = Get-Process notepad -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
         $out = @{ text = $(if ($g) { [Desk]::TextIn($g.MainWindowHandle) } else { $null }) } | ConvertTo-Json -Compress

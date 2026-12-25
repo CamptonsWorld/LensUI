@@ -603,6 +603,18 @@ try {
       return { x: w.x, y: w.y, w: w.w, h: w.h, big, feet: w.y + w.h - Math.round(8 + 26.3 * big), middle: w.x + w.w / 2 };
     };
     const usual = await at(), wrong = [];
+    // From its hat to its shins: the pointer rests there, and a click would reach its page.
+    const through = async (is) => {
+      const out = [];
+      for (const up of [0.9, 0.7, 0.5, 0.3, 0.2]) {
+        const x = Math.round(is.middle), y = Math.round(is.feet - 152 * is.big * up);
+        await d(`move ${x} ${y}`);
+        await sleep(400);
+        const takes = !(await d(`style ${PAGE}`)).transparent, there = await d(`at ${x} ${y}`);
+        if (!takes || there.title !== PAGE) out.push(`${is.h} px high, ${is.feet - y} px over its soles, ${y - is.y} px under its window's top edge: ${takes ? "it takes the pointer" : "it lets the pointer through"}, and a click reaches ${JSON.stringify(there)}`);
+      }
+      return out;
+    };
     try {
       for (const [say, h, picture] of [["be huge", 624, "desk-huge"], ["go back to your usual size", 440, "desk-usual"]]) {
         const r = await ask(studio, say);
@@ -612,13 +624,17 @@ try {
         await desktop(picture);
         if (Math.abs(is.feet - usual.feet) > 2 || Math.abs(is.middle - usual.middle) > 2) wrong.push(`its feet went from ${usual.middle}, ${usual.feet} to ${is.middle}, ${is.feet}`);
         if (await desk.evaluate(() => document.querySelector(".dbd").hasAttribute("data-sizing"))) wrong.push(`${h} px high it is still faded out`);
-        // From its hat to its shins: the pointer rests there, and a click would reach its page.
-        for (const up of [0.9, 0.7, 0.5, 0.3, 0.2]) {
-          const x = Math.round(is.middle), y = Math.round(is.feet - 152 * is.big * up);
-          await d(`move ${x} ${y}`);
-          await sleep(400);
-          const takes = !(await d(`style ${PAGE}`)).transparent, there = await d(`at ${x} ${y}`);
-          if (!takes || there.title !== PAGE) wrong.push(`${h} px high, ${is.feet - y} px over its soles, ${y - is.y} px under its window's top edge: ${takes ? "it takes the pointer" : "it lets the pointer through"}, and a click reaches ${JSON.stringify(there)}`);
+        const gone = await through(is);
+        wrong.push(...gone);
+        // What would cure it, for whoever reads this.
+        if (gone.length) {
+          note(`its window's layer: ${JSON.stringify(await d(`layer look ${PAGE}`))}`);
+          for (const how of ["again", "solid", "again"]) {
+            const now = await d(`layer ${how} ${PAGE}`);
+            await sleep(600);
+            note(`its layer ${how}: ${(await through(is)).length} of 5 spots let a click through ${JSON.stringify({ ...now, parts: undefined })}`);
+            await desktop(`desk-huge-${how}`);
+          }
         }
       }
       if (wrong.length) throw new Error(wrong.join(" | "));
