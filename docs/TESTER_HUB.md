@@ -3,7 +3,8 @@
 The Tester Hub gives the person testing Lens on real Windows one place for:
 
 - what changed in this build;
-- a checklist for today, with Pass / Fail / Skip, notes and screenshots;
+- a checklist of what to try, with Pass / Fail / Skip, notes and screenshots;
+- what doesn't work yet;
 - the session log, with a "Mark moment" button;
 - a one-click, redacted test report.
 
@@ -15,8 +16,9 @@ Nothing in it captures the screen or uploads anything.
 
 | Piece | File | What it does |
 |---|---|---|
-| Build notes generator | `tools/changelog/gen.mjs` | Writes `src/tester/buildInfo.ts` at build time: version, git sha, date, the last 50 commits (subject, files, PR number), plus `docs/tester/LATEST.json`. If that file is missing, it uses `docs/tester/LATEST.example.json`. Works offline. |
-| Daily notes | `docs/tester/LATEST.json` | Written each morning (5:13 am Phoenix) by the *Lens daily research lookout and tester notes* scheduled task, on branch `research/daily`. Schema below. |
+| The list for this version | `docs/tester/LATEST.json` | What is new and what to try, written by hand for each release (docs/RELEASING.md, step 3). The website's Testers page shows the same one. Schema below. |
+| Known issues | `docs/tester/known-issues.json` | What doesn't work yet, each with a way round it. The website's download page and the Tester Hub show it. Add `until` to an issue, with the version that fixes it, and it leaves the list by itself. Never list an open security problem here: it is public. |
+| Build notes generator | `tools/changelog/gen.mjs`, `notes.mjs` | Writes `src/tester/buildInfo.ts` at build time: version, git sha, date, the two files above, and the last 50 commits without the ones marked `(hidden)`. A release (`LENS_RELEASE=1`) carries no commits and stops when the list is for another version. Works offline. |
 | Model (pure) | `src/tester/model.ts` | Area grouping, `LATEST.json` validation with per-entry fallback, checklist progress and filters, report and issue text. Covered by `src/__tests__/tester.test.ts`. |
 | UI | `src/tester/TesterHub.tsx`, `TesterHub.css`, `TesterHubCard.tsx`, `TesterHubSurface.tsx` | The four tabs, plus `TesterBadge` for the top bar. |
 | Client | `src/tester/api.ts` | Every call degrades gracefully. Without the backend, results fall back to `localStorage`. |
@@ -27,17 +29,19 @@ Nothing in it captures the screen or uploads anything.
 ### `LATEST.json` schema
 
 ```json
-{ "date": "YYYY-MM-DD", "build_ref": "sha or branch",
+{ "date": "YYYY-MM-DD", "build_ref": "the version it was written for",
   "changes": [{ "area": "Dock", "title": "…", "detail": "…", "pr": 8 }],
-  "test_steps": [{ "id": "dock-style-switch", "area": "Dock", "steps": "…", "expected": "…", "risk": "high" }],
-  "known_issues": ["…"] }
+  "test_steps": [{ "id": "dock-style-switch", "area": "Dock", "steps": "…", "expected": "…", "risk": "high" }] }
 ```
+
+Words in quotes in `detail` and `steps` are things to type or say. A test runs each of them
+(`every_sentence_in_the_testers_list_works` in `src-tauri/src/voice/catalog.rs`), so the list can't
+ask for something Lens doesn't know.
 
 Bad entries are dropped one by one and the rest still shows. Specifically:
 
 - an unknown `risk` becomes `med`;
-- a duplicate step id is skipped;
-- a file over 50 KB is ignored at build time.
+- a duplicate step id is skipped.
 
 ### Privacy rules (enforced in Rust, not the UI)
 
@@ -119,17 +123,9 @@ The existing **Self-Test** card in *Windows & Keys* can stay; the hub's Report t
 }
 ```
 
-`bun run build` runs `prebuild` automatically. The committed `src/tester/buildInfo.ts` is a dev placeholder. To avoid committing the generated copy after a local build, run `git update-index --skip-worktree src/tester/buildInfo.ts` once, or commit it on release branches only.
-
-In CI (`.github/workflows/build.yml`), the release job should fetch the daily notes before building:
-
-```yaml
-- name: Bundle the latest tester notes
-  run: |
-    git fetch --depth=1 origin research/daily || true
-    git show origin/research/daily:docs/tester/LATEST.json > docs/tester/LATEST.json 2>/dev/null || true
-- run: node tools/changelog/gen.mjs
-```
+`bun run build` runs `prebuild` automatically. The committed `src/tester/buildInfo.ts` holds the list
+without the commits: after changing `docs/tester`, write it again with
+`node tools/changelog/gen.mjs --placeholder` (a test compares the two). `release.yml` sets `LENS_RELEASE=1`.
 
 Add the gallery to the parity job:
 

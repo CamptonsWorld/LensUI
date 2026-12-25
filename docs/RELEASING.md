@@ -75,30 +75,70 @@ its behaviour in `src-tauri/windows/hooks.nsh`.
 
 ## Cutting a release
 
-Every release meets [`docs/SAFETY_STANDARDS.md`](SAFETY_STANDARDS.md) first: CI runs
-`node tools/safety/check.mjs`, and its release checklist (fresh PC, Skip leaves Windows as it was,
-no WebView2, 8 GB laptop, kill while the taskbar is hidden, uninstall) is done by hand.
+Each release has a page of its own, `docs/plans/release-x.y.z.md`: what is in, what isn't, and the
+table of what was tried by hand (below). Every release meets
+[`docs/SAFETY_STANDARDS.md`](SAFETY_STANDARDS.md) first.
 
-1. Update the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`
-   (all three must match; the workflow refuses a tag that disagrees with `tauri.conf.json`).
-2. Move the `Unreleased` notes in `CHANGELOG.md` under the new version. Re-read [claims.md](claims.md) against those notes: if
-   behaviour a claim describes changed, fix the claim or the code first.
-3. Merge to `main`, then tag and push: `git tag v0.3.0 && git push origin v0.3.0`.
-4. `.github/workflows/release.yml` runs on `windows-latest`:
+**Get it ready, on its branch**
+
+1. **Version** in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, all three the
+   same, then any cargo command, which writes it into `src-tauri/Cargo.lock`.
+2. **Notes.** Move the `Unreleased` notes in `CHANGELOG.md` under the new version, with the date. Run
+   `node tools/setup/whats-new.mjs`: setup shows them after an update. Re-read [claims.md](claims.md)
+   against them: if behaviour a claim describes changed, fix the claim or the code first.
+3. **What testers see.** Write `docs/tester/LATEST.json` for this version: what is new and about ten
+   things to try. In `docs/tester/known-issues.json`, add `until` to each issue this version
+   fixes. Then `node tools/changelog/gen.mjs --placeholder` ([TESTER_HUB.md](TESTER_HUB.md)).
+4. **Generated files:** `node tools/credits/gen.mjs`, `node tools/guide/build-index.mjs`,
+   `node tools/site/gen-user-docs.mjs`, `node tools/site/gen-readme.mjs`, `node tools/brain/refresh.mjs`.
+
+**Test exactly what goes out**
+
+5. Merge `main` into the branch, open its pull request into `main` and give it the `ready` label: that
+   runs the full Windows check. `release.yml` refuses a tag whose files never passed it
+   (`tools/release/windows-check.mjs`), so nothing goes in between the check and the merge.
+6. Try it by hand and fill in the table. The installer for that is in the pull request's `installer`
+   run, which starts because the version changed.
+
+**Release it.** Merging, the tag and publishing each need Campton's yes.
+
+7. Merge, then `git tag v0.7.7 && git push origin v0.7.7` on Campton's PC. A cloud session can't push a
+   tag; there, Campton makes it on GitHub (Releases › Draft a new release › Choose a tag).
+8. `release.yml` first checks that the list for testers is this version's and that the full Windows check
+   passed. Then, on `windows-latest`, it:
    - rebuilds `lens_dwm_hook.dll` from source,
    - runs `tauri build --bundles nsis,msi` with `createUpdaterArtifacts` on and the public key
      injected, signing with `TAURI_SIGNING_PRIVATE_KEY`,
    - collects the `.exe`, `.msi`, their `.sig` files, a `latest.json` pointing at the NSIS
      installer, and `SHA256SUMS.txt`,
-   - creates a **draft** release named `Lens v0.3.0` with those files (re-running uploads with
-     `--clobber` onto the existing release).
-5. Open the draft, paste the CHANGELOG section, test the installer on a clean Windows 11 VM, then
-   publish. Installed copies only see the update after publishing, because the updater reads
-   `releases/latest/download/latest.json`, which skips drafts and pre-releases.
-   The notes point downloaders to the installer `.exe` only, never to the `.bat` launchers in the
-   repository (those start a development build). Signed installers can still see SmartScreen's
-   "unrecognized app" note until downloads build reputation, so keep the More info › Run anyway
-   steps in the install help.
+   - creates a **draft** release with those files (re-running uploads with `--clobber` onto the
+     existing release).
+9. `release-check.yml` starts by itself and tries the draft's own signed installers on two clean
+   Windows machines. Wait until it is green, then run the same check in the Windows 11 VM
+   (`tools/vm/README.md`).
+10. Open the draft, paste the CHANGELOG section and publish. Installed copies only see the update after
+    publishing, because the updater reads `releases/latest/download/latest.json`, which skips drafts and
+    pre-releases. `site-on-release.yml` rebuilds the website with the new version: open its download
+    page once.
+    The notes point downloaders to the installer `.exe` only, never to the `.bat` launchers in the
+    repository (those start a development build). Signed installers can still see SmartScreen's
+    "unrecognized app" note until downloads build reputation, so keep the More info › Run anyway
+    steps in the install help.
+
+**What was tried by hand.** Copy this into the release's page and fill it in. The first six lines are the
+release checklist in [SAFETY_STANDARDS.md](SAFETY_STANDARDS.md). A release goes out when every line has a
+result, or says why it was left out.
+
+| Check | On | Who, when | Result |
+|---|---|---|---|
+| A new Windows 11 PC or VM, standard account: install, setup with **Skip**. Windows looks as before | | | |
+| The same with **Finish** | | | |
+| A PC without WebView2: Lens says so, or the installer adds it | | | |
+| 8 GB of memory, built-in graphics: the PC stays quick through the first start | | | |
+| Lens ended in Task Manager while the taskbar is hidden: the taskbar is back within 6 seconds | | | |
+| Uninstall: every change Lens made is gone | | | |
+| Update from the version before: settings, Dock and look are as they were | | | |
+| A day of normal use, with one sleep: Dock and Top Bar are there, memory in the log is within its limit | | | |
 
 `build.yml` still builds an unsigned installer artifact on tags for CI history; the release
 workflow is the one that publishes.
@@ -193,9 +233,10 @@ If any step fails, Lens stays as it was and says why in plain words (the build's
 1. Download the previous version's `.exe` (or `.msi`) from the Releases page and run it. It installs
    over the newer version; settings in `%APPDATA%\LensUI` are kept.
 2. Set Updates to **Off** so it doesn't upgrade again, until the fixed version is out.
-3. If Lens won't start at all, `Restore-Windows-Shell.bat` and `Restore-Windows-Taskbar.bat` in the
-   install folder put Explorer back first. Back up `%APPDATA%\LensUI` (Control Center → Backup)
-   before downgrading across a settings-format change.
+3. If Lens won't start at all, **Give Windows back** in the Start menu's Lens folder puts Windows back
+   first (a copy built from source has `Restore-Windows-Shell.bat` and `Restore-Windows-Taskbar.bat`).
+   Back up your settings (Settings › Help & Feedback › Back up & restore) before downgrading across a
+   settings-format change.
 
 To pull a bad release: mark it as pre-release or delete it on GitHub. `latest/download` then points at
 the previous published release, and clients on "Tell me" stop being offered the bad one.

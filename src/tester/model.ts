@@ -1,4 +1,4 @@
-// Tester Hub data model: build info, the daily LATEST.json, checklist results and their maths.
+// Tester Hub data model: build info, the release's LATEST.json, checklist results and their maths.
 // Pure functions only (no React, no Tauri), so everything here is covered by bun tests.
 
 import { fmtScanTime, SCAN_TARGET_MS } from "../cleaner/model";
@@ -20,7 +20,7 @@ export interface LatestStep {
   risk: Risk;
 }
 
-/** docs/tester/LATEST.json, written daily by the research-lookout scheduled task. */
+/** docs/tester/LATEST.json, written for each release, with the known issues (tools/changelog/notes.mjs). */
 export interface LatestNotes {
   date: string;
   build_ref: string;
@@ -46,10 +46,9 @@ export interface BuildInfo {
   branch?: string;
   commits: BuildCommit[];
   latest: unknown;
-  latestSource?: "docs" | "example" | "none";
 }
 
-export const AREAS = ["Dock", "Themes", "Windows", "Desktop", "AI & Command", "Settings", "Under the hood"] as const;
+export const AREAS = ["Dock", "Themes", "Windows", "Desktop", "Lens Magic", "Settings", "Under the hood"] as const;
 export type Area = (typeof AREAS)[number];
 
 const RULES: { area: Area; paths: RegExp[]; words: RegExp }[] = [
@@ -57,7 +56,7 @@ const RULES: { area: Area; paths: RegExp[]; words: RegExp }[] = [
   { area: "Themes", paths: [/themes?\//i, /Theme/i, /tokens\.css/i, /cursors?/i, /SetupWizard/i, /win_theme/i], words: /\btheme|palette|accent|cursor|pointer|wizard|contrast/i },
   { area: "Windows", paths: [/win_(dwm|rules|focus|windows|tiler|altdrag|hotcorners|workspaces|events)/i, /WindowRules/i, /Overview/i], words: /\bwindow|border|snap|tiling|alt\+?drag|hot corner|workspace|overview/i },
   { area: "Desktop", paths: [/wallpaper/i, /playground/i, /DesktopFolder/i, /desktop_input/i, /Widget/i], words: /\bwallpaper|playground|desktop|widget|sand|scene/i },
-  { area: "AI & Command", paths: [/\/ai\//i, /command\//i, /shelf/i, /clip\//i, /bridge/i, /extensions\//i, /media\//i, /win_mcp/i], words: /\bai\b|claude|ollama|command|shelf|clipboard|bridge|extension|transcri|mcp/i },
+  { area: "Lens Magic", paths: [/\/ai\//i, /command\//i, /shelf/i, /clip\//i, /bridge/i, /extensions\//i, /media\//i, /win_mcp/i], words: /\bai\b|claude|ollama|command|shelf|clipboard|bridge|extension|transcri|mcp/i },
   { area: "Settings", paths: [/ControlCenter/i, /components\/.*Card/i, /tester\//i], words: /\bsettings?|control center|card|tester/i },
 ];
 

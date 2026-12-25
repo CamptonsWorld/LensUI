@@ -8,6 +8,6 @@ Download `Lens.UI_<version>_x64-setup.exe` below and run it. The installer is co
 
 **Check your download (optional):** `SHA256SUMS.txt` below lists each file's SHA-256. In PowerShell, run `Get-FileHash .\Lens.UI_<version>_x64-setup.exe` and compare the Hash, ignoring upper and lower case. GitHub also shows a SHA-256 next to each file.
 
-More help: [Installing on Windows](https://lensdesktop.com/download.html#install)
+More help: [Installing on Windows](https://lensdesktop.com/download.html#install). What doesn't work yet, with a way round each: [Known issues](https://lensdesktop.com/download.html#known). If Lens ever gets in your way, open the Start menu and type "Give Windows back".
 
 Lens is the everything open-source desktop for Windows 10 and 11: [lensdesktop.com](https://lensdesktop.com/)

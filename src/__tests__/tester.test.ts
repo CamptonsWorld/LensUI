@@ -11,9 +11,14 @@ import {
   reportMarkdown,
   setStep,
   visibleSteps,
+  type BuildInfo,
   type LatestStep,
 } from "../tester/model";
-import example from "../../docs/tester/LATEST.example.json";
+import { version } from "../../package.json";
+import list from "../../docs/tester/LATEST.json";
+import issues from "../../docs/tester/known-issues.json";
+import { before, knownIssues, testerNotes } from "../../tools/changelog/notes.mjs";
+import { BUILD_INFO } from "../tester/buildInfo";
 
 const steps: LatestStep[] = [
   { id: "a", area: "Dock", steps: "do a", expected: "ok", risk: "low" },
@@ -26,7 +31,7 @@ describe("changelog grouping", () => {
   test("infers areas from paths before words", () => {
     expect(areaOf({ subject: "tweak", files: ["src/surfaces/DockSurface.tsx", "src/dock/styles.ts"] })).toBe("Dock");
     expect(areaOf({ subject: "fix theme", files: ["src-tauri/src/win_dwm_engine.rs"] })).toBe("Windows");
-    expect(areaOf({ subject: "Add Ollama detection", files: [] })).toBe("AI & Command");
+    expect(areaOf({ subject: "Add Ollama detection", files: [] })).toBe("Lens Magic");
     expect(areaOf({ subject: "bump deps", files: ["Cargo.lock"] })).toBe("Under the hood");
     expect(areaOf({ subject: "x", files: ["src/playground/sand.ts"] })).toBe("Desktop");
   });
@@ -50,10 +55,29 @@ describe("changelog grouping", () => {
 });
 
 describe("LATEST.json validation", () => {
-  test("the bundled example is valid", () => {
-    const { notes, problems } = parseLatest(example);
+  // Up to 0.7.6 every release carried an example from November, because nobody had written the list.
+  test("the list is this version's, and so is the copy in Lens", () => {
+    const { notes, problems } = parseLatest(testerNotes(version));
     expect(problems).toEqual([]);
-    expect(notes!.test_steps.length).toBeGreaterThan(2);
+    expect(notes!.build_ref).toBe(version);
+    expect(notes!.changes.length).toBeGreaterThan(4);
+    expect(notes!.test_steps.length).toBeGreaterThan(9);
+    expect(notes!.test_steps.every((s) => s.expected)).toBe(true);
+    // `node tools/changelog/gen.mjs --placeholder` writes it.
+    expect((BUILD_INFO as BuildInfo).latest).toEqual(testerNotes(version));
+  });
+
+  test("nothing in it names what is hidden", () => {
+    expect(JSON.stringify([list, issues])).not.toMatch(/buddy|\bpets?\b|arcade|forum|worlds|shell mode|watch me/i);
+  });
+
+  test("a known issue leaves with the version that fixes it", () => {
+    expect(issues.every((k) => k.title && k.detail && k.detail.length < 260)).toBe(true);
+    expect(before("0.7.6", "0.7.7")).toBe(true);
+    expect(before("0.7.7", "0.7.7")).toBe(false);
+    expect(before("0.7.10", "0.7.9")).toBe(false);
+    expect(before("v0.8", "0.8.1")).toBe(true);
+    expect(knownIssues(version).length).toBeGreaterThan(6);
   });
 
   test("drops bad entries individually and defaults risk", () => {

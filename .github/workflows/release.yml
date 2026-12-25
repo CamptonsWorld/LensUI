@@ -24,9 +24,14 @@ on:
       tag:
         description: "Existing tag to (re)build, e.g. v0.2.0"
         required: true
+      untested:
+        description: "Build it although the full Windows check never passed on these files (only to sign an old release again)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
+  actions: read # whether the full Windows check passed (tools/release/windows-check.mjs)
   id-token: write # build provenance attestation + Azure code signing login (OIDC)
   attestations: write
 
@@ -40,8 +45,29 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # Before any Windows minute: two things that a release has missed before (docs/RELEASING.md).
+  ready:
+    name: Tested, with its own test list
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - name: The list for testers is this version's
+        env:
+          LENS_RELEASE: "1"
+        run: node tools/changelog/gen.mjs --check > /dev/null
+      - name: The full Windows check passed on these files
+        if: ${{ !inputs.untested }}
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/release/windows-check.mjs "$TAG"
+
   windows-installers:
     name: Windows installers
+    needs: ready
     runs-on: windows-latest
     timeout-minutes: 60
     # The Azure federated credential trusts this environment only (subject
@@ -49,6 +75,8 @@ jobs:
     environment: release
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      # Tester Hub carries this version's list and no commit titles (tools/changelog/gen.mjs).
+      LENS_RELEASE: "1"
       AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
       AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
       ARTIFACT_SIGNING_ENDPOINT: https://wus2.codesigning.azure.net/
@@ -155,13 +183,6 @@ jobs:
             pwsh -NoProfile -NonInteractive -File $env:LENS_SIGN_SCRIPT src-tauri/lens_dwm_hook.dll
             if ($LASTEXITCODE -ne 0) { throw 'Signing lens_dwm_hook.dll failed.' }
           }
-
-      - name: Bundle the latest tester notes
-        shell: bash
-        run: |
-          git fetch --depth=1 origin research/daily || true
-          git show origin/research/daily:docs/tester/LATEST.json > docs/tester/LATEST.json 2>/dev/null || true
-          node tools/changelog/gen.mjs
 
       # The public key and createUpdaterArtifacts are injected only here, so local builds without a
       # key keep working. `tauri build` signs the updater bundles with TAURI_SIGNING_PRIVATE_KEY.

@@ -1,0 +1,50 @@
+[
+  {
+    "title": "Hardly tried on Windows 10 and on laptops yet",
+    "detail": "Lens has mostly been used on one Windows 11 PC. If something looks off on yours, say which Windows you have, and what Scale is set to in its display settings."
+  },
+  {
+    "title": "Lens Browser is not a full browser yet",
+    "detail": "It has no private window, no extensions and no second window. Keep your usual browser next to it."
+  },
+  {
+    "title": "Some sign-in and payment windows don't open in Lens Browser",
+    "detail": "On some sites the button does nothing. Use your usual browser for that site."
+  },
+  {
+    "title": "Closing Lens Browser can end a download",
+    "detail": "Keep its window open until the file is there."
+  },
+  {
+    "title": "Lens Browser takes some keys from web pages",
+    "detail": "Ctrl+K in Slack or Google Docs opens Lens's own search. On German, Swedish and similar keyboards, the key for ~ or \\ zooms the page: Ctrl+0 puts it back."
+  },
+  {
+    "title": "Lens's window buttons don't work on apps that run as administrator",
+    "detail": "Task Manager is one. Press Alt+F4 to close it, or give it its own buttons back in Settings › Windows & Keys › Window styling."
+  },
+  {
+    "title": "Night light can stay on after Lens closes",
+    "detail": "Turn it off before you quit Lens. If the screen is still orange, start Lens and turn Night light on and off."
+  },
+  {
+    "title": "Clipboard history keeps only a small preview of a picture",
+    "detail": "Choosing a picture there pastes nothing. Copy the picture again instead."
+  },
+  {
+    "title": "Feeds don't refresh by themselves",
+    "detail": "Press Refresh to get what's new."
+  },
+  {
+    "title": "An app you unpin from the Dock can come back",
+    "detail": "The Dock also picks up what is pinned to the Windows taskbar. Unpin the app there too."
+  },
+  {
+    "title": "Voice commands are in English only",
+    "detail": "Lens can write down what you say in other languages, but it only knows its commands in English."
+  },
+  {
+    "title": "Updating closes Lens",
+    "detail": "The installer closes Lens to update it, so save your work first."
+  }
+]
