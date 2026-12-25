@@ -96,14 +96,21 @@ table of what was tried by hand (below). Every release meets
 
 5. Merge `main` into the branch, open its pull request into `main` and give it the `ready` label: that
    runs the full Windows check. `release.yml` refuses a tag whose files never passed it
-   (`tools/release/windows-check.mjs`), so nothing goes in between the check and the merge.
-6. Try it by hand and fill in the table. The installer for that is in the pull request's `installer`
-   run, which starts because the version changed.
+   (`tools/release/windows-check.mjs`), so nothing goes in between the check and the merge, on the
+   branch or on `main`. A word changed on a page counts too.
+6. Try it by hand. The installer for that is in the pull request's `installer` run, which starts because
+   the version changed. Write the results in the pull request for now.
 
 **Release it.** Merging, the tag and publishing each need Campton's yes.
 
-7. Merge, then `git tag v0.7.7 && git push origin v0.7.7` on Campton's PC. A cloud session can't push a
-   tag; there, Campton makes it on GitHub (Releases › Draft a new release › Choose a tag).
+7. Merge, then tag what was merged. On Campton's PC:
+   `git fetch origin main && git tag v0.7.7 origin/main && git push origin v0.7.7`.
+
+   A cloud session can't push a tag, and on GitHub a tag comes only with a release that is out at once.
+   So it goes out as a pre-release, which neither the updater nor the website offers. Campton opens
+   [a new release](https://github.com/CamptonsWorld/LensUI/releases/new), types `v0.7.7` under Choose a
+   tag and picks Create new tag on publish, with `main` as the target. Then Campton pastes the CHANGELOG
+   section, ticks **Set as a pre-release** and publishes.
 8. `release.yml` first checks that the list for testers is this version's and that the full Windows check
    passed. Then, on `windows-latest`, it:
    - rebuilds `lens_dwm_hook.dll` from source,
@@ -111,23 +118,24 @@ table of what was tried by hand (below). Every release meets
      injected, signing with `TAURI_SIGNING_PRIVATE_KEY`,
    - collects the `.exe`, `.msi`, their `.sig` files, a `latest.json` pointing at the NSIS
      installer, and `SHA256SUMS.txt`,
-   - creates a **draft** release with those files (re-running uploads with `--clobber` onto the
-     existing release).
-9. `release-check.yml` starts by itself and tries the draft's own signed installers on two clean
+   - creates a **draft** release with those files, or adds them to the release that is there already
+     (the pre-release of step 7, or a run done again).
+9. `release-check.yml` starts by itself and tries that release's own signed installers on two clean
    Windows machines. Wait until it is green, then run the same check in the Windows 11 VM
    (`tools/vm/README.md`).
-10. Open the draft, paste the CHANGELOG section and publish. Installed copies only see the update after
-    publishing, because the updater reads `releases/latest/download/latest.json`, which skips drafts and
-    pre-releases. `site-on-release.yml` rebuilds the website with the new version: open its download
-    page once.
+10. Open the draft, paste the CHANGELOG section and publish. A pre-release: edit it, untick **Set as a
+    pre-release** and save. Installed copies only see the update from then on, because the updater reads
+    `releases/latest/download/latest.json`, which skips drafts and pre-releases. `site-on-release.yml`
+    rebuilds the website with the new version: open its download page once.
     The notes point downloaders to the installer `.exe` only, never to the `.bat` launchers in the
     repository (those start a development build). Signed installers can still see SmartScreen's
     "unrecognized app" note until downloads build reputation, so keep the More info › Run anyway
     steps in the install help.
 
-**What was tried by hand.** Copy this into the release's page and fill it in. The first six lines are the
-release checklist in [SAFETY_STANDARDS.md](SAFETY_STANDARDS.md). A release goes out when every line has a
-result, or says why it was left out.
+**What was tried by hand.** This table is in the release's page. The first six lines are the release
+checklist in [SAFETY_STANDARDS.md](SAFETY_STANDARDS.md). A release goes out when every line has a result,
+or says why it was left out. Copy the results from the pull request to the page on `main` once the tag is
+there: before it, one changed page would mean the whole Windows check again.
 
 | Check | On | Who, when | Result |
 |---|---|---|---|
@@ -285,7 +293,9 @@ written from the signed files.
 **Signing an older release:** Actions › release › Run workflow (from `main`) with the tag, e.g.
 `v0.7.2`. The signing script comes from the workflow's commit, so tags made before signing existed
 are signed too. The release already exists, so the rebuilt, signed files replace its assets
-(`--clobber`), along with fresh `.sig`, `latest.json`, checksums and winget manifests.
+(`--clobber`), along with fresh `.sig`, `latest.json`, checksums and winget manifests. The files of
+v0.7.2 and v0.7.3 never passed the full Windows check, so those two also need the box "Build it
+although the full Windows check never passed on these files".
 
 **If signing fails:** `AADSTS70021` (no matching federated identity record) means the subject
 doesn't match. Check that the job still says `environment: release` and the credential's subject

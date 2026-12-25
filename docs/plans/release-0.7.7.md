@@ -14,7 +14,8 @@ PC." It runs on your PC and needs no AI. The rest is in the [changelog](../../CH
 
 Lens Buddy, Lens Worlds, Lens Pets, Lens Forum and chat between people, Lens Arcade, Save as routine,
 and Lens using other apps stay behind their switches (`src/features.ts`). Nobody who downloads Lens sees
-them. Lens Live has them on, so what runs on Campton's PC every day is not what strangers get.
+them. Lens Live has Lens Buddy, Lens Worlds, Save as routine and Lens using other apps on, so what runs on
+Campton's PC every day is not what strangers get.
 
 ## What still goes in, in this order
 
@@ -43,8 +44,9 @@ Merging into `main`, the tag and publishing each need Campton's yes.
 - **The number.** If a smaller fix release goes out from `main` first, that one is 0.7.7 and this one
   becomes 0.7.8. The version, `docs/tester/LATEST.json` and this page change together.
 - **The size of the merge.** The worlds in `public/worlds` are 215 MB of files that no build shows yet.
-  Take them out before the last check, and merge as one squashed commit. Then nobody who copies the
-  repository has to download them.
+  Take them out before the last check, and merge as one squashed commit. Put the tag on that commit on
+  `main`. Once Lens Live follows the next branch, delete `release/0.7.7` and the branches made from it on
+  GitHub. Then nobody who copies the repository has to download the worlds.
 
 ## Try it on a real PC
 
@@ -71,7 +73,7 @@ you talk.
 | "Open Notepad", and right after it "mute Spotify" | Both happen, and the first doesn't cut off the second | |
 | "What did I miss?" | Lens answers aloud and on screen. `Esc` stops it talking | |
 | Any question | A panel opens and answers, listens for the next one, and closes after a short silence | |
-| "Hey Lens" with the desktop in front, a pause, then a long sentence | Lens waits for all of it | |
+| Choose Both under How Lens listens. Without the key, say "Hey Lens" with the desktop in front, pause, then say a long sentence | Lens waits for all of it | |
 | "Lens, help" | The list stays until you close it | |
 | "Add this to the Shelf", "open the Shelf", "summarise this", "read that back" | Each one happens | |
 | "Close Notepad", then "no" | The question goes away, and Notepad stays open | |
@@ -89,7 +91,7 @@ you talk.
 | "When the download is done, shut down the PC", then cancel the download | Lens says that it didn't shut down the PC | |
 | The same again. Press Stop on the minute's notice | The PC stays on | |
 | The same again. Leave it alone | The PC shuts down after the minute | |
-| "Sleep", "restart the PC", "sign out" | Each asks first | |
+| "Put the PC to sleep", "restart the PC", "sign out" | Each asks first | |
 | Leave for half an hour while Slack or Outlook gets messages, then "what did I miss" | It says how long, what finished and who wrote | |
 
 **Look at it**

@@ -63,7 +63,11 @@ jobs:
         env:
           TAG: ${{ github.event.inputs.tag || github.ref_name }}
           GH_TOKEN: ${{ github.token }}
-        run: node tools/release/windows-check.mjs "$TAG"
+        # From the workflow's own commit, as the signing scripts are: tags up to v0.7.6 don't have it.
+        run: |
+          git fetch --depth=1 origin ${{ github.workflow_sha }}
+          git show ${{ github.workflow_sha }}:tools/release/windows-check.mjs > "$RUNNER_TEMP/windows-check.mjs"
+          node "$RUNNER_TEMP/windows-check.mjs" "$TAG"
 
   windows-installers:
     name: Windows installers

@@ -2,7 +2,7 @@
 // Download. Text lives here and in content/features.mjs; theme values come from the real packs.
 import { miniDemo } from "./lib/minidemos.mjs";
 import { esc } from "./lib/markdown.mjs";
-import { knownIssues } from "../changelog/notes.mjs";
+import { before, knownIssues } from "../changelog/notes.mjs";
 import { WORKS_ON } from "./content/features.mjs";
 import { THUMBDESK } from "./content/thumbdesk.mjs";
 import { REPO } from "./lib/layout.mjs";
@@ -660,6 +660,8 @@ export function testersPage({ L, version = "", repo }) {
   const steps = L?.test_steps ?? [];
   const order = { high: 0, med: 1, low: 2 };
   const sorted = [...steps].sort((a, b) => (order[a.risk] ?? 3) - (order[b.risk] ?? 3));
+  // The list is written before its version is out. Until then the download is the one before it.
+  const coming = !!version && !!L?.build_ref && before(version, L.build_ref);
   const EVOLVE = [
     ["You try it", `This page names what changed and what to check. Ten minutes on a real Windows PC finds things no lab does.`],
     ["You report it", `Press <strong>Report an issue</strong> in Lens, or use the <a href="feedback.html#write">Feedback page</a>. You read every word before anything is sent.`],
@@ -667,13 +669,13 @@ export function testersPage({ L, version = "", repo }) {
     ["It ships to you", `Fixes go out as a numbered release. Lens updates itself, and the <a href="${repo}/releases">release notes</a> name each change.`],
   ];
   return `<section class="hero tp-hero" style="padding-top:56px"><div class="inner">
-<p class="eyebrow">For testers</p><h1>What to try${L?.build_ref ? ` in ${esc(L.build_ref)}` : ""}.</h1>
-<p class="lede tp-lede">Lens is in beta${version ? ` (${esc(version)})` : ""}. Testing on real Windows PCs is the most useful thing anyone can do for it right now.</p>
+<p class="eyebrow">For testers</p><h1>${coming ? `Coming in ${esc(L.build_ref)}` : `What to try${L?.build_ref ? ` in ${esc(L.build_ref)}` : ""}`}.</h1>
+<p class="lede tp-lede">${coming ? `The download is still ${esc(version)}. These checks are for the version after it.` : `Lens is in beta${version ? ` (${esc(version)})` : ""}.`} Testing on real Windows PCs is the most useful thing anyone can do for ${coming ? "Lens" : "it"} right now.</p>
 <p class="tp-jump"><a class="btn primary" href="#steps">See the ${steps.length || ""} checks</a><a class="btn ghost" href="#evolves">How Lens evolves</a><a class="btn ghost" href="#report">How to report</a></p>
 <p class="meta tp-meta">${L?.date ? `Written ${esc(L.date)}` : ""}</p>
 </div></section>
 <section style="padding-top:24px"><div class="inner">
-${sorted.length ? `<h2 id="steps">Please test</h2>
+${sorted.length ? `<h2 id="steps">${coming ? `To test when ${esc(L.build_ref)} is out` : "Please test"}</h2>
 <ol class="tp-steps">${sorted.map((s, i) => `<li class="tp-step" id="check-${esc(s.id)}">
   <div class="tp-step-h"><span class="tp-num" aria-hidden="true">${i + 1}</span><b>${esc(s.area)}</b><span class="tp-risk ${RISK_CLASS[s.risk] ?? ""}"><span class="dot ${RISK_CLASS[s.risk] ?? ""}"></span>${esc(RISK_WORD[s.risk] ?? s.risk)}</span></div>
   <div class="tp-step-b"><div><p class="tp-k">Do this</p><p>${esc(Array.isArray(s.steps) ? s.steps.join(" → ") : s.steps)}</p></div><div><p class="tp-k">You should see</p><p>${esc(s.expected)}</p></div></div>

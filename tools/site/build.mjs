@@ -58,16 +58,19 @@ try {
   const gh = { accept: "application/vnd.github+json", ...(process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) };
   const list = process.env.LENS_SITE_RELEASE_JSON ? JSON.parse(readFileSync(process.env.LENS_SITE_RELEASE_JSON, "utf8"))
     : await fetch("https://api.github.com/repos/CamptonsWorld/LensUI/releases?per_page=10", { headers: gh, signal: AbortSignal.timeout(5000) }).then((r) => (r.ok ? r.json() : []));
-  const rel = list.find((r) => !r.draft);
-  const exe = rel?.assets?.find((a) => /setup\.exe$/i.test(a.name)) ?? rel?.assets?.find((a) => /\.exe$/i.test(a.name));
-  if (exe) {
+  // The newest release that is out and has its installer. A pre-release is still being tried
+  // (docs/RELEASING.md, step 7), and "main-build" always is one.
+  const installer = (r) => r.assets?.find((a) => /setup\.exe$/i.test(a.name)) ?? r.assets?.find((a) => /\.exe$/i.test(a.name));
+  const rel = list.find((r) => !r.draft && !r.prerelease && installer(r));
+  if (rel) {
+    const exe = installer(rel);
     let sha = /^sha256:([0-9a-f]{64})$/i.exec(exe.digest ?? "")?.[1] ?? null;
     const sums = rel.assets.find((a) => a.name === "SHA256SUMS.txt");
     if (!sha && sums && !process.env.LENS_SITE_RELEASE_JSON) {
       const txt = await fetch(sums.browser_download_url, { signal: AbortSignal.timeout(5000) }).then((r) => (r.ok ? r.text() : ""));
       sha = txt.split("\n").map((l) => l.trim().split(/\s+/)).find(([, n]) => n === exe.name)?.[0] ?? null;
     }
-    release = { tag: rel.tag_name, url: rel.html_url, file: exe.name, fileUrl: exe.browser_download_url, size: exe.size ?? null, sha: sha?.toLowerCase() ?? null, sums: sums?.browser_download_url ?? null, pre: !!rel.prerelease };
+    release = { tag: rel.tag_name, url: rel.html_url, file: exe.name, fileUrl: exe.browser_download_url, size: exe.size ?? null, sha: sha?.toLowerCase() ?? null, sums: sums?.browser_download_url ?? null };
   }
 } catch { /* offline */ }
 // The version the site names next to Download: the release on offer, or package.json when offline.
