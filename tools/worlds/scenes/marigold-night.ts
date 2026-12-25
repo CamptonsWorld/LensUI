@@ -4,6 +4,7 @@ import { Kit } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
 import { skyLike } from "../skies";
 import { both, box, capsule, cone, cylinder, ellipsoid, flat, fract, melted, mix, noise, pole, ring, shape, sphere, tipped, together, uneven, without, type Shape, type Vec3 } from "../shapes";
+import { flies } from "../wings";
 
 /** How high the terrace lies with the chapel, the altar and the house on it. */
 const UP = 0.36;
@@ -110,7 +111,7 @@ export function marigoldNight(): Scene {
     scene.disc({ at: portrait(s * 0.038, 0.318, 0.05), faces: [s * 0.2, 0, 1], r: 0.0155, mat: black, light: [1, 1, 0, 0] });
     for (let k = 0; k < 4; k++) scene.disc({ at: portrait(s * (0.012 + k * 0.016), 0.262 - 0.0035 * k * k + 0.004 * k, 0.05 - 0.004 * k), faces: [s * 0.2, 0, 1], r: 0.0175 - 0.002 * k, mat: white, light: [1, 1, 0, 0] });
   }
-  const greeting = scene.part({ pivot: portrait(0.1, 0.39, 0.03), axis: [0, 0, 1] });
+  const greeting = scene.part({ pivot: portrait(0.1, 0.39, 0.03), axis: [0, 0, 1], near: { reach: 0.3, at: portrait(0, 0.31, 0), move: [0.02, 0.08, 0], turn: -0.3, stays: 0.8 } });
   scene.add(together(ellipsoid(...portrait(0, 0.392, 0.02), 0.165, 0.022, 0.05), ellipsoid(...portrait(0, 0.44, 0.012), 0.085, 0.06, 0.044)), (_x, y) => (Math.abs(y - FRAME[1] - 0.418) < 0.014 ? orange : { mat: black, tone: 1.3 }), { part: greeting, shadow: false });
   for (const s of [-1, 1]) scene.put(new Thing().add(lathe([0, 0, 0], [[0, 0.045], [0.06, 0.062], [0.13, 0.036], [0.15, 0.046]]), pink).with(bunch(0.085, 9), [0, 0.17, 0]), [s * 0.39, tier(3)[1], FRAME[2] + 0.02]);
 
@@ -137,7 +138,7 @@ export function marigoldNight(): Scene {
   scene.add(ellipsoid(TOWER, UP + 1.57, BELFRY[2], 0.2, 0.21, 0.19), (x, _y, z) => ({ mat: Math.abs(Math.sin(Math.atan2(z - BELFRY[2], x - TOWER) * 3)) < 0.18 ? white : blue, tone: 0.98 }));
   cross(TOWER, UP + 1.76, BELFRY[2]);
   const HUNG: Vec3 = [TOWER, BELFRY[1] + 0.22, BELFRY[2]];
-  const bell = scene.part({ pivot: HUNG, axis: [0, 0, 1] });
+  const bell = scene.part({ pivot: HUNG, axis: [0, 0, 1], near: { reach: 0.3, at: [HUNG[0], HUNG[1] - 0.1, HUNG[2]], wakes: true }, swing: 0.32, beats: 7 });
   scene.add(together(lathe([HUNG[0], HUNG[1] - 0.22, HUNG[2]], [[0, 0.115], [0.03, 0.095], [0.12, 0.066], [0.18, 0.036]]), sphere(HUNG[0], HUNG[1] - 0.235, HUNG[2], 0.028)), { mat: gold, tone: 0.95 }, { part: bell });
   scene.lamp([NAVE, UP + 0.45, FACE - 0.34], { reach: 1, power: 1.5, halo: 0 });
   const singer = (robe: number): Thing => new Thing().add(cone(0, 0.15, 0, 0.09, 0.05, 0.15), (_x, y) => (y > 0.24 ? white : { mat: robe, tone: 1 })).add(together(capsule([-0.055, 0.27, 0], [-0.03, 0.2, 0.09], 0.02), capsule([0.055, 0.27, 0], [0.03, 0.2, 0.09], 0.02)), robe).add(box(0, 0.215, 0.105, 0.05, 0.034, 0.008, 0.004), white)
@@ -145,7 +146,7 @@ export function marigoldNight(): Scene {
   scene.put(singer(purple), [NAVE - 0.08, UP, FACE - 0.3], { yaw: 0.35 });
   scene.put(singer(pink), [NAVE + 0.09, UP, FACE - 0.24], { yaw: 0.2, size: 0.92 });
   const HINGE: Vec3 = [DOOR.x - DOOR.w, UP + 0.28, FACE - 0.004];
-  const door = scene.part({ pivot: HINGE, axis: [0, 1, 0] });
+  const door = scene.part({ pivot: HINGE, axis: [0, 1, 0], near: { reach: 0.28, at: [DOOR.x, UP + 0.28, FACE], turn: -0.6, stays: 1 } });
   scene.add(both(arched(DOOR.x, UP + 0.006, FACE - 0.02, DOOR.w - 0.006, DOOR.h, 0.018), box(DOOR.x, UP + 0.3, FACE - 0.02, 0.2, 0.32, 0.03)), (x, y) => (Math.hypot(x - DOOR.x - 0.11, y - UP - 0.27) < 0.022 ? brass : { mat: wood, tone: fract((x - DOOR.x) / 0.07 + 0.5) < 0.18 ? 0.72 : 1.08 }), { part: door });
 
   // ── the house, with a beam for the piñata ──
@@ -174,7 +175,7 @@ export function marigoldNight(): Scene {
   scene.lamp([2.02, UP + 0.72, WALL + 0.34], { reach: 1.7, power: 1, halo: 0 });
   const BEAM: Vec3 = [1.74, UP + 1.19, -0.5];
   scene.add(pole([BEAM[0], BEAM[1], WALL - 0.05], [BEAM[0], BEAM[1], BEAM[2] - 0.05], 0.026), { mat: wood, tone: 1.1 });
-  const star = scene.part({ pivot: BEAM, axis: [0, 0, 1], swing: 0.07, beats: 6 });
+  const star = scene.part({ pivot: BEAM, axis: [0, 0, 1], swing: 0.07, beats: 6, near: { reach: 0.34, at: [BEAM[0], BEAM[1] - 0.38, BEAM[2]], turn: 0.4 } });
   const STAR: Vec3 = [BEAM[0], BEAM[1] - 0.38, BEAM[2]];
   scene.add(pole([STAR[0], STAR[1], STAR[2]], BEAM, 0.0085), white, { part: star });
   const rays: Vec3[] = [[0, 1, 0], [0.95, 0.31, 0], [0.59, -0.81, 0], [-0.59, -0.81, 0], [-0.95, 0.31, 0]];
@@ -197,7 +198,7 @@ export function marigoldNight(): Scene {
   const HITTER: Vec3 = [1.32, UP, -0.52];
   const hitter = scene.part({ pivot: HITTER, axis: [0, 1, 0], swing: 0.12, beats: 4 });
   scene.put(child(gold, purple, brown).add(ring(0, 0.374, 0.004, 0.056, 0.0135), white).add(pole([0.1, 0.17, 0.03], [0.24, 0.42, 0.1], 0.0145), { mat: wood, tone: 1.3 }), HITTER, { yaw: 0.65, size: 1.06, part: hitter });
-  const cheer = scene.part({ pivot: [2.2, UP, -0.5] });
+  const cheer = scene.part({ pivot: [2.2, UP, -0.5], near: { reach: 0.42, at: [2.2, UP + 0.3, -0.62], move: [0, 0.09, 0] } });
   scene.put(child(white, blue, tan, { wave: true, plaits: true }), [2.12, UP, -0.6], { yaw: -0.35, size: 1, part: cheer });
   scene.put(child(orange, dark, brown, { wave: true }), [2.44, UP, -0.72], { yaw: -0.5, size: 0.86, part: cheer });
 
@@ -256,15 +257,15 @@ export function marigoldNight(): Scene {
     .add(ring(0, 0.3, 0.165, 0.045, 0.021), pink)
     .disc({ at: [0, 0.362, 0.352], faces: [0, 0.3, 1], r: 0.0165, mat: black, light: [1, 1, 0, 0] });
   for (const s of [-1, 1]) hound.disc({ at: [s * 0.034, 0.392, 0.262], faces: [s * 0.4, 0.35, 0.9], r: 0.028, mat: orange, light: [1, 1, 0, 0] }).disc({ at: [s * 0.0345, 0.394, 0.266], faces: [s * 0.4, 0.35, 0.9], r: 0.0185, mat: black, light: [1, 1, 0, 0] });
-  scene.put(hound, DOG, { yaw: 0.95, size: 1.02, part: dog });
+  scene.put(hound, DOG, { yaw: 0.95, size: 1.02, part: dog, looks: 0.9 });
   const SNACK: Vec3 = [2.1, 0.045, 1.72];
-  const snack = scene.part({ pivot: SNACK, axis: [0, 0, 1] });
+  const snack = scene.part({ pivot: SNACK, axis: [0, 0, 1], near: { reach: 0.2, move: [0, 0.05, 0], turn: 0.6 } });
   scene.put(new Thing().add(together(capsule([-0.075, 0, 0], [0.075, 0, 0], 0.02), ...[-1, 1].flatMap((s) => [sphere(s * 0.088, 0.017, 0.012, 0.028), sphere(s * 0.088, -0.012, -0.014, 0.028)])), bone), SNACK, { yaw: 0.4, size: 1.05, part: snack });
 
   // ── a child with a basket of petals ──
   const GIRL: Vec3 = [0.74, 0, 1.66];
   const girl = scene.part({ pivot: GIRL, axis: [0, 0, 1] });
-  scene.put(child(purple, orange, brown, { wave: true, plaits: true }).add(cone(0, 0.12, 0, 0.115, 0.05, 0.08), { mat: purple, tone: 1.05 }).add(without(lathe([-0.13, 0.11, 0.05], [[0, 0.05], [0.07, 0.075]]), cylinder(-0.13, 0.185, 0.05, 0.055, 0.02)), { mat: wood, tone: 1.4 }).add(ellipsoid(-0.13, 0.175, 0.05, 0.06, 0.028, 0.06), orange), GIRL, { yaw: -0.35, size: 1.1, part: girl });
+  scene.put(child(purple, orange, brown, { wave: true, plaits: true }).add(cone(0, 0.12, 0, 0.115, 0.05, 0.08), { mat: purple, tone: 1.05 }).add(without(lathe([-0.13, 0.11, 0.05], [[0, 0.05], [0.07, 0.075]]), cylinder(-0.13, 0.185, 0.05, 0.055, 0.02)), { mat: wood, tone: 1.4 }).add(ellipsoid(-0.13, 0.175, 0.05, 0.06, 0.028, 0.06), orange), GIRL, { yaw: -0.35, size: 1.1, part: girl, looks: 0.8 });
   const petals = scene.burst({ at: [GIRL[0] - 0.12, 0.55, GIRL[2] + 0.02], count: 130, mat: [orange, gold, orange, pink], r: 0.032, speed: 0.72, gravity: 0.42, seconds: 3, spread: 0.55, wide: 0.05, way: [-0.8, 1, -0.05] });
 
   // ── a skull made of sugar, as big as a cart wheel ──
@@ -284,14 +285,15 @@ export function marigoldNight(): Scene {
   const candied = new Thing().add(melted(0.05, ellipsoid(0, 0.375, -0.02, 0.29, 0.27, 0.29), box(0, 0.12, 0.06, 0.165, 0.11, 0.14, 0.05)), sugarPaint);
   for (let i = 0; i < 25; i++) candied.disc({ at: [-0.12 + i * 0.01, 0.108, 0.206], faces: [0, 0, 1], r: 0.0095, mat: black });
   for (let i = -2; i <= 2; i++) for (let k = 0; k < 7; k++) candied.disc({ at: [i * 0.05, 0.072 + k * 0.012, 0.206], faces: [0, 0, 1], r: 0.0095, mat: black });
-  scene.put(candied, SKULL, { yaw: skullYaw, size: skullSize });
+  scene.put(candied, SKULL, { yaw: skullYaw, size: skullSize, looks: 0.4 });
   for (const s of [-1, 1]) scene.put(bunch(0.12, 9), [SKULL[0] + s * 0.34, 0, SKULL[2] + 0.12 - s * 0.1]);
   const CAP: Vec3 = [SKULL[0], 0.545, SKULL[2] - 0.03];
-  const cap = scene.part({ pivot: CAP, axis: [0, 1, 0] });
+  const cap = scene.part({ pivot: CAP, axis: [0, 1, 0], near: { reach: 0.34, move: [0, 0.1, 0], stays: 0.6 } });
   scene.put(leaning(new Thing().add(together(lathe([0, 0, 0], [[-0.03, 0.14], [0, 0.34], [0.04, 0.42], [0.09, 0.44]]), melted(0.03, cone(0, 0.17, 0, 0.18, 0.1, 0.13), sphere(0, 0.29, 0, 0.09))), (x, y, z) => {
     const [r, a] = [flat(x, z), Math.atan2(z, x)];
     return r > 0.385 ? (fract(a * 2.55) < 0.5 ? gold : pink) : r > 0.25 && r < 0.31 && fract(a * 1.91) < 0.45 ? gold : Math.abs(y - 0.125) < 0.024 ? orange : { mat: leaf, tone: 0.95 };
   }), [1, 0, 0], -0.24), CAP, { yaw: skullYaw, size: 0.8, part: cap });
+  scene.watches(cap, [CAP[0], 0, CAP[2]], skullYaw, 0.4);
 
   // ── a stall with bread and hot chocolate ──
   const [STALL, STANDS]: [Vec3, number] = [[-2.2, 0, 0.24], 0.4];
@@ -331,7 +333,7 @@ export function marigoldNight(): Scene {
   // ── monarchs round the altar ──
   const monarch = (): Thing => new Thing().add(capsule([0, 0, -0.03], [0, 0, 0.036], 0.014), black)
     .add(together(...[-1, 1].map((s) => tipped(ellipsoid(s * 0.064, 0, 0, 0.06, 0.0175, 0.058), [0, 0, 0], [0, 0, 1], s * 0.7))), (x, y) => (Math.hypot(x, y) > 0.106 ? black : { mat: orange, tone: 1.15 }));
-  const flock = scene.part({ pivot: [0, 1.5, -1.0], axis: [0, 1, 0], turns: 1 });
+  const flock = scene.part({ pivot: [0, 1.5, -1.0], axis: [0, 1, 0], turns: 1, near: { reach: 0.6, at: [0, 1.78, -1.0], move: [0, 0.18, 0] } });
   for (let i = 0; i < 11; i++) {
     const [a, r] = [i * 0.571 + 0.3 * Math.sin(i * 5), 0.98 + 0.1 * Math.sin(i * 3.1)];
     const p: Vec3 = [Math.cos(a) * r, 1.28 + 0.34 * fract(i * 0.618) + 0.2 * (i % 2), -1.0 + Math.sin(a) * r * 0.92];
@@ -339,6 +341,34 @@ export function marigoldNight(): Scene {
   }
   kit.falling(46, [2.3, 1.7], floor, [orange, gold], { r: 0.024, height: 3.2, wind: 0.35 });
   kit.fireflies(16, [2.3, 1.7], [0.6, 1.5]);
+
+  // ── a beast out of a dream, painted all over, who flies to whoever points ──
+  const DREAM: Vec3 = [1.42, UP + TOP + 0.27, -1.08];
+  const painted = (_x: number, y: number, z: number): Paint => {
+    const row = Math.floor((z + 9) / 0.058);
+    const dot = Math.hypot(fract((z + 9) / 0.058) - 0.5, fract((y + 9 + (row % 2) * 0.029) / 0.058) - 0.5);
+    return dot < 0.27 ? { mat: row % 3 ? gold : pink, tone: 1.15 } : { mat: blue, tone: 1.15 };
+  };
+  const beast = (): Thing => {
+    const t = new Thing()
+      .add(melted(0.03, ellipsoid(0, 0, 0, 0.076, 0.08, 0.165), capsule([0, 0.04, 0.13], [0, 0.12, 0.19], 0.05), sphere(0, 0.135, 0.2, 0.07), ellipsoid(0, 0.112, 0.268, 0.042, 0.036, 0.046)), painted)
+      .add(together(...[-1, 1].flatMap((s) => [0.1, -0.1].map((z) => capsule([s * 0.048, -0.04, z], [s * 0.054, -0.15, z + 0.025], 0.027)))), (_x, y) => (y < -0.135 ? { mat: gold, tone: 1.2 } : { mat: purple, tone: 1.25 }))
+      .add(together(...[-1, 1].map((s) => cone(s * 0.05, 0.215, 0.18, 0.03, 0.006, 0.036))), { mat: pink, tone: 1.15 })
+      .add(together(...[-1, 1].map((s) => pole([s * 0.022, 0.19, 0.21], [s * 0.06, 0.3, 0.15], 0.017, 0.007))), { mat: orange, tone: 1.15 })
+      .add(together(capsule([0, 0.01, -0.14], [0, 0.05, -0.25], 0.026), capsule([0, 0.05, -0.25], [0, 0.17, -0.29], 0.025)), (_x, y) => ({ mat: fract((y + 9) / 0.05) < 0.5 ? pink : gold, tone: 1.15 }))
+      .add(sphere(0, 0.2, -0.275, 0.042), { mat: orange, tone: 1.15 });
+    for (const s of [-1, 1]) t.disc({ at: [s * 0.04, 0.152, 0.262], faces: [s * 0.45, 0.15, 0.9], r: 0.025, mat: bone, light: [1, 1, 0, 0] }).disc({ at: [s * 0.041, 0.152, 0.268], faces: [s * 0.45, 0.15, 0.9], r: 0.0145, mat: black, light: [1, 1, 0, 0] });
+    return t.disc({ at: [0, 0.122, 0.315], faces: [0, 0.2, 1], r: 0.016, mat: pink, light: [1, 1, 0, 0] });
+  };
+  const plume = [orange, gold, pink, purple, blue];
+  const pinion = (s: number): Thing => {
+    const t = new Thing().add(ellipsoid(s * 0.07, 0, -0.03, 0.085, 0.022, 0.06), { mat: orange, tone: 1.15 });
+    plume.forEach((mat, k) => t.add(pole([s * 0.05, 0, -0.02], [s * Math.cos(k * 0.34 - 0.2) * (0.38 - 0.03 * k), 0.002 * k, -Math.sin(k * 0.34 - 0.2) * (0.38 - 0.03 * k)], 0.03, 0.026), { mat, tone: 1.15 }));
+    return t;
+  };
+  const seated = beast();
+  for (const s of [-1, 1]) plume.slice(0, 4).forEach((mat, k) => seated.add(pole([s * 0.08, 0.05, 0.05], [s * (0.1 - 0.005 * k), 0.09 - 0.045 * k, -0.17 + 0.012 * k], 0.026, 0.02), { mat, tone: 1.15 }));
+  const { who: dream } = flies(scene, { body: beast(), wing: pinion, shoulder: [0.045, 0.05, 0.03] }, DREAM, { yaw: 0.5, size: 1.4, flaps: 0.62, beats: 22, rest: seated, from: [-2.1, 0.98, 1.0], to: [2.2, 2.2, 1.05], speed: 2.3, strolls: 7 });
 
   // ── rockets ──
   const [FROM, BURSTS]: [Vec3, Vec3] = [[1.06, UP + 0.2, -0.7], [0.62, 2.48, -1.2]];
@@ -364,6 +394,7 @@ export function marigoldNight(): Scene {
   scene.spot("Greet the portrait on the altar", portrait(0, 0.31, 0), 0.27, act.hop(greeting, 1.7, 0.15, { turn: -0.7 }), act.hop(greeting, 1.4, 0.12, { turn: -0.6, after: 1.9 }));
   scene.spot("Ring the chapel bell", [HUNG[0], HUNG[1] - 0.1, HUNG[2]], 0.28, act.swing(bell, 3.8, { turn: 0.85 }), act.burst(ding, 0.15), act.burst(ding, 2));
   scene.spot("Open or shut the chapel door", [DOOR.x, UP + 0.28, FACE], 0.26, act.flip(door, 1.4, { turn: -1.95 }));
+  scene.spot("Make the winged beast loop", { who: dream, at: [DREAM[0], DREAM[1] + 0.05, DREAM[2]] }, 0.26, act.spin({ who: dream, through: [DREAM[0], DREAM[1] + 0.3, DREAM[2]], along: [0, 0, 1] }, 1.6, 1));
   scene.spot("Hit the piñata", STAR, 0.3, act.swing(hitter, 1.5, { turn: 1.3 }), act.swing(star, 3.4, { turn: 0.95, after: 0.15 }), act.burst(sweets, 0.3), act.hop(cheer, 0.6, 0.13, { after: 0.45 }), act.hop(cheer, 0.6, 0.13, { after: 1.15 }));
   scene.spot("Light a rocket", [FROM[0], FROM[1], FROM[2]], 0.17, act.pass(rocket, 1.1, flight), act.burst(show, 1.05), act.burst(second, 1.6));
   scene.spot("Toss the big skull's hat", CAP, 0.36, act.spin(cap, 2.2, 2, { move: [0, 0.62, 0] }));

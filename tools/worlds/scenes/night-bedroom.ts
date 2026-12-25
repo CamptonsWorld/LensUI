@@ -1,5 +1,6 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { burstOf, lathe } from "../extras";
+import { mouseOf } from "../animals";
+import { burstOf, comes, flag, lathe } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -84,7 +85,7 @@ export function nightBedroom(): Scene {
   scene.lamp([desk[0] + 0.45, T + 0.35, desk[2] + 0.35], { reach: 0.8, power: 0.6, group: 1 });
   // A chair that turns.
   const seat: Vec3 = [0.95, 0, -0.75];
-  const chair = scene.part({ pivot: seat });
+  const chair = scene.part({ pivot: seat, near: { reach: 0.4, at: [seat[0], 0.6, seat[2]], turn: 0.8 } });
   scene.put(
     new Thing()
       .add(together(...[0, 1, 2, 3, 4].map((i) => capsule([0, 0.07, 0], [Math.cos(i * 1.2566) * 0.22, 0.035, Math.sin(i * 1.2566) * 0.22], 0.02)), pole([0, 0.07, 0], [0, 0.42, 0], 0.026)), iron)
@@ -104,7 +105,7 @@ export function nightBedroom(): Scene {
       .add(uneven(box(0.02, 0.42, 0.22, 0.63, 0.09, 0.82, 0.07), 0.05, 4, 3), (x, _y, z) => { const [u, v] = [Math.floor((x + 4) / 0.21), Math.floor((z + 4) / 0.21)]; return { mat: [kit.mat("pine"), pink, kit.mat("bloom"), kit.mat("pine")][Math.floor(shadeOf(u, v) * 4)], tone: fract((x + 4) / 0.21) < 0.08 || fract((z + 4) / 0.21) < 0.08 ? 0.72 : 1 }; }),
     bed
   );
-  const cat = scene.part({ pivot: [bed[0] + 0.1, 0.5, bed[2] + 0.42], move: [0, 0.012, 0], beats: 3 });
+  const cat = scene.part({ pivot: [bed[0] + 0.1, 0.5, bed[2] + 0.42], move: [0, 0.012, 0], beats: 3, near: { reach: 0.36, at: [bed[0] + 0.12, 0.6, bed[2] + 0.45], move: [0, 0.03, 0], turn: 0.3 } });
   scene.put(kit.cat("ginger", { curled: true }), [bed[0] + 0.12, 0.5, bed[2] + 0.45], { yaw: 0.9, size: 1.35, part: cat });
   const heart = kit.mat("heart", { surface: "bloom", gain: 1.2, glow: 0.7, soft: true });
   const zzz = scene.burst({ at: [bed[0] + 0.2, 0.75, bed[2] + 0.5], count: 22, mat: heart, r: 0.036, speed: 0.55, gravity: -0.12, seconds: 2, spread: 0.4, wide: 0.06, light: [1, 1, 0, 0] });
@@ -112,7 +113,7 @@ export function nightBedroom(): Scene {
   // ── a rug, a record player, shelves, a floor lamp, posters ──
   scene.add(shape((x, y, z) => Math.max(flat(x - 0.35, z - 0.6) - 0.82, Math.abs(y - 0.015) - 0.018), [0.35, 0.015, 0.6], 0.85), (x, _y, z) => { const r = flat(x - 0.35, z - 0.6); return r > 0.76 ? white : { mat: fract(r / 0.3 + 0.1) < 0.5 ? kit.mat("bloom") : pink, tone: 0.84 + 0.1 * noise(x * 22, 1, z * 22) }; });
   const player: Vec3 = [1.55, 0, 0.55];
-  const record = scene.part({ pivot: [player[0] - 0.03, 0.6, player[2]], turns: 4 });
+  const record = scene.part({ pivot: [player[0] - 0.03, 0.6, player[2]], turns: 4, near: { reach: 0.3, at: [player[0], 0.62, player[2]], move: [0, 0.03, 0] } });
   scene.put(
     new Thing()
       .add(box(0, 0.24, 0, 0.3, 0.24, 0.42, 0.012), (x, y, z, nx) => (nx < -0.6 && y > 0.05 && y < 0.42 && Math.abs(z) < 0.37 ? { mat: [pink, brass, kit.mat("water"), white, kit.mat("leaf"), kit.mat("roof")][Math.floor(shadeOf(Math.floor((z + 1) / 0.028)) * 6)], tone: 0.85 } : { mat: wood, tone: 1 + 0.08 * noise(x * 9, y * 2, z * 3) }))
@@ -141,7 +142,7 @@ export function nightBedroom(): Scene {
   scene.put(kit.string([-W + 0.1, 2.42, -D + 0.05], [W, 2.42, -D + 0.05], 13, { sag: 0.12, lights: "lit" }));
   scene.lamp([-1.6, 2.2, -1.5], { reach: 1.5, power: 0.55 });
   // A ball and slippers.
-  const ball = scene.part({ pivot: [1.75, 0, 1.45], axis: [1, 0, 0] });
+  const ball = scene.part({ pivot: [1.75, 0, 1.45], axis: [1, 0, 0], near: { reach: 0.26, at: [1.75, 0.13, 1.45], move: [0, 0, 0.15], turn: 1.15 } });
   scene.add(sphere(1.75, 0.13, 1.45, 0.13), (x, y) => ({ mat: kit.mat("roof"), tone: Math.abs(x - 1.75) < 0.012 || Math.abs(y - 0.13) < 0.012 || Math.abs(flat(x - 1.75, y - 0.13) - 0.09) < 0.01 ? 0.45 : 1 }), { part: ball });
   scene.add(together(ellipsoid(-0.52, 0.035, 0.95, 0.055, 0.035, 0.11), ellipsoid(-0.38, 0.035, 1.02, 0.055, 0.035, 0.11)), kit.mat("bloom"));
 
@@ -157,14 +158,17 @@ export function nightBedroom(): Scene {
   const parked: Vec3 = [flight[0] + 1.4 * Math.sin(0.25), 0, flight[2] + 1.4 * Math.cos(0.25)];
   scene.put(folded, parked, { yaw: 0.25 + Math.PI / 2, size: 1.15, part: plane });
   const rug: Vec3 = [0.35, 0.034, 0.6];
-  const cleaner = scene.part({ pivot: rug });
   const waits: Vec3 = [rug[0] - 0.34, rug[1], rug[2] + 0.44];
-  scene.put(new Thing().add(cylinder(0, 0.045, 0, 0.16, 0.04, 0.014), (x, y, z) => (y < 0.07 || flat(x, z) > 0.135 ? { mat: iron, tone: 1.1 } : flat(x, z) < 0.05 ? code[1] : { mat: black, tone: 1.7 }), { shadow: false }), waits, { part: cleaner });
+  // A mouse has made it its ship, and steers it to whoever points.
+  const sweeper = new Thing().add(cylinder(0, 0.045, 0, 0.16, 0.04, 0.014), (x, y, z) => (y < 0.07 || flat(x, z) > 0.135 ? { mat: iron, tone: 1.1 } : flat(x, z) < 0.05 ? code[1] : { mat: black, tone: 1.7 }), { shadow: false })
+    .with(mouseOf({ white, pink: kit.mat("bloom"), black }, white, { scarf: pink }), [0, 0.085, 0.03], 0, 1.1)
+    .with(flag(kit, 0.42, ["brass"], { w: 0.2, tall: 0.13 }), [0, 0.08, -0.1], -Math.PI / 2);
+  const { who: cleaner } = comes(scene, sweeper, waits, { yaw: 0.8, size: 1.15, rocks: 0.02, from: [-0.18, rug[1], -0.28], to: [1.05, rug[1], 1.2], speed: 0.95, strolls: 7 });
 
   const J: Vec3 = [-0.3, 0, 1.62];
   const turn = 0.35;
-  const lid = scene.part({ pivot: [J[0] - 0.16 * Math.sin(turn), 0.29, J[2] - 0.16 * Math.cos(turn)], axis: [Math.cos(turn), 0, -Math.sin(turn)] });
-  const jack = scene.part({ pivot: [J[0], 0.3, J[2]], axis: [0, 0, 1], shown: [0, 0.38, 0] });
+  const lid = scene.part({ pivot: [J[0] - 0.16 * Math.sin(turn), 0.29, J[2] - 0.16 * Math.cos(turn)], axis: [Math.cos(turn), 0, -Math.sin(turn)], near: { reach: 0.28, at: [J[0], 0.24, J[2]], turn: -0.6, stays: 0.9 } });
+  const jack = scene.part({ pivot: [J[0], 0.3, J[2]], axis: [0, 0, 1], shown: [0, 0.38, 0], near: { reach: 0.28, at: [J[0], 0.24, J[2]], move: [0, 0.13, 0], stays: 0.8 } });
   const side = (u: number, y: number) => (Math.abs(u) > 0.125 || y < 0.025 || y > 0.255 ? brass : flat(u, y - 0.14) < 0.062 ? pink : { mat: kit.mat("water"), tone: 0.8 });
   scene.put(new Thing().add(box(0, 0.14, 0, 0.15, 0.14, 0.15, 0.008), (x, y, z, nx, ny) => (ny > 0.6 ? { mat: black, tone: 0.8 } : side(Math.abs(nx) > 0.6 ? z : x, y))), J, { yaw: turn });
   scene.put(new Thing().add(box(0, 0.3, 0, 0.162, 0.02, 0.162, 0.008), brass), J, { yaw: turn, part: lid });
@@ -185,7 +189,7 @@ export function nightBedroom(): Scene {
   );
 
   scene.spot("Fly the paper plane", [parked[0], 0.1, parked[2]], 0.28, act.spin(plane, 4.8, 1, { move: [0, 1.45, 0] }));
-  scene.spot("Send the vacuum cleaner round", [waits[0], 0.1, waits[2]], 0.22, act.spin(cleaner, 7, 2));
+  scene.spot("Spin the vacuum cleaner", { who: cleaner, at: [waits[0], 0.2, waits[2]] }, 0.26, act.spin({ who: cleaner, through: waits, along: [0, 1, 0] }, 2.6, 3));
   scene.spot("Open the jack-in-the-box", [J[0], 0.2, J[2]], 0.28, act.go(lid, 3.4, { turn: -2 }), act.go(jack, 3.2, { move: [0, 0.38, 0], after: 0.2 }), act.swing(jack, 2, { turn: 0.4, after: 0.7 }), act.burst(confetti, 0.6));
   scene.spot("Start a game on the computer", [desk[0] + 0.56, T + 0.22, desk[2] - 0.05], 0.24, act.burst(game));
   scene.spot("Switch the lamps", [desk[0] - 0.36, T + 0.5, desk[2] - 0.1], 0.22, act.lamps(0));

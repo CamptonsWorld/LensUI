@@ -150,11 +150,18 @@ export type WorldFollower = {
       /** Two corners of the box it stays in, and how far it goes in a second. */
       from: Vec3;
       to: Vec3;
+      /** A box on a hill: it lies so much higher for every unit to the right of `from`, and for every unit towards the front. */
+      slope?: [number, number];
       speed: number;
       /** Where it stops, seen from the place under the pointer, so that two don't stand in one place. */
       beside?: Vec3;
       /** The way it goes while nobody points: a closed line through these places, this many times in 20 seconds. */
       round?: { through: Vec3[]; laps: number };
+      /** It stays on a line through these places, as a train on its rails: it goes along it to where it looks nearest
+       *  to the pointer, backwards if that is shorter. `starts` says how far along it is at home. A `ring` is closed,
+       *  and with `laps` it goes round it that many times in 20 seconds while nobody points. The box is only as large
+       *  as the line. */
+      rails?: { through: Vec3[]; starts?: number; ring?: true; laps?: number };
       /** It never stands still, as a fish: it goes around the pointer this far away. */
       circles?: number;
       /** It stops at this many places only, spread evenly along its box, as a lift does. */
@@ -309,6 +316,9 @@ function isAct(a: WorldAct, h: WorldHeader): boolean {
   return ["swing", "hop", "spin", "go", "flip", "pass"].includes(a.do) && moves && isNum(a.turn, -130, 130) && isVec(a.move, 3) && isNum(a.seconds, 0.05, 30);
 }
 
+const isRails = ({ through, starts, ring, laps }: NonNullable<Extract<WorldFollower, { speed: number }>["rails"]>): boolean =>
+  isList(through, 24) && through.length > (ring ? 2 : 1) && through.every(isPlace) && isNum(starts ?? 0, 0, 100) && [undefined, true].includes(ring) && (laps === undefined || (!!ring && isCount(laps, 20)));
+
 /** Whoever leads is earlier in the list than those who go after it or run from it, and what never stands still has a round to go. */
 function isFollower(f: WorldFollower, at: number, all: WorldFollower[]): boolean {
   if (!f || !isPlace(f.home) || (f.front !== undefined && !isVec(f.front, 3, 1.001))) return false;
@@ -319,7 +329,10 @@ function isFollower(f: WorldFollower, at: number, all: WorldFollower[]): boolean
   if (f.shy !== undefined && !(isNum(f.shy?.near, 0.05, 10) && !f.circles && (f.shy.of === undefined || (isCount(f.shy.of, at - 1) && !("after" in all[f.shy.of]))))) return false;
   // What has a round is never at home, so it can't leave from there.
   if (f.strolls !== undefined && !(isNum(f.strolls, 5, 600) && !f.round)) return false;
-  if (f.line !== undefined && !(f.line === true && !f.round && !f.stops && f.from[0] <= f.to[0])) return false;
+  if (f.slope !== undefined && !isVec(f.slope, 2, 4)) return false;
+  if (f.rails !== undefined && !(isRails(f.rails) && [f.beside, f.round, f.circles, f.stops, f.shy, f.strolls, f.line, f.slope].every((v) => v === undefined))) return false;
+  // A hill as long as several screens would end in the sky.
+  if (f.line !== undefined && !(f.line === true && !f.round && !f.stops && !f.slope && f.from[0] <= f.to[0])) return false;
   return f.circles === undefined || (isNum(f.circles, 0.05, 10) && !!f.round);
 }
 

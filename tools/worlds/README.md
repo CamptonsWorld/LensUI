@@ -97,6 +97,8 @@ Good to know:
 - **What never stands still**, such as a fish or a bee, needs `circles` and a `round`. See `koi-pond.ts`.
 - **What runs away**: `shy`, from the pointer (`midnight-kitchen.ts`) or from one who leads (`sheepdog.ts`).
 - **What you steer, and what never turns**: leave out `front`. Its box can be a line, as for the claw in `claw-machine.ts`, or a shaft with `stops`, as for the lift in `grand-hotel.ts`.
+- **On a hill**: `slope: [right, front]` tilts the box: how much higher it lies for every unit to the right, and for every unit to the front. See the tram in `hill-tram.ts` and the ball in `pinball.ts`.
+- **On rails**: `onRails` in `extras.ts` keeps somebody on a line, forwards or backwards to where it looks nearest to the pointer, and couples others on behind. `starts` says how far along it is at home, a `ring` closes the line, and `laps` sends it round while nobody points. See `marble-run.ts` and `race-track.ts`.
 - **Along a whole line**: `line: true`. Its box grows with the row, its home is on the middle screen, and every place of the line has to list the same one. See `leads.ts`.
 - **By itself**: `strolls`, in seconds. While nobody points it goes somewhere else in its box about that often, and home now and then.
 - **What hovers**: put its home and its box on the ground below it. A box high up is much nearer to the eye than the ground behind the pointer, so it seems to fly off to one side.

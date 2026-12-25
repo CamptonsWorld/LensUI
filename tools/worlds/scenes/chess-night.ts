@@ -1,9 +1,10 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { lathe, upright } from "../extras";
+import { lathe, ringOf, upright } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
 import { box, capsule, cone, cylinder, ellipsoid, flat, fract, melted, noise, pole, ring, sphere, tipped, together, without, type Vec3 } from "../shapes";
+import { butterflyOf, flies } from "../wings";
 
 type Piece = "pawn" | "rook" | "knight" | "bishop" | "queen" | "king";
 
@@ -59,7 +60,7 @@ export function chessNight(): Scene {
   /** A piece that a touch moves is a part of its own. */
   const live = (kind: Piece, side: number, i: number, j: number, yaw = 0, axis: Vec3 = [0, 1, 0]): number => {
     const at = square(i, j);
-    const part = scene.part({ pivot: at, axis });
+    const part = scene.part({ pivot: at, axis, near: { reach: 0.17, at: [at[0], at[1] + 0.25, at[2]], move: [0, 0.07, 0] } });
     scene.put(piece(kind, side), at, { yaw, part });
     return part;
   };
@@ -78,7 +79,7 @@ export function chessNight(): Scene {
   const stripe = (x: number, y: number, z: number) => ({ mat: ginger, tone: Math.sin(y * 21 + 3 * Math.abs(x) * 4 + 1.5 * noise(x * 3, y * 3, z * 3)) > 0.55 ? 0.7 : 1.04 });
   scene.put(new Thing().add(melted(0.12, ellipsoid(0, 0.55, -0.1, 0.52, 0.62, 0.44), ellipsoid(0, 0.95, 0.02, 0.36, 0.34, 0.32)), (x, y, z) => (z > 0.18 && Math.abs(x) < 0.2 + 0.1 * Math.sin(y * 4) && y < 1.05 ? { mat: cream, tone: 1.02 } : stripe(x, y, z))), C);
   const H: Vec3 = [C[0], C[1] + 1.28, C[2] + 0.12];
-  const head = scene.part({ pivot: H, axis: [0, 0, 1], swing: 0.05, beats: 1 });
+  const head = scene.part({ pivot: H, axis: [0, 0, 1], swing: 0.05, beats: 1, watch: { front: [Math.sin(0.06), 0, Math.cos(0.06)], most: 0.5 } });
   const face = new Thing()
     .add(melted(0.06, ellipsoid(0, 0.22, 0, 0.36, 0.3, 0.29), ellipsoid(-0.1, 0.12, 0.23, 0.12, 0.09, 0.09), ellipsoid(0.1, 0.12, 0.23, 0.12, 0.09, 0.09)), (x, y, z) => (z > 0.2 && y < 0.2 && Math.abs(x) < 0.22 ? { mat: cream, tone: 1.05 } : y > 0.36 && Math.abs(fract(Math.abs(x) / 0.1 + 0.5) - 0.5) < 0.14 && Math.abs(x) < 0.2 ? { mat: ginger, tone: 0.68 } : Math.abs(x) > 0.24 && fract(y / 0.1) < 0.35 && z < 0.2 ? { mat: ginger, tone: 0.72 } : { mat: ginger, tone: 1.06 }))
     .add(ellipsoid(0, 0.19, 0.325, 0.04, 0.026, 0.026), kit.mat("bloom"), { shadow: false })
@@ -95,9 +96,9 @@ export function chessNight(): Scene {
   scene.add(melted(0.05, capsule([C[0] - 0.36, 0.5, C[2] + 0.26], [C[0] - 0.52, 0.09, C[2] + 0.62], 0.1), ellipsoid(C[0] - 0.53, 0.07, C[2] + 0.68, 0.12, 0.075, 0.14)), (x, y, z) => (y < 0.14 && z > C[2] + 0.55 ? cream : stripe(x, y, z)));
   const Q = square(3, 7);
   const P: Vec3 = [C[0] + 0.32, 0.72, C[2] + 0.2];
-  const paw = scene.part({ pivot: P, axis: [1, 0, 0], swing: 0.03, beats: 2 });
+  const paw = scene.part({ pivot: P, axis: [1, 0, 0], swing: 0.03, beats: 2, near: { reach: 0.5, at: [Q[0] + 0.26, Q[1] + 0.6, Q[2]], move: [0, -0.16, 0.12], stays: 0.6 } });
   scene.add(melted(0.05, capsule(P, [Q[0] + 0.34, Q[1] + 0.72, Q[2] - 0.22], 0.105), ellipsoid(Q[0] + 0.26, Q[1] + 0.75, Q[2] - 0.12, 0.11, 0.085, 0.14)), (x, y, z) => (z > Q[2] - 0.2 ? cream : stripe(x, y, z)), { part: paw });
-  const tail = scene.part({ pivot: [C[0] + 0.5, 0.1, C[2] - 0.05], axis: [0.2, 1, 0], swing: 0.12, beats: 1 });
+  const tail = scene.part({ pivot: [C[0] + 0.5, 0.1, C[2] - 0.05], axis: [0.2, 1, 0], swing: 0.12, beats: 1, near: { reach: 0.5, at: [C[0] + 0.8, 0.2, C[2]], turn: 0.4 } });
   scene.add(melted(0.05, ...[0, 1, 2, 3, 4].map((i) => capsule([C[0] + 0.42 + i * 0.13, 0.07 + 0.02 * i * i, C[2] - 0.1 + 0.03 * i], [C[0] + 0.55 + i * 0.13, 0.07 + 0.02 * (i + 1) ** 2, C[2] - 0.07 + 0.03 * i], 0.078))), (x, y) => ({ mat: ginger, tone: fract((x + y) / 0.16) < 0.35 ? 0.7 : 1.04 }), { part: tail });
 
   // ── around the board: a clock, candles, books, a cup, pieces already taken ──
@@ -112,7 +113,7 @@ export function chessNight(): Scene {
     scene.add(pole(at, [at[0] + 0.05 * s, at[1] + 0.085, at[2]], 0.014), s < 0 ? red : black, { part, shadow: false });
     return part;
   });
-  const rocker = scene.part({ pivot: turn([0, 0.46, 0]), axis: [Math.sin(-0.42), 0, Math.cos(-0.42)], start: 0 });
+  const rocker = scene.part({ pivot: turn([0, 0.46, 0]), axis: [Math.sin(-0.42), 0, Math.cos(-0.42)], start: 0, near: { reach: 0.4, at: turn([0, 0.36, 0.05]), turn: -0.1 } });
   scene.put(new Thing().add(tipped(box(0, 0.47, 0, 0.27, 0.02, 0.035, 0.01), [0, 0.47, 0], [0, 0, 1], 0.12), brass).add(together(cylinder(-0.24, 0.475, 0, 0.045, 0.022, 0.01), cylinder(0.24, 0.535, 0, 0.045, 0.022, 0.01)), red), K, { yaw: -0.42, part: rocker });
   // Three candles in a holder on the left, and one by the books.
   const L: Vec3 = [-2.05, 0, -0.45];
@@ -138,6 +139,10 @@ export function chessNight(): Scene {
   scene.add(tipped(together(lathe([-1.62, 0.1, 1.2], [[0, 0.105], [0.05, 0.105], [0.07, 0.075], [0.2, 0.045], [0.215, 0.072], [0.235, 0.045]]), sphere(-1.62, 0.385, 1.2, 0.07)), [-1.62, 0.1, 1.2], [1, 0, 0.3], 1.5), { mat: ivory, tone: 1 });
   scene.add(upright(2.3, 0.05, 0.62, 0.05, 0.012), brass);
 
+  // A moth goes round the candles until somebody shows it another light.
+  const glow = ringOf([L[0], 1.14, L[2]], 0.44, 0.07);
+  const { who: moth } = flies(scene, butterflyOf(kit, { wings: "trim", edge: "ginger", spots: "black" }), glow[0], { yaw: Math.PI / 2, size: 1.35, flaps: 0.85, beats: 36, round: { through: glow, laps: 3 }, circles: 0.24, from: [-2.2, 0.75, 1.2], to: [2.2, 2.0, 1.3], speed: 2 });
+
   const chime = scene.burst({ at: turn([0, 0.6, 0]), count: 12, mat: kit.mat("note", { surface: "light", gain: 1.2, glow: 0.9, soft: true }), r: 0.03, speed: 0.55, gravity: -0.05, seconds: 1.2, spread: 0.7, light: [1, 1, 0, 0] });
   const purr = scene.burst({ at: [H[0], H[1] + 0.62, H[2]], count: 12, mat: kit.mat("heart", { surface: "bloom", gain: 1.25, glow: 0.8, soft: true }), r: 0.045, speed: 0.5, gravity: -0.1, seconds: 1.8, spread: 0.7, wide: 0.12, light: [1, 1, 0, 0] });
   const at = (i: number, j: number, y: number): Vec3 => { const p = square(i, j); return [p[0], y, p[2]]; };
@@ -148,6 +153,7 @@ export function chessNight(): Scene {
   scene.spot("Let the cat play", [Q[0], 0.7, Q[2] - 0.1], 0.26, act.go(paw, 3.2, { move: [-0.08, -0.12, 0.62], turn: 0.1 }), act.go(paws, 3.2, { move: [0, 0, 2 * S] }), act.swing(head, 2.6, { turn: 0.2, after: 0.3 }));
   scene.spot("Stroke the cat", [H[0], H[1] + 0.3, H[2] + 0.15], 0.4, act.swing(head, 2.6, { turn: -0.28 }), act.swing(tail, 2.6, { turn: 0.5 }), act.burst(purr, 0.2), act.burst(purr, 1.0));
   scene.spot("Press the clock", turn([0, 0.36, 0.05]), 0.32, act.flip(rocker, 0.35, { turn: -0.24 }), act.burst(chime), act.spin(hands[0], 2.4, -1), act.spin(hands[1], 2.4, -2));
+  scene.spot("Make the moth loop", { who: moth, at: glow[0] }, 0.2, act.spin({ who: moth, through: [glow[0][0], glow[0][1] + 0.3, glow[0][2]], along: [0, 0, 1] }, 1.4, 1));
   scene.spot("Light or put out the candles", [L[0], 0.95, L[2]], 0.4, act.lamps(0));
   return scene;
 }

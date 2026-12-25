@@ -1,6 +1,7 @@
 /** More to set down in a world: people, beasts, crystals, clouds, wheels. Each stands at (0, 0, 0) and faces +z, as in kit.ts. */
 import { DISC, type WorldAct, type WorldFollower, type WorldNear } from "../../src/studio/backdrop/engine/world-file";
 import { Followers } from "../../src/studio/backdrop/engine/world-follow";
+import { Rails } from "../../src/studio/backdrop/engine/world-rails";
 import { actAt } from "../../src/studio/backdrop/engine/world-touch";
 import type { Colour, Kit } from "./kit";
 import { act, Thing, type Paint, type Painter, type Scene } from "./sculpt";
@@ -244,11 +245,29 @@ export function comes(scene: Scene, thing: Thing, at: Vec3, o: Comes & { yaw?: n
 export const ringOf = ([x, y, z]: Vec3, r: number, wave = 0, n = 12): Vec3[] =>
   Array.from({ length: n }, (_, k): Vec3 => [x + r * Math.sin((k * TAU) / n), y + wave * Math.sin((k * 2 * TAU) / n), z + r * Math.cos((k * TAU) / n)]);
 
+/**
+ * Rails through some places for somebody who stays on them (`rails` in world-file.ts), and for whoever is coupled
+ * on so far behind (`gaps`): a train, a cart in a mine, a marble in its groove. Gives for each of them its number
+ * and where to set it down: its place at home and the way it looks there, seen from above. Uphill it leans by itself.
+ */
+export function onRails(scene: Scene, through: Vec3[], o: { speed: number; starts?: number; ring?: true; laps?: number; turns?: false }, gaps: number[] = []): { who: number; at: Vec3; yaw: number }[] {
+  const { speed, turns, ...rest } = o;
+  const line = new Rails(through, !!o.ring);
+  const corner = (most: (...v: number[]) => number) => [0, 1, 2].map((k) => most(...through.map((p) => p[k]))) as Vec3;
+  const first = scene.followers.length;
+  return [0, ...gaps].map((gap) => {
+    const { at, way } = line.at((o.starts ?? 0) - gap);
+    const yaw = Math.atan2(way[0], way[2]);
+    const home = { home: at, ...(turns !== false && { front: [Math.sin(yaw), 0, Math.cos(yaw)] as Vec3 }) };
+    return { who: scene.follower(gap ? { ...home, after: { who: first, gap } } : { ...home, from: corner(Math.min), to: corner(Math.max), speed, rails: { through, ...rest } }), at, yaw };
+  });
+}
+
 /** The way of a marble, or of anybody who runs from place to place without stopping: one act for every place,
  *  each a little before it would slow down there. Gives when it is where, for what it sets off on its way. */
 export function route(scene: Scene, who: number, places: Vec3[], after = 0): { acts: WorldAct[]; at: number[] } {
   const leader = scene.followers[who] as Leader;
-  const walk = new Followers([{ home: leader.home, from: leader.from, to: leader.to, speed: leader.speed, shy: { near: 0.05 } }]);
+  const walk = new Followers([{ home: leader.home, from: leader.from, to: leader.to, speed: leader.speed, shy: { near: 0.05 }, ...(leader.slope && { slope: leader.slope }) }]);
   const acts: WorldAct[] = [];
   const at: number[] = [];
   let [t, from] = [0, leader.home];

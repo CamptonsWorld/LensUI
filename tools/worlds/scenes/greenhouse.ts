@@ -1,9 +1,10 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { burstOf, gnome } from "../extras";
+import { burstOf, comes, gnome } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
-import { box, capsule, cone, cylinder, ellipsoid, flat, fract, noise, pole, shape, sphere, together, uneven, unit, type Vec3 } from "../shapes";
+import { box, capsule, cone, cylinder, ellipsoid, flat, fract, noise, pole, shape, sphere, tipped, together, uneven, unit, type Vec3, without } from "../shapes";
+import { birdOf, flies } from "../wings";
 
 export function greenhouse(): Scene {
   const scene = new Scene("greenhouse", "Greenhouse", { rock: "#7F8C8A", grass: "#5FA05A", wall: "#E8E2D0", roof: "#C9714A", wood: "#7E5A44", water: "#7CC9D8", light: "#FFD97A", pine: "#2F6F5E", cloth: "#E46A5E", bloom: "#F2A0C4", metal: "#5E7C78", snow: "#F4FBF6" });
@@ -67,7 +68,7 @@ export function greenhouse(): Scene {
       }
   }
   // The door, half open.
-  const door = scene.part({ pivot: [-0.25, 0, D], axis: [0, 1, 0] });
+  const door = scene.part({ pivot: [-0.25, 0, D], axis: [0, 1, 0], near: { reach: 0.38, at: [-0.13, 0.55, D + 0.1], turn: -0.5, stays: 1 } });
   scene.put(new Thing().add(together(box(0.24, 0.5, 0, 0.022, 0.5, 0.018), box(0.0, 0.5, 0, 0.022, 0.5, 0.018), box(0.12, 0.98, 0, 0.14, 0.022, 0.018), box(0.12, 0.42, 0, 0.14, 0.018, 0.018)), white).add(box(0.12, 0.2, 0, 0.12, 0.2, 0.014), { mat: white, tone: 0.92 }).add(sphere(0.2, 0.5, 0.025, 0.02), brass), [-0.25, 0.02, D + 0.01], { yaw: -1.05, part: door });
 
   // ── inside: beds along the walls, a lemon tree in the middle, a table to work at ──
@@ -92,7 +93,7 @@ export function greenhouse(): Scene {
   for (let i = 0; i < 4; i++) plants.push([-1.36, -0.35 + i * 0.3, i % 2 ? lettuce : () => flowers("bloom")]);
   for (let i = 0; i < 4; i++) plants.push([1.36, -0.35 + i * 0.3, i % 2 ? () => flowers("cloth") : lettuce]);
   for (const [x, z, make] of plants) scene.put(make(), [x, 0.27, z]);
-  const lemon = scene.part({ pivot: [0, 0.2, -0.15], axis: [0, 0, 1], swing: 0.012, beats: 2 });
+  const lemon = scene.part({ pivot: [0, 0.2, -0.15], axis: [0, 0, 1], swing: 0.012, beats: 2, near: { reach: 0.5, at: [0, 1.1, -0.1], turn: 0.05 } });
   scene.put(new Thing().add(cylinder(0, 0.17, 0, 0.25, 0.17, 0.03), (_x, y) => (Math.abs(y - 0.28) < 0.04 ? { mat: clay, tone: 1.2 } : clay)).add(cylinder(0, 0.33, 0, 0.22, 0.02), soil), [0, 0.02, -0.15]);
   scene.put(kit.tree(1.05, 0.44, { mat: "leaf", with: "pine", lean: 0.03 }), [0, 0.33, -0.15], { part: lemon });
   const fruit = scene.part({ pivot: [0.2, 1.0, 0.12] });
@@ -113,7 +114,7 @@ export function greenhouse(): Scene {
     .add(together(capsule([0.1, 0.26, 0.0], [0.17, 0.24, 0.1], 0.02), capsule([-0.1, 0.26, 0.0], [-0.15, 0.18, 0.06], 0.02)), frame)
     .add(together(cylinder(0.19, 0.24, 0.17, 0.05, 0.05), pole([0.21, 0.24, 0.21], [0.25, 0.31, 0.29], 0.011, 0.018)), brass);
   robot.add(uneven(ellipsoid(0, 0.475, 0, 0.05, 0.022, 0.045), 0.02, 20, 3), leaf);
-  scene.put(robot, [-0.62, 0.02, 0.42], { yaw: 0.5, size: 1.15, part: bot });
+  scene.put(robot, [-0.62, 0.02, 0.42], { yaw: 0.5, size: 1.15, part: bot, looks: 0.9 });
 
   // ── outside: a water butt, a barrow, pots, hedges, rain ──
   scene.put(kit.barrel(0.42), here(-1.9, 0.75));
@@ -146,7 +147,7 @@ export function greenhouse(): Scene {
   );
   const Q: Vec3 = [0.24, 0.02, 0.58];
   const GROWS = 1.6;
-  const bean = scene.part({ pivot: Q, axis: [0, 0, 1], shown: [0, GROWS, 0] });
+  const bean = scene.part({ pivot: Q, axis: [0, 0, 1], shown: [0, GROWS, 0], near: { reach: 0.3, at: [Q[0], 0.3, Q[2]], move: [0, 0.24, 0], stays: 1 } });
   scene.put(new Thing().add(cylinder(0, 0.13, 0, 0.15, 0.13, 0.02), (_x, y) => (y > 0.2 ? { mat: clay, tone: 1.2 } : clay)).add(cylinder(0, 0.255, 0, 0.125, 0.012), soil), Q);
   const vine = new Thing();
   const bend = (y: number): Vec3 => [0.06 * Math.sin(y * 6), y, 0.06 * Math.cos(y * 6) - 0.06];
@@ -162,11 +163,20 @@ export function greenhouse(): Scene {
   scene.put(vine, [Q[0], Q[1] + 0.27 - GROWS, Q[2]], { part: bean });
 
   const N = here(-0.52, 2.02);
-  const dancer = scene.part({ pivot: N });
-  scene.put(gnome(kit, "water"), N, { yaw: 0.35, size: 1.15, part: dancer });
+  // The gnome wheels its barrow to whoever points.
+  const iron = kit.mat("iron");
+  const wheeled = gnome(kit, "water")
+    .add(without(box(0, 0.18, 0.31, 0.09, 0.06, 0.115, 0.012), box(0, 0.215, 0.31, 0.072, 0.06, 0.097)), { mat: clay, tone: 1.1 })
+    .add(tipped(cylinder(0, 0.055, 0.46, 0.055, 0.016), [0, 0.055, 0.46], [0, 0, 1], Math.PI / 2), iron)
+    .add(together(...[-1, 1].flatMap((s) => [pole([s * 0.05, 0.12, 0.42], [s * 0.03, 0.06, 0.46], 0.013), pole([s * 0.08, 0.16, 0.24], [s * 0.12, 0.17, 0.04], 0.014), pole([s * 0.06, 0.13, 0.23], [s * 0.065, 0.008, 0.2], 0.013)])), wood)
+    .with(kit.bush(0.09, "leaf", { dots: "bloom", dotCount: 10 }), [0, 0.2, 0.31]);
+  const { who: dancer } = comes(scene, wheeled, N, { yaw: 0.7, size: 1.2, waddles: [0.09, 0.3], from: [-1.6, N[1], 2.0], to: [0.86, N[1], 2.2], speed: 1.05, strolls: 8 });
+  // A hummingbird that never sits down.
+  const HUM: Vec3 = [1.0, 0.82, 1.95];
+  const { who: hum } = flies(scene, birdOf(kit, { coat: "bloom", belly: "white", beak: "iron", wing: "water", tips: "white", head: "water", bill: "long", tail: "fork" }), HUM, { yaw: -0.9, size: 0.56, flaps: 0.85, beats: 40, from: [-2.0, 0.55, 1.95], to: [2.0, 2.1, 2.0], speed: 2.8, strolls: 5 });
 
   const M = here(1.2, 2.1);
-  const carrot = scene.part({ pivot: M, axis: [0, 0, 1], shown: [0, 0.68, 0] });
+  const carrot = scene.part({ pivot: M, axis: [0, 0, 1], shown: [0, 0.68, 0], near: { reach: 0.3, at: [M[0], M[1] + 0.12, M[2]], move: [0, 0.13, 0], stays: 0.8 } });
   scene.add(ellipsoid(M[0], M[1] - 0.01, M[2], 0.24, 0.05, 0.18), soil);
   const orange = kit.mat("carrot", { surface: "roof", gain: 1.35, glow: 0.22, grain: 0.05 });
   scene.put(
@@ -183,7 +193,8 @@ export function greenhouse(): Scene {
   const petals = scene.burst({ at: [0.95, 0.6, -0.8], count: 90, mat: [kit.mat("bloom"), white, kit.mat("cloth"), brass], r: 0.026, speed: 0.75, gravity: 0.6, seconds: 2.2, spread: 0.9, wide: 0.45 });
   scene.spot("Turn on the sprinklers", [-0.55, H + P - 0.05, 0], 0.4, act.burst(showers[0]), act.burst(showers[1], 0.8), act.burst(showers[0], 1.62), act.burst(showers[1], 2.42));
   scene.spot("Grow the beanstalk", [Q[0], 0.25, Q[2]], 0.24, act.go(bean, 7, { move: [0, GROWS, 0] }), act.swing(bean, 1.6, { turn: 0.05, after: 2.6 }));
-  scene.spot("Make the gnome dance", [N[0], N[1] + 0.25, N[2]], 0.28, ...[0, 1, 2, 3].map((i) => act.hop(dancer, 0.5, 0.16, { after: i * 0.52 })), act.spin(dancer, 2, 2));
+  scene.spot("Make the gnome dance", { who: dancer, at: [N[0], N[1] + 0.25, N[2]] }, 0.28, ...[0, 1, 2, 3].map((i) => act.hop({ who: dancer }, 0.5, 0.16, { after: i * 0.52 })), act.spin({ who: dancer, through: N, along: [0, 1, 0] }, 2, 2));
+  scene.spot("Make the hummingbird loop", { who: hum, at: HUM }, 0.18, act.spin({ who: hum, through: [HUM[0], HUM[1] + 0.2, HUM[2]], along: [0, 0, 1] }, 1.2, 1));
   scene.spot("Pull up the giant carrot", [M[0], M[1] + 0.12, M[2]], 0.26, act.go(carrot, 3.4, { move: [0, 0.68, 0] }), act.swing(carrot, 1.8, { turn: 0.28, after: 0.9 }), act.burst(crumbs, 0.1));
   scene.spot("Pick a lemon", [0.05, 1.15, 0.15], 0.45, act.swing(lemon, 1.2, { turn: 0.06 }), act.go(fruit, 3, { move: [0.1, -0.95, 0.35] }));
   scene.spot("Ask the robot to water", [-0.6, 0.35, 0.45], 0.32, act.swing(bot, 1.6, { turn: 0.5 }), act.burst(water, 0.3), act.burst(water, 0.7));

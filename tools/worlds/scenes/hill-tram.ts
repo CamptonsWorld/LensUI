@@ -1,5 +1,6 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { burstOf, leaning, person, roundTrip } from "../extras";
+import { shadeOn } from "../animals";
+import { burstOf, comes, leaning, person, roundTrip } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
 import { skyLike } from "../skies";
@@ -139,7 +140,7 @@ export function hillTram(): Scene {
   // Washing over the pavement.
   const [LEFT, RIGHT]: [Vec3, Vec3] = [[-1.2, 1.24, FACE + 0.12], [0.16, 1.52, FACE + 0.12]];
   scene.put(kit.string(LEFT, RIGHT, 0, { sag: 0.05, cord: "dark" }), [0, 0, 0]);
-  const laundry = scene.part({ pivot: [-0.5, 1.36, FACE + 0.12], axis: [1, 0, 0], swing: 0.1, beats: 6 });
+  const laundry = scene.part({ pivot: [-0.5, 1.36, FACE + 0.12], axis: [1, 0, 0], swing: 0.1, beats: 6, near: { reach: 0.42, at: [-0.5, 1.26, FACE + 0.12], turn: 0.4 } });
   ([[0.1, 0.09, 0.2, white], [0.27, 0.075, 0.13, coral], [0.43, 0.1, 0.24, sea], [0.62, 0.07, 0.14, yellow], [0.77, 0.1, 0.2, white], [0.92, 0.06, 0.13, tile]] as const).forEach(([u, w, h, mat], i) => {
     const [x, y] = [LEFT[0] + (RIGHT[0] - LEFT[0]) * u, LEFT[1] + (RIGHT[1] - LEFT[1]) * u - 0.2 * u * (1 - u)];
     const shirt = i % 2 === 1;
@@ -156,7 +157,7 @@ export function hillTram(): Scene {
     .add(melted(0.03, ellipsoid(0, 0.0, 0.0, 0.075, 0.075, 0.05), capsule([-0.05, 0.02, 0.03], [-0.03, -0.03, 0.13], 0.02), capsule([0.05, 0.02, 0.03], [0.03, -0.03, 0.13], 0.02)), coral)
     .add(sphere(0, 0.105, 0.02, 0.056), skins[1])
     .add(melted(0.02, ellipsoid(0, 0.13, -0.0, 0.066, 0.045, 0.06), sphere(0, 0.17, -0.03, 0.035)), { mat: dark, tone: 1 }), NEXT);
-  const winch = scene.part({ pivot: [NEXT[0], NEXT[1] - 0.4, NEXT[2] + 0.17] });
+  const winch = scene.part({ pivot: [NEXT[0], NEXT[1] - 0.4, NEXT[2] + 0.17], near: { reach: 0.24, at: [NEXT[0], NEXT[1] - 0.44, NEXT[2] + 0.17], move: [0, 0.1, 0] } });
   for (let i = 0; i < 24; i += 1) scene.disc({ at: [NEXT[0], NEXT[1] - 0.02 - i * 0.0165, NEXT[2] + 0.17], faces: [0, 0.1, 1], r: 0.012, mat: wood, light: [1, 0.8, 0, 0] });
   scene.put(new Thing()
     .add(without(cylinder(0, 0.05, 0, 0.075, 0.05, 0.01), cylinder(0, 0.09, 0, 0.055, 0.05, 0.01)), (_x, y) => ({ mat: wood, tone: fract(y / 0.035) < 0.4 ? 0.9 : 1.35 }))
@@ -166,7 +167,6 @@ export function hillTram(): Scene {
   // ── the tram ──
   const STOP = -1.12;
   const TILT = Math.atan(CLIMB);
-  const tram = scene.part({ pivot: [STOP, street(STOP), 0.165] });
   const car = new Thing()
     .add(shape((x, y, z) => Math.max(Math.abs(x) - 0.52 + 0.1 * clamp(y - 0.3, 0, 1), Math.abs(z) - 0.175, Math.abs(y - 0.3) - 0.215) * 0.95 - 0.012, [0, 0.3, 0], 0.62), (x, y, z, nx, ny, nz) => {
       if (ny > 0.6) return { mat: white, tone: 1 };
@@ -183,8 +183,10 @@ export function hillTram(): Scene {
     .add(together(...[-0.3, 0.3].flatMap((x) => [-0.13, 0.13].map((z) => shape((px, y, pz) => Math.max(flat(px - x, y - 0.06) - 0.062, Math.abs(pz - z) - 0.022), [x, 0.06, z], 0.07)))), iron)
     .add(together(pole([0.05, 0.56, 0], [-0.4, 0.9, 0], 0.013), sphere(-0.41, 0.91, 0, 0.022)), iron, { shadow: false })
     .add(together(box(0.56, 0.1, 0, 0.02, 0.035, 0.14, 0.01), box(-0.56, 0.1, 0, 0.02, 0.035, 0.14, 0.01)), iron);
-  scene.put(leaning(car, [0, 0, 1], TILT), [STOP, street(STOP) + 0.005, 0.165], { part: tram, size: 1.05 });
-  const sparks = scene.burst({ at: [STOP - 0.62, street(STOP) + 0.78, 0.165], count: 40, mat: [yellow, white], r: 0.024, speed: 0.8, gravity: 1.2, seconds: 0.9, spread: 1.2 });
+  const HALT: Vec3 = [STOP, street(STOP) + 0.005, 0.165];
+  // It never turns round, and stops where somebody points, from the foot of the hill to the church.
+  const { who: tram } = comes(scene, leaning(car.with(shadeOn(kit, 0.5, 0.2)), [0, 0, 1], TILT), HALT, { size: 1.05, turns: false, rocks: 0, from: [-1.32, street(-1.32) + 0.005, 0.165], to: [1.4, street(-1.32) + 0.005, 0.165], slope: [CLIMB, 0], speed: 1.15, strolls: 24 });
+  const sparks = scene.burst({ who: tram, at: [STOP - 0.38, street(STOP) + 0.86, 0.165], count: 40, mat: [yellow, white], r: 0.024, speed: 0.8, gravity: 1.2, seconds: 0.9, spread: 1.2 });
 
   // ── the church at the top ──
   const TOP = 1.12;
@@ -211,7 +213,7 @@ export function hillTram(): Scene {
     })
     .add(melted(0.03, sphere(0, 1.27, 0, 0.145), cone(0, 1.42, 0, 0.05, 0.012, 0.09)), { mat: tile, tone: 1.1 })
     .add(sphere(0, 1.52, 0, 0.028), yellow), TOWER);
-  const bell = scene.part({ pivot: [TOWER[0], TOP + 1.06, TOWER[2]], axis: [0, 0, 1] });
+  const bell = scene.part({ pivot: [TOWER[0], TOP + 1.06, TOWER[2]], axis: [0, 0, 1], near: { reach: 0.3, at: [TOWER[0], TOP + 1.0, TOWER[2]], wakes: true }, swing: 0.3, beats: 7 });
   scene.add(melted(0.02, cone(TOWER[0], TOP + 0.98, TOWER[2], 0.075, 0.04, 0.055), sphere(TOWER[0], TOP + 1.03, TOWER[2], 0.04)), { mat: yellow, tone: 0.95 }, { part: bell });
   scene.add(sphere(TOWER[0], TOP + 0.91, TOWER[2], 0.022), dark, { part: bell });
   const ding = burstOf(scene, { speed: 0.7, gravity: 0, seconds: 1.5 }, Array.from({ length: 36 }, (_, i) => {
@@ -220,7 +222,7 @@ export function hillTram(): Scene {
   }));
 
   // ── on the square and along the wall ──
-  const flock = scene.part({ pivot: [2.0, TOP, 0.1] });
+  const flock = scene.part({ pivot: [2.0, TOP, 0.1], near: { reach: 0.42, at: [2.02, TOP + 0.08, 0.14], move: [0.06, 0.2, -0.04], turn: 0.3 } });
   for (const [x, z, yaw] of [[1.72, 0.02, 0.6], [1.92, 0.2, -0.8], [2.14, 0.02, 2.2], [2.3, 0.24, -0.4], [2.04, 0.34, 1.4]]) scene.put(kit.bird("metal", "iron", "roof"), [x, TOP + 0.01, z], { yaw, size: 0.62, part: flock });
   scene.add(shape((x, y, z) => Math.max(Math.min(Math.max(Math.abs(x - 2.66) - 0.025, Math.abs(z + 0.02) - 0.48)), Math.min(Math.abs(y - TOP - 0.17) - 0.02, Math.max(y - TOP - 0.17, 0.012 - Math.abs(fract((z + 9) / 0.12) - 0.5) * 0.12 + 0.012)), TOP - y) * 0.7, [2.66, TOP + 0.1, 0], 0.55), { mat: white, tone: 1 });
   const CAT = -0.02;
@@ -228,7 +230,7 @@ export function hillTram(): Scene {
   scene.put(new Thing()
     .add(melted(0.03, ellipsoid(0, 0.105, 0, 0.05, 0.05, 0.115), sphere(0, 0.165, 0.125, 0.05), ...[-1, 1].flatMap((s) => [-0.08, 0.08].map((z) => capsule([s * 0.026, 0.08, z], [s * 0.026, 0.014, z], 0.016)))), { mat: black, tone: 1.5 })
     .add(together(cone(-0.028, 0.218, 0.12, 0.02, 0.002, 0.026), cone(0.028, 0.218, 0.12, 0.02, 0.002, 0.026), capsule([0, 0.12, -0.11], [0, 0.27, -0.17], 0.015)), { mat: black, tone: 1.5 })
-    .add(together(sphere(-0.02, 0.175, 0.17, 0.011), sphere(0.02, 0.175, 0.17, 0.011)), { mat: yellow, tone: 1.2 }, { shadow: false }), [CAT, street(CAT) + 0.075, WALL - 0.035], { yaw: Math.PI / 2 - 0.25, size: 1.1, part: stroll });
+    .add(together(sphere(-0.02, 0.175, 0.17, 0.011), sphere(0.02, 0.175, 0.17, 0.011)), { mat: yellow, tone: 1.2 }, { shadow: false }), [CAT, street(CAT) + 0.075, WALL - 0.035], { yaw: Math.PI / 2 - 0.25, size: 1.1, part: stroll, looks: 0.8 });
   // Flowers that hang over the wall.
   for (const [x0, w, n] of [[-1.28, 0.34, 80], [0.98, 0.2, 52]]) for (let i = 0; i < n; i += 1) {
     const [dx, drop] = [kit.between(-w, w), kit.rnd() ** 1.6];
@@ -244,24 +246,42 @@ export function hillTram(): Scene {
   scene.put(parasol(tile), [-2.12, 0, 0.84]);
   scene.put(parasol(coral), [-1.5, 0, 0.94]);
   const guest = (coat: number, skin: number, hair: number): Thing => new Thing().with(person(kit, { coat, legs: tile, skin: skins[skin], hat: "none", sits: true }), [0, 0.12, 0]).add(ellipsoid(0, 0.392, -0.012, 0.064, 0.044, 0.06), { mat: hair, tone: 1 }).add(cylinder(0, 0.06, 0, 0.065, 0.06, 0.008), wood);
-  scene.put(guest(yellow, 0, dark), [-2.33, 0, 0.86], { yaw: 1.3 });
-  scene.put(guest(white, 2, black), [-1.91, 0, 0.8], { yaw: -1.2 });
-  scene.put(guest(sea, 1, orange), [-1.28, 0, 0.98], { yaw: -1.3 });
+  scene.put(guest(yellow, 0, dark), [-2.33, 0, 0.86], { yaw: 1.3, looks: 0.45 });
+  scene.put(guest(white, 2, black), [-1.91, 0, 0.8], { yaw: -1.2, looks: 0.45 });
+  scene.put(guest(sea, 1, orange), [-1.28, 0, 0.98], { yaw: -1.3, looks: 0.45 });
   const GRILL: Vec3 = [-0.8, 0, 0.92];
   scene.add(together(box(GRILL[0], 0.2, GRILL[2], 0.2, 0.045, 0.1, 0.008), ...[-1, 1].flatMap((s) => [-1, 1].map((q) => pole([GRILL[0] + s * 0.17, 0, GRILL[2] + q * 0.08], [GRILL[0] + s * 0.17, 0.17, GRILL[2] + q * 0.08], 0.014)))), { mat: kit.mat("metal"), tone: 0.9 });
   for (let i = 0; i < 26; i += 1) scene.disc({ at: [GRILL[0] + kit.between(-0.17, 0.17), 0.25, GRILL[2] + kit.between(-0.08, 0.08)], faces: [0, 1, 0.3], r: 0.024, mat: kit.mat("ember"), moves: DISC.twinkle, start: kit.rnd(), light: [1, 1, 0, 1] });
-  const supper = scene.part({ pivot: [GRILL[0], 0.28, GRILL[2]], axis: [1, 0, 0] });
+  const supper = scene.part({ pivot: [GRILL[0], 0.28, GRILL[2]], axis: [1, 0, 0], near: { reach: 0.2, move: [0, 0.045, 0], turn: 0.25 } });
   scene.add(together(...[-0.13, -0.045, 0.045, 0.13].map((dx) => melted(0.01, ellipsoid(GRILL[0] + dx, 0.28, GRILL[2] + 0.01, 0.026, 0.022, 0.075), cone(GRILL[0] + dx, 0.28, GRILL[2] - 0.08, 0.02, 0.02, 0.012)))), { mat: kit.mat("metal"), tone: 1.3 }, { part: supper });
   kit.mat("smoke", { surface: "snow", gain: 0.86, glow: 0.2 });
   scene.put(kit.smoke(16, "smoke", 0.034), [GRILL[0], 0.3, GRILL[2]]);
   const puff = scene.burst({ at: [GRILL[0], 0.32, GRILL[2]], count: 46, mat: kit.mat("smoke"), r: 0.06, speed: 0.6, gravity: -0.4, seconds: 1.8, spread: 0.5 });
-  scene.put(new Thing().with(person(kit, { coat: white, legs: dark, skin: skins[1], hat: "none" }), [0, 0, 0]).add(melted(0.02, cylinder(0, 0.44, 0, 0.055, 0.035, 0.01), sphere(0, 0.48, 0, 0.06)), white).add(capsule([0.06, 0.27, 0.02], [0.08, 0.25, 0.15], 0.021), white), [GRILL[0] + 0.32, 0, GRILL[2] - 0.12], { yaw: -0.9, size: 1.08 });
+  scene.put(new Thing().with(person(kit, { coat: white, legs: dark, skin: skins[1], hat: "none" }), [0, 0, 0]).add(melted(0.02, cylinder(0, 0.44, 0, 0.055, 0.035, 0.01), sphere(0, 0.48, 0, 0.06)), white).add(capsule([0.06, 0.27, 0.02], [0.08, 0.25, 0.15], 0.021), white), [GRILL[0] + 0.32, 0, GRILL[2] - 0.12], { yaw: -0.9, size: 1.08, looks: 0.7 });
+
+  // ── a rooster in all its colours, who struts to whoever points ──
+  const ROOSTER: Vec3 = [-0.16, 0, 1.16];
+  const proud = new Thing()
+    .add(melted(0.04, ellipsoid(0, 0.19, -0.01, 0.08, 0.084, 0.118), capsule([0, 0.22, 0.06], [0, 0.36, 0.085], 0.05), sphere(0, 0.385, 0.09, 0.052)), (_x, y, z) => {
+      const row = Math.floor((z + 9) / 0.078);
+      const [u, v] = [fract((z + 9) / 0.078) - 0.5, fract((y + (row % 2) * 0.035) / 0.07) - 0.5];
+      return y < 0.34 && flat(u, v) < 0.27 ? { mat: [yellow, coral, white][row % 3], tone: 1.1 } : { mat: black, tone: 1.5 };
+    })
+    .add(together(sphere(0, 0.436, 0.065, 0.024), sphere(0, 0.45, 0.092, 0.026), sphere(0, 0.434, 0.12, 0.022), ellipsoid(0, 0.336, 0.138, 0.016, 0.028, 0.016)), { mat: coral, tone: 0.95 })
+    .add(together(pole([0, 0.388, 0.13], [0, 0.374, 0.195], 0.02, 0.005), ...[-1, 1].flatMap((s) => [pole([s * 0.036, 0.13, 0], [s * 0.036, 0.012, 0.008], 0.015), ellipsoid(s * 0.036, 0.011, 0.034, 0.022, 0.011, 0.044)])), { mat: yellow, tone: 1.1 })
+    .add(together(sphere(-0.042, 0.396, 0.116, 0.014), sphere(0.042, 0.396, 0.116, 0.014)), { mat: white, tone: 1.15 }, { shadow: false });
+  [coral, yellow, green, tile, white].forEach((mat, k) => {
+    const a = 0.12 + k * 0.33;
+    proud.add(together(capsule([0, 0.22, -0.09], [0, 0.22 + Math.cos(a) * 0.2, -0.11 - Math.sin(a) * 0.17], 0.036), sphere(0, 0.22 + Math.cos(a) * 0.21 - 0.03, -0.14 - Math.sin(a) * 0.2, 0.03)), { mat, tone: 1.1 });
+  });
+  const { who: rooster } = comes(scene, proud, ROOSTER, { yaw: 0.9, size: 1.36, waddles: [0.12, 0.26], from: [-2.3, 0, 1.14], to: [1.95, 0, 1.18], speed: 1.15, strolls: 7 });
+  const plumes = scene.burst({ who: rooster, at: [ROOSTER[0], 0.32, ROOSTER[2]], count: 34, mat: [coral, yellow, green, tile], r: 0.03, speed: 0.8, gravity: 0.7, seconds: 1.7, spread: 0.9, wide: 0.08 });
 
   // Two children and a ball.
   const BALL: Vec3 = [0.42, 0.055, 1.0];
-  const kick = scene.part({ pivot: BALL, axis: [0, 0, 1] });
+  const kick = scene.part({ pivot: BALL, axis: [0, 0, 1], near: { reach: 0.2, move: [0, 0.09, 0], turn: 0.6 } });
   scene.add(sphere(...BALL, 0.055), (x, y, z) => ({ mat: noise(x * 26, y * 26, z * 26) > 0.28 ? black : white, tone: 1.05 }), { part: kick });
-  const kids = scene.part({ pivot: [0.4, 0, 0.95] });
+  const kids = scene.part({ pivot: [0.4, 0, 0.95], near: { reach: 0.4, at: [0.5, 0.3, 0.97], move: [0, 0.07, 0] } });
   scene.put(new Thing().with(person(kit, { coat: coral, legs: white, skin: skins[2], hat: "none", wave: true }), [0, 0, 0]).add(ellipsoid(0, 0.4, -0.008, 0.064, 0.042, 0.06), black), [0.18, 0, 0.94], { yaw: 1.2, size: 0.84, part: kids });
   scene.put(new Thing().with(person(kit, { coat: green, legs: tile, skin: skins[0], hat: "none" }), [0, 0, 0]).add(melted(0.02, ellipsoid(0, 0.4, -0.008, 0.064, 0.042, 0.06), sphere(0, 0.36, -0.07, 0.03)), { mat: yellow, tone: 0.8 }), [0.82, 0, 1.0], { yaw: -1.4, size: 0.84, part: kids });
 
@@ -288,7 +308,7 @@ export function hillTram(): Scene {
   })), { mat: orange, tone: 1.05 });
   for (const [x, z] of [[2.24, 1.04], [-2.44, 0.3]]) scene.put(fruit(), [x, 0, z]);
   const BOAT: Vec3 = [-1.2, -0.24, 1.62];
-  const row = scene.part({ pivot: BOAT, axis: [0, 0, 1], swing: 0.05, beats: 5 });
+  const row = scene.part({ pivot: BOAT, axis: [0, 0, 1], swing: 0.05, beats: 5, near: { reach: 0.4, at: [BOAT[0], BOAT[1] + 0.2, BOAT[2]], move: [-0.14, 0, 0.02], turn: 0.05 } });
   scene.put(kit.boat(0.92, { hull: "cloth", stripe: "white" }).with(new Thing().with(person(kit, { coat: white, legs: tile, skin: skins[2], hat: "straw", hatMat: yellow, sits: true }), [0, 0, 0]), [0, 0.12, -0.12]), BOAT, { yaw: -1.35, part: row });
   scene.put(kit.boat(0.7, { hull: "white", stripe: "pine", oars: false }), [1.5, -0.25, 1.62], { yaw: 1.7 });
   const gulls = scene.part({ pivot: [-1.0, 0, 0.6], turns: 1 });
@@ -298,8 +318,8 @@ export function hillTram(): Scene {
   }
 
   // ── what a person can touch ──
-  const ride: Vec3 = [2.75, 2.75 * CLIMB, 0];
   scene.spot("Turn the sardines on the grill", [GRILL[0], 0.27, GRILL[2]], 0.19, act.spin(supper, 0.9, 1, { move: [0, 0.3, 0] }), act.burst(puff, 0.7));
+  scene.spot("Make the rooster flutter up", { who: rooster, at: [ROOSTER[0], 0.28, ROOSTER[2]] }, 0.24, act.spin({ who: rooster, through: ROOSTER, along: [0, 1, 0] }, 1, 1, { move: [0, 0.4, 0] }), act.burst(plumes, 0.1));
   scene.spot("Kick the ball to a friend", BALL, 0.16, act.go(kick, 3, { move: [0.3, 0, 0], turn: -5 }), act.bow(kick, 1.1, [0, 0.34, 0]), act.bow(kick, 1.1, [0, 0.34, 0], 1.88), act.hop(kids, 0.5, 0.08), act.hop(kids, 0.5, 0.08, { after: 1.2 }));
   scene.spot("Walk the cat along the wall", [CAT, street(CAT) + 0.2, WALL], 0.2, ...roundTrip(stroll, 5, [0.86, 0.86 * CLIMB, 0]));
   scene.spot("Ring the church bell", [TOWER[0], TOP + 1.0, TOWER[2]], 0.24, act.swing(bell, 3.4, { turn: 0.75 }), act.burst(ding, 0.2), act.burst(ding, 1.05), act.burst(ding, 1.9));
@@ -309,7 +329,7 @@ export function hillTram(): Scene {
   scene.spot("Roll the oranges down the street", [SHOP, FLOOR + 0.16, FACE + 0.14], 0.3, act.burst(spill));
   scene.spot("Row the red boat out", [BOAT[0], BOAT[1] + 0.2, BOAT[2]], 0.4, act.go(row, 6, { move: [-1.0, 0, 0.12] }));
   scene.spot("Shake the washing on the line", [-0.5, 1.26, FACE + 0.12], 0.4, act.swing(laundry, 2.8, { turn: 0.75 }));
-  scene.spot("Send the tram up the hill", [STOP, street(STOP) + 0.32, 0.17], 0.5, act.go(tram, 9, { move: ride }), act.burst(sparks, 0.1));
+  scene.spot("Send the tram up the hill", { who: tram, at: [STOP, street(STOP) + 0.32, 0.17] }, 0.46, act.send(tram, [1.4, street(1.4), 0.165], 5), act.burst(sparks, 0.1), act.burst(sparks, 1.2));
   scene.spot("Switch the lamps in the street", [-0.38, 0.7, 0.62], 0.24, act.lamps(0));
   return scene;
 }

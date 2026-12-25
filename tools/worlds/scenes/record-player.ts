@@ -1,5 +1,5 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { lathe, person } from "../extras";
+import { comes, lathe, person } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
 import { skyLike } from "../skies";
@@ -45,7 +45,7 @@ export function recordPlayer(): Scene {
 
   // ── who dances: four pairs on the grooves and a mirror ball over the middle ──
   const floor = C[1] + 0.03;
-  const crews = [0, 1].map(() => scene.part({ pivot: [C[0], floor, C[2]], turns: 2, move: [0, 0.022, 0], beats: 12 }));
+  const crews = [0, 1].map(() => scene.part({ pivot: [C[0], floor, C[2]], turns: 2, move: [0, 0.022, 0], beats: 12, near: { reach: 0.62, at: [C[0], floor + 0.2, C[2]], move: [0, 0.1, 0] } }));
   const coats = [red, teal, yellow, pink, leaf, orange, white, teal];
   for (let i = 0; i < 8; i++) {
     const pair = Math.floor(i / 2);
@@ -58,13 +58,13 @@ export function recordPlayer(): Scene {
   }
   const B: Vec3 = [C[0], floor + 0.92, C[2]];
   scene.add(pole([C[0], C[1], C[2]], [C[0], B[1] - 0.12, C[2]], 0.02), metal);
-  const mirror = scene.part({ pivot: B, turns: -3 });
+  const mirror = scene.part({ pivot: B, turns: -3, near: { reach: 0.34, turn: 0.9 } });
   scene.add(sphere(...B, 0.17), (x, y, z) => { const [u, v] = [Math.floor(((Math.atan2(z - B[2], x - B[0]) + Math.PI) / 6.2832) * 16), Math.floor((y - B[1]) / 0.052)]; const s = shadeOf(u, v); return s > 0.82 ? { mat: white, tone: 1.3 } : s > 0.68 ? { mat: pink, tone: 1.2 } : s > 0.56 ? { mat: teal, tone: 1.2 } : { mat: metal, tone: 0.65 + 0.7 * s }; }, { part: mirror });
 
   // ── the arm, resting on the record, with a weight behind it ──
   const A: Vec3 = [P[0] + 1.02, top + 0.2, P[2] - 0.68];
   scene.add(together(cylinder(A[0], top + 0.03, A[2], 0.17, 0.035, 0.012), pole([A[0], top, A[2]], [A[0], A[1] + 0.02, A[2]], 0.05)), { mat: metal, tone: 0.9 });
-  const arm = scene.part({ pivot: A, axis: [0, 1, 0], swing: 0.012, beats: 6 });
+  const arm = scene.part({ pivot: A, axis: [0, 1, 0], swing: 0.012, beats: 6, near: { reach: 0.3, at: [C[0] + 0.6, C[1] + 0.09, C[2] + 0.38], move: [0, 0.05, 0], stays: 0.6 } });
   const N: Vec3 = [C[0] + 0.6, C[1] + 0.09, C[2] + 0.38];
   const elbow: Vec3 = [A[0] - 0.1, A[1] + 0.05, A[2] + 0.72];
   scene.add(together(capsule(A, elbow, 0.024), capsule(elbow, [N[0] + 0.05, N[1] + 0.03, N[2] - 0.04], 0.022)), { mat: metal, tone: 1.25 }, { part: arm });
@@ -72,7 +72,7 @@ export function recordPlayer(): Scene {
   scene.add(tipped(cylinder(A[0] + 0.02, A[1], A[2] - 0.2, 0.072, 0.07, 0.012), [A[0] + 0.02, A[1], A[2] - 0.2], [1, 0, 0], Math.PI / 2), { mat: metal, tone: 0.7 }, { part: arm });
   // Knobs and a lamp along the right edge.
   const K: Vec3 = [P[0] + 1.06, top + 0.05, P[2] + 0.72];
-  const knob = scene.part({ pivot: K });
+  const knob = scene.part({ pivot: K, near: { reach: 0.24, turn: 0.8 } });
   scene.add(cylinder(K[0], K[1], K[2], 0.12, 0.055, 0.02), (x, _y, z, _nx, ny) => (ny > 0.5 && Math.abs(x - K[0]) < 0.018 && z < K[2] ? red : { mat: cream, tone: fract((Math.atan2(z - K[2], x - K[0]) / 6.2832) * 20) < 0.4 && ny < 0.5 ? 0.75 : 1.05 }), { part: knob });
   for (const [z, m] of [[0.4, yellow], [0.24, teal]] as const) scene.add(cylinder(K[0], top + 0.025, P[2] + z, 0.05, 0.028, 0.01), m);
 
@@ -102,7 +102,7 @@ export function recordPlayer(): Scene {
   const sleeve = (n: number): Thing => new Thing().add(box(0, 0.36, 0, 0.36, 0.34, 0.016, 0.004), (x, y, z) => (Math.abs(z) > 0.008 ? covers[n % 4](x, y - 0.36) : cream));
   for (let i = 0; i < 6; i++) if (i !== 4) { const z = -0.2 + i * 0.082; scene.put(sleeve(i), [R[0] + z * Math.sin(-0.16), 0.03 + 0.03 * (i % 2), R[2] + z * Math.cos(-0.16)], { yaw: -0.16 }); }
   const pick: Vec3 = [R[0] + 0.128 * Math.sin(-0.16), 0.02, R[2] + 0.128 * Math.cos(-0.16)];
-  const chosen = scene.part({ pivot: [pick[0], 0.4, pick[2]] });
+  const chosen = scene.part({ pivot: [pick[0], 0.4, pick[2]], near: { reach: 0.42, at: [R[0], 0.55, R[2]], move: [0, 0.17, 0], stays: 0.8 } });
   scene.put(sleeve(2), pick, { yaw: -0.16, part: chosen });
 
   // ── headphones, a mug, a plant, a pair of tapes ──
@@ -120,7 +120,22 @@ export function recordPlayer(): Scene {
     const lift = 0.95 + 0.4 * shadeOf(i, 4);
     for (let k = 0; k <= 22; k++) { const u = k / 22; const y = 0.32 + long * (lift * u - 0.42 * u * u); const out = 0.05 + long * 0.62 * u ** 1.3; for (const s of [-1, 0, 1]) { const w = s * 0.062 * Math.sin(Math.PI * Math.min(1, 0.12 + u * 0.9)); for (const f of [-1, 1]) scene.disc({ at: [G[0] + Math.cos(a) * out - Math.sin(a) * w, y - Math.abs(s) * 0.012, G[2] + Math.sin(a) * out + Math.cos(a) * w], faces: [-Math.cos(a) * 0.6 * f, 0.7 * f, -Math.sin(a) * 0.6 * f], r: 0.029, mat: s === 0 ? kit.mat("bamboo", { surface: "grass", gain: 1.35, grain: 0.1 }) : leaf, moves: DISC.sway, start: 0.1 + u * 0.35, tone: 0.8 + 0.3 * u }); } }
   }
-  for (const [x, z, a, m] of [[-1.55, 1.52, 0.4, teal], [-1.12, 1.62, -0.2, yellow]] as const) scene.put(new Thing().add(box(0, 0.035, 0, 0.21, 0.032, 0.135, 0.01), (X, _y, Z, _nx, ny) => (ny < 0.5 ? m : Math.abs(Z) < 0.045 && Math.abs(X) < 0.13 ? (flat(Math.abs(X) - 0.07, Z) < 0.03 ? white : black) : Z < -0.075 ? cream : m)), [x, 0, z], { yaw: a });
+  for (const [x, z, a, m] of [[-1.55, 1.52, 0.4, teal]] as const) scene.put(new Thing().add(box(0, 0.035, 0, 0.21, 0.032, 0.135, 0.01), (X, _y, Z, _nx, ny) => (ny < 0.5 ? m : Math.abs(Z) < 0.045 && Math.abs(X) < 0.13 ? (flat(Math.abs(X) - 0.07, Z) < 0.03 ? white : black) : Z < -0.075 ? cream : m)), [x, 0, z], { yaw: a });
+
+  // The yellow tape has got up, and dances over to whoever points.
+  const YELLOW: Vec3 = [-0.75, 0, 1.6];
+  const sunny = kit.mat("sunny", { surface: "light", gain: 1.12, glow: 0.5 });
+  const tape = new Thing()
+    .add(box(0, 0.33, 0, 0.21, 0.14, 0.034, 0.014), { mat: sunny, tone: 1 })
+    .add(box(0, 0.36, 0.03, 0.165, 0.074, 0.014, 0.006), red)
+    .add(together(...[-1, 1].map((s) => ellipsoid(s * 0.08, 0.362, 0.046, 0.056, 0.056, 0.016))), white, { shadow: false })
+    .add(together(...[-1, 1].map((s) => ellipsoid(s * 0.074, 0.356, 0.062, 0.025, 0.027, 0.012))), black, { shadow: false })
+    .add(together(capsule([-0.05, 0.25, 0.04], [0, 0.232, 0.04], 0.013), capsule([0, 0.232, 0.04], [0.05, 0.25, 0.04], 0.013)), black, { shadow: false })
+    .add(together(...[-1, 1].map((s) => capsule([s * 0.08, 0.2, 0], [s * 0.085, 0.05, 0.01], 0.019))), black)
+    .add(together(...[-1, 1].map((s) => ellipsoid(s * 0.09, 0.03, 0.035, 0.042, 0.03, 0.066))), red)
+    .add(together(capsule([-0.21, 0.33, 0], [-0.3, 0.24, 0.02], 0.018), capsule([0.21, 0.33, 0], [0.3, 0.44, 0.02], 0.018)), black)
+    .add(together(sphere(-0.31, 0.225, 0.025, 0.034), sphere(0.31, 0.46, 0.025, 0.034)), white);
+  const { who: dancer } = comes(scene, tape, YELLOW, { yaw: scene.view.yaw, size: 1.35, turns: false, waddles: [0.15, 0.28], from: [-1.2, 0, 1.52], to: [0.82, 0, 1.68], speed: 1.05, strolls: 7 });
 
   const notes = [kit.mat("note", { surface: "cloth", gain: 1.1, glow: 0.4, soft: true }), kit.mat("note blue", { surface: "water", gain: 1.1, glow: 0.4, soft: true }), kit.mat("note gold", { surface: "light", gain: 1.1, glow: 0.4, soft: true })];
   const tune = (at: Vec3, count: number, speed = 0.75) => scene.burst({ at, count, mat: notes, r: 0.044, speed, gravity: -0.16, seconds: 2, spread: 0.7, wide: 0.12, light: [1, 1, 0, 0] });
@@ -133,6 +148,7 @@ export function recordPlayer(): Scene {
   scene.spot("Spin the mirror ball", B, 0.28, act.spin(mirror, 3.2, -5), act.burst(rays), act.burst(rays, 0.9));
   scene.spot("Turn up the music", [K[0], K[1] + 0.04, K[2]], 0.24, act.spin(knob, 1, 1), ...thumps.map((t) => act.swing(t, 2, { move: [0.03, 0, 0.09] })), act.burst(left), act.burst(right, 0.2), act.burst(left, 0.8), act.burst(right, 1.0));
   scene.spot("Pick a record", [R[0], 0.55, R[2]], 0.42, act.go(chosen, 4, { move: [0, 0.62, 0], turn: 0.4 }));
+  scene.spot("Spin the tape on its heel", { who: dancer, at: [YELLOW[0], 0.4, YELLOW[2]] }, 0.28, act.spin({ who: dancer, along: [0, 1, 0] }, 1.5, 3), act.hop({ who: dancer }, 0.5, 0.2, { after: 1.5 }));
   scene.spot("Stroke the cat", [S2[0], 1.28, S2[2]], 0.3, act.swing(nap, 1.6, { move: [0, 0.045, 0] }), act.burst(purr), act.burst(purr, 0.7));
   return scene;
 }

@@ -1,4 +1,4 @@
-import { lengthOf, onRound } from "../../../src/studio/backdrop/engine/world-follow";
+import { onLine, Rails } from "../../../src/studio/backdrop/engine/world-rails";
 import { beast, burstOf, person } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
@@ -114,8 +114,8 @@ export function wildGeese(): Scene {
   const HUB: Vec3 = [M[0] + 0.02, M[1] + 0.42, M[2] + 0.13];
   // ── the geese: the first one leads, the others keep its track to its left and right ──
   const ring = Array.from({ length: 10 }, (_, k): Vec3 => [0.05 + 1.5 * Math.cos((k / 10) * TAU + 2.7), UP, 0.56 + 0.86 * Math.sin((k / 10) * TAU + 2.7)]);
-  const round = lengthOf(ring);
-  const start = onRound(ring, 0);
+  const round = new Rails(ring, true).long;
+  const start = onLine(ring, 0);
   const lead = scene.follower({ home: start.at, front: start.way, from: [-1.75, UP, -0.3], to: [1.75, UP, 1.2], speed: 1.4, circles: 0.8, round: { through: ring, laps: 2 } });
   const sails = scene.part({ pivot: HUB, axis: [0, 0, 1], turns: 5, near: { reach: 0.9, wakes: true, of: [lead], stays: 3 } });
   for (let k = 0; k < 4; k++) { const a = k * (Math.PI / 2) + 0.4; const [c, s] = [Math.cos(a), Math.sin(a)]; scene.add(pole(HUB, [HUB[0] + c * 0.34, HUB[1] + s * 0.34, HUB[2]], 0.014), trunk, { part: sails }); for (let u = 0.1; u < 0.34; u += 0.024) for (let v = 0.012; v < 0.09; v += 0.022) scene.disc({ at: [HUB[0] + c * u - s * v, HUB[1] + s * u + c * v, HUB[2] + 0.012], faces: [0, 0.4, 1], r: 0.0155, mat: white, part: sails }); }
@@ -138,7 +138,7 @@ export function wildGeese(): Scene {
   };
   const shade = kit.mat("shade", { surface: "pine", gain: 0.62, grain: 0, soft: true });
   const flock = [{ gap: 0, side: 0, size: 0.72 }, ...[1, 2, 3].flatMap((k) => [-1, 1].map((s) => ({ gap: 0.4 * k, side: s * 0.42 * k, size: 0.66 })))].map(({ gap, side, size }, i, all) => {
-    const { at, way } = onRound(ring, 1 - gap / round);
+    const { at, way } = onLine(ring, 1 - gap / round);
     const who = i ? scene.follower({ home: at, front: way, after: { who: lead, gap } }) : lead;
     const across: Vec3 = [-way[2], 0, way[0]];
     const last = i === all.length - 1;
@@ -156,11 +156,11 @@ export function wildGeese(): Scene {
 
   // ── the train, always on its round ──
   const loop = Array.from({ length: 16 }, (_, k): Vec3 => { const a = (k / 16) * TAU; const [x, z] = [LINE.x + Math.cos(a) * LINE.a, LINE.z + Math.sin(a) * LINE.b]; return [x, 0.03 + Math.max(0, hillOf(x, z)) * 0.6, z]; });
-  const long = lengthOf(loop);
-  const first = onRound(loop, 0);
+  const long = new Rails(loop, true).long;
+  const first = onLine(loop, 0);
   const engine = scene.follower({ home: first.at, front: first.way, from: [-1.5, 0.02, -1.25], to: [2.25, 0.04, 1], speed: 1, shy: { near: 0.05 }, round: { through: loop, laps: 1 } });
   for (const [i, gap] of [0, 0.29, 0.55, 0.81].entries()) {
-    const { at, way } = onRound(loop, 1 - gap / long);
+    const { at, way } = onLine(loop, 1 - gap / long);
     const who = i ? scene.follower({ home: at, front: way, after: { who: engine, gap } }) : engine;
     const car = i
       ? new Thing().add(box(0, 0.075, 0, 0.052, 0.045, 0.1, 0.01), (_x, y, z, nx) => ({ mat: Math.abs(nx) > 0.5 && y > 0.075 && y < 0.105 && fract(z / 0.05) < 0.6 ? fluff : red, tone: 1 })).add(box(0, 0.128, 0, 0.056, 0.012, 0.104, 0.006), { mat: white, tone: 0.9 })

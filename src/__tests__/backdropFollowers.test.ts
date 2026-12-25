@@ -8,7 +8,8 @@ import { WORLDS, WorldTouch, defaultWorld, onPicture, readWorld, viewWorld, worl
 import { TAU } from "../studio/backdrop/engine/clock";
 import { add, cross, dot, long, unit } from "../studio/backdrop/engine/vec";
 import type { WorldFollower, WorldHeader } from "../studio/backdrop/engine/world-file";
-import { Followers, lengthOf, onRound, type Row } from "../studio/backdrop/engine/world-follow";
+import { Followers, rise, SETS_OFF, type Row } from "../studio/backdrop/engine/world-follow";
+import { onLine, Rails } from "../studio/backdrop/engine/world-rails";
 import { carried } from "../studio/backdrop/engine/world-touch";
 
 type Place = [number, number, number];
@@ -91,6 +92,77 @@ describe("somebody who comes to the pointer", () => {
     expect(looks()[2]).toBeGreaterThan(0.5);
   });
 
+  test("goes up and down a hill, and stands along it", () => {
+    const goat: Leader = { ...dog, slope: [0.4, -0.2] };
+    const { all, run, jumped } = outside([goat], 20);
+    const onHill = (x: number, z: number): Place => [x, 0.4 * (x + 3) - 0.2 * (z + 2), z];
+    for (const [x, z] of [[2, 1], [-1.5, -1], [2.5, -1.8]]) {
+      const [at] = run(5, onHill(x, z));
+      expect(far(at, onHill(x, z))).toBeLessThan(0.05);
+      const looks = all.carrier(0).turn([0, 0, 1]);
+      expect(looks[1]).toBeCloseTo(0.4 * looks[0] - 0.2 * looks[2], 1);
+    }
+    // Beside the hill it stops at the edge, which is as high as the hill is there.
+    const [edge] = run(5, [9, 2, 0]);
+    expect(far(edge, onHill(3, edge[2]))).toBeLessThan(0.05);
+    expect(jumped()).toBe(false);
+  });
+
+  test("a train stays on its rails, goes the shorter way round them, and its wagons keep their distance", () => {
+    const [across, deep] = [3, 1.6];
+    const oval = Array.from({ length: 12 }, (_, k): Place => [across * Math.sin((k * TAU) / 12), 0, deep * Math.cos((k * TAU) / 12)]);
+    const line = new Rails(oval, true);
+    const wagon = (gap: number): WorldFollower => { const { at, way } = line.at(-gap); return { home: at, front: way, after: { who: 0, gap } }; };
+    const train: Leader = { home: oval[0], front: line.at(0).way, from: [-3, 0, -1.6], to: [3, 0, 1.6], speed: 3, rails: { through: oval, ring: true } };
+    const { all, run, jumped } = outside([train, wagon(0.5), wagon(1)]);
+    const beside = (p: Place) => Math.min(...Array.from({ length: 600 }, (_, k) => far(line.at((k / 600) * line.long).at, p)));
+    run(1, null);
+    expect(all.busy).toBe(false);
+    let off = 0;
+    let gone = 0;
+    // A little behind it: it backs up instead of going all the way round.
+    const behind = line.at(-1.5).at;
+    let before = run(0, null)[0];
+    const [engine, first, second] = run(4, behind, (places) => {
+      off = Math.max(off, ...places.map(beside));
+      gone += far(places[0], before);
+      before = places[0];
+    });
+    expect(far(engine, behind)).toBeLessThan(0.1);
+    expect(gone).toBeLessThan(1.7);
+    for (const [a, b] of [[engine, first], [first, second]]) expect(far(a, b)).toBeWithin(0.42, 0.51);
+    run(6, line.at(line.long * 0.45).at, (places) => (off = Math.max(off, ...places.map(beside))));
+    expect(off).toBeLessThan(0.02);
+    expect(far(run(6, null)[0], train.home)).toBeLessThan(0.001);
+    expect(all.busy).toBe(false);
+    expect(jumped()).toBe(false);
+  });
+
+  test("a train that goes round by itself takes that up again, and a cart stops at the end of its rails", () => {
+    const oval = Array.from({ length: 10 }, (_, k): Place => [2 * Math.sin((k * TAU) / 10), 0, 2 * Math.cos((k * TAU) / 10)]);
+    const train = (laps: number): Leader => ({ home: oval[0], front: [1, 0, 0], from: [-2, 0, -2], to: [2, 0, 2], speed: 4, rails: { through: oval, ring: true, ...(laps && { laps }) } });
+    const [one, other] = [outside([train(2)]), outside([train(2)])];
+    one.run(3, null);
+    expect(far(one.run(5, [2, 0, 0])[0], [2, 0, 0])).toBeLessThan(0.1);
+    one.run(7, null);
+    other.run(15, null);
+    expect(far(one.run(0.1, null)[0], other.run(0.1, null)[0])).toBeLessThan(0.001);
+    expect(one.jumped()).toBe(false);
+    // Up a hill and round a corner. At home it stands where there is room for the wagon behind it.
+    const mine: Place[] = [[-2, 0, 1], [0, 0.4, 1], [1, 1, 0], [1, 1.4, -2]];
+    const line = new Rails(mine, false);
+    const home = line.at(0.6);
+    const { all, run } = outside([
+      { home: home.at, front: [1, 0, 0], from: [-2, 0, -2], to: [1, 1.4, 1], speed: 3, rails: { through: mine, starts: 0.6 } },
+      { home: line.at(0.2).at, front: [1, 0, 0], after: { who: 0, gap: 0.4 } },
+    ]);
+    expect(far(run(6, [1, 2, -4])[0], mine[3])).toBeLessThan(0.05);
+    expect(far(run(6, [-5, 0, 1.4])[1], mine[0])).toBeLessThan(0.1);
+    all.send(0, mine[2], 4);
+    expect(far(run(3.5, null)[0], mine[2])).toBeLessThan(0.05);
+    expect(far(run(6, null)[0], home.at)).toBeLessThan(0.05);
+  });
+
   test("those behind go the same way, each at their own distance", () => {
     const row = [0.5, 0.9].map((gap): WorldFollower => ({ home: add(dog.home, [0, 0, 1], -gap), front: [0, 0, 1], after: { who: 0, gap } }));
     const { run, jumped } = outside([dog, ...row]);
@@ -110,8 +182,8 @@ describe("somebody who comes to the pointer", () => {
 
   test("a round has no beginning, so a film's last picture meets its first", () => {
     const circle = Array.from({ length: 8 }, (_, k): Place => [Math.cos((k / 8) * TAU), 0, Math.sin((k / 8) * TAU)]);
-    expect(lengthOf(circle)).toBeCloseTo(TAU, 1);
-    expect(far(onRound(circle, 0).at, onRound(circle, 1).at)).toBeLessThan(1e-9);
+    expect(new Rails(circle, true).long).toBeCloseTo(TAU, 1);
+    expect(far(onLine(circle, 0).at, onLine(circle, 1).at)).toBeLessThan(1e-9);
     const fish: Leader = { home: [1, 0, 0], front: [0, 0, 1], ...lawn, speed: 1.5, round: { through: circle, laps: 2 }, circles: 0.6 };
     const place = (phase: number) => {
       const all = new Followers([fish, { home: [1, 0, -0.4], front: [0, 0, 1], after: { who: 0, gap: 0.4 } }]);
@@ -497,6 +569,13 @@ describe("what goes along with them", () => {
       [{ ...dog, strolls: 1 }],
       [{ ...dog, line: true, stops: 3 }],
       [{ ...dog, line: true, from: lawn.to, to: lawn.from }],
+      [{ ...dog, rails: { through: [dog.home] } }],
+      [{ ...dog, rails: { through: [dog.home, there], ring: true } }],
+      [{ ...dog, rails: { through: [dog.home, there], laps: 1 } }],
+      [{ ...dog, rails: { through: [dog.home, there] }, strolls: 20 }],
+      [{ ...dog, slope: [0.3] }],
+      [{ ...dog, slope: [9, 0] }],
+      [{ ...dog, slope: [0.3, 0], line: true }],
       Array.from({ length: 25 }, () => dog),
     ])
       expect(file(wrong)).toThrow("who comes to the pointer");
@@ -539,11 +618,13 @@ describe("the worlds with somebody who comes to you", () => {
       for (const share of [0.15, 0.85]) {
         list.forEach((f, who) => {
           if ("after" in f || f.shy) return;
-          const to = f.from.map((v, k) => v + (f.to[k] - v) * share) as Place;
-          go(far(f.from, f.to) / f.speed + 2.5, to);
-          // As near to the line of sight as it stops or circles, or half a floor away.
+          const level = f.from.map((v, k) => v + (f.to[k] - v) * share) as Place;
+          const rails = f.rails && new Rails(f.rails.through, !!f.rails.ring);
+          const to = rails ? rails.at(rails.long * share).at : add(level, [0, 1, 0], rise(f, level));
+          go((rails?.long ?? far(f.from, f.to)) / f.speed + 2.5, to);
+          // As near to the line of sight as it stops or circles, or half a floor away. Who turns round doesn't get up for the last step.
           const off = long(cross(add(at(who), view.eye.at, -1), unit(add(to, view.eye.at, -1))));
-          expect(off).toBeLessThan(0.1 + long(f.beside ?? [0, 0, 0]) + (f.circles ?? 0) * 1.6 + (f.stops ? (far(f.from, f.to) / (f.stops - 1)) * 0.62 : 0));
+          expect(off).toBeLessThan((f.front ? SETS_OFF : 0.1) + long(f.beside ?? [0, 0, 0]) + (f.circles ?? 0) * 1.6 + (f.stops ? (far(f.from, f.to) / (f.stops - 1)) * 0.62 : 0));
         });
       }
       go(20);

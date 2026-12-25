@@ -1,4 +1,4 @@
-import { burstOf, leaning, person } from "../extras";
+import { burstOf, comes, leaning, person } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -72,7 +72,7 @@ export function orchestra(): Scene {
   const tune = (from: [Vec3, number, number?, number?][], seconds = 3.2) => burstOf(scene, { speed: 0.02, gravity: -0.26, seconds }, from.flatMap(([at, mat, start, way]) => note(at, mat, start, way)));
 
   // ── strings: violins on the left, cellos on the right ──
-  const [violins, bows] = [scene.part({ pivot: [-0.7, 0, 0.4], axis: [0, 0, 1], swing: 0.03, beats: 5 }), scene.part({ pivot: [-0.7, 0.3, 0.4], swing: 0, beats: 5 })];
+  const [violins, bows] = [scene.part({ pivot: [-0.7, 0, 0.4], axis: [0, 0, 1], swing: 0.03, beats: 5 }), scene.part({ pivot: [-0.7, 0.3, 0.4], swing: 0.14, beats: 16, near: { reach: 0.46, at: [-0.66, 0.4, 0.42], wakes: true } })];
   const fiddle = (size: number): Thing => new Thing()
     .add(together(ellipsoid(0, 0, 0, 0.052 * size, 0.055 * size, 0.022 * size + 0.006), ellipsoid(0, 0.085 * size, 0, 0.042 * size, 0.045 * size, 0.022 * size + 0.006)), { mat: varnish, tone: 1.1 })
     .add(pole([0, 0.12 * size, 0.012], [0, 0.26 * size, 0.012], 0.013 + 0.004 * size, 0.012), { mat: hairs[4], tone: 1 });
@@ -82,7 +82,7 @@ export function orchestra(): Scene {
     scene.put(new Thing().with(leaning(fiddle(1.35), [0, 0, 1], -1.2), [0.05, 0.31, 0.085]), at, { yaw, size: TALL, part: violins });
     scene.put(new Thing().add(pole([-0.1, 0.3, 0.15], [0.11, 0.42, 0.13], 0.012), { mat: white, tone: 1.1 }), at, { yaw, size: TALL, part: bows });
   }
-  const cellos = scene.part({ pivot: [0.7, 0, 0.4], axis: [0, 0, 1], swing: 0.03, beats: 4, start: 0.5 });
+  const cellos = scene.part({ pivot: [0.7, 0, 0.4], axis: [0, 0, 1], swing: 0.03, beats: 4, start: 0.5, near: { reach: 0.44, at: [0.66, 0.4, 0.42], turn: 0.11 } });
   for (const [i, deg, r] of [[3, 20, 0.96], [4, 47, 0.92], [5, 76, 0.98]]) {
     const { at, yaw } = seat(deg, r);
     scene.put(player(i, { sits: true, long: i === 4, coat: [undefined, violet, undefined][i - 3] }).with(leaning(fiddle(1.9), [1, 0, 0], -0.22), [0, 0.13, 0.19]).add(pole([-0.13, 0.17, 0.25], [0.12, 0.2, 0.25], 0.012), { mat: white, tone: 1.1 }), at, { yaw, size: TALL, part: cellos });
@@ -95,12 +95,13 @@ export function orchestra(): Scene {
     .add(together(capsule([-0.035, 0.02, 0], [-0.03, 0.15, 0], 0.028), capsule([0.035, 0.02, 0], [0.03, 0.15, 0], 0.028)), black)
     .add(melted(0.03, cone(0, 0.215, 0, 0.082, 0.045, 0.085), sphere(0, 0.29, 0, 0.045), capsule([-0.04, 0.18, -0.06], [-0.045, 0.08, -0.08], 0.022), capsule([0.04, 0.18, -0.06], [0.045, 0.08, -0.08], 0.022)), { mat: black, tone: 1.1 })
     .add(sphere(0, 0.37, 0.005, 0.058), skins[0])
-    .add(melted(0.03, ellipsoid(0, 0.395, -0.02, 0.07, 0.05, 0.065), sphere(-0.05, 0.37, -0.03, 0.032), sphere(0.05, 0.37, -0.03, 0.032)), { mat: white, tone: 1.1 }), MAESTRO, { yaw: Math.PI, size: 1.3 });
+    .add(melted(0.03, ellipsoid(0, 0.395, -0.02, 0.07, 0.05, 0.065), sphere(-0.05, 0.37, -0.03, 0.032), sphere(0.05, 0.37, -0.03, 0.032)), { mat: white, tone: 1.1 }), MAESTRO, { yaw: Math.PI, size: 1.3, looks: 0.8 });
   const lead = scene.part({ pivot: [MAESTRO[0], MAESTRO[1] + 0.32, MAESTRO[2]], axis: [0, 0, 1], swing: 0.12, beats: 10 });
   scene.put(new Thing()
     .add(together(capsule([-0.06, 0.28, 0], [-0.17, 0.36, 0.05], 0.023), capsule([0.06, 0.28, 0], [0.17, 0.36, 0.05], 0.023)), { mat: black, tone: 1.1 })
     .add(together(sphere(-0.18, 0.37, 0.055, 0.027), sphere(0.18, 0.37, 0.055, 0.027)), skins[0])
     .add(pole([-0.18, 0.37, 0.055], [-0.25, 0.55, 0.06], 0.012), { mat: white, tone: 1.15 }), MAESTRO, { yaw: Math.PI, size: 1.3, part: lead });
+    scene.watches(lead, MAESTRO, Math.PI, 0.8);
 
   // ── the grand piano ──
   const PIANO: Vec3 = [-2.02, 0, 1.02];
@@ -125,7 +126,7 @@ export function orchestra(): Scene {
 
   // ── a golden harp ──
   const HARP = seat(-56, 1.5);
-  const harpist = scene.part({ pivot: HARP.at, axis: [0, 0, 1], swing: 0.03, beats: 4 });
+  const harpist = scene.part({ pivot: HARP.at, axis: [0, 0, 1], swing: 0.03, beats: 4, near: { reach: 0.38, at: [HARP.at[0], HARP.at[1] + 0.48, HARP.at[2]], turn: 0.09 } });
   scene.put(new Thing()
     .add(melted(0.02, pole([-0.27, 0.03, 0], [-0.27, 0.84, 0], 0.034), sphere(-0.27, 0.88, 0, 0.055), pole([-0.27, 0.86, 0], [-0.12, 0.78, 0], 0.036), pole([-0.12, 0.78, 0], [0.04, 0.72, 0], 0.034), pole([0.04, 0.72, 0], [0.2, 0.76, 0], 0.036), pole([0.2, 0.76, 0], [-0.17, 0.06, 0], 0.044, 0.05)), { mat: gold, tone: 1.1 })
     .add(box(-0.21, 0.025, 0, 0.13, 0.025, 0.08, 0.01), { mat: gold, tone: 0.9 }), HARP.at, { yaw: 0.25 });
@@ -137,7 +138,7 @@ export function orchestra(): Scene {
   scene.put(player(1, { sits: true, long: true, coat: pink }).add(together(capsule([-0.06, 0.29, 0.01], [-0.16, 0.36, 0.06], 0.02), capsule([0.06, 0.29, 0.01], [-0.04, 0.42, 0.12], 0.02)), pink), [HARP.at[0] + 0.24, HARP.at[1], HARP.at[2] - 0.06], { yaw: -0.5, part: harpist });
 
   // ── brass ──
-  const trumpets = scene.part({ pivot: [0, 0.4, -0.6], axis: [1, 0, 0] });
+  const trumpets = scene.part({ pivot: [0, 0.4, -0.6], axis: [1, 0, 0], near: { reach: 0.46, at: [0, 0.62, -0.6], turn: -0.2, move: [0, 0.05, 0] } });
   for (const [i, deg] of [[2, -22], [0, -5], [4, 12]]) {
     const { at, yaw } = seat(deg, 1.5);
     scene.put(player(i, { coat: i === 0 ? blue : undefined })
@@ -151,7 +152,7 @@ export function orchestra(): Scene {
   scene.put(new Thing()
     .add(melted(0.03, ellipsoid(0, 0.27, 0.16, 0.1, 0.12, 0.07), pole([0.03, 0.3, 0.16], [-0.02, 0.52, 0.16], 0.055, 0.075)), { mat: gold, tone: 1 })
     .add(without(cone(-0.02, 0.58, 0.16, 0.07, 0.17, 0.09), cone(-0.02, 0.61, 0.16, 0.045, 0.145, 0.09)), (_x, _y, _z, _nx, ny) => ({ mat: gold, tone: ny > 0.4 ? 0.6 : 1.15 })), TUBA.at, { yaw: 0 });
-  const mouse = scene.part({ pivot: [bell[0], bell[1] - 0.04, bell[2]], shown: [0, 0.13, 0] });
+  const mouse = scene.part({ pivot: [bell[0], bell[1] - 0.04, bell[2]], shown: [0, 0.13, 0], near: { reach: 0.24, at: [bell[0], bell[1] + 0.06, bell[2]], move: [0, 0.08, 0], stays: 1 } });
   scene.put(new Thing()
     .add(melted(0.02, ellipsoid(0, -0.02, 0, 0.055, 0.07, 0.05), sphere(0, 0.065, 0.01, 0.05), sphere(0, 0.055, 0.055, 0.024)), { mat: silver, tone: 1.2 })
     .add(together(...[-1, 1].map((s) => ellipsoid(s * 0.05, 0.12, 0, 0.04, 0.04, 0.016))), (_x, _y, _z, _nx, _ny, nz) => ({ mat: nz > 0.5 ? pink : silver, tone: 1.1 }))
@@ -162,7 +163,7 @@ export function orchestra(): Scene {
   scene.put(new Thing().with(leaning(new Thing().add(ring(0, 0, 0, 0.08, 0.022), { mat: gold, tone: 1.1 }).add(cone(0.06, -0.06, 0, 0.09, 0.02, 0.05), { mat: gold, tone: 1.1 }), [1, 0, 0], 1.2), [0.05, 0.25, 0.14]), HORN.at, { yaw: HORN.yaw, size: TALL });
 
   // ── drums and cymbals at the top ──
-  const rolls = scene.part({ pivot: [-0.86, 0.86, -0.8], axis: [1, 0, 0], swing: 0.04, beats: 8 });
+  const rolls = scene.part({ pivot: [-0.86, 0.86, -0.8], axis: [1, 0, 0], swing: 0.3, beats: 20, near: { reach: 0.42, at: [-0.9, 0.7, -0.82], wakes: true } });
   for (const [i, deg] of [[0, -40], [1, -29], [2, -18]]) {
     const { at } = seat(deg, 1.98);
     scene.add(shape((x, y, z) => Math.max(flat(flat(x - at[0], z - at[2]), Math.min(y - at[1] - 0.26, 0) * 1.05) - 0.165 - 0.012 * i, y - at[1] - 0.3) * 0.9, [at[0], at[1] + 0.2, at[2]], 0.25), (_x, y, _z, _nx, ny) => (ny > 0.6 ? { mat: white, tone: 1.05 } : y > at[1] + 0.255 ? { mat: silver, tone: 1.1 } : { mat: skins[1], tone: 1.1 }));
@@ -179,7 +180,7 @@ export function orchestra(): Scene {
   scene.put(player(1), CLASH.at, { yaw: CLASH.yaw, size: TALL });
   const plates = [-1, 1].map((s) => {
     const across: Vec3 = [Math.cos(CLASH.yaw), 0, -Math.sin(CLASH.yaw)];
-    const part = scene.part({ pivot: CLASH.at });
+    const part = scene.part({ pivot: CLASH.at, near: { reach: 0.26, at: [CLASH.at[0], CLASH.at[1] + 0.3, CLASH.at[2]], move: across.map((v) => -s * v * 0.1) as Vec3 } });
     scene.put(new Thing()
       .add(capsule([s * 0.06, 0.28, 0.01], [s * 0.13, 0.31, 0.12], 0.021), black)
       .with(leaning(new Thing().add(cylinder(0, 0, 0, 0.125, 0.018, 0.008), (x, _y, z) => ({ mat: gold, tone: fract(flat(x, z) / 0.045) < 0.3 ? 0.88 : 1.12 })), [0, 0, 1], s * 1.35), [s * 0.16, 0.31, 0.15]), CLASH.at, { yaw: CLASH.yaw, size: TALL, part });
@@ -225,10 +226,10 @@ export function orchestra(): Scene {
     .add(together(sphere(0, 0.4, 0, 0.045), sphere(0, 0.485, 0.008, 0.064), capsule([-0.06, 0.375, 0], [-0.2, 0.42, 0.06], 0.021), capsule([0.06, 0.375, 0], [0.2, 0.42, 0.06], 0.021)), skins[2])
     .add(melted(0.03, ellipsoid(0, 0.515, -0.02, 0.075, 0.052, 0.068), sphere(0, 0.58, -0.03, 0.045)), { mat: hairs[0], tone: 1.3 })
     .add(sphere(0, 0.465, 0.066, 0.015), velvet, { shadow: false })
-    .add(together(...[-1, 1].map((s) => sphere(s * 0.066, 0.45, 0.01, 0.014))), gold, { shadow: false }), [STAR[0], 0.04, STAR[2]], { yaw: -0.3, size: 1.25, part: singer });
+    .add(together(...[-1, 1].map((s) => sphere(s * 0.066, 0.45, 0.01, 0.014))), gold, { shadow: false }), [STAR[0], 0.04, STAR[2]], { yaw: -0.3, size: 1.25, part: singer, looks: 0.9 });
 
   // ── the front row ──
-  const cheer = scene.part({ pivot: [0, -0.2, 1.8] });
+  const cheer = scene.part({ pivot: [0, -0.2, 1.8], near: { reach: 0.8, at: [0, 0, 1.8], move: [0, 0.06, 0] } });
   const faces: [number, number, number, boolean][] = [[blue, 2, 0, true], [green, 0, 1, false], [pink, 1, 2, true], [violet, 2, 3, false], [gold, 0, 4, true], [black, 1, 3, false], [red, 2, 0, true]];
   faces.forEach(([coat, skin, hair, long], i) => {
     const x = (i - 3) * 0.47;
@@ -266,6 +267,24 @@ export function orchestra(): Scene {
   }
   scene.lamp([0, 1.1, -1.0], { reach: 1.9, power: 0.85, group: 0, halo: 0 });
 
+  // ── a tune that flies to whoever points, its clef first ──
+  const TUNE: Vec3 = [0.75, 2.3, 1.3];
+  const curl: [number, number][] = [[0.02, -0.06], [0.1, -0.03], [0.12, -0.14], [0.01, -0.21], [-0.12, -0.13], [-0.12, 0.01], [0, 0.15], [0.09, 0.29], [0.05, 0.43], [-0.02, 0.4], [-0.045, 0.24], [0.035, -0.3], [0.02, -0.41], [-0.06, -0.42], [-0.085, -0.34]];
+  const clef = new Thing().add(together(...curl.slice(1).map(([x, y], i) => capsule([...curl[i], 0], [x, y, 0], 0.025))), { mat: gold, tone: 1.3 });
+  const { who: melody } = comes(scene, clef, TUNE, { yaw: 0.16, size: 1.05, rocks: 0.1, bobs: 0.05, beats: 6, turns: false, from: [-1.9, 0.9, 1.3], to: [2.2, 2.75, 1.35], speed: 2.3, strolls: 7 });
+  const quaver = (mat: number, two: boolean): Thing => {
+    const t = new Thing().add(together(ellipsoid(0, 0, 0, 0.064, 0.05, 0.034), pole([0.052, 0.01, 0], [0.052, 0.27, 0], 0.018)), { mat, tone: 1.2 });
+    if (!two) return t.add(pole([0.052, 0.262, 0], [0.15, 0.15, 0], 0.027, 0.014), { mat, tone: 1.2 });
+    return t.add(together(ellipsoid(0.2, 0.03, 0, 0.064, 0.05, 0.034), pole([0.252, 0.04, 0], [0.252, 0.3, 0], 0.018), pole([0.052, 0.26, 0], [0.252, 0.29, 0], 0.032)), { mat, tone: 1.2 });
+  };
+  const notes = ([[pink, false], [white, true], [green, false], [blue, true], [red, false]] as [number, boolean][]).map(([mat, two], k) => {
+    const gap = 0.36 + k * 0.37;
+    const at: Vec3 = [TUNE[0] - gap, TUNE[1] - 0.08, TUNE[2]];
+    const who = scene.follower({ home: at, after: { who: melody, gap } });
+    scene.put(quaver(mat, two), at, { yaw: 0.16, size: 1.05, part: scene.part({ pivot: at, axis: [0, 0, 1], swing: 0.16, move: [0, 0.1, 0], beats: 7, start: -k * 0.9, with: { who } }) });
+    return who;
+  });
+
   // ── what is heard ──
   const keys = tune([[[PIANO[0] + 0.32, 0.95, PIANO[2] + 0.1], white, 0, 0.6], [[PIANO[0] + 0.62, 0.82, PIANO[2] + 0.14], gold, 0.9, 0.9]]);
   const strings = tune([[[-0.96, 0.8, 0.62], blue, 0, -0.5], [[-0.42, 0.86, 0.3], pink, 0.9, 0.4]]);
@@ -287,6 +306,7 @@ export function orchestra(): Scene {
   scene.spot("Play the grand piano", [PIANO[0] + 0.3, 0.42, PIANO[2]], 0.46, act.swing(pianist, 2.8, { turn: 0.18 }), act.burst(keys, 0.15), act.burst(keys, 1.7));
   scene.spot("Let the singer hold a note", [STAR[0], 0.42, STAR[2]], 0.36, act.go(singer, 3.2, { move: [0, 0.1, 0], turn: 0.12 }), act.burst(aria, 0.3), act.burst(aria, 1.6));
   scene.spot("Let the listeners throw roses", [0, -0.05, 1.8], 0.7, act.hop(cheer, 0.5, 0.12), act.hop(cheer, 0.5, 0.12, { after: 0.55 }), act.hop(cheer, 0.5, 0.1, { after: 1.1 }), act.burst(roses, 0.2), act.burst(roses, 0.9));
+  scene.spot("Twirl the notes in the air", { who: melody, at: TUNE }, 0.24, act.spin({ who: melody, through: TUNE, along: [0, 1, 0] }, 1.6, 2), ...notes.map((who, k) => act.hop({ who }, 0.7, 0.24, { after: 0.12 + k * 0.13 })));
   scene.spot("Sound the organ pipes", [0, 1.35, ORGAN], 0.8, act.burst(pipes), act.burst(pipes, 1.1));
   return scene;
 }

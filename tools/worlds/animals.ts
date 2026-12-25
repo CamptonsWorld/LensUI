@@ -247,6 +247,8 @@ export interface RunsOptions extends Looks {
   /** Two corners of the ground it runs on, and how fast it is. */
   from: Vec3;
   to: Vec3;
+  /** On a hill: how much higher the ground is for every unit to the right, and for every unit to the front. */
+  slope?: [number, number];
   speed: number;
   /** Where it stops, seen from the pointer. */
   beside?: Vec3;
@@ -267,7 +269,7 @@ export function running(scene: Scene, kit: Kit, { body, head, neck, front, hind,
   const there = turning([0, 1, 0], yaw);
   const place = (p: Vec3) => there(p[0] * size, p[1] * size, p[2] * size).map((v, k) => v + at[k]) as Vec3;
   const [ahead, side] = [there(0, 0, 1), there(1, 0, 0)];
-  const way = "after" in o ? { after: o.after } : { from: o.from, to: o.to, speed: o.speed, ...(o.beside && { beside: o.beside }), ...(o.strolls && { strolls: o.strolls }), ...(o.line && { line: o.line }) };
+  const way = "after" in o ? { after: o.after } : { from: o.from, to: o.to, speed: o.speed, ...(o.slope && { slope: o.slope }), ...(o.beside && { beside: o.beside }), ...(o.strolls && { strolls: o.strolls }), ...(o.line && { line: o.line }) };
   const who = scene.follower({ home: at, front: ahead, ...way });
   const pace = (Math.PI * 2) / (leap * size);
   const legs = (when?: "goes") => {

@@ -402,8 +402,8 @@ function stances(scene: Scene, part: number): Stance[] {
   if (carrier?.front) {
     // It looks every way it can go: all around and, when it flies or swims, up and down as well.
     const f = "after" in carrier ? scene.followers[carrier.after.who] : carrier;
-    const ways = "after" in f ? [] : [f.from, f.to, ...(f.round?.through ?? [])];
-    const climbs = ways.some((p) => Math.abs(p[1] - ways[0][1]) > 0.01);
+    const ways = "after" in f ? [] : [f.from, f.to, ...(f.round ?? f.rails)?.through ?? []];
+    const climbs = ("slope" in f && !!f.slope) || ways.some((p) => Math.abs(p[1] - ways[0][1]) > 0.01);
     reach(Math.PI * 2, [0, 0, 0], [0, 1, 0]);
     if (climbs) for (const axis of [[1, 0, 0], [0, 0, 1], [0.7, 0, 0.7], [-0.7, 0, 0.7]] as Vec3[]) reach(Math.PI * 2, [0, 0, 0], unit(axis));
   }
@@ -519,8 +519,8 @@ export function sculpt(scene: Scene, { cell, turn: most }: SculptOptions): { wor
     const known = everywhere.get(who);
     if (known) return known;
     const f = scene.followers[who];
-    const { from, to, round } = "after" in f ? (scene.followers[f.after.who] as Extract<WorldFollower, { speed: number }>) : f;
-    const ways: Vec3[] = [...[0, 1, 2, 3, 4].flatMap((i) => [0, 1, 2].map((k): Vec3 => [from[0] + ((to[0] - from[0]) * i) / 4, (from[1] + to[1]) / 2 + 0.2, from[2] + ((to[2] - from[2]) * k) / 2])), ...(round?.through ?? [])];
+    const { from, to, round, rails } = "after" in f ? (scene.followers[f.after.who] as Extract<WorldFollower, { speed: number }>) : f;
+    const ways: Vec3[] = rails?.through ?? [...[0, 1, 2, 3, 4].flatMap((i) => [0, 1, 2].map((k): Vec3 => [from[0] + ((to[0] - from[0]) * i) / 4, (from[1] + to[1]) / 2 + 0.2, from[2] + ((to[2] - from[2]) * k) / 2])), ...(round?.through ?? [])];
     const others = scene.lamps.filter((l) => l.part === undefined);
     const sum: [number, number] = [0, 0];
     for (const at of ways) lampLight(at, at, null, others, false).forEach((v, k) => (sum[k] += v / ways.length));

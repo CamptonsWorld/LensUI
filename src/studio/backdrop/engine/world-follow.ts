@@ -6,7 +6,8 @@
  * loop alone, so a film's last frame still meets its first. When somebody points, it goes to the place in
  * its box that looks nearest to the pointer, and back once the pointer has gone or has lain still for a
  * while. A touch can send it somewhere else for a moment. Others go after it on the same way, as ducklings
- * do. The shy ones do the opposite: they run when the pointer comes near, or whoever they are afraid of,
+ * do. A train stays on its rails, and goes along them to where it looks nearest to the pointer. The shy
+ * ones do the opposite of all these: they run when the pointer comes near, or whoever they are afraid of,
  * and go home once it is quiet. Some go for a stroll by themselves now and then, and in a row of worlds
  * some go along the whole line, from screen to screen. This file says where they all are; world-touch.ts
  * moves their parts there.
@@ -15,6 +16,7 @@ import { TAU } from "./clock";
 import type { Vec3 } from "./color";
 import { add, around, clamp, cross, dot, eased, long, smooth, unit } from "./vec";
 import { repeats, type WorldFollower } from "./world-file";
+import { onLine, Rails } from "./world-rails";
 
 /** Where somebody is, the way it looks and which way is up for it. */
 interface Stand {
@@ -64,6 +66,8 @@ interface Walker extends Stand {
   moved: Vec3;
   /** How long its round is, once around; 0 without one. */
   readonly length: number;
+  /** What it stays on, as a train does. `gone` then says how far along it is. */
+  readonly rails: Rails | null;
   /** How far behind the last one goes after it. */
   readonly tail: number;
   /** The way its box is thinnest: it circles around a line that runs this way. */
@@ -111,7 +115,7 @@ export interface Carrier {
 
 const UP: Vec3 = [0, 1, 0];
 /** Somebody who turns sets off once the pointer is this far away. So it doesn't fidget. */
-const SETS_OFF = 0.22;
+export const SETS_OFF = 0.22;
 /** It is there when this little is left. */
 const THERE = 0.02;
 /** How quickly it turns, comes upright and slides back onto its round. */
@@ -132,23 +136,6 @@ const STROLL = { pace: 0.35, home: 4, looks: 1 };
  *  anywhere. */
 const LATE = { most: 45, step: 0.1, pointer: 1 };
 
-/** A place on a closed line through some places, and the way it runs there. `u` goes from 0 to 1 once around. */
-export function onRound(through: Vec3[], u: number): { at: Vec3; way: Vec3 } {
-  const n = through.length;
-  const s = (u - Math.floor(u)) * n;
-  const i = Math.floor(s);
-  const t = s - i;
-  const [a, b, c, d] = [n - 1, 0, 1, 2].map((k) => through[(i + k) % n]);
-  const at = [0, 0, 0] as Vec3;
-  const way = [0, 0, 0] as Vec3;
-  for (let k = 0; k < 3; k++) {
-    const [one, two, three] = [c[k] - a[k], 2 * a[k] - 5 * b[k] + 4 * c[k] - d[k], 3 * b[k] - a[k] - 3 * c[k] + d[k]];
-    at[k] = 0.5 * (2 * b[k] + t * (one + t * (two + t * three)));
-    way[k] = 0.5 * (one + t * (2 * two + 3 * t * three));
-  }
-  return { at, way: unit(way) };
-}
-
 /** A number from 0 to 1 that nobody could guess, and that every screen comes to for the same `n` and `k`. */
 function lot(n: number, k: number): number {
   let h = Math.imul(n ^ Math.imul(k + 1, 0x9e3779b1), 0x85ebca6b);
@@ -159,15 +146,31 @@ function lot(n: number, k: number): number {
 /** Which way is up for something that looks along `way` and stands as upright as it can. */
 const upright = (way: Vec3): Vec3 => (Math.abs(way[1]) > 0.999 ? [0, 0, 1] : unit(add(UP, way, -way[1])));
 
+/** How much higher a box on a slope lies at a place than at its first corner. */
+export const rise = ({ from, slope = [0, 0] }: Leader, [x, , z]: Vec3): number => slope[0] * (x - from[0]) + slope[1] * (z - from[2]);
+
+/** A place, or where the box ends on the way there. */
+function within(is: Leader, [x, y, z]: Vec3): Vec3 {
+  const level = [x, y - rise(is, [x, y, z]), z].map((v, k) => clamp(v, Math.min(is.from[k], is.to[k]), Math.max(is.from[k], is.to[k]))) as Vec3;
+  return add(level, UP, rise(is, level));
+}
+
 /** The place in a box that looks nearest to the pointer: on the way from the eye through it, or as near as the box allows. */
-function nearest({ from, to }: Leader, eye: Vec3, way: Vec3, start: Vec3): Vec3 {
-  const p: Vec3 = [...start];
+function nearest(is: Leader, eye: Vec3, way: Vec3, start: Vec3): Vec3 {
+  const { from, to, slope = [0, 0] } = is;
+  const sides: Vec3[] = [[1, slope[0], 0], UP, [0, slope[1], 1]];
+  let p = start;
   // Along one side of the box after the other. A few times around comes close enough.
   for (let i = 0; i < 60; i++) {
     const k = i % 3;
+    const side = sides[k];
     const off = add(p, eye, -1);
-    const wide = 1 - way[k] ** 2;
-    if (wide > 1e-6) p[k] = clamp(p[k] - (off[k] - way[k] * dot(off, way)) / wide, Math.min(from[k], to[k]), Math.max(from[k], to[k]));
+    const along = dot(side, way);
+    const wide = dot(side, side) - along ** 2;
+    if (wide < 1e-6) continue;
+    const now = k === 1 ? p[1] - rise(is, p) : p[k];
+    const best = clamp(now - (dot(off, side) - along * dot(off, way)) / wide, Math.min(from[k], to[k]), Math.max(from[k], to[k]));
+    p = add(p, side, best - now);
   }
   return p;
 }
@@ -188,7 +191,7 @@ function stopFor({ is, at }: Pick<Walker, "is" | "at">, p: Vec3): Vec3 {
   const step = (is.to[k] - is.from[k]) / (is.stops - 1);
   const [now, wanted] = [at, p].map((v) => (v[k] - is.from[k]) / step);
   const stop = Math.abs(wanted - Math.round(now)) < LEAVES ? Math.round(now) : Math.round(wanted);
-  return p.map((v, i) => (i === k ? is.from[k] + stop * step : v)) as Vec3;
+  return within(is, p.map((v, i) => (i === k ? is.from[k] + stop * step : v)) as Vec3);
 }
 
 /** Where to run from a place: straight away from it, or along the edge of the box when it is in a corner. */
@@ -246,7 +249,8 @@ export class Followers {
       return {
         is,
         moved: [0, 0, 0],
-        length: is.round ? lengthOf(is.round.through) : 0,
+        length: is.round ? new Rails(is.round.through, true).long : 0,
+        rails: is.rails ? new Rails(is.rails.through, !!is.rails.ring) : null,
         tail: list.reduce((most, f) => ("after" in f && f.after.who === who ? Math.max(most, f.after.gap) : most), 0),
         flat: [0, 1, 2].map((k) => (k === thin ? 1 : 0)) as Vec3,
         at: is.home,
@@ -293,9 +297,10 @@ export class Followers {
     this.stretch(row);
     this.walkers.forEach((w, who) => {
       if (!w) return;
+      if (w.sent && (w.sent.left -= dt) < 0) w.sent = null;
+      if (w.rails) return this.ride(w, w.rails, pointer, (phase / TAU) * repeats(w.is.rails!.laps ?? 0, loop), loop, dt);
       const base = this.homeOf(w, who, phase, loop, time);
       const hand = pointer && ((w.is.line && pointer.along) || pointer);
-      if (w.sent && (w.sent.left -= dt) < 0) w.sent = null;
       const runs = !w.sent && w.is.shy && this.shies(w, hand, base.at, dt);
       const spot = w.sent ? w.sent.to : hand && !w.is.shy ? nearest(w.is, hand.eye, unit(hand.way), w.at) : null;
       if (runs || spot) w.state = "called";
@@ -307,7 +312,7 @@ export class Followers {
       else if (spot) this.walk(w, stopFor(w, within(w.is, w.sent ? spot : add(spot, w.is.beside ?? [0, 0, 0]))), w.sent ? null : spot, dt);
       else if (w.state === "back" || w.state === "strolls") {
         const far = long(add(base.at, w.at, -1));
-        if (w.is.circles) this.swim(w, onRound(w.is.round!.through, w.round + Math.min(0.2, (far * 0.5) / w.length)).at, 0, dt);
+        if (w.is.circles) this.swim(w, onLine(w.is.round!.through, w.round + Math.min(0.2, (far * 0.5) / w.length)).at, 0, dt);
         else this.walk(w, this.apart(w, base.at), null, dt, w.is.speed * (w.state === "strolls" ? STROLL.pace : 1));
         if (w.length ? far < 0.15 : !w.goes) [w.state, w.slip] = ["home", add(w.at, base.at, -1)];
       } else {
@@ -386,7 +391,10 @@ export class Followers {
     if (since % (STROLL.home * this.rest) >= this.rest) {
       const others = this.walkers.flatMap((o, k) => (!o || o === w || o.length ? [] : [o.is.strolls ? this.strolled(k, since - 0.001).at : o.is.home]));
       const room = (p: Vec3) => Math.min(...others.map((o) => long(add(p, o, -1))));
-      const places = [0, 1, 2, 3, 4].map((k) => from.map((v, i) => v + (to[i] - v) * lot(turn, who * 32 + k * 3 + i)) as Vec3);
+      const places = [0, 1, 2, 3, 4].map((k) => {
+        const level = from.map((v, i) => v + (to[i] - v) * lot(turn, who * 32 + k * 3 + i)) as Vec3;
+        return add(level, UP, rise(w.is, level));
+      });
       const best = places.reduce((best, p) => (room(p) > room(best) ? p : best));
       there.at = stopFor({ is: w.is, at: best }, best);
       there.way = around(there.way, UP, (lot(turn, who * 32 + 17) - 0.5) * 2 * STROLL.looks);
@@ -423,14 +431,14 @@ export class Followers {
         w.gone = now * w.length;
         w.track = [];
         for (let s = -w.tail - 0.1; s < 0; s += 0.05) {
-          const { at, way } = onRound(round.through, now + s / w.length);
+          const { at, way } = onLine(round.through, now + s / w.length);
           w.track.push({ at, way, up: upright(way), gone: w.gone + s });
         }
-        ({ at: w.at, way: w.way } = onRound(round.through, now));
+        ({ at: w.at, way: w.way } = onLine(round.through, now));
         w.up = upright(w.way);
       }
     }
-    return onRound(round.through, now);
+    return onLine(round.through, now);
   }
 
   /** On legs or on wheels: it turns where it stands, runs, and stops when it is there. */
@@ -452,11 +460,41 @@ export class Followers {
     } else if (front && look) {
       const at = add(look, w.at, -1);
       const beside = Math.hypot(at[0], at[2]);
-      // Nobody turns their back for something high above them, and whoever climbed or dived comes back to the level.
+      // Nobody turns their back for something high above them, and whoever climbed or dived comes back to the level, or to the slope they are on.
       const [x, , z] = beside > Math.max(0.1, at[1]) ? at : add(w.way, w.up, -w.way[1]);
-      const way = unit([x, 0, z]);
+      const [a, b] = w.is.slope ?? [0, 0];
+      const way = unit([x, a * x + b * z, z]);
       face(w, way, Math.acos(clamp(dot(w.way, way), -1, 1)) * eased(EASE.turn, dt), UP, dt);
     }
+  }
+
+  /** On rails: along them and nowhere else, backwards if that is shorter. While nobody points it is at home, or goes round. */
+  private ride(w: Walker, rails: Rails, pointer: Sight | null, laps: number, loop: number, dt: number): void {
+    const home = (w.is.rails!.starts ?? 0) + laps * rails.long;
+    const drift = (repeats(w.is.rails!.laps ?? 0, loop) * rails.long) / loop;
+    const { sent } = w;
+    const measure = sent ? (p: Vec3) => long(add(p, sent.to, -1)) : pointer && ((p: Vec3) => offSight(pointer, p));
+    if (w.round < 0) [w.round, w.gone] = [0, home];
+    if (measure) w.state = "called";
+    else if (w.state === "called") w.state = "back";
+    if (w.state === "home") [w.gone, w.goes, w.pace] = [home, drift > 0, drift];
+    else {
+      // Those behind it need rails under them as well.
+      const to = measure ? Math.max(rails.best(measure, w.gone), rails.ring ? 0 : w.tail) : home;
+      const off = rails.between(w.gone, to);
+      if (Math.abs(off) > (measure && !sent ? SETS_OFF : THERE)) w.goes = true;
+      if (w.goes) {
+        const sharp = Math.max(5, w.is.speed);
+        const wanted = Math.sign(off) * Math.min(w.is.speed, Math.abs(off) * sharp) + (measure ? 0 : drift);
+        w.pace += (wanted - w.pace) * eased(sharp * 2, dt);
+        const step = off > 0 ? Math.min(off, w.pace * dt) : Math.max(off, w.pace * dt);
+        w.gone += step;
+        if (Math.abs(off - step) < THERE) [w.goes, w.pace] = [false, 0];
+      }
+      if (!w.goes && !measure) w.state = "home";
+    }
+    ({ at: w.at, way: w.way } = rails.at(w.gone));
+    w.up = upright(w.way);
   }
 
   /** With fins or wings: it never stands still, and turns in curves. With `ring` it goes around the place, that far away. */
@@ -486,6 +524,10 @@ export class Followers {
     if (!("after" in f)) return this.walkers[who]!;
     const w = this.walkers[f.after.who]!;
     const gone = w.gone - f.after.gap;
+    if (w.rails) {
+      const { at, way } = w.rails.at(gone);
+      return { at, way, up: upright(way) };
+    }
     const next = w.track.findIndex((s) => s.gone > gone);
     const b = next < 0 ? { ...w, gone: w.gone } : w.track[next];
     const a = w.track[next < 0 ? w.track.length - 1 : next - 1] ?? { ...b, at: add(b.at, b.way, gone - b.gone), gone };
@@ -510,18 +552,8 @@ export class Followers {
       goes: w.goes,
       away: w.goes || long(add(w.at, w.is.home, -1)) > 0.05,
       gone: w.gone - ("after" in f ? f.after.gap : 0),
-      effort: w.state === "home" && w.length ? 1 : clamp(w.pace / (w.is.speed * 0.35), 0, 1),
+      effort: w.state === "home" && w.goes ? 1 : clamp(Math.abs(w.pace) / (w.is.speed * 0.35), 0, 1),
       fits: (pace) => (w.length ? (Math.round((pace * w.length) / TAU) * TAU) / w.length : pace),
     };
   }
-}
-
-const within = ({ from, to }: Leader, p: Vec3): Vec3 => p.map((v, k) => clamp(v, Math.min(from[k], to[k]), Math.max(from[k], to[k]))) as Vec3;
-
-/** How long a closed line through some places is. */
-export function lengthOf(through: Vec3[]): number {
-  const steps = through.length * 16;
-  let sum = 0;
-  for (let i = 0; i < steps; i++) sum += long(add(onRound(through, (i + 1) / steps).at, onRound(through, i / steps).at, -1));
-  return sum;
 }

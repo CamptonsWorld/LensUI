@@ -1,5 +1,5 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { lathe } from "../extras";
+import { comes, lathe } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -103,11 +103,11 @@ export function snowGlobe(): Scene {
     mug
   );
   scene.put(kit.steam(26, 0.09), [mug[0], 0.5, mug[2]]);
-  const cat = scene.part({ pivot: [-1.95, 0, 1.0], move: [0, 0.014, 0], beats: 3 });
+  const cat = scene.part({ pivot: [-1.95, 0, 1.0], move: [0, 0.014, 0], beats: 3, near: { reach: 0.46, at: [-1.95, 0.25, 1.05], move: [0, 0.03, 0], turn: 0.12 } });
   scene.put(kit.cat("ginger", { curled: true }), [-1.95, 0, 1.05], { yaw: 0.5, size: 2.7, part: cat });
   const gift: Vec3 = [1.7, 0, -1.35];
   const angle = -0.35;
-  const lid = scene.part({ pivot: [gift[0] - 0.24 * Math.sin(angle), 0.35, gift[2] - 0.24 * Math.cos(angle)], axis: [Math.cos(angle), 0, -Math.sin(angle)] });
+  const lid = scene.part({ pivot: [gift[0] - 0.24 * Math.sin(angle), 0.35, gift[2] - 0.24 * Math.cos(angle)], axis: [Math.cos(angle), 0, -Math.sin(angle)], near: { reach: 0.36, at: [gift[0], 0.3, gift[2]], turn: -0.45, stays: 1 } });
   const wrapping = (x: number, _y: number, z: number, nx: number, ny: number, nz: number) =>
     (Math.abs(x) < 0.045 && Math.abs(nz) + Math.abs(ny) > 0.5) || (Math.abs(z) < 0.045 && Math.abs(nx) + Math.abs(ny) > 0.5) ? brass : { mat: kit.mat("pine"), tone: fract((x + z) / 0.12) < 0.18 ? 1.35 : 1 };
   scene.put(new Thing().add(box(0, 0.175, 0, 0.26, 0.175, 0.22, 0.012), (x, y, z, nx, ny, nz) => (ny > 0.6 ? { mat: kit.mat("black"), tone: 0.8 } : wrapping(x, y, z, nx, ny, nz))), gift, { yaw: angle });
@@ -129,9 +129,9 @@ export function snowGlobe(): Scene {
   // ── the key of the music box, a gingerbread man, a spoon, a candle ──
   const K = 0.95;
   const slot: Vec3 = [Math.sin(K) * 1.36, 0.4, Math.cos(K) * 1.36];
-  const key = scene.part({ pivot: slot, axis: [Math.sin(K), 0, Math.cos(K)] });
+  const key = scene.part({ pivot: slot, axis: [Math.sin(K), 0, Math.cos(K)], near: { reach: 0.3, turn: 0.8 } });
   scene.put(new Thing().add(together(pole([0, 0, -0.1], [0, 0, 0.17], 0.03), ...[-0.1, 0.1].map((y) => tipped(ring(0, y, 0.24, 0.08, 0.032), [0, y, 0.24], [0, 0, 1], Math.PI / 2))), brass), slot, { yaw: K, part: key });
-  const runner = scene.part();
+  const runner = scene.part({ near: { reach: 0.28, at: [Math.sin(0.5) * 1.62, 0.26, Math.cos(0.5) * 1.62], turn: 0.13, move: [0, 0.04, 0] } });
   const start: Vec3 = [Math.sin(0.5) * 1.62, 0.04, Math.cos(0.5) * 1.62];
   const icing = (x: number, y: number) => {
     const eyes = flat(Math.abs(x) - 0.03, y - 0.385) < 0.016;
@@ -141,18 +141,38 @@ export function snowGlobe(): Scene {
   };
   const dough = melted(0.03, sphere(0, 0.37, 0, 0.09), capsule([0, 0.25, 0], [0, 0.14, 0], 0.078), ...[-1, 1].flatMap((s) => [capsule([s * 0.06, 0.25, 0], [s * 0.18, 0.21, 0], 0.04), capsule([s * 0.045, 0.12, 0], [s * 0.08, 0.035, 0], 0.045)]));
   scene.put(new Thing().add(both(dough, box(0, 0.22, 0, 0.3, 0.3, 0.036, 0.01)), (x, y, z) => (z > 0.02 && icing(x, y) ? { mat: white, tone: 1.2 } : { mat: kit.mat("gingerbread", { surface: "light", gain: 0.62, glow: 0.12, grain: 0.06 }), tone: 0.95 })), start, { yaw: 0.5, size: 1.05, part: runner });
-  const spoon = scene.part({ pivot: mug });
+  const spoon = scene.part({ pivot: mug, near: { reach: 0.36, at: [mug[0], 0.45, mug[2]], turn: 0.9 } });
   scene.add(together(pole([mug[0] + 0.03, 0.35, mug[2]], [mug[0] + 0.19, 0.82, mug[2] - 0.05], 0.022), ellipsoid(mug[0] + 0.19, 0.83, mug[2] - 0.05, 0.03, 0.04, 0.025)), { mat: kit.mat("metal"), tone: 1.15 }, { part: spoon });
   const taper: Vec3 = [-0.78, 0, 2.12];
   scene.put(new Thing().add(together(cylinder(0, 0.02, 0, 0.16, 0.02, 0.008), ring(0, 0.045, 0, 0.15, 0.018), ring(0.19, 0.05, 0, 0.05, 0.016)), brass).add(cylinder(0, 0.17, 0, 0.072, 0.15, 0.015), (_x, y) => ({ mat: white, tone: y > 0.27 ? 1.1 : 0.9 })).with(kit.flames(0.17, 0.05, { count: 30, sparks: 3 }), [0, 0.33, 0]), taper);
   scene.lamp([taper[0], 0.55, taper[2]], { reach: 1.5, power: 1.1, group: 1, halo: 0.5 });
+  // ── a nutcracker who marches to whoever points ──
+  const GUARD: Vec3 = [-0.12, 0, 2.42];
+  const [ink, red, skin, blue] = [kit.mat("black"), kit.mat("coat", { surface: "roof", gain: 0.72, glow: 0.34 }), kit.mat("face", { surface: "wall", gain: 0.86, glow: 0.5 }), kit.mat("trousers", { surface: "water", gain: 0.86, glow: 0.4 })];
+  const soldier = new Thing()
+    .add(together(...[-1, 1].map((s) => capsule([s * 0.042, 0.03, 0.004], [s * 0.04, 0.17, 0], 0.034))), (_x, y) => (y < 0.085 ? { mat: ink, tone: 1.4 } : { mat: blue, tone: 1.05 }))
+    .add(melted(0.012, cylinder(0, 0.255, 0, 0.08, 0.085, 0.02), cylinder(0, 0.18, 0, 0.09, 0.02, 0.01)), (x, y, z) => (Math.abs(y - 0.212) < 0.014 ? { mat: ink, tone: 1.3 } : z > 0.03 && Math.abs(Math.abs(x) - 0.028) < 0.012 && fract(y / 0.036) < 0.55 ? { mat: brass, tone: 1.2 } : { mat: red, tone: 1.05 }))
+    .add(together(...[-1, 1].map((s) => capsule([s * 0.092, 0.315, 0], [s * 0.112, 0.2, 0.025], 0.025))), (_x, y) => (y < 0.205 ? { mat: white, tone: 1.1 } : { mat: red, tone: 1 }))
+    .add(together(...[-1, 1].map((s) => ellipsoid(s * 0.088, 0.342, 0, 0.038, 0.017, 0.038))), { mat: brass, tone: 1.2 })
+    .add(cylinder(0, 0.398, 0, 0.057, 0.056, 0.016), { mat: skin, tone: 1.1 })
+    .add(melted(0.012, ellipsoid(0, 0.4, -0.022, 0.068, 0.056, 0.052), box(0, 0.342, 0.05, 0.038, 0.04, 0.02, 0.012), ellipsoid(0, 0.392, 0.062, 0.042, 0.012, 0.012)), { mat: white, tone: 1.15 })
+    .add(together(sphere(-0.022, 0.42, 0.053, 0.0115), sphere(0.022, 0.42, 0.053, 0.0115)), ink)
+    .add(cylinder(0, 0.52, 0, 0.062, 0.072, 0.008), (_x, y) => (y < 0.468 ? { mat: brass, tone: 1.15 } : { mat: ink, tone: 1.4 }))
+    .add(ellipsoid(0, 0.522, 0.062, 0.024, 0.03, 0.01), { mat: brass, tone: 1.25 })
+    .add(ellipsoid(0, 0.622, 0, 0.022, 0.05, 0.022), { mat: red, tone: 1.1 });
+  const { who: guard } = comes(scene, soldier, GUARD, { yaw: 0.6, size: 1.35, hops: [0.025, 0.2], from: [-0.95, 0, 2.4], to: [0.9, 0, 2.46], speed: 0.9, strolls: 8 });
+  const shells = scene.burst({ who: guard, at: [GUARD[0] + 0.04, 0.44, GUARD[2] + 0.12], count: 42, mat: [wood, kit.mat("sand")], r: 0.028, speed: 1.1, gravity: 2.2, seconds: 1.2, spread: 1, wide: 0.02 });
+
   const tune = scene.burst({ at: [slot[0], 0.7, slot[2] + 0.1], count: 40, mat: [kit.mat("glow"), kit.mat("heart", { surface: "bloom", gain: 1.1, glow: 0.7, soft: true })], r: 0.034, speed: 0.7, gravity: -0.12, seconds: 2.4, spread: 0.8, wide: 0.12, light: [1, 1, 0, 0] });
   const steam = scene.burst({ at: [mug[0], 0.55, mug[2]], count: 40, mat: kit.mat("mist"), r: 0.06, speed: 0.5, gravity: -0.4, seconds: 2, spread: 0.7, wide: 0.12, light: [1, 0.9, 0.2, 0.2] });
 
   const flurry = scene.burst({ at: [0, 1.55, 0], count: 560, mat: [snow, white], r: 0.026, speed: 0.55, gravity: 0.14, seconds: 3.6, ball: true, wide: 0.55, light: [1, 1, 0.1, 0] });
+  // The snow inside goes up whenever somebody comes near the glass.
+  scene.part({ pivot: [0, 1.75, 0], near: { reach: 1.0, throws: { bursts: [flurry], by: [0, 0, 0] } } });
   scene.spot("Shake the globe", [0, 2.0, 0.2], 1.1, act.swing(globe, 1.5, { move: [0.3, 0.07, 0] }), act.swing(village, 1.5, { move: [0.3, 0.07, 0] }), act.swing(man, 1.5, { move: [0.3, 0.07, 0] }), act.burst(flurry, 0.1), act.burst(flurry, 1.4));
   scene.spot("Wind up the music box", slot, 0.3, act.spin(key, 2.8, 2), act.spin(village, 9, 1, { after: 0.6 }), act.spin(man, 9, 1, { after: 0.6 }), act.burst(tune, 0.6), act.burst(tune, 3.1));
   scene.spot("Make the snowman bounce", [sx, 1.1, sz], 0.2, act.hop(man, 0.6, 0.2), act.hop(man, 0.5, 0.12, { after: 0.62 }), act.hop(man, 0.4, 0.06, { after: 1.14 }));
+  scene.spot("Let the nutcracker crack a nut", { who: guard, at: [GUARD[0], 0.34, GUARD[2]] }, 0.28, act.bow({ who: guard }, 0.5, [0, 0.05, 0]), act.hop({ who: guard }, 0.4, 0.12, { after: 0.5 }), act.burst(shells, 0.45));
   scene.spot("Open the present", [gift[0], 0.3, gift[2]], 0.36, act.go(lid, 7, { turn: -1.9 }), act.spin(flight, 5, 1, { move: [0, 1.25, 0], after: 1.2 }));
   scene.spot("Chase the gingerbread man", [start[0], 0.26, start[2]], 0.26, act.spin(runner, 6, 1), ...Array.from({ length: 8 }, (_, i) => act.bow(runner, 0.68, [0, 0.13, 0], 0.1 + i * 0.7)));
   scene.spot("Stir the cocoa", [mug[0], 0.4, mug[2]], 0.34, act.spin(spoon, 2.8, 3), act.burst(steam, 0.3));

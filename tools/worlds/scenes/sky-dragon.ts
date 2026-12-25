@@ -1,5 +1,5 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { lengthOf, onRound } from "../../../src/studio/backdrop/engine/world-follow";
+import { onLine, Rails } from "../../../src/studio/backdrop/engine/world-rails";
 import { burstOf, cloud, lightning, person, pictures } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
@@ -155,8 +155,8 @@ export function skyDragon(): Scene {
   for (const [x, y, z] of [[-1.35, 3.68, -1.55], [-0.88, 3.42, -1.4], [-1.86, 3.44, -1.4]]) scene.put(kit.bird(feathers, feathers, "cloth", { flying: true }), [x, y, z], { yaw: 1.25, size: 1.3, part: flock });
 
   // ── the dragon: a head, and a body that goes after it ──
-  const length = lengthOf(ROUND);
-  const home = (gap: number) => onRound(ROUND, -gap / length);
+  const length = new Rails(ROUND, true).long;
+  const home = (gap: number) => onLine(ROUND, -gap / length);
   const front: Vec3 = [0, 0, 1];
   const start = home(0).at;
   const head = scene.follower({ home: start, front, from: [-2.7, 0.75, 0.3], to: [2.7, 3.1, 0.38], speed: 2.5, circles: 0.92, round: { through: ROUND, laps: 1 } });
