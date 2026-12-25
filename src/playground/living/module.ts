@@ -12,6 +12,11 @@ import { makeFrame, type LivingInputs } from "./sky";
 import { LIVING_PAINTERS, type LivingPainter } from "./themes";
 import { onLivingChange, onPreviewTime, previewTime, readLiving, resolveLocation, type LivingSettings } from "./settings";
 import { currentWeather, onWeather } from "./weather";
+import { GridBlitter } from "../gl";
+import { canvasSize, createPhotoCityRenderer, photoCityUniforms, type PhotoCityRenderer } from "./photoCity";
+
+/** Living Themes drawn from a real photo when the GPU allows (docs/plans/photo-city.md). */
+export const PHOTO_SCENE_IDS = new Set(["living-city-night"]);
 
 export interface MonitorRect {
   id: string;
@@ -68,6 +73,10 @@ function inputsFor(now: Date, t: number, s: LivingSettings, motion: number, view
 }
 
 function createLiving(p: LivingPainter, ctx: SceneContext): SceneInstance {
+  if (PHOTO_SCENE_IDS.has(p.id) && !ctx.preview && !ctx.noGpu) {
+    const photo = createPhotoLiving(p, ctx);
+    if (photo) return photo;
+  }
   const c2d = ctx.canvas.getContext("2d", { alpha: false }) as CanvasRenderingContext2D | null;
   if (!c2d) throw new Error("2D canvas unavailable");
   let settings = readLiving();
@@ -151,6 +160,106 @@ function createLiving(p: LivingPainter, ctx: SceneContext): SceneInstance {
     dispose() {
       unsubs.forEach((u) => u());
       if (minute) clearInterval(minute);
+    },
+  };
+}
+
+/**
+ * The photoreal path: one WebGL2 pass over the baked photo layers. While the images load (or if
+ * they fail) the pixel painter fills the same canvas through GridBlitter, so there is never a blank
+ * wallpaper. Same settings, weather, preview time and minute repaint as the pixel scenes.
+ */
+function createPhotoLiving(p: LivingPainter, ctx: SceneContext): SceneInstance | null {
+  let settings = readLiving();
+  let cssW = ctx.width, cssH = ctx.height;
+  let t = 0;
+  let failed = false;
+  let lastKey = "";
+  const renderer: PhotoCityRenderer | null = createPhotoCityRenderer(
+    ctx.canvas,
+    () => {
+      if (typeof window !== "undefined") window.dispatchEvent(new Event("lens:photo-city-ready"));
+      draw(true);
+    },
+    () => {
+      failed = true;
+      draw(true);
+    }
+  );
+  if (!renderer) return null;
+  // Fallback: the pixel painter at the usual half resolution, blitted onto the GL canvas.
+  let fb: { blit: GridBlitter; w: number; h: number; px: Uint32Array; state: unknown } | null = null;
+  const fallback = (now: Date) => {
+    if (!fb) {
+      const w = Math.max(16, Math.round(cssW * renderScale(cssW)));
+      const h = Math.max(9, Math.round(cssH * renderScale(cssW)));
+      const blit = new GridBlitter(ctx.canvas);
+      blit.resizeGrid(w, h);
+      fb = { blit, w, h, px: new Uint32Array(w * h), state: p.init(w, h, ctx.seed | 0 || 7) };
+    }
+    const f = makeFrame(inputsFor(now, t, settings, settings.motion === "still" ? 0 : 1, { x0: 0, x1: 1 }));
+    p.paint(fb.px, fb.w, fb.h, f, fb.state);
+    fb.blit.draw(new Uint8Array(fb.px.buffer));
+  };
+  const size = () => {
+    const s = canvasSize(cssW, cssH);
+    renderer.resize(s.w, s.h);
+    fb = null;
+    lastKey = "";
+  };
+  size();
+
+  const draw = (force: boolean) => {
+    // The time-lapse scrubber (and the parity harness) set a preview time.
+    const now = previewTime() || new Date();
+    const motion = settings.motion === "still" ? 0 : 1;
+    const key = `${Math.floor(now.getTime() / 60_000)}|${ctx.canvas.width}x${ctx.canvas.height}`;
+    if (!force && motion === 0 && key === lastKey) return;
+    lastKey = key;
+    if (failed || !renderer.ready) {
+      fallback(now);
+      return;
+    }
+    // The photo is one picture: every screen shows all of it, so the sky is not spanned.
+    const f = makeFrame(inputsFor(now, t, settings, motion, { x0: 0, x1: 1 }));
+    renderer.draw(photoCityUniforms(f), t, motion);
+  };
+
+  const unsubs = [
+    onLivingChange((s) => {
+      settings = s;
+      draw(true);
+    }),
+    onPreviewTime(() => draw(true)),
+    onWeather(() => draw(true)),
+  ];
+  const minute = typeof window !== "undefined" ? window.setInterval(() => draw(false), 60_000) : 0;
+  draw(true);
+
+  return {
+    step(dt) {
+      if (settings.motion !== "still") t += Math.min(0.25, dt);
+    },
+    render() {
+      draw(settings.motion !== "still");
+    },
+    resize(w, h) {
+      cssW = w;
+      cssH = h;
+      size();
+      draw(true);
+    },
+    setOptions() {
+      draw(true);
+    },
+    reset() {
+      t = 0;
+      draw(true);
+    },
+    dispose() {
+      unsubs.forEach((u) => u());
+      if (minute) clearInterval(minute);
+      renderer.dispose();
     },
   };
 }

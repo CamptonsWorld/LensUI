@@ -13,6 +13,7 @@ import { presetById } from "../studio/backdrop/engine/presets";
 import { presetIdFor } from "../studio/backdrop/migration";
 import { setLiveWallpaper } from "../studio/backdrop/apply";
 import { wallpapersApi } from "../wallpapers/api";
+import { PHOTO_SCENE_IDS } from "../playground/living/module";
 
 interface Props {
   config: LensConfig | null;
@@ -162,7 +163,17 @@ export function AiApplyBridge({ config, updateConfig }: Props) {
         case "set_wallpaper_scene": {
           // "play the lagoon backdrop": a Backdrop Lab look as the live wallpaper. Old scene ids
           // (from before 0.6) play the look that replaced them.
-          const id = presetIdFor(String(args.scene ?? ""));
+          const scene = String(args.scene ?? "");
+          if (PHOTO_SCENE_IDS.has(scene)) {
+            // City Night is a living wallpaper again (a real photo): it plays itself, not a preset.
+            wallpapersApi
+              .host()
+              .then((prev) => wallpapersApi.setHost({ ...prev, enabled: true, scene, calm: false }))
+              .then(() => notify("Wallpaper", "City Night is on your desktop."))
+              .catch(() => notify("Wallpaper", "Couldn't show City Night. Try again."));
+            return;
+          }
+          const id = presetIdFor(scene);
           const preset = id ? presetById(id) : undefined;
           if (!preset) {
             notify("Wallpaper", "Lens doesn't have a backdrop by that name. Open Backdrop Lab to see them all.");
