@@ -179,7 +179,8 @@ describe("finding a world by what is in it", () => {
     expect(Object.keys(cards).sort()).toEqual(WORLDS.map((w) => w.id).sort());
     for (const { header } of worlds) {
       const { about, words, touches } = cards[header.id];
-      expect(about).toMatch(/^[A-Z].{20,118}\.$/);
+      expect(about).toMatch(/^(?!It\b)[A-Z].{20,116}\.$/);
+      expect(about.startsWith(header.name)).toBe(false);
       expect(words.split(" ").length).toBeGreaterThan(4);
       expect(touches).toEqual(header.spots.map((s) => s.name));
     }

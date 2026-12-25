@@ -12,7 +12,7 @@ const BAT = ["#   #   #", "## ### ##", "#########", " ####### ", "  #   #  "];
 
 export function capsuleHotel(): Scene {
   const scene = new Scene("capsule-hotel", "Capsule hotel", { ...COLOURS, grass: "#58CFA0", roof: "#FF9152", wood: "#A8667C", pine: "#5542B8" });
-  scene.about = "A hotel of ten round rooms. A vampire, a mermaid and a sheep have booked in, and a dragon in the cellar heats the water.";
+  scene.about = "A hotel of ten round rooms. A vampire, a mermaid and a sheep are staying, and a dragon in the cellar heats the water.";
   scene.words = "neon city night capsule hotel pods cat vampire ghost mermaid astronaut robot sheep monster lift washing machine laundry launderette dragon boiler steam sleep cyberpunk";
   const kit = new Kit(scene, 1223);
 

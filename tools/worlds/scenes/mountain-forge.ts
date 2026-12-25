@@ -1,13 +1,14 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { beast } from "../extras";
+import { beast, onRails, rails } from "../extras";
+import { Rails } from "../../../src/studio/backdrop/engine/world-rails";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
-import { box, capsule, clamp, cone, cylinder, ellipsoid, facets, flat, fract, melted, noise, pole, shape, sphere, step, tipped, together, without, type Vec3 } from "../shapes";
+import { box, capsule, clamp, cone, cylinder, ellipsoid, facets, flat, fract, melted, noise, pole, shape, sphere, step, tipped, together, unit, type Vec3, without } from "../shapes";
 
 export function mountainForge(): Scene {
   const scene = new Scene("mountain-forge", "Mountain forge", { rock: "#5E667E", grass: "#5F7F6A", wall: "#D8C8B4", roof: "#4F6F9C", wood: "#8A5638", water: "#5FC0E0", light: "#FFC04A", pine: "#2A4F5C", cloth: "#F0592A", bloom: "#B45A3C", metal: "#A9B6CC", snow: "#F0F6FF" });
-  scene.about = "A snowy peak with a fire inside, where dwarves hammer, pour gold and cool a glowing sword.";
+  scene.about = "A snowy peak with a fire inside. The dwarves forge swords, and one rides a mine cart to your pointer.";
   scene.words = "dwarf blacksmith smith lava snow winter";
   scene.view = { yaw: 0.2, pitch: 0.24, distance: 18, target: [0, 0.95, 0] };
   scene.lampColour = "#FF9A4A";
@@ -73,7 +74,7 @@ export function mountainForge(): Scene {
   scene.add(melted(0.015, box(AN[0], 0.27, AN[2], 0.17, 0.045, 0.07, 0.01), box(AN[0], 0.21, AN[2], 0.075, 0.05, 0.05), cone(AN[0] - 0.2, 0.27, AN[2], 0.03, 0.03, 0.03)), { mat: iron, tone: 1.25 });
   scene.add(box(AN[0] - 0.02, 0.33, AN[2], 0.13, 0.012, 0.02, 0.004), hot, { shadow: false });
   const smith: Vec3 = [1.05, 0, 0.6];
-  const beat = scene.part({ pivot: [smith[0], 0.27, smith[2]], axis: [0.1, 0, 1] });
+  const beat = scene.part({ pivot: [smith[0], 0.27, smith[2]], axis: [0.1, 0, 1], near: { reach: 0.34, turn: 0.2 } });
   scene.put(dwarf(kit.mat("smith", { surface: "roof", gain: 1.1, glow: 0.16 }), ginger, [[-0.12, 0.16, 0.08], [0.1, 0.24, 0.02]]), smith, { yaw: -Math.PI / 2 + 0.5, size: 1.25 });
   scene.add(together(pole([smith[0] - 0.02, 0.32, smith[2] + 0.1], [smith[0] - 0.34, 0.5, smith[2] + 0.1], 0.02)), wood, { part: beat });
   scene.add(box(smith[0] - 0.35, 0.5, smith[2] + 0.1, 0.045, 0.075, 0.05, 0.012), steel, { part: beat });
@@ -96,7 +97,7 @@ export function mountainForge(): Scene {
   scene.add(uneven2(ellipsoid(HE[0] - 0.08, 0.17, HE[2] + 0.1, 0.17, 0.07, 0.13)), hot, { shadow: false });
   scene.lamp([HE[0] - 0.1, 0.36, HE[2] + 0.4], { reach: 0.85, power: 0.9, halo: 0.3 });
   const BL: Vec3 = [1.62, 0.2, 0.42];
-  const flap = scene.part({ pivot: [BL[0], BL[1] - 0.02, BL[2] - 0.2], axis: [1, 0, 0] });
+  const flap = scene.part({ pivot: [BL[0], BL[1] - 0.02, BL[2] - 0.2], axis: [1, 0, 0], near: { reach: 0.3, move: [0, -0.05, 0] } });
   const leaf = (y: number) => shape((x, Y, z) => Math.max(flat(x / 0.17, z / 0.24) - 1, (Math.abs(Y - y) - 0.02) * 6) * 0.17, [0, y, 0], 0.27);
   scene.put(new Thing().add(leaf(-0.08), wood).add(together(pole([0, -0.02, -0.2], [0, 0.0, -0.42], 0.034, 0.02), box(0, -0.15, 0, 0.12, 0.05, 0.14, 0.01)), iron), BL);
   scene.put(new Thing().add(leaf(0.12), { mat: wood, tone: 1.2 }).add(shape((x, y, z) => Math.max(flat(x / 0.15, z / 0.21) - 1 + 0.12 * Math.abs(Math.sin(y * 50)), (Math.abs(y - 0.02) - 0.1) * 6) * 0.14, [0, 0.02, 0], 0.26), kit.mat("bloom")).add(pole([0, 0.12, 0.2], [0, 0.18, 0.44], 0.022), dark), BL, { part: flap });
@@ -118,7 +119,7 @@ export function mountainForge(): Scene {
   }
   const K: Vec3 = [1.62, 0, 1.18];
   scene.put(kit.boulder(0.24, 9, { mat: "stone" }), K);
-  const relic = scene.part({ pivot: [K[0], 0.3, K[2]] });
+  const relic = scene.part({ pivot: [K[0], 0.3, K[2]], near: { reach: 0.32, move: [0, 0.08, 0] } });
   scene.put(new Thing().add(shape((x, y, z) => Math.max(Math.abs(x) - 0.03, Math.abs(z) - 0.014, 0.02 - y, y - 0.42) * 0.9, [0, 0.2, 0], 0.24), { mat: steel, tone: 1.35 }).add(together(box(0, 0.42, 0, 0.09, 0.018, 0.024, 0.006), sphere(0, 0.56, 0, 0.03)), gold).add(pole([0, 0.42, 0], [0, 0.55, 0], 0.018), red), [K[0], 0.02, K[2]], { yaw: 0.3, part: relic });
   const lit = kit.mat("lit2");
   for (const [x, y, z] of [[-1.3, 1.02, 0.95], [1.28, 1.0, 0.98]]) {
@@ -131,7 +132,7 @@ export function mountainForge(): Scene {
   const U: Vec3 = [-0.55, 0, -0.42];
   scene.add(without(shape((x, y, z) => Math.max(Math.abs(x - U[0]) - 0.32, y - 0.62, Math.abs(z - U[2]) - 0.06), [U[0], 0.3, U[2]], 0.5), box(U[0], 0.22, U[2], 0.23, 0.3, 0.1)), wood);
   scene.add(box(U[0], 0.24, U[2] - 0.04, 0.23, 0.26, 0.02), black, { shadow: false });
-  const truck = scene.part({ pivot: [U[0], 0, U[2]], shown: [0.12, 0, 0.62] });
+  const truck = scene.part({ pivot: [U[0], 0, U[2]], shown: [0.12, 0, 0.62], near: { reach: 0.34, move: [0.03, 0, 0.22], at: [U[0], 0.3, U[2]], stays: 1 } });
   const cart = new Thing()
     .add(shape((x, y, z) => Math.max(Math.abs(x) - 0.13 - (y - 0.16) * 0.3, Math.abs(z) - 0.16 - (y - 0.16) * 0.3, Math.abs(y - 0.17) - 0.09) * 0.85, [0, 0.17, 0], 0.28), (_x, y) => (Math.abs(y - 0.24) < 0.018 ? steel : { mat: iron, tone: 1.4 }))
     .add(together(...[-0.11, 0.11].flatMap((x) => [-0.1, 0.1].map((z) => tipped(cylinder(x, 0.045, z, 0.045, 0.016), [x, 0.045, z], [0, 0, 1], Math.PI / 2)))), black)
@@ -141,13 +142,36 @@ export function mountainForge(): Scene {
 
   const G: Vec3 = [1.5, height(1.5, -0.38) - 0.02, -0.38];
   const ledge: Vec3 = [1.05, height(1.05, -0.3) - 0.02, -0.3];
-  const goat = scene.part({ pivot: G });
+  const goat = scene.part({ pivot: G, near: { reach: 0.34, turn: 0.5, move: [0, 0.03, 0] } });
   scene.put(beast(kit, { coat: kit.mat("goat", { surface: "snow", gain: 1.05, glow: 0.35 }), long: 0.13, wide: 0.065, deep: 0.07, legs: 0.13, neck: [0.04, 0.08], head: 0.055, tail: "short", ears: "side", thick: 0.018 }).add(together(capsule([-0.025, 0.36, 0.13], [-0.05, 0.45, 0.06], 0.013), capsule([0.025, 0.36, 0.13], [0.05, 0.45, 0.06], 0.013)), dark), G, { yaw: -1.2, size: 1.3, part: goat });
   for (const [x, z, h, r] of [[-2.12, 0.95, 0.85, 0.24], [2.15, 0.9, 0.75, 0.22], [-1.92, 1.25, 0.5, 0.17]]) scene.put(kit.pine(h, r, { snow: 0.7 }), [x, Math.max(0, height(x, z)) - 0.03, z]);
   kit.falling(150, [2.5, 1.5], (x, z) => Math.max(0, height(x, z)), ["white"], { r: 0.017, height: 3.6, sway: 0.1, wind: 0.2, times: 2, inside: (x, z) => height(x, z) > 0.4 });
 
+  // ── rails around the front of the mountain, on trestles, and a dwarf in a mine cart who rides along them ──
+  const track: Vec3[] = [[-2.66, 0.1, 0.1], [-2.68, 0.0, 0.85], [-2.32, -0.1, 1.68], [-1.2, -0.2, 1.8], [0, -0.1, 1.8], [1.2, -0.2, 1.8], [2.32, -0.1, 1.68], [2.68, 0.0, 0.85], [2.66, 0.1, 0.1]];
+  const [{ who: rider, at: START, yaw: heading }] = onRails(scene, track, { speed: 1.7, starts: 1.95 });
+  const line = new Rails(track, false);
+  const sleepers = Math.round(line.long / 0.05);
+  rails(scene, Array.from({ length: sleepers + 1 }, (_, i) => line.at((i * line.long) / sleepers).at), { wide: 0.24, under: 0.012, mat: steel, ties: wood, apart: 0.13 });
+  for (let far = 0.35; far < line.long; far += 0.62) {
+    const { at, way } = line.at(far);
+    const out = unit([way[2], 0, -way[0]]);
+    for (const s of [-1, 1]) scene.add(pole([at[0] - out[0] * s * 0.12, at[1] - 0.04, at[2] - out[2] * s * 0.12], [at[0] * 0.93, at[1] - 0.52, at[2] * 0.8], 0.024), { mat: wood, tone: 0.85 });
+  }
+  const rides = scene.part({ pivot: START, axis: [Math.sin(heading), 0, Math.cos(heading)], swing: 0.03, with: { who: rider, pace: 16 } });
+  scene.put(
+    new Thing()
+      .add(without(shape((x, y, z) => Math.max(Math.abs(x) - 0.13 - (y - 0.16) * 0.3, Math.abs(z) - 0.17 - (y - 0.16) * 0.3, Math.abs(y - 0.17) - 0.09) * 0.85, [0, 0.17, 0], 0.3), box(0, 0.22, 0, 0.115, 0.1, 0.155)), (x, y, z) => (Math.abs(y - 0.245) < 0.02 || Math.abs(y - 0.1) < 0.016 ? steel : { mat: wood, tone: fract((Math.abs(x) > Math.abs(z) - 0.04 ? z : x) / 0.07) < 0.16 ? 1.0 : 1.55 }))
+      .add(pole([0.115, 0.22, 0.155], [0.115, 0.52, 0.175], 0.0135), steel)
+      .add(sphere(0.115, 0.5, 0.215, 0.034), lit)
+      .add(together(...[-0.11, 0.11].flatMap((x) => [-0.1, 0.1].map((z) => tipped(cylinder(x, 0.045, z, 0.045, 0.016), [x, 0.045, z], [0, 0, 1], Math.PI / 2)))), black)
+      .with(dwarf(kit.mat("rider", { surface: "grass", gain: 1.05, glow: 0.42 }), ginger, [[-0.16, 0.42, 0.04], [0.14, 0.2, 0.1]]), [0, 0.12, -0.02], 0, 0.92),
+    START,
+    { yaw: heading, size: 1.3, part: rides }
+  );
+
   // ── somebody who lives in the fire ──
-  const imp = scene.part({ pivot: [0, 0, 0.16], axis: [0, 0, 1], shown: [0, 0.6, 0] });
+  const imp = scene.part({ pivot: [0, 0, 0.16], axis: [0, 0, 1], shown: [0, 0.6, 0], near: { reach: 0.4, move: [0, 0.2, 0], at: [0, 0.1, 0.16], stays: 1 } });
   scene.put(
     new Thing()
       .add(shape((x, y, z) => { const u = clamp(y / 0.62, 0, 1); const r = 0.2 * Math.sin(Math.PI * Math.min(1, 0.32 + u * 0.72)) + 0.02; return (flat(x - 0.07 * u * u * Math.sin(y * 9), z) - r * (1 + 0.14 * Math.sin(Math.atan2(z, x) * 5 + y * 8))) * 0.6 + Math.max(0, -y, y - 0.62); }, [0, 0.31, 0], 0.42), (_x, y) => (y > 0.4 ? hot : lava), { shadow: false })
@@ -171,6 +195,7 @@ export function mountainForge(): Scene {
   scene.spot("Cool the glowing sword", [Q[0], 0.36, Q[2] - 0.05], 0.25, act.go(blade, 3.6, { move: [0, -0.24, 0] }), act.burst(hiss, 0.85));
   scene.spot("Pull the sword from the stone", [K[0], 0.4, K[2]], 0.3, act.go(relic, 5, { move: [0, 0.42, 0] }), act.spin(relic, 1.6, 1, { after: 1.7 }), act.burst(shine, 1.6));
   scene.spot("Send in the ore cart", [U[0], 0.3, U[2] + 0.08], 0.28, act.go(truck, 5.5, { move: [0.1, 0, 0.92] }));
+  scene.spot("Race the dwarf along the rails", { who: rider, at: [START[0], START[1] + 0.4, START[2]] }, 0.36, ...[track[7], track[1], START].map((to, i) => act.send(rider, to, i === 2 ? 3 : 3.4, i * 3.4)));
   scene.spot("Wake the fire spirit", [0, 0.08, 0.16], 0.3, act.burst(splutter), act.go(imp, 6, { move: [0, 0.66, 0], after: 0.1 }), act.swing(imp, 2.2, { turn: 0.24, after: 2 }));
   scene.spot("Make the goat leap", [G[0], G[1] + 0.25, G[2]], 0.28, act.go(goat, 4.4, { move: [ledge[0] - G[0], ledge[1] - G[1], ledge[2] - G[2]] }), act.bow(goat, 4.4 * 0.38, [0, 0.34, 0.08]), act.bow(goat, 4.4 * 0.38, [0, 0.34, 0.08], 4.4 * 0.62));
   scene.spot("Switch the lanterns", [-1.3, 1.02, 0.95], 0.24, act.lamps(1));

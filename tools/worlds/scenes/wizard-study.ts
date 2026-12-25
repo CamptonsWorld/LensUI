@@ -1,5 +1,5 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { lathe } from "../extras";
+import { comes, lathe } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -7,7 +7,7 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, no
 
 export function wizardStudy(): Scene {
   const scene = new Scene("wizard-study", "Wizard's study", { rock: "#5A527E", grass: "#6FD06A", wall: "#E8D9BE", roof: "#B8583F", wood: "#8A5A40", water: "#5CC8E8", light: "#FFCF7A", pine: "#46407E", cloth: "#A8325A", bloom: "#C98AF0", metal: "#7C84A6", snow: "#F6EEFF" });
-  scene.about = "The top room of a round tower, with a bubbling cauldron, books that fly and a circle that glows.";
+  scene.about = "The top room of a round tower, with books that fly and a broom that sweeps over to your pointer.";
   scene.words = "magic wizard library potion magician moon skull";
   scene.view = { yaw: 0.6, pitch: 0.5, distance: 17, target: [0, 1.0, 0] };
   scene.key = [0.3, 0.66, 0.68];
@@ -43,7 +43,7 @@ export function wizardStudy(): Scene {
     const along = (a * Math.max(1, row)) / 1.05 + row * 0.4;
     return { mat: stone, tone: fract(r / 0.34) < 0.09 || fract(along) < 0.05 / Math.max(0.6, row * 0.5) ? 0.6 : 0.92 + 0.2 * shadeOf(Math.floor(along), row) };
   });
-  const wall = shape((x, y, z) => { const r = flat(x, z); const a = Math.atan2(x, z); const top = H + 0.15 * Math.floor(1.7 * noise(Math.sin(a) * 2.6, 2, Math.cos(a) * 2.6)); return Math.max(Math.abs(r - R) - 0.1, (Math.abs(Math.atan2(Math.sin(a - BACK), Math.cos(a - BACK))) - 1.72) * r, y - top, -0.02 - y) * 0.9; }, [-0.6, H / 2, -0.8], 2.75);
+  const wall = shape((x, y, z) => { const r = flat(x, z); const a = Math.atan2(x, z); const top = H + 0.15 * Math.floor(1.7 * noise(Math.sin(a) * 2.6, 2, Math.cos(a) * 2.6)); return Math.max(Math.abs(r - R) - 0.1, (Math.abs(Math.atan2(Math.sin(a - BACK), Math.cos(a - BACK))) - 1.72) * r, y - top, -0.02 - y) * 0.9; }, [-0.6, H / 2, -0.8], 3.1);
   const glass = 3.32;
   const hole = (deep: number, grow = 0): Shape => { const at = round(glass, R, 1.5); const [c, n] = [Math.cos(glass), Math.sin(glass)]; return shape((x, y, z) => { const [u, w, v] = [(x - at[0]) * c - (z - at[2]) * n, (x - at[0]) * n + (z - at[2]) * c, y - at[1]]; return Math.max(Math.abs(w) - deep, Math.abs(u) - 0.27 - grow, -0.45 - grow - v, v > 0.2 ? flat(u, v - 0.2) - 0.27 - grow : -1); }, at, 0.75); };
   scene.add(without(wall, hole(0.4)), (x, y, z, _nx, ny) => {
@@ -80,7 +80,7 @@ export function wizardStudy(): Scene {
   // A ladder that leans on them.
   for (const s of [-0.1, 0.1]) scene.add(pole(round(4.5 + s, 1.42, 0), round(4.5 + s, 1.74, 1.95), 0.022), { mat: wood, tone: 1.25 });
   for (let i = 1; i < 8; i++) scene.add(pole(round(4.41, 1.42 + 0.042 * i, 0.245 * i), round(4.59, 1.42 + 0.042 * i, 0.245 * i), 0.016), { mat: wood, tone: 1.25 });
-  scene.put(kit.cat("black"), round(4.86, 1.86, 1.98), { yaw: inward(4.7), size: 0.85 });
+  scene.put(kit.cat("black"), round(4.86, 1.86, 1.98), { yaw: inward(4.7), size: 0.85, looks: 0.8 });
 
   // ── the desk under the window: the great book, a crystal ball, candles, a skull ──
   const D = 2.58;
@@ -95,7 +95,7 @@ export function wizardStudy(): Scene {
   const deskAt = round(D, 1.48);
   scene.put(desk, deskAt, { yaw: inward(D) });
   const onDesk = (x: number, y: number, z: number): Vec3 => { const [c, n] = [Math.cos(inward(D)), Math.sin(inward(D))]; return [deskAt[0] + x * c + z * n, y, deskAt[2] - x * n + z * c]; };
-  const tome = scene.part({ pivot: onDesk(-0.06, 0.76, 0.02) });
+  const tome = scene.part({ pivot: onDesk(-0.06, 0.76, 0.02), near: { reach: 0.28, turn: 0.14, move: [0, 0.08, 0] } });
   const pages = shape((x, y, z) => Math.max(Math.abs(z) - 0.17, Math.abs(x) - 0.24, Math.abs(y - 0.035 - 0.045 * Math.sin(Math.min(1, Math.abs(x) / 0.24) * 2.6)) - 0.022) * 0.7, [0, 0.05, 0], 0.32);
   scene.put(new Thing().add(box(0, 0.012, 0, 0.27, 0.012, 0.195, 0.006), red).add(pages, (x, _y, z, _nx, ny) => (ny > 0.4 && Math.abs(x) > 0.03 && Math.abs(x) < 0.21 && Math.abs(z) < 0.14 && fract((z + 1) / 0.055) < 0.42 && shadeOf(Math.floor(x / 0.035), Math.floor(z / 0.055)) > 0.25 ? violet : { mat: paper, tone: Math.abs(x) < 0.02 ? 0.7 : 1.12 })), onDesk(-0.06, 0.735, 0.03), { yaw: inward(D), part: tome });
   const ball = onDesk(0.42, 0.94, 0.06);
@@ -104,7 +104,7 @@ export function wizardStudy(): Scene {
 
   // ── the cauldron over its fire ──
   const pot: Vec3 = [-0.92, 0, 0.72];
-  const kettle = scene.part({ pivot: [pot[0], 0.18, pot[2]], axis: [1, 0, 0.4], swing: 0.012, beats: 5 });
+  const kettle = scene.part({ pivot: [pot[0], 0.18, pot[2]], axis: [1, 0, 0.4], swing: 0.012, beats: 5, near: { reach: 0.42, turn: 0.05 } });
   scene.put(new Thing().add(without(lathe([0, 0.16, 0], [[0, 0.18], [0.08, 0.34], [0.22, 0.4], [0.36, 0.35], [0.42, 0.33], [0.47, 0.37]]), cylinder(0, 0.58, 0, 0.29, 0.08)), (_x, y) => ({ mat: iron, tone: y > 0.58 ? 1.15 : 0.8 })).add(cylinder(0, 0.52, 0, 0.3, 0.02), (x, _y, z) => ({ mat: green, tone: 0.85 + 0.35 * noise(x * 9, 1, z * 9) }), { shadow: false }).add(together(ring(-0.4, 0.5, 0, 0.055, 0.014), ring(0.4, 0.5, 0, 0.055, 0.014)), iron), pot, { part: kettle });
   for (let i = 0; i < 3; i++) scene.add(pole([pot[0] + Math.sin(i * 2.1) * 0.26, -0.02, pot[2] + Math.cos(i * 2.1) * 0.26], [pot[0] + Math.sin(i * 2.1) * 0.2, 0.24, pot[2] + Math.cos(i * 2.1) * 0.2], 0.03), iron);
   scene.put(kit.flames(0.16, 0.2, { count: 60, sparks: 8 }), [pot[0], 0.02, pot[2]]);
@@ -128,7 +128,7 @@ export function wizardStudy(): Scene {
       .add(ellipsoid(staff[0], staff[1], staff[2], 0.055, 0.075, 0.055), violet, { shadow: false })
       .lamp(staff, { reach: 0.55, power: 0.4, group: 1, halo: 0.4 }),
     stand,
-    { yaw: 0.85, size: 1.02, part: mage }
+    { yaw: 0.85, size: 1.02, part: mage, looks: 0.7 }
   );
 
   // ── an owl on its stand, with wings it can open ──
@@ -136,11 +136,11 @@ export function wizardStudy(): Scene {
   scene.add(together(pole([perch[0], 0, perch[2]], [perch[0], perch[1], perch[2]], 0.026), cylinder(perch[0], 0.02, perch[2], 0.17, 0.025, 0.01), pole([perch[0] - 0.15, perch[1], perch[2] - 0.12], [perch[0] + 0.15, perch[1], perch[2] + 0.12], 0.024)), wood);
   const owl = scene.part({ pivot: perch });
   const feather = kit.mat("feather", { surface: "wood", gain: 1.35, grain: 0.18 });
-  scene.put(new Thing().add(melted(0.04, ellipsoid(0, 0.15, 0, 0.1, 0.145, 0.095), sphere(0, 0.3, 0.01, 0.095)), (x, y, z) => (z > 0.03 && y < 0.24 && Math.abs(x) < 0.07 ? { mat: paper, tone: fract(y / 0.05) < 0.4 ? 0.75 : 1 } : feather)).add(together(cone(-0.06, 0.4, 0, 0.026, 0.002, 0.034), cone(0.06, 0.4, 0, 0.026, 0.002, 0.034)), feather).add(together(ellipsoid(-0.105, 0.14, -0.015, 0.03, 0.125, 0.075), ellipsoid(0.105, 0.14, -0.015, 0.03, 0.125, 0.075)), { mat: feather, tone: 0.72 }).add(together(sphere(-0.04, 0.315, 0.08, 0.036), sphere(0.04, 0.315, 0.08, 0.036)), { mat: kit.mat("lit2"), tone: 1 }, { shadow: false }).add(together(sphere(-0.04, 0.315, 0.108, 0.016), sphere(0.04, 0.315, 0.108, 0.016)), kit.mat("black"), { shadow: false }).add(cone(0, 0.27, 0.1, 0.004, 0.018, 0.024), brass), perch, { yaw: 0.25, size: 1.1, part: owl });
+  scene.put(new Thing().add(melted(0.04, ellipsoid(0, 0.15, 0, 0.1, 0.145, 0.095), sphere(0, 0.3, 0.01, 0.095)), (x, y, z) => (z > 0.03 && y < 0.24 && Math.abs(x) < 0.07 ? { mat: paper, tone: fract(y / 0.05) < 0.4 ? 0.75 : 1 } : feather)).add(together(cone(-0.06, 0.4, 0, 0.026, 0.002, 0.034), cone(0.06, 0.4, 0, 0.026, 0.002, 0.034)), feather).add(together(ellipsoid(-0.105, 0.14, -0.015, 0.03, 0.125, 0.075), ellipsoid(0.105, 0.14, -0.015, 0.03, 0.125, 0.075)), { mat: feather, tone: 0.72 }).add(together(sphere(-0.04, 0.315, 0.08, 0.036), sphere(0.04, 0.315, 0.08, 0.036)), { mat: kit.mat("lit2"), tone: 1 }, { shadow: false }).add(together(sphere(-0.04, 0.315, 0.108, 0.016), sphere(0.04, 0.315, 0.108, 0.016)), kit.mat("black"), { shadow: false }).add(cone(0, 0.27, 0.1, 0.004, 0.018, 0.024), brass), perch, { yaw: 0.25, size: 1.1, part: owl, looks: 1.2 });
 
   // ── books in the air, candles in the air, a globe, piles on the floor ──
   const flying = [[-0.15, 1.75, -0.75, 0.4], [0.72, 2.05, -0.35, 2.2], [-0.95, 2.1, -0.3, 4]].map(([x, y, z, start], i) => {
-    const part = scene.part({ pivot: [x + 0.35 * Math.cos(i * 2), y, z], turns: i % 2 ? -1 : 1, move: [0, 0.07, 0], beats: 2, start });
+    const part = scene.part({ pivot: [x + 0.35 * Math.cos(i * 2), y, z], turns: i % 2 ? -1 : 1, move: [0, 0.07, 0], beats: 2, start, near: { reach: 0.5, move: [0, 0.16, 0] } });
     const half = (side: number) => tipped(box(side * 0.1, 0, 0, 0.1, 0.022, 0.085, 0.008), [0, 0, 0], [0, 0, 1], side * 0.42);
     scene.put(new Thing().add(together(half(-1), half(1)), (_X, _Y, Z, _nx, ny) => (ny > 0.3 ? { mat: paper, tone: fract((Z + 1) / 0.05) < 0.35 ? 0.78 : 1.12 } : [red, robe, kit.mat("leaf")][i])), [x, y, z], { yaw: i * 1.3, size: 1.2, part });
     return part;
@@ -158,6 +158,26 @@ export function wizardStudy(): Scene {
   scene.put(new Thing().add(together(pole([0, 0, 0], [0, 0.2, 0], 0.02), cylinder(0, 0.02, 0, 0.13, 0.02, 0.01)), brass).add(shape((x, y, z) => Math.max(flat(flat(x, y - 0.42) - 0.225, z) - 0.014, x - 0.12), [0, 0.42, 0], 0.25), brass), [globe[0], 0, globe[2]], { yaw: 0.6 });
   for (const [x, z, n, yaw] of [[0.98, 1.25, 4, 0.4], [-0.15, 1.72, 2, 1.1], [-0.35, -1.45, 5, 0.2]]) for (let i = 0; i < n; i++) scene.put(new Thing().add(box(0, 0.035, 0, 0.15, 0.032, 0.11, 0.008), (_X, _y, Z, nx) => (nx > 0.6 || Z > 0.1 ? { mat: paper, tone: 0.9 } : SPINES[(i * 3 + n) % 7])), [x, i * 0.068, z], { yaw: yaw + 0.5 * shadeOf(i, n) });
 
+  // ── a broom that sweeps the floor by itself, and the pan that goes after it ──
+  const SWEEP: Vec3 = [-0.2, 0, -0.32];
+  const facing = 0.6;
+  const ahead: Vec3 = [Math.sin(facing), 0, Math.cos(facing)];
+  const bristles = kit.mat("bristles", { surface: "light", gain: 0.6, glow: 0.14, grain: 0.1 });
+  const sweeper = scene.follower({ home: SWEEP, front: ahead, from: [-0.42, 0, -0.45], to: [0.92, 0, 0.98], speed: 1.1, strolls: 9 });
+  // It hangs from the top of its handle, so that the bristles go from side to side over the floor.
+  const sweeps = scene.part({ pivot: [SWEEP[0], 0.88, SWEEP[2]], axis: ahead, swing: 0.34, with: { who: sweeper, pace: 13 } });
+  scene.put(
+    new Thing()
+      .add(pole([0, 0.24, 0], [0, 0.92, 0], 0.024), { mat: wood, tone: 1.45 })
+      .add(shape((x, y, z) => { const v = clamp((0.29 - y) / 0.29, 0, 1); return Math.max((flat(x / (0.04 + 0.12 * v), z / (0.036 + 0.04 * v)) - 1) * 0.04, 0.004 - y, y - 0.3); }, [0, 0.15, 0], 0.24), (x, y, z) => (Math.abs(y - 0.225) < 0.022 ? red : { mat: bristles, tone: 0.78 + 0.4 * Math.abs(Math.sin(x * 52 + z * 20)) })),
+    SWEEP,
+    { yaw: facing, size: 1.28, part: sweeps }
+  );
+  const pan = new Thing()
+    .add(together(box(0, 0.024, 0.02, 0.125, 0.014, 0.1, 0.005), box(0, 0.06, -0.085, 0.125, 0.05, 0.015, 0.005), ...[-1, 1].map((s) => box(s * 0.118, 0.048, 0, 0.014, 0.038, 0.095, 0.005))), { mat: brass, tone: 1.05 })
+    .add(capsule([0, 0.075, -0.09], [0, 0.125, -0.25], 0.023), { mat: wood, tone: 1.45 });
+  const { part: hopping } = comes(scene, pan, [SWEEP[0] - ahead[0] * 0.5, 0, SWEEP[2] - ahead[2] * 0.5], { yaw: facing, size: 1.25, after: { who: sweeper, gap: 0.5 }, hops: [0.03, 0.28] });
+
   const sparkle = kit.mat("spark", { surface: "light", gain: 1.1, glow: 0.95, soft: true });
   const shine = kit.mat("shine", { surface: "bloom", gain: 1.2, glow: 0.95, soft: true });
   const brew = kit.mat("brew", { surface: "grass", gain: 1.3, glow: 0.95, soft: true });
@@ -165,10 +185,12 @@ export function wizardStudy(): Scene {
   const magic = scene.burst({ at: [seal[0], 0.05, seal[2]], count: 220, mat: [shine, sparkle, shine], r: 0.032, speed: 1.15, gravity: -0.2, seconds: 2.4, spread: 0.06, wide: 0.55, light: [1, 1, 0, 0] });
   const letters = scene.burst({ at: onDesk(-0.06, 0.85, 0.03), count: 60, mat: [shine, sparkle], r: 0.028, speed: 0.8, gravity: -0.1, seconds: 2.2, spread: 0.6, wide: 0.12, light: [1, 1, 0, 0] });
   const visions = scene.burst({ at: ball, count: 110, mat: [kit.mat("vision", { surface: "water", gain: 1.4, glow: 0.95, soft: true }), sparkle], r: 0.034, speed: 0.75, gravity: -0.1, seconds: 2, ball: true, wide: 0.1, light: [1, 1, 0, 0] });
+  const swept = scene.burst({ who: sweeper, at: [SWEEP[0], 0.06, SWEEP[2]], count: 80, mat: [sparkle, shine], r: 0.03, speed: 1.1, gravity: 1.1, seconds: 1.6, spread: 1.1, wide: 0.14, light: [1, 1, 0, 0] });
   scene.spot("Stir the cauldron", [pot[0], 0.5, pot[2]], 0.42, act.burst(boil), act.burst(boil, 0.7), act.swing(kettle, 2, { turn: 0.12 }));
   scene.spot("Cast a spell", [seal[0], 0.05, seal[2]], 0.6, ...[0, 0.5, 1].map((after) => act.burst(magic, after)), act.swing(mage, 2, { turn: -0.12 }), ...flying.map((b, i) => act.spin(b, 4, 2, { after: 0.4 + i * 0.2 })));
   scene.spot("Open the great book", onDesk(-0.06, 0.8, 0.03), 0.25, act.hop(tome, 1.6, 0.32, { turn: 0.5 }), act.burst(letters, 0.3), act.burst(letters, 0.9));
   scene.spot("Look into the crystal ball", ball, 0.2, act.burst(visions), act.burst(visions, 0.6));
+  scene.spot("Make the broom sweep up stars", { who: sweeper, at: [SWEEP[0], 0.45, SWEEP[2]] }, 0.4, act.swing(sweeps, 2, { turn: 0.55 }), ...[0.15, 0.6, 1.05].map((t) => act.burst(swept, t)), act.hop(hopping, 0.5, 0.2, { after: 0.35 }), act.hop(hopping, 0.5, 0.2, { after: 0.95 }));
   scene.spot("Wake the owl", [perch[0], perch[1] + 0.22, perch[2]], 0.3, act.hop(owl, 3.4, 0.75), act.spin(owl, 3.4, 1), act.bow(owl, 3.4, [-0.9, 0.1, 0.7]));
   scene.spot("Turn the globe", globe, 0.25, act.spin(turnGlobe, 5, 4));
   scene.spot("Light or put out the candles", [0.35, 2.25, 0.55], 0.24, act.lamps(0));

@@ -1,5 +1,5 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { lathe, upright } from "../extras";
+import { comes, lathe, upright } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing, type Paint } from "../sculpt";
 import { skyLike } from "../skies";
@@ -7,7 +7,7 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, melted, no
 
 export function candyLand(): Scene {
   const scene = new Scene("candy-land", "Candy land", { rock: "#D99A62", grass: "#8CE4BC", wall: "#FFE7C8", roof: "#FF9FC6", wood: "#7A4328", water: "#74D2F7", light: "#FFDD5C", pine: "#A978EE", cloth: "#F0384F", bloom: "#FF7DBB", metal: "#C8B4E4", snow: "#FFFFFF" });
-  scene.about = "A cake with a chocolate river, a gingerbread house, a hill of ice cream and bears made of jelly.";
+  scene.about = "On a cake with a chocolate river, three jelly bears leap over a wafer bridge to your pointer.";
   scene.words = "sweets dessert sugar pink birthday food";
   scene.view = { yaw: 0.44, pitch: 0.42, distance: 17, target: [0, 0.35, 0] };
   scene.light = "day";
@@ -102,7 +102,7 @@ export function candyLand(): Scene {
   const sauce = (x: number, y: number, z: number): Paint => { const a = Math.atan2(z - I[2], x - I[0]); return y > 1.4 - 0.22 * Math.max(0, Math.sin(a * 5 + 1)) - 0.05 ? { mat: choc, tone: 1.15 } : { mat: sponge, tone: 1.12 }; };
   scene.add(vanilla, sauce);
   const C: Vec3 = [I[0] - 0.02, 1.72, I[2]];
-  const cherry = scene.part({ pivot: C, axis: [0.4, 0, 1] });
+  const cherry = scene.part({ pivot: C, axis: [0.4, 0, 1], near: { reach: 0.36, turn: 0.5, move: [0, 0.06, 0] } });
   scene.add(sphere(C[0], C[1], C[2], 0.105), { mat: red, tone: 1.05 }, { part: cherry });
   scene.add(capsule([C[0], C[1] + 0.09, C[2]], [C[0] + 0.09, C[1] + 0.27, C[2] - 0.02], 0.015), kit.mat("leaf"), { part: cherry });
   // A wafer and a biscuit cone stuck in its side.
@@ -114,23 +114,24 @@ export function candyLand(): Scene {
   const lolly = (x: number, z: number, h: number, r: number, a: number, b: number, way: number) => {
     scene.add(pole([x, 0, z], [x, h, z], 0.024), cream);
     const at: Vec3 = [x, h + r * 0.85, z];
-    const part = scene.part({ pivot: at, axis: [Math.sin(0.5), 0, Math.cos(0.5)] });
+    const part = scene.part({ pivot: at, axis: [Math.sin(0.5), 0, Math.cos(0.5)], near: { reach: 0.5, turn: 0.8 * way } });
     const disc = tipped(upright(0, 0, 0, r, 0.05), [0, 0, 0], [0, 1, 0], -Math.PI / 2 + 0.5);
     scene.put(new Thing().add(disc, (X, Y, Z) => { const u = X * Math.cos(0.5) - Z * Math.sin(0.5); const d = flat(u, Y); return fract((Math.atan2(Y, u) / 6.2832) * 2 * way + d / (r * 0.62)) < 0.5 ? a : b; }), at, { part });
     return part;
   };
   const lollies = [lolly(-2.12, -0.82, 0.86, 0.42, red, cream, 1), lolly(-1.72, -1.72, 1.06, 0.33, blue, cream, -1), lolly(2.3, 0.05, 0.62, 0.34, grape, yellow, 1)];
 
-  // ── three bears of jelly by the river ──
+  // ── three bears of jelly, who leap over a bridge of wafers in a row ──
+  scene.add(box(-0.36, 0.004, 1.55, 0.53, 0.036, 0.28, 0.012), (x, _y, z) => waffle(x + 9, z + 9));
   const bear = (mat: number): Thing =>
     new Thing()
       .add(melted(0.045, ellipsoid(0, 0.17, 0, 0.105, 0.125, 0.085), sphere(0, 0.345, 0.012, 0.085), sphere(-0.07, 0.42, 0, 0.034), sphere(0.07, 0.42, 0, 0.034), capsule([-0.09, 0.24, 0.02], [-0.13, 0.17, 0.09], 0.036), capsule([0.09, 0.24, 0.02], [0.13, 0.17, 0.09], 0.036), capsule([-0.055, 0.08, 0.02], [-0.075, 0.035, 0.1], 0.045), capsule([0.055, 0.08, 0.02], [0.075, 0.035, 0.1], 0.045), sphere(0, 0.325, 0.085, 0.036)), (_x, y, z) => ({ mat, tone: 0.94 + 0.3 * clamp(y / 0.42, 0, 1) + (z > 0.05 ? 0.08 : 0) }))
       .add(together(sphere(-0.032, 0.37, 0.088, 0.013), sphere(0.032, 0.37, 0.088, 0.013), sphere(0, 0.34, 0.12, 0.013)), choc, { shadow: false });
-  const bears = [[0.02, 1.36, red, 0.5], [0.62, 1.72, yellow, 0.4], [1.24, 1.42, kit.mat("leaf", { gain: 1.2 }), 0.1]].map(([x, z, mat, yaw], i) => {
-    const part = scene.part({ pivot: [x, 0.26, z], axis: [0, 0, 1], swing: 0.05, beats: 6, start: i * 2 });
-    scene.put(bear(mat), [x, 0.03, z], { yaw, size: 1.18, part });
-    return part;
-  });
+  const places: Vec3[] = [[0.98, 0.04, 1.56], [0.52, 0.04, 1.6], [0.1, 0.04, 1.54]];
+  const lead = scene.followers.length;
+  const bears = [red, yellow, kit.mat("leaf", { gain: 1.2 })].map((mat, i) =>
+    comes(scene, bear(mat), places[i], { yaw: 0.65 - i * 0.12, size: 1.24, leaps: [0.21, 0.42], ...(i ? { after: { who: lead, gap: i * 0.46 } } : { from: [-1.24, 0.04, 1.53], to: [1.44, 0.04, 1.6], speed: 1.9, strolls: 11 }) })
+  );
 
   // ── a tree of candyfloss, cupcakes, rings, a box of popcorn, sweets by the river ──
   const N: Vec3 = [-1.72, 0, 0.42];
@@ -146,11 +147,11 @@ export function candyLand(): Scene {
   scene.add(tipped(ring(-0.98, 0.21, 2.12, 0.15, 0.075), [-0.98, 0.21, 2.12], [1, 0, 0.2], 1.25), (x, y, z) => (z > 2.12 ? (shadeOf(Math.floor(x / 0.045), Math.floor(y / 0.045)) > 0.82 ? cream : { mat: rose, tone: 1 }) : biscuit));
   for (let i = 0; i < 34; i++) {
     const [x, z] = [kit.between(-2.4, 2.4), kit.between(-1.1, 2.4)];
-    if (flat(x, z) > R - 0.15 || wet(x, z) < 0.1 || wet(x, z) > 0.42) continue;
+    if (flat(x, z) > R - 0.15 || wet(x, z) < 0.1 || wet(x, z) > 0.42 || Math.abs(z - 1.56) < 0.3) continue;
     scene.add(ellipsoid(x, 0.05, z, 0.062, 0.05, 0.05), sweets[i % 6]);
   }
   const P: Vec3 = [1.78, 0, 0.62];
-  const box0 = scene.part({ pivot: P, axis: [0, 0, 1] });
+  const box0 = scene.part({ pivot: P, axis: [0, 0, 1], near: { reach: 0.32, turn: 0.1 } });
   scene.put(new Thing().add(lathe([0, 0, 0], [[0, 0.12], [0.36, 0.17]]), (x, _y, z) => (fract((Math.atan2(z, x) / 6.2832) * 7) < 0.5 ? red : cream)).add(uneven(ellipsoid(0, 0.38, 0, 0.17, 0.09, 0.17), 0.05, 13, 2), popcorn), P, { size: 1.05, part: box0 });
   const pop = scene.burst({ at: [P[0], 0.42, P[2]], count: 90, mat: [popcorn, cream], r: 0.052, speed: 1.7, gravity: 2.4, seconds: 1.7, spread: 0.55, wide: 0.1 });
 
@@ -166,7 +167,7 @@ export function candyLand(): Scene {
   scene.spot("Pop the popcorn", [P[0], 0.35, P[2]], 0.28, act.swing(box0, 1.2, { turn: 0.16 }), act.burst(pop), act.burst(pop, 0.45), act.burst(pop, 0.95));
   scene.spot("Shake the candyfloss tree", [N[0], 0.9, N[2]], 0.45, act.burst(sprinkles), act.burst(sprinkles, 0.6));
   scene.spot("Spin the lollipops", [-2.1, 1.22, -0.85], 0.5, ...lollies.map((p, i) => act.spin(p, 3 + i * 0.4, i % 2 ? -3 : 3)));
-  scene.spot("Make the bears dance", [0.62, 0.25, 1.5], 0.68, ...bears.flatMap((p, i) => [act.hop(p, 0.6, 0.24, { after: i * 0.18 }), act.hop(p, 0.7, 0.42, { turn: i % 2 ? 6.2832 : -6.2832, after: 0.75 + i * 0.18 })]));
+  scene.spot("Make the bears dance", { who: lead, at: [places[0][0] - 0.1, 0.3, places[0][2]] }, 0.45, ...bears.flatMap(({ who, part }, i) => [act.hop(part, 0.55, 0.24, { after: i * 0.18 }), act.spin({ who, through: [places[i][0], 0.32, places[i][2]], along: [0, 0, 1] }, 0.8, i % 2 ? 1 : -1, { move: [0, 0.5, 0], after: 0.75 + i * 0.18 })]));
   scene.spot("Bounce the cherry", [C[0], C[1] - 0.1, C[2]], 0.42, act.hop(cherry, 0.95, 0.62, { turn: 6.2832 }), act.hop(cherry, 0.5, 0.18, { after: 0.95 }));
   scene.spot("Make the chocolate gush", [F[0], 0.85, F[2]], 0.5, act.burst(gush), act.burst(gush, 0.5), act.burst(gush, 1.05));
   scene.spot("Light or put out the candles", [Math.cos(0.78) * 2.45, 0.3, Math.sin(0.78) * 2.45], 0.42, act.lamps(1));

@@ -1,5 +1,5 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { flag, lathe, person } from "../extras";
+import { comes, flag, lathe, person } from "../extras";
 import { Kit } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -7,7 +7,7 @@ import { box, capsule, clamp, cylinder, ellipsoid, flat, fract, noise, pole, rin
 
 export function airshipDock(): Scene {
   const scene = new Scene("airship-dock", "Airship dock", { rock: "#7D7C8C", grass: "#8FAE5A", wall: "#F3E4C4", roof: "#2F8F8C", wood: "#A5683F", water: "#58BCD0", light: "#FFD27A", pine: "#2F6A5C", cloth: "#D94F3C", bloom: "#F49AA8", metal: "#C2A878", snow: "#FFF9EC" });
-  scene.about = "A striped airship behind a brass tower, a basket on a rope, and somebody with a parachute.";
+  scene.about = "A striped airship behind a brass tower, and an inventor who flies an aerial screw to your pointer.";
   scene.words = "steampunk zeppelin blimp balloon flying sky plane";
   scene.view = { yaw: 0.26, pitch: 0.24, distance: 18, target: [0, 1.3, 0] };
   scene.light = "dusk";
@@ -38,7 +38,7 @@ export function airshipDock(): Scene {
   scene.add(cylinder(TOP[0], TOP[1] - 0.09, TOP[2], 0.09, 0.03), brass);
   scene.add(sphere(...TOP, 0.085), kit.mat("lit2"), { shadow: false });
   scene.lamp(TOP, { reach: 1.1, power: 0.9, group: 1, halo: 0.55 });
-  const sweep = scene.part({ pivot: TOP, turns: 1 });
+  const sweep = scene.part({ pivot: TOP, turns: 1, watch: { front: [Math.sin(2.2), 0, Math.cos(2.2)], most: Math.PI } });
   scene.put(kit.beam(2.1, 0.06, 0.34, { group: 1, count: 420 }), TOP, { yaw: 2.2, part: sweep });
 
   // ── a pier from the deck to the airship ──
@@ -104,7 +104,7 @@ export function airshipDock(): Scene {
   scene.put(kit.house({ w: 0.42, d: 0.32, h: 0.46, roof: 0.28, walls: "planks", door: -0.12, windows: [["front", 0.22, 0.27, 0.09, 0.08], ["right", 0, 0.27, 0.1, 0.08]], chimney: { x: 0.2, z: -0.1, smoke: true } }), W, { yaw: -0.25 });
   for (const [x, z, s, y, yaw] of [[1.48, 0.12, 0.24, 0, 0.3], [1.76, 0.2, 0.2, 0, -0.2], [1.5, 0.12, 0.17, 0.24, 0.7]]) scene.put(kit.crate(s), here(x, z, y), { yaw });
   scene.put(kit.barrel(0.26), here(1.9, -0.1));
-  scene.put(person(kit, { coat: "leaf", legs: "dark", hat: "straw", hatMat: "wall", wave: true }), here(0.72, 0.62), { yaw: 0.35, size: 1.02 });
+  scene.put(person(kit, { coat: "leaf", legs: "dark", hat: "straw", hatMat: "wall", wave: true }), here(0.72, 0.62), { yaw: 0.35, size: 1.02, looks: 0.9 });
   scene.add(box(...here(0.94, 0.66, 0.08), 0.1, 0.075, 0.045, 0.015), (_x, y) => (Math.abs(y - ground(0.94, 0.66) - 0.08) < 0.014 ? brass : { mat: wood, tone: 0.8 }));
   for (const [x, z, h, r] of [[-0.45, -1.35, 1.0, 0.3], [0.25, -1.55, 1.25, 0.34], [-1.9, 0.35, 0.62, 0.24]]) scene.put(kit.tree(h, r, { mat: "leaf", with: "pine" }), here(x, z));
   scene.put(kit.bush(0.14, "leaf", { dots: "bloom", dotCount: 16 }), here(-0.72, 0.42));
@@ -121,13 +121,13 @@ export function airshipDock(): Scene {
   const pole2 = here(-1.75, 1.05);
   scene.add(pole(pole2, [pole2[0], pole2[1] + 1.12, pole2[2]], 0.02), white);
   scene.add(sphere(pole2[0], pole2[1] + 1.14, pole2[2], 0.03), brass);
-  const ensign = scene.part({ pivot: pole2 });
+  const ensign = scene.part({ pivot: pole2, near: { reach: 0.4, turn: 0.3, at: [pole2[0] + 0.15, pole2[1] + 0.6, pole2[2]] } });
   const cloth = flag(kit, 0.5, ["roof", "wall", "cloth"], { w: 0.42, tall: 0.26 });
   scene.put(Object.assign(new Thing(), { discs: cloth.discs }), pole2, { part: ensign });
 
   const B = here(-0.95, 1.22, 0.02);
   const R = 1.38;
-  const plane = scene.part({ pivot: [B[0], 0, B[2] - R], shown: [0, 0.6, 0] });
+  const plane = scene.part({ pivot: [B[0], 0, B[2] - R], shown: [0, 0.6, 0], near: { reach: 0.45, turn: 0.07, at: [B[0], B[1] + 0.2, B[2]] } });
   scene.put(
     new Thing()
       .add(shape((x, y, z) => (flat(x, y - 0.14) - 0.075 * Math.sqrt(clamp(1 - Math.max(0, (-z - 0.02) / 0.36) ** 1.6, 0.06, 1))) * 0.8 + Math.max(0, z - 0.2, -0.36 - z), [0, 0.14, -0.08], 0.32), (_x, _y, z) => (z > 0.13 ? white : red))
@@ -141,6 +141,32 @@ export function airshipDock(): Scene {
     { yaw: Math.PI / 2, size: 1.2, part: plane }
   );
 
+  // ── an inventor whose screw of canvas climbs through the air to the pointer ──
+  const SCREW = here(1.42, 1.2, 0.02);
+  const TWIST = 8.8;
+  const { who: pilot } = comes(
+    scene,
+    new Thing()
+      .add(cylinder(0, 0.07, 0, 0.21, 0.02, 0.008), (x, _y, z) => ({ mat: wood, tone: fract((x + z * 0.2) / 0.08) < 0.14 ? 0.7 : 1.15 }))
+      .add(together(...[0.5, 2.6, 4.7].map((a) => capsule([Math.sin(a) * 0.17, 0.06, Math.cos(a) * 0.17], [Math.sin(a) * 0.21, 0.02, Math.cos(a) * 0.21], 0.02))), dark)
+      .add(together(...[0.9, 2.5, 3.8, 5.5].map((a) => pole([Math.sin(a) * 0.18, 0.08, Math.cos(a) * 0.18], [0, 0.5, 0], 0.0135))), { mat: wood, tone: 1.3 })
+      .with(person(kit, { coat: "cloth", legs: "dark", hat: "cap", hatMat: "wood" }), [0, 0.09, 0.09], 0, 0.86),
+    SCREW,
+    { yaw: 0.35, size: 1.32, rocks: 0.05, bobs: 0.02, beats: 6, from: [-2.1, 0.2, 1.85], to: [2.1, 3.2, 1.9], speed: 1.5, strolls: 14 }
+  );
+  const screw = scene.part({ pivot: SCREW, turns: -9, move: [0, 0.02, 0], beats: 6, with: { who: pilot, rolls: 5 } });
+  const sail2 = new Thing().add(pole([0, 0.46, 0], [0, 1.0, 0], 0.018), { mat: wood, tone: 1.2 }).add(sphere(0, 1.01, 0, 0.028), brass);
+  const canvas = kit.mat("canvas", { surface: "wall", gain: 1.05, glow: 0.42, grain: 0.05 });
+  for (let q = 0.03; q < 0.42; q += 0.0165)
+    for (let a = 0; a < TWIST; a += 0.0165 / q) {
+      const rim = 0.42 - 0.013 * a;
+      if (q > rim) continue;
+      const up = 0.036;
+      const faces: Vec3 = [up * Math.sin(a), q, -up * Math.cos(a)];
+      for (const f of [1, -1]) sail2.disc({ at: [q * Math.cos(a), 0.54 + up * a + 0.004 * f, q * Math.sin(a)], faces: faces.map((v) => v * f) as Vec3, r: 0.0138, mat: q > rim - 0.035 ? red : fract(a / 0.7854) < 0.05 / (q * 7.5) ? wood : canvas, tone: f > 0 ? 1.05 : 0.86 });
+    }
+  scene.put(sail2, SCREW, { yaw: 0.35, size: 1.32, part: screw });
+
   // ── what a touch does ──
   const water = scene.burst({ at: aboard(0, -1.14, -0.42), count: 240, mat: [kit.mat("splash"), kit.mat("foam")], r: 0.04, speed: 0.5, gravity: 2.5, seconds: 1.9, spread: 0.25, way: [0, -1, 0], wide: 0.07, light: [1, 0.9, 0, 0] });
   const drops = scene.burst({ at: [aboard(0, 0, -0.42)[0], ground(0.58, 0) + 0.05, A[2]], count: 90, mat: kit.mat("splash"), r: 0.03, speed: 1.1, gravity: 2.8, seconds: 1.1, spread: 0.9, wide: 0.12, light: [1, 0.9, 0, 0] });
@@ -153,6 +179,7 @@ export function airshipDock(): Scene {
   scene.spot("Blow the airship's whistle", aboard(-0.1, -0.62, -0.4), 0.2, act.burst(steam), act.hop(fleet.ship, 0.5, 0.03), act.hop(fleet.captain, 0.5, 0.03), act.hop(fleet.basket, 0.5, 0.03));
   scene.spot("Drop the ballast water", aboard(-0.1, -1.06, -0.62), 0.18, act.burst(water), act.burst(drops, 1.05), act.burst(water, 0.5), act.burst(drops, 1.6));
   scene.spot("Fly the biplane", [B[0], B[1] + 0.2, B[2]], 0.38, act.spin(plane, 7, 2, { move: [0, 1.05, 0] }));
+  scene.spot("Crank up the aerial screw", { who: pilot, at: [SCREW[0], SCREW[1] + 0.6, SCREW[2]] }, 0.5, act.spin(screw, 2.6, -6), act.hop({ who: pilot }, 2.4, 0.7));
   scene.spot("Raise or lower the flag", [pole2[0] + 0.15, pole2[1] + 0.6, pole2[2]], 0.34, act.flip(ensign, 1.8, { move: [0, 0.58, 0] }));
   scene.spot("Switch the beacon", TOP, 0.24, act.lamps(1));
   scene.spot("Switch the lanterns", [T[0], 2.05, T[2] + 0.2], 0.34, act.lamps(0));

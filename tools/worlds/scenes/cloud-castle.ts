@@ -4,10 +4,11 @@ import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
 import { box, capsule, clamp, cylinder, ellipsoid, flat, fract, melted, noise, pole, ring, shape, sphere, tipped, together, uneven, unit, without, type Vec3 } from "../shapes";
+import { flies } from "../wings";
 
 export function cloudCastle(): Scene {
   const scene = new Scene("cloud-castle", "Castle in the clouds", { rock: "#A8A4D8", grass: "#8FD6A8", wall: "#FBE8F0", roof: "#6C7BE8", wood: "#B07A8C", water: "#7CC8F4", light: "#FFD36A", pine: "#58B8A0", cloth: "#FF7E9A", bloom: "#FFB08A", metal: "#B8C0E0", snow: "#FFFFFF" });
-  scene.about = "A rainbow to slide down, a horse with wings, a harp, and rain for whoever is below.";
+  scene.about = "A winged horse flies to your pointer, and somebody is waiting to slide down the rainbow.";
   scene.words = "sky pegasus dream fairy tale music fishing";
   scene.view = { yaw: 0.32, pitch: 0.28, distance: 18, target: [0, 0.82, 0] };
   scene.light = "day";
@@ -46,7 +47,7 @@ export function cloudCastle(): Scene {
   scene.add(shape((x, y, z) => Math.max(Math.abs(x - 0.02) - 0.54, (y - 1.24 + Math.abs(z + 0.62) * 0.86) * 0.75, 0.9 - y), [0.02, 1.05, -0.62], 0.75), (_x, y, z) => kit.tiles(roof, 1.3 - y + Math.abs(z) * 0.4, _x, 0.1));
   scene.add(shape((x, y, z) => Math.max(flat(x - 0.02, Math.max(0, y - 0.56)) - 0.1, 0.42 - y, Math.abs(z + 0.29) - 0.03), [0.02, 0.56, -0.29], 0.2), (x, y) => (Math.abs(x - 0.02) < 0.016 || Math.abs(y - 0.56) < 0.014 ? gold : kit.mat("lit")), { shadow: false });
   for (const [x, y, z] of [[-0.62, 0.7, -0.3], [0.66, 0.6, -0.3], [0.02, 0.5, 0.0]] as const) scene.lamp([x, y, z], { reach: 0.8, power: 0.75 });
-  const gate = scene.part({ pivot: [0.02, 0.06, 0.12], axis: [1, 0, 0] });
+  const gate = scene.part({ pivot: [0.02, 0.06, 0.12], axis: [1, 0, 0], near: { reach: 0.32, turn: 0.3, at: [0.02, 0.3, 0.16], stays: 0.8 } });
   scene.add(shape((x, y, z) => Math.max(flat(x - 0.02, Math.max(0, y - 0.3)) - 0.16, 0.04 - y, Math.abs(z - 0.14) - 0.022), [0.02, 0.24, 0.14], 0.3), (x, y) => ({ mat: Math.abs(y - 0.16) < 0.018 || Math.abs(y - 0.34) < 0.018 ? gold : wood, tone: fract(x / 0.07) < 0.18 ? 0.65 : 1.05 }), { part: gate });
   const pennants = [[-0.62, 2.12, -0.66], [0.66, 1.82, -0.66], [0.02, 2.56, -0.98]].map(([x, y, z], n) => {
     for (let i = 0; i < 9; i++) for (let j = 0; j < 5 - Math.floor(i / 2); j++) for (const f of [-1, 1]) scene.disc({ at: [x + 0.02 + i * 0.028, y - j * 0.028 - i * 0.012, z + 0.02 * Math.sin(i)], faces: [-0.2, 0.1, f], r: 0.022, mat: n === 1 ? gold : pink, moves: DISC.sway, start: 0.2 + i * 0.08 });
@@ -71,25 +72,24 @@ export function cloudCastle(): Scene {
   const slider = scene.part({ pivot: [START[0], START[1], START[2]], axis: [0, 1, 0], shown: [0.2, 0.5, 0.2] });
   scene.put(person(kit, { coat: "bloom", legs: "roof", hat: "none", sits: true, wave: true }).add(together(sphere(0, 0.275, -0.012, 0.056), capsule([0, 0.25, -0.05], [0, 0.14, -0.07], 0.024)), gold), [START[0], START[1] + 0.02, START[2]], { yaw: 0.8, size: 0.95, part: slider });
 
-  // ── the horse with wings ──
+  // ── the horse with wings, which flies to the pointer ──
   const P: Vec3 = [-1.62, 0.04, 0.72];
   const LOOP: Vec3 = [-1.0, 0.9, 0.2];
-  const flying = scene.part({ pivot: LOOP, axis: [0, 1, 0] });
   const coat = kit.mat("horse", { surface: "snow", gain: 1.02, glow: 0.45, grain: 0.03 });
   const mane = kit.mat("mane", { surface: "cloth", gain: 1.1, grain: 0.06 });
   const horse = beast(kit, { coat, long: 0.26, wide: 0.115, deep: 0.125, legs: 0.28, thick: 0.032, neck: [0.09, 0.24], head: 0.1, tail: "none", ears: "up" });
   horse.add(uneven(capsule([0, 0.42, -0.25], [0, 0.2, -0.36], 0.05), 0.02, 12, 2), mane);
   horse.add(shape((x, y, z) => { const v = clamp((y - 0.44) / 0.28, 0, 1); return Math.max(Math.abs(x) - 0.026, Math.abs(z - 0.12 - 0.17 * v) - 0.052 - 0.014 * Math.sin(y * 60), 0.42 - y, y - 0.78) * 0.7; }, [0, 0.6, 0.2], 0.26), mane);
   horse.add(shape((x, y, z) => { const v = (y - 0.72) / 0.2; return Math.max(flat(x, z - 0.36 - 0.12 * v) - 0.024 * (1 - v), -v * 0.2, (v - 1) * 0.2) * 0.7; }, [0, 0.82, 0.42], 0.14), gold);
-  const wing = (s: number) => {
-    for (let i = 0; i < 7; i++) {
-      const a = 0.25 + i * 0.16;
-      horse.add(capsule([s * 0.1, 0.48, 0.02 - i * 0.03], [s * (0.12 + 0.36 * Math.sin(a + 0.35)), 0.5 + 0.42 * Math.cos(a * 0.9), -0.06 - i * 0.055], 0.034 - i * 0.002), { mat: down, tone: i & 1 ? 0.9 : 1.06 });
-    }
+  /** Seven feathers a side: raised while it stands, spread out while it flies. */
+  const feathers = (to: (i: number) => [Vec3, Vec3]): Thing => {
+    const wing = new Thing();
+    for (let i = 0; i < 7; i++) wing.add(capsule(...to(i), 0.034 - i * 0.002), { mat: down, tone: i & 1 ? 0.9 : 1.06 });
+    return wing;
   };
-  wing(1);
-  wing(-1);
-  scene.put(horse, P, { yaw: 2.0, part: flying });
+  const raised = (s: number) => feathers((i) => { const a = 0.25 + i * 0.16; return [[s * 0.1, 0.48, 0.02 - i * 0.03], [s * (0.12 + 0.36 * Math.sin(a + 0.35)), 0.5 + 0.42 * Math.cos(a * 0.9), -0.06 - i * 0.055]]; });
+  const spread = (s: number) => feathers((i) => [[0, 0, 0.05 - i * 0.032], [s * (0.56 - i * 0.05), 0.04, 0.03 - i * 0.08]]);
+  const { who: winged } = flies(scene, { body: horse, wing: spread, shoulder: [0.09, 0.5, 0] }, P, { yaw: 2, flaps: 0.6, beats: 15, rest: new Thing().with(horse).with(raised(1)).with(raised(-1)), from: [-2.3, -0.2, 1.9], to: [2.3, 2.4, 1.95], speed: 2.2, strolls: 15 });
 
   // ── a harp of gold, a well that rains, somebody who fishes for stars ──
   const A: Vec3 = [-0.98, 0.04, 1.08];
@@ -99,17 +99,17 @@ export function cloudCastle(): Scene {
     A,
     { yaw: 0.35, size: 1.05 }
   );
-  const strings = scene.part({ pivot: [A[0], A[1] + 0.3, A[2]], axis: [Math.cos(0.35), 0, -Math.sin(0.35)] });
+  const strings = scene.part({ pivot: [A[0], A[1] + 0.3, A[2]], axis: [Math.cos(0.35), 0, -Math.sin(0.35)], swing: 0.06, beats: 40, near: { reach: 0.32, wakes: true } });
   for (let i = 0; i < 6; i++) for (let y = 0.09; y < 0.54; y += 0.02) { const x = -0.13 + i * 0.05 + 0.04 * (y / 0.5) * (i / 5); scene.disc({ at: [A[0] + Math.cos(0.35) * x * 1.05, A[1] + y * 1.05, A[2] - Math.sin(0.35) * x * 1.05], faces: [0.3, 0.1, 0.9], r: 0.012, mat: white, part: strings, light: [1, 1, 0, 0] }); }
   const R: Vec3 = [1.06, 0.04, 1.02];
   scene.put(new Thing().add(without(cylinder(0, 0.11, 0, 0.2, 0.12, 0.02), cylinder(0, 0.18, 0, 0.145, 0.14)), (x, y, z) => ({ mat: stone, tone: fract(y / 0.08) < 0.18 || fract((Math.atan2(z, x) / 6.2832) * 10 + (Math.floor(y / 0.08) & 1) * 0.5) < 0.12 ? 0.75 : 1.05 })).add(cylinder(0, 0.15, 0, 0.145, 0.014), { mat: water, tone: 1.2 }, { moves: DISC.glint }).add(together(pole([-0.17, 0.1, 0], [-0.17, 0.56, 0], 0.02), pole([0.17, 0.1, 0], [0.17, 0.56, 0], 0.02), pole([-0.2, 0.44, 0], [0.24, 0.44, 0], 0.022)), wood).add(shape((x, y, z) => Math.max((y - 0.74 + Math.abs(z) * 0.95) * 0.7, 0.72 - Math.abs(z) * 0.95 - 0.06 - y, 0.5 - y, Math.abs(x) - 0.25), [0, 0.6, 0], 0.34), (x, y, z) => kit.tiles(roof, 0.74 - y, x + z, 0.08)), R, { yaw: 0.3 });
-  const bucket = scene.part({ pivot: [R[0], R[1] + 0.24, R[2]], axis: [0, 0, 1], shown: [0, 0.2, 0] });
+  const bucket = scene.part({ pivot: [R[0], R[1] + 0.24, R[2]], axis: [0, 0, 1], shown: [0, 0.2, 0], near: { reach: 0.3, move: [0, 0.09, 0], at: [R[0], R[1] + 0.3, R[2]] } });
   scene.add(together(cylinder(R[0], R[1] + 0.13, R[2], 0.06, 0.055, 0.01), pole([R[0], R[1] + 0.18, R[2]], [R[0], R[1] + 0.42, R[2]], 0.01)), (_x, y) => (y > R[1] + 0.19 ? white : { mat: wood, tone: 1.2 }), { part: bucket });
   const S: Vec3 = [0.3, 0.05, 1.5];
   scene.put(person(kit, { coat: "roof", legs: "cloth", hat: "cap", hatMat: "cloth", sits: true }), [S[0], S[1], S[2] - 0.08], { yaw: 0.35, size: 1.05 });
   scene.add(pole([S[0] + 0.1, S[1] + 0.12, S[2] + 0.04], [S[0] + 0.26, S[1] + 0.46, S[2] + 0.42], 0.014, 0.009), wood);
   const HOOK: Vec3 = [S[0] + 0.26, S[1] + 0.46, S[2] + 0.42];
-  const star = scene.part({ pivot: HOOK, axis: [0, 0, 1], swing: 0.12, beats: 3 });
+  const star = scene.part({ pivot: HOOK, axis: [0, 0, 1], swing: 0.12, beats: 3, near: { reach: 0.36, move: [0, 0.12, 0], at: [HOOK[0], HOOK[1] - 0.65, HOOK[2]] } });
   for (let y = 0; y < 0.7; y += 0.03) scene.disc({ at: [HOOK[0], HOOK[1] - y, HOOK[2]], faces: [0.2, 0.1, 0.9], r: 0.011, mat: white, part: star, light: [1, 1, 0, 0] });
   const five = (x: number, y: number) => { const a = Math.atan2(x, y); return flat(x, y) - (0.082 + 0.045 * Math.cos(a * 5)); };
   scene.add(shape((x, y, z) => Math.max(five(x - HOOK[0], y - HOOK[1] + 0.76), Math.abs(z - HOOK[2]) - 0.026) * 0.55, [HOOK[0], HOOK[1] - 0.76, HOOK[2]], 0.15), { mat: kit.mat("star", { surface: "light", gain: 0.86, glow: 0.55 }), tone: 1 }, { part: star, shadow: false });
@@ -125,17 +125,19 @@ export function cloudCastle(): Scene {
 
   const puff = kit.mat("puff", { surface: "snow", gain: 1.08, soft: true });
   const landing = scene.burst({ at: [TO[0] - 0.02, 0.08, TO[2]], count: 90, mat: puff, r: 0.05, speed: 0.8, gravity: 1.3, seconds: 1.3, spread: 1.2, wide: 0.14, light: [1, 0.9, 0, 0] });
-  const take = scene.burst({ at: [P[0], 0.08, P[2]], count: 80, mat: puff, r: 0.05, speed: 0.6, gravity: 1.0, seconds: 1.3, spread: 1.5, wide: 0.2, light: [1, 0.9, 0, 0] });
+  const take = scene.burst({ who: winged, at: [P[0], 0.08, P[2]], count: 80, mat: puff, r: 0.05, speed: 0.6, gravity: 1.0, seconds: 1.3, spread: 1.5, wide: 0.2, light: [1, 0.9, 0, 0] });
   const notes = scene.burst({ at: [A[0], A[1] + 0.4, A[2] + 0.06], count: 60, mat: [gold, pink, colours[4]], r: 0.03, speed: 0.75, gravity: -0.12, seconds: 1.9, spread: 0.9, wide: 0.12, light: [1, 1, 0, 0] });
   const rain = scene.burst({ at: [-2.02, 1.72, 0.2], count: 320, mat: kit.mat("splash"), r: 0.024, speed: 0.9, gravity: 2.2, seconds: 1.45, spread: 0.12, wide: 0.34, way: [0, -1, 0], light: [1, 0.9, 0, 0] });
   const splash = scene.burst({ at: [R[0], R[1] + 0.3, R[2]], count: 70, mat: kit.mat("splash"), r: 0.026, speed: 0.9, gravity: 2.2, seconds: 1, spread: 0.7, wide: 0.05, light: [1, 0.9, 0, 0] });
   const dust = scene.burst({ at: [HOOK[0], HOOK[1] - 0.35, HOOK[2] + 0.05], count: 60, mat: kit.mat("glow"), r: 0.022, speed: 0.6, gravity: 0.5, seconds: 1.4, spread: 1.3, light: [1, 1, 0, 0] });
 
+  // The dark cloud rains on a pointer that comes near.
+  scene.parts[grey].near = { reach: 0.42, move: [0, -0.06, 0], throws: { bursts: [rain], by: [0, 0, 0] } };
   const RIDE = 6;
   const d = (u: number): Vec3 => { const p = bend(u); return [p[0] - START[0], p[1] - START[1], p[2] - START[2]]; };
   const end = d(0.985);
   scene.spot("Slide down the rainbow", [FROM[0] + 0.32, FROM[1] + 0.35, FROM[2] + 0.3], 0.42, act.go(slider, RIDE, { move: end }), act.bow(slider, RIDE * 0.38, [0, 0.52, 0]), act.burst(landing, RIDE * 0.35), act.bow(slider, RIDE * 0.38, [0, 0.52, 0], RIDE * 0.62));
-  scene.spot("Send the winged horse up", [P[0], P[1] + 0.45, P[2]], 0.42, act.burst(take), act.spin(flying, 5.4, 1, { move: [0.3, 1.0, -0.2] }));
+  scene.spot("Send the winged horse up", { who: winged, at: [P[0], P[1] + 0.45, P[2]] }, 0.44, act.burst(take), act.spin({ who: winged, through: LOOP, along: [0, 1, 0] }, 5.4, 1, { move: [0.3, 1.0, -0.2] }));
   scene.spot("Open the castle gate", [0.02, 0.3, 0.16], 0.28, act.go(gate, 4.6, { turn: 1.45 }));
   scene.spot("Play the harp", [A[0], A[1] + 0.32, A[2]], 0.32, act.burst(notes), act.burst(notes, 0.5), act.burst(notes, 1.0), act.swing(strings, 1.6, { turn: 0.16 }));
   scene.spot("Let the cloud rain", [-2.0, 1.86, 0.2], 0.42, act.burst(rain), act.burst(rain, 0.7), act.burst(rain, 1.4), act.swing(grey, 2.2, { turn: 0.14 }));

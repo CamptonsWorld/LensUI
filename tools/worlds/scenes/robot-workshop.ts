@@ -1,4 +1,4 @@
-import { gear, lathe, person } from "../extras";
+import { comes, gear, lathe, person, wheel } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing, type Paint, type Painter } from "../sculpt";
 import { skyLike } from "../skies";
@@ -6,7 +6,7 @@ import { box, capsule, cone, cylinder, ellipsoid, flat, fract, melted, placed, p
 
 export function robotWorkshop(): Scene {
   const scene = new Scene("robot-workshop", "Robot workshop", { rock: "#6B7C8C", grass: "#7BE08A", wall: "#F3EADA", roof: "#FF9238", wood: "#8A5A3C", water: "#4FD6F2", light: "#FFD27A", pine: "#1E5663", cloth: "#E8493C", bloom: "#FF8FA8", metal: "#8FA6B4", snow: "#F6FBFF" });
-  scene.about = "A big robot half finished, an arm that welds, a coil that throws sparks and a robot dog.";
+  scene.about = "A half-built robot, an arm that welds, and a robot on one wheel that rolls to your pointer.";
   scene.words = "robots engineer laboratory factory machine science tools";
   scene.view = { yaw: 0.56, pitch: 0.42, distance: 17, target: [-0.1, 0.85, 0] };
   scene.key = [0.25, 0.62, 0.75];
@@ -76,7 +76,7 @@ export function robotWorkshop(): Scene {
   for (const [x, y] of [[-0.16, -0.12], [0.17, 0.12], [-0.17, 0.14], [0.16, -0.14]]) scene.add(tipped(cylinder(B[0] + x, 1.12 + y, B[2] + 0.24, 0.045, 0.02), [B[0] + x, 1.12 + y, B[2] + 0.24], [1, 0, 0], Math.PI / 2), brass);
   const neck: Vec3 = [B[0], 1.62, B[2]];
   scene.add(together(pole([B[0], 1.55, B[2]], [B[0], 1.72, B[2]], 0.07), ring(B[0], 1.63, B[2], 0.08, 0.025)), dark);
-  const head = scene.part({ pivot: neck, axis: [0, 0, 1], swing: 0.05, beats: 2 });
+  const head = scene.part({ pivot: neck, axis: [0, 0, 1], swing: 0.05, beats: 2, watch: { front: [0, 0, 1], most: 0.6 } });
   scene.put(
     new Thing()
       .add(melted(0.04, box(0, 0.24, 0, 0.33, 0.17, 0.24, 0.09), ellipsoid(0, 0.36, 0, 0.29, 0.13, 0.21)), (_x, y, z) => (z > 0.215 && y > 0.13 && y < 0.36 ? black : { mat: cream, tone: y > 0.42 ? 1.15 : 1.02 }))
@@ -95,7 +95,7 @@ export function robotWorkshop(): Scene {
     return new Thing().add(sphere(0, 0, 0, 0.13), orange).add(together(capsule([0, 0, 0], elbow, 0.055), capsule(elbow, hand, 0.05)), (x, y, z) => ({ mat: iron, tone: fract((Math.abs(x) + Math.abs(y) + z) / 0.07) < 0.4 ? 0.75 : 1.15 })).add(sphere(...elbow, 0.075), metal).add(melted(0.02, sphere(...hand, 0.08), ...claw), orange);
   };
   const S: Vec3 = [B[0] + 0.55, 1.32, B[2]];
-  const arm = scene.part({ pivot: S, axis: [0, 0, 1], swing: 0.03, beats: 2, start: 1 });
+  const arm = scene.part({ pivot: S, axis: [0, 0, 1], swing: 0.03, beats: 2, start: 1, near: { reach: 0.55, turn: 0.22 } });
   scene.put(armOf(1, true), S, { part: arm });
   scene.put(armOf(-1, false), [B[0] - 0.55, 1.32, B[2]]);
   // Cables from its back to a box on the wall.
@@ -104,7 +104,7 @@ export function robotWorkshop(): Scene {
   // ── the arm that welds: it turns on its foot ──
   const A: Vec3 = [1.36, 0, -0.72];
   scene.add(together(cylinder(A[0], 0.07, A[2], 0.27, 0.07, 0.02), cylinder(A[0], 0.2, A[2], 0.17, 0.08, 0.02)), (_x, y) => (y > 0.13 ? orange : iron));
-  const welder = scene.part({ pivot: [A[0], 0, A[2]], axis: [0, 1, 0], swing: 0.16, beats: 1 });
+  const welder = scene.part({ pivot: [A[0], 0, A[2]], axis: [0, 1, 0], swing: 0.16, beats: 1, near: { reach: 0.6, turn: 0.3, at: [A[0] - 0.1, 0.85, A[2] + 0.3] } });
   const tip: Vec3 = [-0.28, 0.52, 0.86];
   scene.put(new Thing().add(sphere(0, 0.32, 0, 0.12), iron).add(melted(0.02, capsule([0, 0.32, 0], [0.05, 0.98, -0.22], 0.075)), { mat: orange, tone: 1.02 }).add(sphere(0.05, 1.0, -0.22, 0.1), iron).add(capsule([0.05, 1.0, -0.22], [-0.2, 1.06, 0.62], 0.055), { mat: orange, tone: 1.02 }).add(together(sphere(-0.2, 1.06, 0.62, 0.075), pole([-0.2, 1.06, 0.62], [-0.27, 0.66, 0.82], 0.035)), iron).add(pole([-0.27, 0.68, 0.81], [tip[0], tip[1] + 0.02, tip[2]], 0.026, 0.008), brass).add(capsule([0, 0.4, -0.09], [0, 0.95, -0.34], 0.022), red), A, { part: welder });
   scene.lamp([A[0] + tip[0], A[1] + tip[1], A[2] + tip[2]], { reach: 0.9, power: 0.9, halo: 0.3 });
@@ -166,14 +166,14 @@ export function robotWorkshop(): Scene {
       .add(capsule([0, 0.28, -0.17], [0, 0.42, -0.25], 0.012), metal)
       .add(sphere(0, 0.43, -0.255, 0.024), kit.mat("lit2")),
     G,
-    { yaw: 0.75, size: 1.12, part: dog }
+    { yaw: 0.75, size: 1.12, part: dog, looks: 1.0 }
   );
-  scene.put(person(kit, { coat: "roof", legs: "pine", hat: "cap", hatMat: "brass", wave: true }), [0.12, 0, 1.32], { yaw: 0.5, size: 1.2 });
+  scene.put(person(kit, { coat: "roof", legs: "pine", hat: "cap", hatMat: "brass", wave: true }), [0.12, 0, 1.32], { yaw: 0.5, size: 1.2, looks: 0.9 });
   scene.put(kit.crate(0.36), [2.2, 0, -0.42], { yaw: 0.12 });
   scene.put(kit.crate(0.28), [2.2, 0.36, -0.42], { yaw: -0.2 });
   scene.put(kit.crate(0.3), [2.24, 0, -0.02], { yaw: -0.1 });
   scene.put(kit.barrel(0.42), [-2.18, 0, 1.68]);
-  scene.put(kit.cat("ginger", {}), [2.2, 0.64, -0.42], { yaw: 0.3, size: 0.95 });
+  scene.put(kit.cat("ginger", {}), [2.2, 0.64, -0.42], { yaw: 0.3, size: 0.95, looks: 0.8 });
   for (const [x, z] of [[-1.45, 0.5], [1.42, 1.2]]) {
     scene.add(pole([x, 1.98, z], [x, 2.5, z], 0.012), black);
     scene.add(cone(x, 1.94, z, 0.24, 0.05, 0.07), { mat: orange, tone: 1 }, { shadow: false });
@@ -183,12 +183,47 @@ export function robotWorkshop(): Scene {
   scene.add(together(pole([-1.45, 2.5, 0.5], [-W + 0.05, 2.28, 0.5], 0.02), pole([1.42, 2.5, 1.2], [1.42, 2.28, -D + 0.05], 0.02)), black);
   scene.lamp([B[0], 1.5, B[2] + 0.9], { reach: 1.2, power: 0.4, group: 1 });
 
+  // ── a robot on one wheel: it rolls to the pointer, and its head looks round ──
+  const U: Vec3 = [-0.08, 0, 1.72];
+  const K = 1.32;
+  const [front, side]: Vec3[] = [[Math.sin(0.9), 0, Math.cos(0.9)], [Math.cos(0.9), 0, -Math.sin(0.9)]];
+  const { who: rolls } = comes(
+    scene,
+    new Thing()
+      .add(together(...[-1, 1].map((s) => capsule([s * 0.05, 0.12, 0], [s * 0.05, 0.27, 0], 0.0175)), capsule([-0.05, 0.27, 0], [0.05, 0.27, 0], 0.02)), metal)
+      .add(melted(0.02, box(0, 0.37, 0, 0.1, 0.09, 0.075, 0.04)), (_x, y) => (Math.abs(y - 0.37) < 0.017 ? white : { mat: red, tone: 1.05 }))
+      .add(together(...[-1, 1].map((s) => sphere(s * 0.11, 0.42, 0, 0.032))), orange)
+      .add(together(capsule([-0.12, 0.42, 0], [-0.21, 0.36, 0.05], 0.0175), capsule([0.12, 0.42, 0], [0.2, 0.53, 0.05], 0.0175), pole([0, 0.45, 0], [0, 0.54, 0], 0.02)), iron)
+      // A spanner in its hand.
+      .add(together(capsule([0.17, 0.5, 0.05], [0.26, 0.63, 0.05], 0.018), without(tipped(cylinder(0.275, 0.655, 0.05, 0.042, 0.016), [0.275, 0.655, 0.05], [1, 0, 0], Math.PI / 2), box(0.3, 0.69, 0.05, 0.02, 0.03, 0.03))), { mat: metal, tone: 1.3 }),
+    U,
+    { yaw: 0.9, size: K, rocks: 0.045, beats: 9, from: [-1.7, 0, 1.68], to: [2.2, 0, 1.73], speed: 1.9, strolls: 12 }
+  );
+  const axle = scene.part({ pivot: [U[0], 0.12 * K, U[2]], axis: side, with: { who: rolls, rolls: 1 / (0.12 * K) } });
+  scene.put(wheel(kit, 0.12, 0.034, black, orange), U, { yaw: 0.9, size: K, part: axle });
+  const nape: Vec3 = [U[0], 0.53 * K, U[2]];
+  const looks = scene.part({ pivot: nape, axis: front, swing: 0.045, beats: 9, move: side.map((v) => -v * 0.53 * K * 0.045) as Vec3, watch: { front, most: 1.2 }, with: { who: rolls } });
+  scene.put(
+    new Thing()
+      .add(melted(0.02, box(0, 0.075, 0, 0.1, 0.066, 0.075, 0.035)), { mat: cream, tone: 1.05 })
+      .add(ellipsoid(0, 0.078, 0.07, 0.055, 0.046, 0.02), black)
+      .add(sphere(0, 0.078, 0.078, 0.028), eyes, { shadow: false })
+      .add(together(sphere(-0.105, 0.075, 0, 0.026), sphere(0.105, 0.075, 0, 0.026)), orange)
+      .add(pole([0, 0.13, 0], [0.02, 0.21, 0], 0.0125), metal)
+      .add(sphere(0.02, 0.225, 0, 0.024), kit.mat("lit2")),
+    nape,
+    { yaw: 0.9, size: K, part: looks }
+  );
+
   const weld = scene.burst({ at: [A[0] + tip[0], tip[1], A[2] + tip[2]], count: 130, mat: [kit.mat("ember", { group: undefined }), white], r: 0.028, speed: 1.35, gravity: 2.7, seconds: 0.85, spread: 1.1, wide: 0.02, light: [1, 1, 0, 0] });
   const beep = scene.burst({ at: [G[0] + 0.15, 0.62, G[2] + 0.15], count: 12, mat: [heart, spark], r: 0.036, speed: 0.55, gravity: -0.05, seconds: 1.3, spread: 0.7, light: [1, 1, 0, 0] });
+  // The coil throws sparks at a pointer that comes too near.
+  scene.part({ pivot: [C[0], 1.36, C[2]], near: { reach: 0.42, throws: { bursts: [zap], by: [0, 0, 0] } } });
   scene.spot("Wake the big robot", [B[0], 1.35, B[2] + 0.2], 0.62, act.swing(head, 2.4, { turn: 0.26 }), act.swing(arm, 2.4, { turn: 0.55, after: 0.2 }), act.hop(head, 0.5, 0.12, { after: 0.1 }));
   scene.spot("Weld a robot", [A[0] - 0.1, 0.85, A[2] + 0.3], 0.5, act.swing(welder, 3, { turn: 0.32 }), act.burst(weld, 0.1), act.burst(weld, 0.6), act.burst(weld, 1.1), act.burst(weld, 1.6));
   scene.spot("Charge the coil", [C[0], 1.1, C[2]], 0.45, act.burst(zap), act.burst(zap, 0.5), act.burst(zap, 1.0), act.burst(glow, 0.1), act.burst(glow, 1.05));
   scene.spot("Call the robot dog", [G[0], 0.28, G[2]], 0.34, act.go(dog, 4, { move: [0.95, 0, 0.32], turn: 0.5 }), act.hop(dog, 0.4, 0.16), act.hop(dog, 0.4, 0.16, { after: 0.5 }), act.hop(dog, 0.4, 0.16, { after: 1.0 }), act.burst(beep, 0.2));
+  scene.spot("Make the one-wheeled robot spin", { who: rolls, at: [U[0], 0.42 * K, U[2]] }, 0.34, act.spin({ who: rolls, through: U, along: [0, 1, 0] }, 1.8, 3));
   scene.spot("Speed up the turntable", [T[0], 0.3, T[2]], 0.58, act.spin(table, 3.4, 2));
   scene.spot("Spin the gears", [-1.4, 1.62, -D + 0.2], 0.5, ...cogs.map((c, i) => act.spin(c, 3.2, i ? -4 : 2)));
   scene.spot("Switch the workshop lights", [1.42, 1.9, 1.2], 0.32, act.lamps(0));

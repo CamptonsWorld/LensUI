@@ -6,7 +6,7 @@ import { box, capsule, clamp, cone, ellipsoid, flat, fract, melted, noise, pole,
 
 export function jungleTemple(): Scene {
   const scene = new Scene("jungle-temple", "Jungle temple", { rock: "#8C8F78", grass: "#5FA84A", wall: "#E8D9A8", roof: "#F0793A", wood: "#7A5638", water: "#46B8B0", light: "#FFD060", pine: "#2E7A4E", cloth: "#E03A3A", bloom: "#F77FB0", metal: "#8A9690", snow: "#F8FFE8" });
-  scene.about = "A mossy step pyramid with gold behind its door, a monkey on a vine and a log that is really a crocodile.";
+  scene.about = "Gold lies behind the pyramid's door, and an explorer on a rolling stone wobbles to your pointer.";
   scene.words = "ruins maya aztec rainforest adventure explorer treasure birds";
   scene.view = { yaw: 0.44, pitch: 0.32, distance: 17, target: [0, 0.75, 0] };
   scene.light = "day";
@@ -16,10 +16,12 @@ export function jungleTemple(): Scene {
   const [stone, moss, leaf, wood, gold, dark] = [kit.mat("rock", { grain: 0.12 }), kit.mat("grass"), kit.mat("leaf"), kit.mat("wood"), kit.mat("treasure", { surface: "light", gain: 0.95, grain: 0.1 }), kit.mat("black")];
 
   // ── the ground: jungle floor, a stream across the front, worn paving up to the steps ──
-  const [W, D] = [2.85, 2.05];
+  const [W, D] = [2.85, 2.48];
   const stream = (x: number, z: number) => Math.abs(z - 1.42 - 0.13 * Math.sin(x * 1.6 + 0.4) - 0.05 * x) - 0.3;
   const paved = (x: number, z: number) => Math.max(Math.abs(x) - 0.42 - 0.1 * noise(z * 4, 1, x), z - 1.05, -0.4 - z);
-  const hill = (x: number, z: number) => 0.06 * noise(x * 1.2, 1, z * 1.2) + 0.1 * step(-1.2, -2, z) - 0.24 * step(0.1, -0.1, stream(x, z));
+  /** Where the stone has rolled up and down in front, the ground is level and bare. */
+  const RUT = 2.15;
+  const hill = (x: number, z: number) => 0.06 * noise(x * 1.2, 1, z * 1.2) * step(1.95, 1.75, z) + 0.1 * step(-1.2, -2, z) - 0.24 * step(0.1, -0.1, stream(x, z));
   kit.slab({
     w: W,
     d: D,
@@ -27,6 +29,7 @@ export function jungleTemple(): Scene {
     hill,
     paint: (x, z) => {
       if (stream(x, z) < 0.05) return { mat: kit.mat("soil"), tone: 1 };
+      if (Math.abs(z - RUT) < 0.11 + 0.05 * noise(x * 4, 1, z * 4)) return { mat: kit.mat("soil"), tone: 1.3 + 0.2 * noise(x * 9, 1, z * 9) };
       if (paved(x, z) < 0) { const [u, v] = [Math.floor((x + 9) / 0.21), Math.floor((z + 9) / 0.21)]; return fract((x + 9) / 0.21) < 0.13 || fract((z + 9) / 0.21) < 0.13 || shadeOf(u, v) > 0.8 ? { mat: moss, tone: 0.8 } : { mat: stone, tone: 0.85 + 0.25 * shadeOf(v, u) }; }
       return { mat: moss, tone: 0.72 + 0.34 * noise(x * 2.2, 0, z * 2.2) };
     },
@@ -77,7 +80,7 @@ export function jungleTemple(): Scene {
   scene.add(uneven(ellipsoid(house[0], house[1] + 0.02, house[2] + 0.12, 0.17, 0.2, 0.16), 0.05, 16, 5), (x, y, z) => ({ mat: gold, tone: 0.8 + 0.5 * noise(x * 24, y * 24, z * 24) }));
   scene.add(melted(0.03, sphere(house[0], house[1] + 0.29, house[2] + 0.12, 0.055), cone(house[0], house[1] + 0.22, house[2] + 0.12, 0.05, 0.02, 0.05)), { mat: gold, tone: 1.35 });
   scene.lamp([house[0], house[1] + 0.25, house[2] + 0.42], { reach: 0.95, power: 1.3, group: 1, halo: 0.45 });
-  const door = scene.part({ pivot: [house[0], house[1] + 0.21, house[2] + 0.3] });
+  const door = scene.part({ pivot: [house[0], house[1] + 0.21, house[2] + 0.3], near: { reach: 0.34, move: [0, -0.1, 0], stays: 0.8 } });
   scene.add(box(house[0], house[1] + 0.21, house[2] + 0.3, 0.145, 0.215, 0.026, 0.008), (x, y, z) => { const r = flat(x - house[0], y - house[1] - 0.24); return r < 0.03 || Math.abs(r - 0.085) < 0.018 || (r > 0.1 && fract(y / 0.09) < 0.2) ? { mat: stone, tone: 0.55 } : { mat: stone, tone: 1.25 + 0.1 * noise(x * 9, y * 9, z * 9) }; }, { part: door, shadow: false });
   // Vines hang over every step.
   for (let i = 0; i < 46; i++) {
@@ -116,7 +119,7 @@ export function jungleTemple(): Scene {
   };
   for (const [x, z, r, n] of [[-1.55, 0.85, 0.4, 7], [-2.45, 1.0, 0.36, 6], [1.6, 0.35, 0.36, 6], [2.5, 0.95, 0.38, 7], [-1.95, -0.35, 0.42, 7], [1.95, -0.6, 0.4, 7], [0.95, 0.78, 0.24, 5], [-2.6, -0.55, 0.36, 6]]) scene.put(broad(r, n), on(x, z));
   for (const [x, z, r] of [[-1.15, 0.6, 0.13], [2.15, 0.35, 0.17], [-2.05, 0.75, 0.12]]) scene.put(kit.bush(r, "leaf", { dots: "bloom", dotCount: 9 }), on(x, z));
-  kit.tufts(420, [W - 0.08, D - 0.06], hill, (x, z) => stream(x, z) > 0.09 && paved(x, z) > 0.03 && !(Math.abs(x) < 1.5 && z < 0.5), { flowers: ["bloom", "roof", "white"], often: 0.12, tall: 1.1 });
+  kit.tufts(420, [W - 0.08, D - 0.06], hill, (x, z) => stream(x, z) > 0.09 && Math.abs(z - RUT) > 0.2 && paved(x, z) > 0.03 && !(Math.abs(x) < 1.5 && z < 0.5), { flowers: ["bloom", "roof", "white"], often: 0.12, tall: 1.1 });
   const T: Vec3 = on(2.35, 0.05);
   scene.add(melted(0.09, pole(T, [T[0] - 0.12, 1.6, T[2] - 0.05], 0.13, 0.085), capsule([T[0] - 0.12, 1.55, T[2] - 0.05], [T[0] - 0.95, 1.98, T[2] + 0.35], 0.055), capsule([T[0] - 0.1, 1.5, T[2]], [T[0] + 0.35, 1.95, T[2] - 0.2], 0.05), cone(T[0], T[1] + 0.05, T[2], 0.27, 0.08, 0.1)), (x, y, z) => ({ mat: wood, tone: 0.85 + 0.25 * noise(x * 13, y * 3, z * 13) }));
   for (const [x, y, z, r] of [[-0.05, 2.05, -0.1, 0.46], [-0.72, 2.18, 0.28, 0.36], [0.42, 2.15, -0.25, 0.34]]) {
@@ -124,7 +127,7 @@ export function jungleTemple(): Scene {
     scene.add(crown, (X, Y, Z, _nx, ny) => ({ mat: leaf, tone: 0.72 + 0.25 * ny + 0.16 * noise(X * 4, Y * 4, Z * 4) }), { sway: () => 0.12 });
   }
   const knot: Vec3 = [T[0] - 0.9, 1.95, T[2] + 0.33];
-  const vine = scene.part({ pivot: knot, axis: [0.35, 0, 1], swing: 0.2, beats: 4 });
+  const vine = scene.part({ pivot: knot, axis: [0.35, 0, 1], swing: 0.2, beats: 4, near: { reach: 0.5, turn: 0.22, at: [knot[0], knot[1] - 0.8, knot[2]] } });
   for (let k = 0; k <= 30; k++) scene.disc({ at: [knot[0] + 0.015 * Math.sin(k), knot[1] - k * 0.031, knot[2]], faces: [k & 1 ? 1 : -1, 0.2, 0.8], r: 0.022, mat: kit.mat("pine"), part: vine });
   const fur = kit.mat("fur", { surface: "roof", gain: 0.72, grain: 0.1 });
   scene.put(
@@ -140,14 +143,14 @@ export function jungleTemple(): Scene {
   // ── parrots, butterflies, and a log with eyes ──
   const parrots = ([["cloth", "water", -1.12, 0.93, 0.02, 0.8], ["water", "brass", -1.14, 0.93, 0.44, 0.35]] as const).map(([body, wing, x, y, z, yaw]) => {
     const part = scene.part({ pivot: [x, y, z] });
-    scene.put(kit.bird(body, wing, "dark"), [x, y, z], { yaw, size: 1.25, part });
+    scene.put(kit.bird(body, wing, "dark"), [x, y, z], { yaw, size: 1.25, part, looks: 1 });
     return part;
   });
   kit.butterflies(7, [-1.6, 0.75, 1.0], 0.6, ["bloom", "brass", "water"]);
   const croc: Vec3 = [-0.95, -0.07, 1.36];
   const BIG = 1.45;
   const back = scene.part({ pivot: croc });
-  const snout = scene.part({ pivot: [croc[0] + 0.14 * BIG, croc[1] + 0.02, croc[2]], axis: [0, 0, 1] });
+  const snout = scene.part({ pivot: [croc[0] + 0.14 * BIG, croc[1] + 0.02, croc[2]], axis: [0, 0, 1], near: { reach: 0.42, turn: 0.32, stays: 0.6 } });
   const scales = kit.mat("scales", { surface: "grass", gain: 1.12, grain: 0.2 });
   const teeth = (y: number): Shape => together(...[0.3, 0.37, 0.44, 0.5].flatMap((x) => [-1, 1].map((side) => sphere(x, y, side * 0.062 * (1 - (x - 0.3) * 1.2), 0.011))));
   scene.put(
@@ -165,13 +168,38 @@ export function jungleTemple(): Scene {
     croc,
     { size: BIG, part: snout }
   );
-  scene.put(kit.boulder(0.17, 3, { moss: "grass" }), on(0.62, 1.92));
-  scene.put(kit.boulder(0.12, 6, { moss: "grass" }), on(-1.9, 1.85));
+  scene.put(kit.boulder(0.13, 3, { moss: "grass" }), on(2.68, 1.84));
+  scene.put(kit.boulder(0.12, 6, { moss: "grass" }), on(-2.68, 1.8));
   scene.add(uneven(capsule([1.0, -0.02, 1.78], [1.55, 0.04, 1.02], 0.085), 0.02, 9, 3), (x, y, z, _nx, ny) => (ny > 0.55 && noise(x * 6, 2, z * 6) > 0 ? { mat: moss, tone: 0.95 } : { mat: wood, tone: 0.95 + 0.2 * noise(x * 4, y * 15, z * 9) }));
   // The round stone that waits on the top step.
   const perched: Vec3 = [-0.82, RISE * 4 + 0.17, P[2] + 0.62];
-  const rolls = scene.part({ pivot: perched, axis: [1, 0, 0] });
+  const rolls = scene.part({ pivot: perched, axis: [1, 0, 0], near: { reach: 0.3, turn: 0.22 } });
   scene.add(uneven(sphere(...perched, 0.18), 0.02, 8, 7), (x, y, z) => ({ mat: noise(x * 6, y * 6, z * 6) > 0.35 ? moss : stone, tone: 0.95 + 0.25 * noise(x * 9, y * 9, z * 9) }), { part: rolls });
+
+  // ── an explorer who keeps his balance on another stone, and rolls up and down in front ──
+  const r = 0.27;
+  const BALL: Vec3 = [-1.5, r, RUT];
+  const roller = scene.follower({ home: BALL, front: [1, 0, 0], from: [-2.35, r, RUT - 0.02], to: [2.35, r, RUT + 0.02], speed: 1.3, strolls: 15 });
+  const wheels = scene.part({ pivot: BALL, axis: [0, 0, -1], with: { who: roller, rolls: 1 / r } });
+  scene.add(uneven(sphere(...BALL, r), 0.016, 8, 5), (x, y, z) => ({ mat: noise(x * 7, y * 7, z * 7) > 0.3 ? moss : stone, tone: 1 + 0.3 * noise(x * 9, y * 9, z * 9) }), { part: wheels });
+  const [khaki, skin, helmet] = [kit.mat("khaki", { surface: "wall", gain: 0.95, glow: 0.34 }), kit.mat("tan", { surface: "roof", gain: 1.2, glow: 0.42 }), kit.mat("helmet", { surface: "wall", gain: 1.12, glow: 0.5 })];
+  const up = (x: number, y: number, z: number): Vec3 => [BALL[0] + z * 1.75, 2 * r - 0.01 + y * 1.75, BALL[2] - x * 1.75];
+  const man = scene.part({ pivot: up(0, 0, 0), axis: [1, 0, 0], swing: 0.13, beats: 9, with: { who: roller } });
+  scene.put(
+    new Thing()
+      .add(melted(0.03, cone(0, 0.215, 0, 0.076, 0.046, 0.085), sphere(0, 0.29, 0, 0.045), ...[-1, 1].map((s) => capsule([s * 0.06, 0.28, 0], [s * 0.16, 0.36, 0.02], 0.022))), khaki)
+      .add(together(sphere(0, 0.37, 0.005, 0.058), sphere(-0.17, 0.37, 0.022, 0.022), sphere(0.17, 0.37, 0.022, 0.022)), skin)
+      .add(melted(0.012, ellipsoid(0, 0.408, -0.004, 0.064, 0.046, 0.064), ellipsoid(0, 0.392, 0, 0.098, 0.012, 0.104)), helmet)
+      .add(box(0, 0.25, -0.088, 0.058, 0.064, 0.036, 0.016), kit.mat("cloth"))
+      .add(together(sphere(-0.022, 0.372, 0.058, 0.011), sphere(0.022, 0.372, 0.058, 0.011)), dark, { shadow: false }),
+    up(0, 0, 0),
+    { yaw: Math.PI / 2, size: 1.75, part: man }
+  );
+  const steps = [-1, 1].map((s) => {
+    const part = scene.part({ pivot: up(s * 0.035, 0.16, 0), axis: [0, 0, -1], swing: s * 0.75, with: { who: roller, pace: 13 } });
+    scene.put(new Thing().add(capsule([0, 0, 0], [0, -0.13, 0], 0.027), { mat: wood, tone: 0.9 }).add(ellipsoid(0, -0.135, 0.018, 0.027, 0.022, 0.046), dark), up(s * 0.035, 0.16, 0), { yaw: Math.PI / 2, size: 1.75, part });
+    return part;
+  });
 
   const glitter = scene.burst({ at: [house[0], house[1] + 0.2, house[2] + 0.45], count: 130, mat: [kit.mat("glow"), kit.mat("coin", { surface: "light", gain: 1.1, glow: 0.85, soft: true })], r: 0.03, speed: 1.15, gravity: 0.9, seconds: 2, spread: 0.8, way: [0, 0.8, 1], wide: 0.1, light: [1, 1, 0, 0] });
   const splash = scene.burst({ at: [croc[0] - 0.05, croc[1] + 0.05, croc[2]], count: 80, mat: [kit.mat("splash"), kit.mat("white")], r: 0.032, speed: 1.4, gravity: 3.6, seconds: 1, spread: 0.9, wide: 0.24 });
@@ -182,6 +210,7 @@ export function jungleTemple(): Scene {
   scene.spot("Send the parrots off", [-1.0, 1.15, -0.05], 0.36, act.go(parrots[0], 9, { move: [-1.3, 1.15, 0.6] }), act.go(parrots[1], 9, { move: [2.2, 1.3, 0.8], after: 0.3 }), act.bow(parrots[0], 9, [0.3, 0.4, 0.5]), act.bow(parrots[1], 9, [0, 0.5, 0.6], 0.3));
   scene.spot("Wake the crocodile", [croc[0] + 0.1, croc[1] + 0.08, croc[2]], 0.36, ...[back, snout].map((p) => act.go(p, 4, { move: [0.42, 0.05, 0.03] })), ...[0.1, 0.85, 1.6].map((after) => act.hop(snout, 0.7, 0, { turn: 0.75, after })), act.burst(splash), act.burst(splash, 0.9));
   scene.spot("Roll the stone down", perched, 0.26, act.go(rolls, 7, { turn: 12.566, move: [0, -RISE * 4 + 0.02, 1.02] }), act.burst(dust, 1.9), act.burst(dust, 2.5));
+  scene.spot("Make the explorer jump", { who: roller, at: up(0, 0.25, 0) }, 0.36, ...[man, ...steps].map((p) => act.hop(p, 0.85, 0.5)), act.spin(wheels, 1.5, 2));
   scene.spot("Light or put out the torches", [0.78, 0.7, 0.72], 0.28, act.lamps(1));
   return scene;
 }

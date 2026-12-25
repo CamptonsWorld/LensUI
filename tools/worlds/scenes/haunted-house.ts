@@ -1,5 +1,5 @@
 import { DISC } from "../../../src/studio/backdrop/engine/world-file";
-import { leaning, lightning, person } from "../extras";
+import { comes, leaning, lightning, person } from "../extras";
 import { Kit, shadeOf } from "../kit";
 import { act, Scene, Thing } from "../sculpt";
 import { skyLike } from "../skies";
@@ -7,7 +7,7 @@ import { box, capsule, clamp, cone, cylinder, ellipsoid, flat, fract, noise, pla
 
 export function hauntedHouse(): Scene {
   const scene = new Scene("haunted-house", "Haunted house", { rock: "#5A5C74", grass: "#4F6B52", wall: "#7E7594", roof: "#3E3A5C", wood: "#4C3A48", water: "#58A89C", light: "#D6F06A", pine: "#2D4A4A", cloth: "#F07A2B", bloom: "#B08AE0", metal: "#5C6480", snow: "#E4F0E8" });
-  scene.about = "A crooked house lit in green, with pumpkins, graves and somebody who has not left.";
+  scene.about = "A crooked house lit in green, with graves, a vampire and a witch who flies to your pointer.";
   scene.words = "halloween spooky ghost vampire october horror moon owl";
   scene.view = { yaw: 0.4, pitch: 0.28, distance: 17, target: [0, 1.0, 0] };
   scene.lampColour = "#C8F25A";
@@ -69,7 +69,7 @@ export function hauntedHouse(): Scene {
   house.lamp([0, 0.35, 0.95], { reach: 0.9, power: 1.1, halo: 0.35 }).lamp([-0.42, 0.55, 0.85], { reach: 0.6, power: 0.7 }).lamp([0.42, 0.55, 0.85], { reach: 0.6, power: 0.7 }).lamp([T[0], 2.2, T[1] + 0.6], { reach: 0.7, power: 0.8, halo: 0.45 }).lamp([1.1, 0.6, 0], { reach: 0.7, power: 0.7 }).lamp([0.05, 1.93, 0.95], { reach: 0.6, power: 0.6, halo: 0.3 });
   const H: Vec3 = [0.05, top + 0.0, -0.55];
   scene.put(house, H, { yaw: 0.04 });
-  const door = scene.part({ pivot: [H[0] - 0.14, H[1] + 0.3, H[2] + 0.5], axis: [0, 1, 0] });
+  const door = scene.part({ pivot: [H[0] - 0.14, H[1] + 0.3, H[2] + 0.5], axis: [0, 1, 0], near: { reach: 0.32, turn: -0.4, stays: 0.8 } });
   scene.add(box(H[0], H[1] + 0.32, H[2] + 0.5, 0.145, 0.315, 0.016), (x, y) => ({ mat: wood, tone: fract((x + 1) / 0.072) < 0.14 ? 0.6 : 0.9 + 0.02 * y }), { part: door });
   scene.disc({ at: [H[0] + 0.1, H[1] + 0.31, H[2] + 0.525], faces: [0, 0, 1], r: 0.02, mat: kit.mat("brass"), part: door });
 
@@ -94,7 +94,7 @@ export function hauntedHouse(): Scene {
   scene.put(bare(1.2), here(1.75, -0.15), { yaw: 0.6, size: 1.05 });
   scene.put(bare(3.1), here(-2.1, 0.35), { yaw: 2.0, size: 0.85 });
   const owl: Vec3 = [1.95, here(1.75, -0.15)[1] + 0.98, 0.05];
-  scene.put(new Thing().add(ellipsoid(0, 0.09, 0, 0.06, 0.09, 0.055), kit.mat("wood", { gain: 1.05 })).add(together(sphere(-0.026, 0.125, 0.045, 0.021), sphere(0.026, 0.125, 0.045, 0.021)), kit.mat("glow"), { shadow: false }), owl, { yaw: 0.35 });
+  scene.put(new Thing().add(ellipsoid(0, 0.09, 0, 0.06, 0.09, 0.055), kit.mat("wood", { gain: 1.05 })).add(together(sphere(-0.026, 0.125, 0.045, 0.021), sphere(0.026, 0.125, 0.045, 0.021)), kit.mat("glow"), { shadow: false }), owl, { yaw: 0.35, looks: 1.2 });
 
   // ── graves, a fence, pumpkins ──
   const slabs: [number, number, number, number][] = [[-0.62, 1.5, 0.2, 0.06], [-1.25, 1.62, 0.3, -0.09], [-1.75, 0.95, 0.5, 0.1]];
@@ -117,7 +117,7 @@ export function hauntedHouse(): Scene {
     if (face) t.lamp([0, r * 0.7, r * 1.9], { reach: r * 4.2, power: 1.1, group: 1, halo: 0.2 });
     return t;
   };
-  const jack = scene.part({ pivot: here(0.85, 1.5), axis: [0, 0, 1] });
+  const jack = scene.part({ pivot: here(0.85, 1.5), axis: [0, 0, 1], near: { reach: 0.3, turn: 0.15 } });
   scene.put(pumpkin(0.25, true), here(0.85, 1.5), { yaw: 0.42, part: jack });
   scene.put(pumpkin(0.17, true), here(1.25, 1.32), { yaw: 0.55 });
   scene.put(pumpkin(0.13, false), here(0.62, 1.82), { yaw: 0.2 });
@@ -162,8 +162,8 @@ export function hauntedHouse(): Scene {
       .add(shape((x, y, z) => { const r = y > 0.3 ? Math.sqrt(Math.max(0, 0.0225 - (y - 0.3) ** 2)) : 0.15 + 0.055 * (0.3 - y); return Math.max(flat(x, z) - r - 0.018 * Math.sin(Math.atan2(z, x) * 6) * clamp((0.3 - y) * 4, 0, 1), y - 0.45, 0.02 + 0.03 * Math.sin(Math.atan2(z, x) * 6) - y) * 0.6; }, [0, 0.24, 0], 0.32), sheet)
       .add(together(capsule([0.13, 0.24, 0.04], [0.21, 0.3, 0.09], 0.028), capsule([-0.13, 0.24, 0.04], [-0.21, 0.3, 0.09], 0.028)), sheet)
       .add(together(ellipsoid(-0.05, 0.34, 0.135, 0.02, 0.03, 0.02), ellipsoid(0.05, 0.34, 0.135, 0.02, 0.03, 0.02), ellipsoid(0, 0.26, 0.15, 0.024, 0.032, 0.02)), kit.mat("black"), { shadow: false });
-  const wanders = scene.part({ pivot: [-1.35, 0, 1.0], axis: [0, 1, 0], swing: 0.25, move: [0.12, 0.09, 0], beats: 3 });
-  scene.put(ghost(), [-1.3, ground(-1.3, 1.05) + 0.22, 1.05], { yaw: 0.45, part: wanders, size: 1.05 });
+  const wanders = scene.part({ pivot: [-1.3, 0, 1.05], axis: [0, 1, 0], swing: 0.25, move: [0.12, 0.09, 0], beats: 3 });
+  scene.put(ghost(), [-1.3, ground(-1.3, 1.05) + 0.22, 1.05], { yaw: 0.45, part: wanders, size: 1.05, looks: 1.0 });
   const inside = scene.part({ pivot: [H[0], H[1], H[2] + 0.1], axis: [0, 1, 0], shown: [0, 0.2, 1.1] });
   scene.put(ghost(), [H[0], H[1] + 0.12, H[2] + 0.1], { yaw: 0.35, part: inside, size: 0.88 });
   const upstairs = scene.part({ pivot: [H[0] + T[0], 3.3, H[2] + T[1]], axis: [0, 1, 0], shown: [0, 1.2, 0.5] });
@@ -172,12 +172,10 @@ export function hauntedHouse(): Scene {
   const boo = scene.burst({ at: [H[0], H[1] + 0.35, H[2] + 0.75], count: 70, mat: [sheet, kit.mat("glow")], r: 0.035, speed: 0.9, gravity: -0.15, seconds: 1.5, spread: 0.9, way: [0, 0.3, 1], wide: 0.1, light: [1, 1, 0.5, 0] });
   const dirt = scene.burst({ at: [slabs[0][0], ground(slabs[0][0], slabs[0][1]) + 0.05, slabs[0][1] + 0.22], count: 70, mat: kit.mat("soil"), r: 0.036, speed: 1.7, gravity: 3.6, seconds: 1, spread: 0.7, wide: 0.08 });
   const grave = here(slabs[0][0] + 0.06, slabs[0][1] + 0.26);
-  const hand = scene.part({ pivot: [grave[0], grave[1] - 0.5, grave[2]], axis: [0, 0, 1], shown: [0, 0.56, 0] });
+  const hand = scene.part({ pivot: [grave[0], grave[1] - 0.5, grave[2]], axis: [0, 0, 1], shown: [0, 0.56, 0], near: { reach: 0.34, move: [0, 0.24, 0], at: [grave[0], grave[1] + 0.1, grave[2]], stays: 1 } });
   scene.put(new Thing().add(together(capsule([0, 0, 0], [0, 0.16, 0], 0.03), sphere(0, 0.2, 0, 0.042), ...[-0.038, -0.013, 0.013, 0.038].map((x) => capsule([x, 0.22, 0], [x * 1.5, 0.29, 0.015], 0.011)), capsule([0.035, 0.19, 0], [0.075, 0.23, 0.01], 0.011)), kit.mat("bony", { surface: "snow", gain: 1, glow: 0.2 })), [grave[0], grave[1] - 0.66, grave[2]], { part: hand, size: 2.1 });
 
-  // ── a witch behind the house, a coffin on the lawn, a spider under the roof, and a storm that waits ──
-  const about: Vec3 = [H[0], 0, H[2]];
-  const lap = scene.part({ pivot: about, shown: [0, 0.6, 2.6] });
+  // ── a witch who flies to the pointer, a coffin on the lawn, a spider under the roof, and a storm that waits ──
   const [night, violet] = [kit.mat("witch", { surface: "bloom", gain: 0.62, grain: 0.06 }), kit.mat("witch's hat", { surface: "bloom", gain: 0.95, grain: 0.06 })];
   const witch = new Thing()
     .add(pole([0, 0, -0.32], [0, 0.03, 0.42], 0.02), { mat: wood, tone: 1.7 })
@@ -185,15 +183,16 @@ export function hauntedHouse(): Scene {
     .add(together(cone(0, 0.13, -0.03, 0.11, 0.05, 0.13), capsule([0, 0.02, 0.02], [0, -0.13, 0.1], 0.035), capsule([0, 0.2, 0.02], [0, 0.06, 0.2], 0.026), ellipsoid(0, 0.12, -0.17, 0.09, 0.1, 0.12)), night)
     .add(together(sphere(0, 0.31, 0.02, 0.062), cone(0, 0.3, 0.1, 0.014, 0.004, 0.03)), { mat: kit.mat("glow"), tone: 0.7 })
     .add(together(cylinder(0, 0.35, 0.01, 0.13, 0.012, 0.008), cone(0, 0.46, -0.01, 0.07, 0.006, 0.12)), (_x, y) => (Math.abs(y - 0.38) < 0.016 ? kit.mat("cloth") : violet));
-  const behind = 3.55;
-  scene.put(witch, [about[0] + Math.sin(behind) * 1.42, H[1] + 1.25, about[2] + Math.cos(behind) * 1.42], { yaw: behind + Math.PI / 2, size: 1.15, part: lap });
+  const W: Vec3 = [H[0] - 1.85, H[1] + 1.8, H[2] + 0.75];
+  const { who: flight } = comes(scene, witch, W, { yaw: 1.2, size: 1.3, rocks: 0.07, bobs: 0.06, beats: 5, from: [-2.1, 0.6, 1.9], to: [2.2, 3.7, 1.95], speed: 2.4, strolls: 17 });
+  const stars = scene.burst({ who: flight, at: W, count: 44, mat: [kit.mat("glow"), violet], r: 0.03, speed: 0.6, gravity: 0.6, seconds: 1.6, spread: 1.5, wide: 0.08, light: [1, 1, 0, 0] });
 
   const C = here(1.5, 0.62);
   const turn = 0.32;
   const coffin = (y: number, half: number, less: number) => shape((x, Y, z) => Math.max(Math.abs(x) + less - (z < -0.13 ? 0.2 - 0.28 * (-0.13 - z) : 0.2 - 0.17 * (z + 0.13)), Math.abs(z) + less - 0.38, Math.abs(Y - y) - half), [0, y, 0], 0.46);
   const within = coffin(0.2, 0.4, 0.035);
   scene.put(new Thing().add(coffin(0.1, 0.11, 0), (x, y, z, _nx, ny) => (ny > 0.6 && within.dist(x, 0.2, z) < 0 ? { mat: pumpkinSkin, tone: 0.42 } : { mat: wood, tone: fract(y / 0.07) < 0.2 ? 0.9 : 1.5 })), C, { yaw: turn });
-  const cover = scene.part({ pivot: C, axis: [Math.sin(turn), 0, Math.cos(turn)] });
+  const cover = scene.part({ pivot: C, axis: [Math.sin(turn), 0, Math.cos(turn)], near: { reach: 0.38, turn: -0.18, move: [0.08, 0, -0.02], stays: 1 } });
   scene.put(new Thing().add(coffin(0.235, 0.025, -0.015), (x, _y, z) => (Math.abs(x) < 0.02 || Math.abs(z + 0.1) < 0.02 ? kit.mat("brass") : { mat: wood, tone: 1.8 })), C, { yaw: turn, part: cover });
   const foot: Vec3 = [C[0] + Math.sin(turn) * 0.27, C[1] + 0.12, C[2] + Math.cos(turn) * 0.27];
   const count = scene.part({ pivot: foot, axis: [Math.cos(turn), 0, -Math.sin(turn)], shown: [0, 0.6, 0.1] });
@@ -207,7 +206,7 @@ export function hauntedHouse(): Scene {
 
   const S: Vec3 = [H[0] + 0.98, H[1] + 1.28, H[2] + 0.66];
   scene.add(pole([S[0], S[1] - 1.05, S[2]], [S[0], S[1] + 0.32, S[2]], 0.008), { mat: sheet, tone: 0.7 }, { shadow: false });
-  const spider = scene.part({ pivot: S, move: [0, 0.03, 0], beats: 2 });
+  const spider = scene.part({ pivot: S, move: [0, 0.03, 0], beats: 2, near: { reach: 0.32, move: [0, -0.2, 0], stays: 0.5 } });
   scene.put(
     new Thing()
       .add(together(ellipsoid(0, 0.02, 0, 0.1, 0.11, 0.09), sphere(0, -0.09, 0.05, 0.06)), (x, y) => (Math.abs(x) < 0.03 && y > 0 && fract(y / 0.05) < 0.5 ? pumpkinSkin : { mat: violet, tone: 0.9 }))
@@ -223,7 +222,7 @@ export function hauntedHouse(): Scene {
 
   scene.spot("Open the coffin", [C[0], C[1] + 0.18, C[2]], 0.36, act.go(cover, 7, { turn: -0.5, move: [0.36 * Math.cos(turn), -0.05, -0.36 * Math.sin(turn)] }), act.go(count, 6, { turn: 1.52, after: 0.6 }), act.burst(chill, 0.4));
   scene.spot("Lower the giant spider", [S[0], S[1], S[2]], 0.28, act.go(spider, 5, { move: [0, -0.98, 0] }), act.swing(spider, 1.6, { turn: 0.5, after: 1.9 }));
-  scene.spot("Send the witch round the house", [H[0] - 0.42, H[1] + 1.2, H[2] + 0.5], 0.3, act.spin(lap, 6.5, 1, { move: [0, 0.75, 0] }));
+  scene.spot("Make the witch loop the loop", { who: flight, at: [W[0], W[1] + 0.12, W[2]] }, 0.36, act.spin({ who: flight, through: [W[0], W[1] + 0.45, W[2]], along: [Math.cos(1.2), 0, -Math.sin(1.2)] }, 1.5, -1), ...[0.2, 0.6, 1].map((t) => act.burst(stars, t)));
   scene.spot("Strike the tree with lightning", [1.78, here(1.75, -0.15)[1] + 0.85, -0.12], 0.42, act.burst(bolt), act.burst(glare, 0.14), act.lamps(0, 0.16), act.lamps(0, 0.4), act.lamps(0, 0.62), act.lamps(0, 0.8));
   scene.spot("Ring the doorbell", [H[0], H[1] + 0.35, H[2] + 0.55], 0.36, act.go(door, 5, { turn: -1.5 }), act.lamps(0, 0.25), act.lamps(0, 0.7), act.go(inside, 5, { move: [0.1, 0.18, 1.05], after: 0.5 }), act.burst(boo, 0.8));
   scene.spot("Knock on the tower", [H[0] + T[0], H[1] + 2.25, H[2] + T[1] + 0.2], 0.45, act.go(upstairs, 5, { move: [0, 1.75, 0.3] }), ...bats.map((part) => act.spin(part, 4, 2, { move: [0, 0.5, 0] })));
