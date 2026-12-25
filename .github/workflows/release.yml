@@ -55,7 +55,7 @@ jobs:
       ARTIFACT_SIGNING_ACCOUNT: lens-signing
       ARTIFACT_SIGNING_PROFILE: lens-public
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
 

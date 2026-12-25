@@ -47,7 +47,7 @@ jobs:
       - name: Not set up yet
         if: env.HAS_CLAUDE != 'true'
         run: echo "::notice::Claude sorting is off. Add CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY to turn it on (docs/plans/feedback-hub.md)."
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.HAS_CLAUDE == 'true'
         with:
           sparse-checkout: |
