@@ -104,8 +104,8 @@ pub const APPS: &[CoreApp] = &[
         size: (900.0, 640.0),
         glyph: "M6 4h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4V6a2 2 0 0 1 2-2z",
     },
-    // Lens Forum: hidden until the Lens server is live (src/features.ts COMMUNITY_ON); the entry
-    // is here so its window, pin and icon exist the moment the flag is on.
+    // Lens Forum: hidden until the Lens server is live (`community_available`); the entry is here so
+    // its window, pin and icon exist the moment the flag is on.
     CoreApp {
         id: "forum",
         title: "Lens Forum",
@@ -119,8 +119,20 @@ pub const APPS: &[CoreApp] = &[
 /// window instead of asking Windows to run it.
 pub const PIN_PREFIX: &str = "lens-app:";
 
+/// Lens Forum is hidden until the Lens server is live (docs/plans/lens-forum.md, "Release gate"):
+/// "open the forum" finds nothing, and Lens Magic doesn't name it. Build with `LENS_COMMUNITY=1`
+/// (the same variable Vite reads for `__LENS_COMMUNITY__`, src/features.ts) to see it.
+pub fn community_available() -> bool {
+    matches!(option_env!("LENS_COMMUNITY"), Some("1"))
+}
+
+/// The core apps this Lens has.
+pub fn shown() -> impl Iterator<Item = &'static CoreApp> {
+    APPS.iter().filter(|a| a.id != "forum" || community_available())
+}
+
 pub fn by_id(id: &str) -> Option<&'static CoreApp> {
-    APPS.iter().find(|a| a.id == id)
+    shown().find(|a| a.id == id)
 }
 
 /// The core app a Dock pin points at, if it is one.
@@ -157,7 +169,7 @@ pub fn voice_target(name: &str) -> Option<&'static str> {
     if n.is_empty() {
         return None;
     }
-    APPS.iter().find(|a| a.names.iter().any(|x| *x == n) || n == a.id && !matches!(a.id, "calculator" | "notes")).map(|a| a.id)
+    shown().find(|a| a.names.iter().any(|x| *x == n) || n == a.id && !matches!(a.id, "calculator" | "notes")).map(|a| a.id)
 }
 
 /// Lens's own app-icon tile around one glyph: a plain matte tile, a faint hairline and a bold white
@@ -334,9 +346,20 @@ mod tests {
         assert_eq!(voice_target(""), None);
     }
 
+    /// Not ready means not shown (docs/plans/lens-forum.md, "Release gate"): no window, pin or name.
+    #[test]
+    fn the_forum_stays_out_until_its_server_is_live() {
+        let here = community_available();
+        assert_eq!(voice_target("the lens forum").is_some(), here);
+        assert_eq!(pin_target("lens-app:forum").is_some(), here);
+        assert_eq!(icon_svg("forum").is_some(), here);
+        assert_eq!(shown().count(), if here { APPS.len() } else { APPS.len() - 1 });
+        assert_eq!(crate::ai::feature_map_text().contains("Lens Forum"), here);
+    }
+
     #[test]
     fn icons_are_data_urls_without_raw_hashes() {
-        for a in APPS {
+        for a in shown() {
             let u = icon_data_url(a.id).unwrap();
             assert!(u.starts_with("data:image/svg+xml,"));
             assert!(!u.contains('#'), "a raw # would end the data URL early");

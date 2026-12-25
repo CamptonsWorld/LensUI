@@ -3,13 +3,14 @@
 // tools/credits/gen.mjs joins this with every crate and package from Cargo.lock and bun.lock and
 // writes src/credits/credits.json, which the site's Credits page and Settings › About both read.
 //
-// Rules (docs/CREDITS.md):
+// Rules (docs/plans/credits.md):
 // - Only what is true on this branch. An entry with `present` is left out until that path exists,
 //   so a feature that hasn't landed is never credited as shipping.
 // - `crates` / `npm` tie an entry to real packages: gen.mjs takes the version and licence from the
 //   lock files and fails if none of them is in the build, so an entry can't outlive its code.
 // - `line` says what it does in Lens, in Lens's voice (docs/VOICE_AND_STYLE.md): short, plain.
 // - Learned-from projects are credited even though none of their code is in Lens.
+// - `buddy`: about Lens Buddy only, so it shows where Lens Buddy does (src/credits/model.ts `shownCredits`).
 
 /** @typedef {"foundation" | "inside" | "data" | "fonts" | "ideas"} Tier */
 
@@ -23,7 +24,7 @@ export const TIERS = [
 
 /**
  * @type {{ id: string, name: string, by: string, url: string, repo?: string, licence?: string,
- *   tier: Tier, line: string, crates?: string[], npm?: string[], present?: string }[]}
+ *   tier: Tier, line: string, crates?: string[], npm?: string[], present?: string, buddy?: true }[]}
  */
 export const FEATURED = [
   // ---- the foundation ------------------------------------------------------------------------
@@ -47,8 +48,7 @@ export const FEATURED = [
   { id: "threeui", name: "ThreeUI Community", by: "Meng To", url: "https://github.com/MengTo/threeui", repo: "MengTo/threeui", licence: "MIT", tier: "inside", line: "Ten of Site studio's moving backgrounds are ports of its components.", present: "public/site-studio/sitefx/LICENSE-threeui.txt" },
   { id: "opencolor", name: "Open Color", by: "heeyeun", url: "https://github.com/yeun/open-color", repo: "yeun/open-color", licence: "MIT", tier: "inside", line: "The colour swatches in Site studio's Style panel.", present: "public/site-studio/NOTICE-TribeCode.txt" },
   { id: "qrcodegen", name: "QR Code generator", by: "Project Nayuki", url: "https://www.nayuki.io/page/qr-code-generator-library", repo: "nayuki/QR-Code-generator", licence: "MIT", tier: "inside", line: "Draws the QR code that sends a page to your phone.", present: "src/browser/vendor/qrcodegen.ts" },
-  { id: "broski", name: "broski", by: "Joe Blau", url: "https://github.com/joeblau/broski", repo: "joeblau/broski", licence: "MIT", tier: "inside", line: "Lens Buddy began as a rewrite of broski.", present: "src/buddy" },
-  { id: "voicebox", name: "Voicebox", by: "Jamie Pine", url: "https://github.com/jamiepine/voicebox", repo: "jamiepine/voicebox", licence: "MIT", tier: "inside", line: "Gives Lens Buddy a voice when you run Voicebox on your PC. A separate app; Lens only talks to it.", present: "src/buddy/talk/voicebox.ts" },
+  { id: "voicebox", name: "Voicebox", by: "Jamie Pine", url: "https://github.com/jamiepine/voicebox", repo: "jamiepine/voicebox", licence: "MIT", tier: "inside", line: "Gives Lens Buddy a voice when you run Voicebox on your PC. A separate app; Lens only talks to it.", present: "src/buddy/talk/voicebox.ts", buddy: true },
   { id: "eqapo", name: "Equalizer APO", by: "Jonas Thedering", url: "https://sourceforge.net/projects/equalizerapo/", licence: "GPL-2.0", tier: "inside", line: "Lens Music's equalizer works through it when you install it. A separate app; Lens never bundles it.", present: "src-tauri/src/music/eq.rs" },
   { id: "ytdlp", name: "yt-dlp", by: "The yt-dlp contributors", url: "https://github.com/yt-dlp/yt-dlp", repo: "yt-dlp/yt-dlp", licence: "Unlicense", tier: "inside", line: "Saves videos and reads YouTube captions when you ask. A separate app that Lens runs; Lens's transcript fix follows its public docs.", present: "src-tauri/src/browser/media_dl.rs" },
   { id: "simpleicons", name: "Simple Icons", by: "Simple Icons contributors", url: "https://simpleicons.org", repo: "simple-icons/simple-icons", licence: "CC0-1.0", tier: "inside", line: "The brand marks in the website's demo Dock. Website only.", present: "tools/site/vendor/simple-icons" },
@@ -66,6 +66,8 @@ export const FEATURED = [
   { id: "fontsource", name: "Inter, JetBrains Mono, Fraunces and 7 more", by: "Their type designers, packaged by Fontsource", url: "https://fontsource.org", repo: "fontsource/font-files", licence: "OFL-1.1", tier: "fonts", line: "Anton, Bricolage Grotesque, DM Serif Display, Fraunces, Instrument Serif, Inter, JetBrains Mono, Outfit, Silkscreen and Space Grotesk.", present: "public/site-studio/assets/site-fonts" },
 
   // ---- learned from --------------------------------------------------------------------------
+  // Its licence is open (docs/THIRD_PARTY_NOTICES.md, "broski"). Lens Buddy waits until it is settled.
+  { id: "broski", name: "broski", by: "Joe Blau", url: "https://github.com/joeblau/broski", repo: "joeblau/broski", licence: "To be confirmed", tier: "ideas", line: "Lens Buddy follows its design. None of its code is in Lens.", present: "src/buddy", buddy: true },
   { id: "openpage", name: "OpenPage", by: "buildingopen", url: "https://github.com/buildingopen/openpage", repo: "buildingopen/openpage", licence: "MIT", tier: "ideas", line: "Site studio follows its model: one site file, blocks with variants, theme presets." },
   { id: "obsidian-clipper", name: "Obsidian Web Clipper", by: "Obsidian", url: "https://github.com/obsidianmd/obsidian-clipper", repo: "obsidianmd/obsidian-clipper", licence: "MIT", tier: "ideas", line: "The template syntax for clipping pages." },
   { id: "cider", name: "Cider", by: "Cider Collective", url: "https://cider.sh", tier: "ideas", line: "Lens Music's Immersive mode, artwork-tinted pages and Discord presence." },

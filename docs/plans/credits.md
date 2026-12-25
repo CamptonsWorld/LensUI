@@ -17,7 +17,7 @@ Lens is built on hundreds of open source packages, open datasets, fonts and othe
 ## How it stays true
 
 - `node tools/credits/gen.mjs` (`bun run credits`) reads `cargo metadata --filter-platform x86_64-pc-windows-msvc`. It keeps only the normal and build dependencies, because test-only crates never ship. It also reads the npm packages in `dependencies` along with their own dependencies, and the build tools listed in `devDependencies`, which are credited by name only. It joins all of this with the hand-picked list in `tools/credits/featured.mjs`.
-- A hand-picked entry with `present` is left out until that path exists. Lens Buddy's credits (broski, Voicebox) appear only once `src/buddy` lands.
+- A hand-picked entry with `present` is left out until that path exists. Entries marked `buddy` (broski, Voicebox) show only where Lens Buddy does: a build with `LENS_BUDDY=1`, or the site with `LENS_SITE_BUDDY=1`.
 - A hand-picked entry that names `crates` or `npm` packages fails the generator if none of those packages is in the build.
 - `prebuild` runs `gen.mjs --if-stale`, which rewrites the file only when the lock files changed and never fails the build. `bun run credits:check` and `src/__tests__/credits.test.ts` fail when `credits.json` is out of date with the lock files.
 - The output is deterministic, with no dates, so a diff shows exactly which credit changed.

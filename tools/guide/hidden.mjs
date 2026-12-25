@@ -3,11 +3,13 @@
 // checks that both leave out the same entries.
 
 const PET_DOCS = new Set(["docs/PETS.md", "docs/pet.md"]);
+const COMMUNITY_DOCS = new Set(["docs/FORUM.md", "docs/LENS_ID.md", "docs/LENS_SERVER.md", "docs/CHAT_PEOPLE.md"]);
 
 const HIDDEN = {
   LENS_PETS: (e) => e.target?.tab === "pets" || e.id === "feature.pets" || PET_DOCS.has(e.source),
-  LENS_BUDDY: (e) => e.target?.tab === "buddy" || e.id === "feature.buddy" || /\bLens Buddy\b/.test(e.title),
+  LENS_BUDDY: (e) => e.target?.tab === "buddy" || e.id === "feature.buddy" || /^command\.[a-z]+_buddy$/.test(e.id) || /\bLens Buddy\b/.test(e.title),
   LENS_PC_CONTROL: (e) => e.id === "feature.pc-control",
+  LENS_COMMUNITY: (e) => e.id === "feature.forum" || COMMUNITY_DOCS.has(e.source),
   LENS_ARCADE: (e) =>
     e.id === "feature.arcade" || e.target?.section === "arcade" || e.target?.anchor === "mobile.arcade" || (e.target?.heading ?? "").toLowerCase().includes("arcade"),
 };

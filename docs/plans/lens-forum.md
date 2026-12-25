@@ -36,7 +36,7 @@ Design mock-up (forum home, a topic, chat with people, chat themes): https://cla
 
 ## Release gate
 
-Lens Forum stays hidden (`COMMUNITY_ON`) until every line is true:
+Lens Forum stays hidden until every line below is true: no window, Dock pin or name to open it by, nothing about it in Help, and Lens Magic doesn't know it. One switch, `LENS_COMMUNITY=1`, shows it everywhere (`COMMUNITY_ON` in `src/features.ts`, `community_available` in `src-tauri/src/coreapps/mod.rs`, `LENS_COMMUNITY` in `tools/guide/hidden.mjs`).
 
 1. Rust builds and `cargo test identity` passes on CAMPTOP (the new `identity_sign_in` command has not been compiled).
 2. The forum is run on a real PC against `bun tools/lens-server/local.mjs`: make a Lens ID, post, reply, react, vote, report.

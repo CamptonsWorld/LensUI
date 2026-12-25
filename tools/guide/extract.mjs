@@ -195,6 +195,7 @@ export function extractMounts(root, file = CC, inherited = null) {
     }
     for (const c of line.matchAll(/<([A-Z][A-Za-z0-9]*(?:Card|Pane|Tab|Inbox)|TopBar[A-Za-z]*Rows?)\b/g)) {
       if (c[1] === "PackCard") continue; // gallery tiles, not settings cards
+      if (c[1] === "ShellModeCard") continue; // drawn in Tester mode only: search and Help would lead to an empty place
       mounts.push({ component: c[1], tabs: [...tabs], section, sectionId, line: i + 1, file });
     }
   }
@@ -255,7 +256,7 @@ export function extractLabels(root, file, component = null) {
   // Local row helpers: <Toggle label="…" desc="…" /> and friends.
   const props = /<(?:Toggle|ToggleRow|Row|SettingRow|Field|Chips|Seg|ValueSlider|RangeRow|Slider|PillFillBar|RotaryDial)\b([^>]*?)\/?>/gs;
   while ((m = props.exec(src))) {
-    // `label={old ? "Border (needs Windows 11)" : "Border"}`: the name it goes by otherwise.
+    // `label={old ? "Title bars (borders need Windows 11)" : "Border"}`: the name it goes by otherwise.
     const l = m[1].match(/\blabel="([^"]+)"/) ?? m[1].match(/\blabel=\{[^{}?]+\?\s*"[^"]+"\s*:\s*"([^"]+)"\}/);
     if (!l) continue;
     const d = m[1].match(/\bdesc="([^"]+)"/);
@@ -633,6 +634,10 @@ const INTENT_TITLES = {
   create_note: "Make a note",
   calculate: "Calculate",
   convert: "Convert units",
+  set_wallpaper_scene: "Set wallpaper scene",
+  hide_taskbar: "Hide the Windows taskbar",
+  show_taskbar: "Bring back the Windows taskbar",
+  when_ask: "Do something later that Lens asks about first",
 };
 
 /** Script-engine commands with example phrasings from the intent parser's own test table. */
@@ -646,12 +651,15 @@ export function extractCommands(root) {
   }
   const actions = new Set([...src.matchAll(/(?:Raw)?Intent::new\("([a-z_]+)"/g)].map((m) => m[1]));
   for (const a of Object.keys(examples)) actions.add(a);
+  // What Lens Voice calls the same command (voice/catalog.rs), so a command has one name everywhere.
+  const catalog = "src-tauri/src/voice/catalog.rs";
+  const spoken = Object.fromEntries(exists(root, catalog) ? [...read(root, catalog).matchAll(/CommandInfo \{ id: "([a-z_]+)", group: "[^"]*", title: "([^"]+)"/g)].map((m) => [m[1], m[2]]) : []);
   return [...actions].sort().map((a) => {
     const ex = (examples[a] ?? []).slice(0, 4);
     return {
       id: `command.${a}`,
       kind: "command",
-      title: INTENT_TITLES[a] ?? humanize(a.replace(/_(\w)/g, (_, c) => c.toUpperCase()).replace(/^\w/, (c) => c.toUpperCase())),
+      title: INTENT_TITLES[a] ?? spoken[a] ?? humanize(a.replace(/_(\w)/g, (_, c) => c.toUpperCase()).replace(/^\w/, (c) => c.toUpperCase())),
       text: `Type it in Lens Command or the palette and Lens does it, no AI model needed.${ex.length ? ` For example: “${ex.join("”, “")}”.` : ""}`,
       path: ["Lens Command", "Do"],
       target: { surface: "command" },
@@ -693,8 +701,9 @@ export function extractHotkeys(root) {
 // Docs, chunked by heading.
 // ---------------------------------------------------------------------------------------------
 
-// Developer-only docs (plans, research, integration notes) are not user help.
-const DEV_DOCS = /^(BROWSER_AAA|INTEGRATION_NOTES|DESIGN_AUDIT|PERF_REPORT|BENCHMARKS|BUG_REPORT|NEXT_STEPS|CORE_PATCH_PLAN|COMPETITIVE_STRATEGY|FEATURE_RESEARCH|COMMAND_RESEARCH|VOICE_RESEARCH|ROBUSTNESS|RELEASING|ROADMAP|THEMES_ROADMAP|KEYHOOK|TESTING|MASTERPLAN|AI_SURFACES|GUIDE|DOCK_SMOOTHNESS|MISSION_CONTROL)\.md$/;
+// Developer-only docs (plans, research, integration notes) are not user help, and neither is Shell
+// Mode, which can't be turned on any more.
+const DEV_DOCS = /^(SHELL_MODE|BROWSER_AAA|INTEGRATION_NOTES|DESIGN_AUDIT|PERF_REPORT|BENCHMARKS|BUG_REPORT|NEXT_STEPS|CORE_PATCH_PLAN|COMPETITIVE_STRATEGY|FEATURE_RESEARCH|COMMAND_RESEARCH|VOICE_RESEARCH|ROBUSTNESS|RELEASING|ROADMAP|THEMES_ROADMAP|KEYHOOK|TESTING|MASTERPLAN|AI_SURFACES|GUIDE|DOCK_SMOOTHNESS|MISSION_CONTROL)\.md$/;
 // Sections inside user docs that are for developers.
 const DEV_HEADING = /wiring|integrat|snippet|\btests?\b|\bci\b|files|build|commands? \(backend\)|ipc|contract|implementation|architecture|for developers|internals|verification|known gaps|todo/i;
 export function docFiles(root) {

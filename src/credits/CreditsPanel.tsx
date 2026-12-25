@@ -6,11 +6,12 @@ import React, { useMemo, useState } from "react";
 import { ArrowUpRight, Clapperboard, FileText, Search } from "lucide-react";
 import { openExternal } from "../ai/open";
 import data from "./credits.json";
-import { filterProjects, licenceShares, type Credits } from "./model";
+import { BUDDY_ON } from "../features";
+import { filterProjects, licenceShares, shownCredits, type Credits } from "./model";
 import { playCredits } from "./reel";
 import "./credits.css";
 
-const credits = data as unknown as Credits;
+const credits = shownCredits(data as unknown as Credits, BUDDY_ON);
 const fmt = (n: number) => n.toLocaleString();
 const SHOW = 24;
 
