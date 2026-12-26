@@ -15,7 +15,7 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Several things in one sentence.** "Mute Spotify, hide the Dock and open Notepad" runs in that order.
 - **Apps by the names you call them.** "VS Code", "Word", "cmd" and "GTA" find the app.
 - **Alarms for tomorrow or a day of the week.** "Remind me on Friday at 5 to pay the rent", or "every
-  Monday at 9 to take the bins out", which comes every week.
+  Monday and Thursday at 9 to take the bins out", which comes every week.
 - **Search finds every Lens setting.** Type "icon size" or "click ripples" and `Enter` opens its page
   with a ring round it. Your apps and files still come first.
 - **The Guide knows the pages about your PC.** Ask it about Night light, Wi-Fi, your time zone or what
@@ -33,7 +33,8 @@ up and migrates `%APPDATA%\LensUI` where it can.
   "turn on dark mode at 8", "open Slack when I'm back", "remind me to upload it when Blender closes". Shutting
   down, sleep and closing an app ask when you say it, and give a minute's notice with Stop when the time comes.
   Only Stop puts that notice away. Not over a game or a film, never late, and not after a download that was
-  stopped: Lens tells you, and leaves the PC on. Not yet checked on a real PC.
+  stopped: Lens tells you, and leaves the PC on. Before it shuts down after a download, Lens also waits for
+  ones you start in the meantime. Not yet checked on a real PC.
 - **Reminders that come again.** "Remind me to stretch every hour" counts the time you are at the PC and waits
   until a game or a film is over. "Turn on dark mode every day at 8 pm" and "open Slack every weekday at 9" work
   too. "Stop reminding me" ends them. Not yet checked on a real PC.
@@ -70,8 +71,9 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Lens Browser's menus follow your hand.** The right-click menu, the Magic menu and Lens's buttons on
   a page respond to your press or key. Paste works while Lens Browser is in front. Not yet checked on a real PC.
 - **Save link and Save image work where you're signed in.** The saved file is also marked as coming
-  from the internet, so Windows and Office check it before it opens. Disc images and Office files with
-  macros are saved with .download on the end; take it off to open them. Not yet checked on a real PC.
+  from the internet, so Windows and Office check it before it opens. The file gets its final name only when
+  all of it has arrived. Disc images and Office files with macros are saved with .download on the end; take
+  it off to open them. Not yet checked on a real PC.
 - **"Lock my PC" can be allowed.** The card that asks first said that Lens never lets an AI do it, had no
   Allow key and promised an Undo.
 - **Show me points at the setting itself.** It opens the section or tab the setting is in, scrolls to it
@@ -104,9 +106,12 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Search, Help and Lens Magic no longer lead to what isn't in Lens yet.** Lens Forum and Shell Mode came up,
   with nothing behind them.
 - **Sums by voice.** "What's twelve times seven" wasn't understood.
-- **"Remind me at 10 to 5 to call mum" is ten to five.** It was set for 10 o'clock.
-- **Lens's window buttons on Windows 10.** Turning off "Also on apps with their own title bar" took them off every
-  app. Not yet checked on a real PC.
+- **Lens's window buttons on Windows 10.** Turning off "Also on apps with their own title bar" took the buttons
+  off every app. Not yet checked on a real PC.
+- **Window buttons change at once.** "Hold the green button for sizes" and "Also on apps with their own title
+  bar" waited for the next start. So did the window buttons, tiling and shortcuts from a restored backup.
+- **Undo after you pick a theme in Settings.** It did nothing. Now your look is back as it was.
+- **A theme and an accent colour together, in Lens Studio.** Your colour stays. The theme's own used to win.
 - **Troubleshoot no longer calls normal memory a problem.** Its self-test held Lens to 250 MB. It now counts as
   Task Manager does, and compares with what your performance setting aims for. Lens also writes its memory to the
   log every hour.

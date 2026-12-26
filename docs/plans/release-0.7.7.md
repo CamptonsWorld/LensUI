@@ -89,6 +89,7 @@ you talk.
 | "Remind me to stretch every hour", with a film or a game on when it is due | It comes when the film or the game is over, and again an hour later | |
 | "Wake me at 7 tomorrow" | It rings | |
 | "When the download is done, shut down the PC", then cancel the download | Lens says that it didn't shut down the PC | |
+| The same again, and start a second download. If you have Steam, do it with two games in its queue too | The notice comes only when both are there. Press Stop | |
 | The same again. Press Stop on the minute's notice | The PC stays on | |
 | The same again. Leave it alone | The PC shuts down after the minute | |
 | "Put the PC to sleep", "restart the PC", "sign out" | Each asks first | |
@@ -101,6 +102,7 @@ you talk.
 | Choose City Night, and look at it by day and after dark | It fits every screen, and its light is right for the hour | |
 | Choose Falling Sand on two screens, then scroll over the desktop | The sand follows the mouse on both, and the brush keeps its size | |
 | Turn on a contrast theme in Windows, and open Settings | You can see every switch, slider and key | |
+| In Settings, pick a theme and press Undo | Your look is back as it was | |
 | In Lens Browser: right-click, Copy, Paste, Save image and Save link on a site you are signed in to | Each works with the mouse and with the keyboard, and the files open | |
 
 **Left over from 0.7.6**
@@ -121,7 +123,7 @@ lines come from [RELEASING.md](../RELEASING.md).
 
 | Check | On | Who, when | Result |
 |---|---|---|---|
-| A new Windows 11 PC or VM, standard account: install, setup with **Skip**. Windows looks as before | | | |
+| A new Windows 11 PC or VM, standard account: install, setup with **Skip**. Windows looks as before, other apps' windows too | | | |
 | The same with **Finish** | | | |
 | A PC without WebView2: Lens says so, or the installer adds it | | | |
 | 8 GB of memory, built-in graphics: the PC stays quick through the first start | | | |

@@ -11,7 +11,7 @@ show: settings:theme:Choose a theme
 check: config.theme.preset != obsidian
 success: New look applied. You can always return with "Reset to" in the hero.
 
-The six recommended packs sit in one row. "Browse all" opens every pack with filters. A pack restyles surfaces, accents, icons, folders and window frames together.
+The six recommended packs sit in one row. "Browse all" opens every pack with filters. A pack restyles surfaces, accents, icons and folders together. It also restyles your other apps' window frames, unless those are set to Windows' own.
 
 ## Set an accent colour
 show: settings:theme

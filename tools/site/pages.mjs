@@ -670,7 +670,7 @@ export function testersPage({ L, version = "", repo }) {
   ];
   return `<section class="hero tp-hero" style="padding-top:56px"><div class="inner">
 <p class="eyebrow">For testers</p><h1>${coming ? `Coming in ${esc(L.build_ref)}` : `What to try${L?.build_ref ? ` in ${esc(L.build_ref)}` : ""}`}.</h1>
-<p class="lede tp-lede">${coming ? `The download is still ${esc(version)}. These checks are for the version after it.` : `Lens is in beta${version ? ` (${esc(version)})` : ""}.`} Testing on real Windows PCs is the most useful thing anyone can do for ${coming ? "Lens" : "it"} right now.</p>
+<p class="lede tp-lede">${coming ? `The download is still ${esc(version)}. These checks are for ${esc(L.build_ref)}.` : `Lens is in beta${version ? ` (${esc(version)})` : ""}.`} Testing on real Windows PCs is the most useful thing anyone can do for ${coming ? "Lens" : "it"} right now.</p>
 <p class="tp-jump"><a class="btn primary" href="#steps">See the ${steps.length || ""} checks</a><a class="btn ghost" href="#evolves">How Lens evolves</a><a class="btn ghost" href="#report">How to report</a></p>
 <p class="meta tp-meta">${L?.date ? `Written ${esc(L.date)}` : ""}</p>
 </div></section>
@@ -687,7 +687,7 @@ ${L?.known_issues?.length ? `<h2 id="known" style="margin-top:44px">Known issues
 <ol class="tp-loop">${EVOLVE.map(([t, d], i) => `<li><span class="tp-num" aria-hidden="true">${i + 1}</span><h3>${t}</h3><p>${d}</p></li>`).join("")}</ol>
 <h2 id="report" style="margin-top:56px">How to report</h2>
 <ol class="tp-report">
-  <li>In Lens, open <strong>Settings › Help &amp; Feedback</strong>. The same checklist is there, with Pass, Fail and Skip for each step.</li>
+  <li>In Lens, open <strong>Settings › Help &amp; Feedback</strong>. ${coming ? `Once you have ${esc(L.build_ref)}, the same checklist is there` : "The same checklist is there"}, with Pass, Fail and Skip for each step.</li>
   <li>While testing, press <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>M</kbd> to mark a moment in the session log.</li>
   <li>Press <strong>Export test report</strong>. You'll see exactly what goes in the zip first; API keys, personal paths and clipboard contents are stripped.</li>
   <li>Press <strong>Report an issue</strong>, or <a href="${repo}/issues/new?labels=tester-report&amp;title=Tester%20report%3A%20">open one here</a>, and drag the zip in.</li>

@@ -21943,7 +21943,7 @@
    "id": "doc.safety-standards.4",
    "kind": "doc",
    "title": "Lens safety standards: S4. Ask before changing Windows",
-   "text": "- On first run Lens changes nothing in Windows until the person finishes or skips setup: other apps' windows keep Windows' own frames and buttons until then ( app/first setup.rs ), and Lens takes no keyboard shortcut away from other apps ( app/hotkeys.rs ). Skipping leaves those windows that way for good ( skipped in src/setup/flow.ts ); finishing lists what they get on the Done page. Hiding the taskbar and start-with-Windows are off until the person picks them. - Every change to Windows has a row in src-tauri/src/changes.rs with an undo ( tools/changes/check.mjs ). - The taskbar is hidden only while the crash guardian is confirmed running, and the sign-in restore points at a copy of Lens that outlives the folder Lens was started from.",
+   "text": "- On first run Lens changes nothing in Windows until the person finishes or skips setup: other apps' windows keep Windows' own frames and buttons until then ( app/first setup.rs ), and Lens takes no keyboard shortcut away from other apps ( app/hotkeys.rs ). Skipping leaves those windows that way for good ( skipped in src/setup/flow.ts ); finishing lists what they get on the Done page. Hiding the taskbar and start-with-Windows are off until the person picks them. - Whether other apps' windows have Windows' own frames is the person's choice alone. No theme, theme file or day and night schedule changes it, either way ( frameWithTheme in src/themes/packs.ts ). A desk in Lens Studio holds every look setting, this one too. It opens as a draft, and nothing changes until Apply. - Every change to Windows has a row in src-tauri/src/changes.rs with an undo ( tools/changes/check.mjs ). - The taskbar",
    "path": [
     "Docs",
     "Lens safety standards",
@@ -22347,7 +22347,7 @@
    "id": "doc.setup.1",
    "kind": "doc",
    "title": "Lens setup: Nothing changes until Finish",
-   "text": "Every choice is a draft. The previews draw from it, and only Finish writes, through the one settings writer. It writes only what you picked ( applyChoices in src/setup/flow.ts ): Skip setup (or Esc) on any page writes onboardingCompleted and setupSeenVersion , so the setup doesn't come back for this version. A new install keeps its defaults: the floating Dock and the default theme. On a first setup it also leaves other apps' windows to Windows ( skipped in src/setup/flow.ts ): their own title bars, borders and buttons. Settings › Appearance › Other apps' windows turns Lens's on. Skipping after an update changes nothing else. Finish on a first setup gives other apps' windows Lens's colours, border and buttons unless you picked Windows' own buttons, and the Done page says so. Skip this step forgets what you picked on that page. A colour look never changes the Dock. The Dock changes only if",
+   "text": "Every choice is a draft. The previews draw from it, and only Finish writes, through the one settings writer. It writes only what you picked ( applyChoices in src/setup/flow.ts ): Skip setup (or Esc) on any page writes onboardingCompleted and setupSeenVersion , so the setup doesn't come back for this version. A new install keeps its defaults: the floating Dock and the default theme. On a first setup it also leaves other apps' windows to Windows ( skipped in src/setup/flow.ts ): their own title bars, borders and buttons. Settings › Appearance › Other apps' windows turns Lens's on, and a button style or frame you changed there before you skipped stays. Skipping after an update changes nothing else. Finish on a first setup gives other apps' windows Lens's colours, border and buttons unless you picked Windows' own buttons, and the Done page says so. On Windows 10 it says dark or light title b",
    "path": [
     "Docs",
     "Lens setup",
@@ -25339,7 +25339,7 @@
    "id": "doc.window-styling.9",
    "kind": "doc",
    "title": "Window styling 2.0: Lens sets the colour, then paints (the window-button makeover)",
-   "text": "The overlay used to guess each title bar's colour by reading the screen, and every wrong guess (a fade, an open animation, title text, Mica, a repaint) showed as a strip or lines around the dots. On Windows 11 Lens already sets every standard title bar's colour itself ( DWMWA CAPTION COLOR , win dwm engine::style hwnd ), so the guess was never needed there. caption known.rs (pure, unit-tested) now decides per window: Title bar Lens's colour known? What happens --- --- --- Drawn by Windows ( caption known::title bar kind : the client area starts at least 18 px × scale below the frame) Yes (Windows 11, frame styling on) win dwm engine::overlay caption rgb sets DWMWA CAPTION COLOR and the overlay paints exactly that colour. No screen reading for colour. Drawn by the app (Chrome, Edge, Firefox, Electron, VS Code, Terminal, Store/WinUI apps, the new File Explorer) No: apps ignore DWMWA CAPTIO",
+   "text": "The overlay used to guess each title bar's colour by reading the screen, and every wrong guess (a fade, an open animation, title text, Mica, a repaint) showed as a strip or lines around the dots. On Windows 11 Lens already sets every standard title bar's colour itself ( DWMWA CAPTION COLOR , win dwm engine::style hwnd ), so the guess was never needed there. caption known.rs (pure, unit-tested) now decides per window: Title bar Lens's colour known? What happens --- --- --- Drawn by Windows ( caption known::title bar kind : the client area starts at least 18 px × scale below the frame) Yes (Windows 11, Lens's frames) win dwm engine::overlay caption rgb sets DWMWA CAPTION COLOR and the overlay paints exactly that colour. No screen reading for colour. Drawn by the app (Chrome, Edge, Firefox, Electron, VS Code, Terminal, Store/WinUI apps, the new File Explorer) No: apps ignore DWMWA CAPTION C",
    "path": [
     "Docs",
     "Window styling 2.0",
@@ -27113,7 +27113,7 @@
     {
      "n": 1,
      "title": "Choose a theme pack",
-     "text": "The six recommended packs sit in one row. \"Browse all\" opens every pack with filters. A pack restyles surfaces, accents, icons, folders and window frames together.",
+     "text": "The six recommended packs sit in one row. \"Browse all\" opens every pack with filters. A pack restyles surfaces, accents, icons and folders together. It also restyles your other apps' window frames, unless those are set to Windows' own.",
      "show": "settings:theme:Choose a theme",
      "check": "config.theme.preset != obsidian",
      "success": "New look applied. You can always return with \"Reset to\" in the hero.",

@@ -26,8 +26,8 @@ settings writer. It writes only what you picked (`applyChoices` in `src/setup/fl
   the setup doesn't come back for this version. A new install keeps its defaults: the floating
   Dock and the default theme. On a first setup it also leaves other apps' windows to Windows
   (`skipped` in `src/setup/flow.ts`): their own title bars, borders and buttons. Settings ›
-  Appearance › Other apps' windows turns Lens's on, and what you picked there before you skipped
-  stays. Skipping after an update changes nothing else.
+  Appearance › Other apps' windows turns Lens's on, and a button style or frame you changed there
+  before you skipped stays. Skipping after an update changes nothing else.
 * **Finish** on a first setup gives other apps' windows Lens's colours, border and buttons unless
   you picked Windows' own buttons, and the Done page says so. On Windows 10 it says dark or light
   title bars, which is all Windows 10 can do.
