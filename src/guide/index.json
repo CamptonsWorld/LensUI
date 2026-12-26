@@ -17280,7 +17280,7 @@
    "id": "doc.failsafe.14",
    "kind": "doc",
    "title": "Failsafe engineering: 12. Automatic settings backups",
-   "text": "win backup::run auto backup runs on its own thread at every start ( app/setup.rs ). It writes %APPDATA%\\LensUI\\backups\\auto\\auto-YYYY-MM-DD-HHMM-v<version .lensbackup (UTC) when the newest automatic backup is from another day or another Lens version, then deletes all but the newest seven automatic backups. It is the same document as Settings › Help & Feedback › Back up (settings, window rules, themes, cursors; never training data or agents.json ; secrets scrubbed), so Restore reads it as is. Nothing is written until setup is done: the settings are Lens's own defaults until then, and going back to those would undo your setup. A failure is logged and never stops Lens.",
+   "text": "win backup::run auto backup runs on its own thread at every start ( app/setup.rs ). It writes %APPDATA%\\LensUI\\backups\\auto\\auto-YYYY-MM-DD-HHMM-v<version .lensbackup (UTC) when the newest automatic backup is from another day or another Lens version, then deletes all but the newest seven automatic backups. It is the same document as Settings › Help & Feedback › Back up (settings, window rules, themes, cursors; never training data or agents.json ; secrets scrubbed), so Restore reads it as is. Nothing is written until setup is finished or skipped: until then the settings are mostly Lens's own defaults, and going back to those would undo your setup. A failure is logged and never stops Lens.",
    "path": [
     "Docs",
     "Failsafe engineering",

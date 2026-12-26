@@ -171,8 +171,8 @@ pub(crate) fn apply_config(app: &AppHandle, mut new_config: LensConfig) -> std::
 }
 
 /// What new settings change: Lens follows them, the snapshot is published, the write is queued and every
-/// window hears `lens://config-updated`. Returns the saved settings. A backup and Undo come here directly:
-/// they bring back all of what was, also who orders the Dock.
+/// window hears `lens://config-updated`. Returns the saved settings. A backup, and Undo of a step that changed
+/// a theme, come here directly: they bring back all of what was, also who orders the Dock.
 pub(crate) fn put_in_place(app: &AppHandle, new_config: LensConfig) -> std::sync::Arc<LensConfig> {
     let app = app.clone();
     let mut new_config = new_config;

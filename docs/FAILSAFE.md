@@ -493,8 +493,9 @@ The full order in which Lens's parts start and stop, and what each does however 
 newest automatic backup is from another day or another Lens version, then deletes all but the
 newest seven automatic backups. It is the same document as Settings › Help & Feedback › Back up
 (settings, window rules, themes, cursors; never training data or `agents.json`; secrets scrubbed),
-so Restore reads it as is. Nothing is written until setup is done: the settings are Lens's own defaults
-until then, and going back to those would undo your setup. A failure is logged and never stops Lens.
+so Restore reads it as is. Nothing is written until setup is finished or skipped: until then the settings
+are mostly Lens's own defaults, and going back to those would undo your setup. A failure is logged and
+never stops Lens.
 
 
 ## 13. Uninstall Lens completely
