@@ -713,6 +713,86 @@ fn a_shutdown_waits_for_a_download_that_began_later() {
     assert_eq!(r.title(4), "a.iso has finished downloading");
 }
 
+/// One begun later is waited for too. How that one goes changes nothing for the one they asked about.
+#[test]
+fn a_later_download_takes_no_shutdown_away() {
+    let grow = |r: &mut Run, file: &str, looks: i64| {
+        for _ in 0..looks {
+            r.pc.coming.iter_mut().filter(|c| c.file.starts_with(file)).for_each(|c| c.size += 5);
+            assert_eq!(r.news(2), None);
+        }
+    };
+    let begins = |r: &mut Run, file: &str| r.pc.coming.push(half(file, 1, r.now + 1));
+    let lands = |r: &mut Run, file: &str, name: &str| {
+        let i = r.pc.coming.iter().position(|c| c.file == file).unwrap();
+        let c = r.pc.coming.remove(i);
+        r.pc.landed.push((c.made, name.into()));
+    };
+    let gone = |r: &mut Run, file: &str| r.pc.coming.retain(|c| c.file != file);
+    let asked = |file: &str| {
+        let mut r = Run::new(Fake { coming: vec![half(file, 1, T0 - 5)], ..Default::default() });
+        r.put_off(json!({ "what": "download" }), power_call("shutdown")).unwrap();
+        r
+    };
+    let notice = |r: &mut Run, secs: i64, first: &str| {
+        let n = r.news(secs);
+        assert!(matches!(&n, Some(News::Notice(_, t)) if t.body.starts_with(first)), "{first}: {n:?}");
+    };
+    // It is done first, and then the one they asked about stands still for three minutes.
+    let mut r = asked("a.iso.crdownload");
+    grow(&mut r, "a.iso", 3);
+    begins(&mut r, "b.mkv.crdownload");
+    grow(&mut r, "", 3);
+    lands(&mut r, "b.mkv.crdownload", "b.mkv");
+    grow(&mut r, "a.iso", 3);
+    assert_eq!(r.news(3 * 60), None);
+    grow(&mut r, "a.iso", 3);
+    lands(&mut r, "a.iso.crdownload", "a.iso");
+    notice(&mut r, 4, "a.iso has finished downloading. ");
+    // It is paused, or waits for somebody to press Keep.
+    let mut r = asked("a.iso.crdownload");
+    begins(&mut r, "b.mkv.crdownload");
+    grow(&mut r, "", 3);
+    grow(&mut r, "a.iso", 90);
+    lands(&mut r, "a.iso.crdownload", "a.iso");
+    notice(&mut r, 4, "a.iso has finished downloading. ");
+    // It is another game, and ready first.
+    let mut r = asked("a.iso.crdownload");
+    grow(&mut r, "a.iso", 3);
+    (r.pc.games, r.pc.whole) = (vec![cyberpunk()], Some(false));
+    grow(&mut r, "a.iso", 3);
+    (r.pc.games, r.pc.whole) = (Vec::new(), Some(true));
+    grow(&mut r, "a.iso", 3);
+    assert_eq!(r.news(3 * 60), None);
+    grow(&mut r, "a.iso", 1);
+    lands(&mut r, "a.iso.crdownload", "a.iso");
+    notice(&mut r, 4, "a.iso has finished downloading. ");
+    // What they asked about never moved: it is an old one, and the later one is meant.
+    let mut r = asked("old.iso.crdownload");
+    assert_eq!(r.news(60), None);
+    begins(&mut r, "b.mkv.crdownload");
+    grow(&mut r, "b.mkv", 3);
+    lands(&mut r, "b.mkv.crdownload", "b.mkv");
+    notice(&mut r, 4, "b.mkv has finished downloading. ");
+    // They began it anew and then gave it up: no other file, whenever it comes, is what they meant.
+    let mut r = asked("a.iso.crdownload");
+    begins(&mut r, "a (1).iso.crdownload");
+    grow(&mut r, "a (1)", 3);
+    gone(&mut r, "a.iso.crdownload");
+    grow(&mut r, "a (1)", 10);
+    gone(&mut r, "a (1).iso.crdownload");
+    assert!(matches!(r.news(10), Some(News::Say(_, t)) if t.title == "Lens didn't shut down the PC"));
+    assert!(r.items.is_empty());
+    // yt-dlp writes a repaired copy over the video it saved. That is one video.
+    let mut r = asked("Clip [a].mp4.part");
+    grow(&mut r, "Clip", 3);
+    begins(&mut r, "Clip [a].temp.mp4");
+    lands(&mut r, "Clip [a].mp4.part", "Clip [a].mp4");
+    grow(&mut r, "Clip", 3);
+    lands(&mut r, "Clip [a].temp.mp4", "Clip [a].mp4");
+    notice(&mut r, 4, "Clip [a].mp4 has finished downloading. ");
+}
+
 /// They cancelled one of two and went to bed, with Lens still saying that it would shut down the PC.
 #[test]
 fn what_cant_follow_any_more_is_said_at_once() {

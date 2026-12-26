@@ -1050,17 +1050,23 @@ impl For {
             self.take_in(&coming, pc.games(), now);
         }
         let For::Download { files, games, done, ready, stopped, stalled, since } = self else { return Look::Nothing };
-        // Half files that went and had never moved: old ones that somebody cleared away.
+        // What went without stopping anything: old half files that somebody cleared away, and those that began
+        // after they asked.
         let mut old = 0;
+        // One that began later says nothing while the one they asked about is still coming in, or a pause in
+        // that one would end the wait.
+        let asked_for = files.iter().any(|f| !f.late && f.grew);
         files.retain_mut(|f| {
             let Some(c) = coming.iter().find(|c| f.was.is(c)) else {
                 // Its last step is a change of name, which can fall between two looks.
                 f.gone += 1;
                 match pc.landed(&f.was) {
+                    Some(_) if f.late && asked_for => {}
+                    // yt-dlp writes a repaired video over the one that was there.
+                    Some(name) if done.contains(&name) => {}
                     Some(name) => done.push(name),
                     None if f.gone < SURE => return true,
-                    None if f.late => {}
-                    None if f.grew => *stopped += 1,
+                    None if f.grew && !f.late => *stopped += 1,
                     None => old += 1,
                 }
                 return false;
@@ -1078,7 +1084,9 @@ impl For {
                 true
             }
             Some(true) => {
-                ready.push(g.name.clone());
+                if !(g.late && asked_for) {
+                    ready.push(g.name.clone());
+                }
                 false
             }
             // Steam writes its file about a game anew every so often.
@@ -1087,7 +1095,11 @@ impl For {
                 true
             }
             None => {
-                *stopped += usize::from(!g.late);
+                if g.late {
+                    old += 1;
+                } else {
+                    *stopped += 1;
+                }
                 false
             }
         });
@@ -1141,8 +1153,8 @@ impl For {
             ),
         };
         // One that grew and then stood still isn't done either. One that never moved since they asked was
-        // left behind by a browser long ago.
-        if *stopped > 0 || files.iter().any(|f| f.grew) {
+        // left behind by a browser long ago, and one that began later isn't what they asked about.
+        if *stopped > 0 || files.iter().any(|f| f.grew && !f.late) {
             Look::Stopped(what)
         } else {
             Look::Over(what)

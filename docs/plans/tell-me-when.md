@@ -158,7 +158,8 @@ it was the only one.
 **Not while another one is coming in.** After a download, whatever gives a minute's notice also waits for the ones
 that began since they asked: a second film before going to bed, or the next game in Steam's queue, which Steam
 begins only when the one before is done. If the notice is up already, Lens takes it down and says "Lens is waiting
-for another download." Stopping one of those stops nothing else, because it isn't what they asked about.
+for another download." Those only hold the shutdown up while they come in. Stopping or pausing one, or it being
+done first, changes nothing, because it isn't what they asked about.
 
 **Safety** ([AGENTS.md](../../AGENTS.md) §5)
 

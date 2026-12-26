@@ -182,11 +182,12 @@ export const NotificationOverlaySurface: React.FC = () => {
     const pointer = listen<boolean>("lens://notice-pointer", (e) => {
       if (e.payload === false) hold(false);
     });
-    // Stopped by voice, in Lens Timer or in search, or done: the notice goes with it.
+    // Stopped by voice, in Lens Timer or in search, done, or called off by a download that has just begun
+    // (Lens goes on waiting): the notice goes with it.
     const waiting = listen<Waiting[]>("lens://tellme", (e) => {
       for (const n of shownRef.current) {
         const id = noticeOf(n);
-        if (id !== null && !e.payload.some((w) => w.id === id)) dismiss(n.id);
+        if (id !== null && !e.payload.some((w) => w.id === id && w.soon)) dismiss(n.id);
       }
     });
     const unlisten = listen<{

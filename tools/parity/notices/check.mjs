@@ -91,7 +91,7 @@ async function toasts(preset) {
 async function notice(preset) {
   const page = await openSurface(browser, srv.base, { surface: "notifications", preset, deviceScaleFactor: 2 });
   const stops = () => page.evaluate(() => window.__lensCallLog.filter((c) => c.cmd === "tellme_stop").map((c) => c.args.id));
-  const list = (ids) => page.evaluate((ids) => window.__lensEmit("lens://tellme", ids.map((id) => ({ id, label: "x", then: "", soon: true, askedAt: 0 }))), ids);
+  const list = (ids, soon = true) => page.evaluate(([ids, soon]) => window.__lensEmit("lens://tellme", ids.map((id) => ({ id, label: "x", then: "", soon, askedAt: 0 }))), [ids, soon]);
   const shutdown = (id, n) => toast(page, id, { title: "Shutting down in a minute", body: "blender-5.0.msi has finished downloading. An app with unsaved work asks you first.", appName: "Lens Timer", category: "told", actions: [{ id: `told.stop:${n}`, label: "Stop" }] });
   await list([4, 5]);
   await shutdown("s4", 4);
@@ -108,6 +108,16 @@ async function notice(preset) {
   await page.waitForTimeout(400);
   const stopped = await stops();
   check(stopped.length === 1 && stopped[0] === 5 && (await page.locator(".nt-toast").count()) === 0, `${preset}: Stop stops it (${JSON.stringify(stopped)})`);
+  // Another download has begun, so Lens goes on waiting and the minute is over.
+  await list([7]);
+  await shutdown("s7", 7);
+  await page.waitForTimeout(400);
+  await list([7]);
+  await page.waitForTimeout(400);
+  const up = await page.locator(".nt-toast").count();
+  await list([7], false);
+  await page.waitForTimeout(500);
+  check(up === 1 && (await page.locator(".nt-toast").count()) === 0, `${preset}: the notice goes when a new download calls it off (${up} before)`);
   // More than fits comes in after it. Stop stays where it can be pressed.
   await list([6]);
   await shutdown("s6", 6);

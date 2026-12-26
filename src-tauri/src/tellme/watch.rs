@@ -97,6 +97,14 @@ fn row(w: &Wait) -> Waiting {
     Waiting { id: w.id, label, then, often: String::new(), soon, at, asked_at: w.asked_at }
 }
 
+/// Whether the list has to be written down and shown anew. One that comes again is written down with its next
+/// time too, or it could be done twice. "Every hour" begins anew at every look while nobody is at the PC, and
+/// again when Lens starts.
+fn differs(before: &[Wait], after: &[Wait]) -> bool {
+    let shown = |w: &[Wait]| rows(w).into_iter().map(|r| Waiting { at: r.at.filter(|_| r.often.is_empty()), ..r }).collect::<Vec<_>>();
+    shown(before) != shown(after)
+}
+
 /// The list has changed.
 fn publish(app: &AppHandle) {
     let (rows, over) = {
@@ -401,8 +409,7 @@ fn run(app: &AppHandle) {
         // Without the list held: reading a window or asking a player can take a moment.
         let news = look(&mut after, &mut pc, now, now - last);
         last = now;
-        // One that comes again is written down with its next time too, or it could be done twice.
-        let changed = rows(&after) != rows(&before);
+        let changed = differs(&before, &after);
         let news = {
             let mut st = state();
             let news = still_wanted(&st.waits, news);
@@ -442,6 +449,17 @@ mod tests {
         four.what = For::Online { on: true, held: 1 };
         settle(&mut waits, &before, vec![wait(2, 10), four.clone()]);
         assert_eq!(waits.items, vec![wait(3, 99), four, wait(5, 99)]);
+    }
+
+    #[test]
+    fn a_list_is_written_down_when_there_is_something_new() {
+        let every = |next| Wait { remind: "to stretch".into(), ..Wait::new(For::Every { every: 3_600_000, next }, 0) };
+        let daily = |at| Wait::new(For::Time { at, shown: "at 23:00".into(), days: 0x7F, minute: 1380 }, 0);
+        // Nobody is at the PC, so the hour begins anew at every look.
+        assert!(!differs(&[every(1), daily(1)], &[every(2), daily(1)]));
+        // Done for today: written down at once, or it would be done twice.
+        assert!(differs(&[every(1), daily(1)], &[every(1), daily(2)]));
+        assert!(differs(&[every(1), daily(1)], &[every(1)]));
     }
 
     #[test]
