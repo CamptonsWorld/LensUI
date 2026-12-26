@@ -11,16 +11,61 @@
 
 use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::sync::{mpsc, Arc, OnceLock};
+use std::time::{Duration, Instant};
 
 use tauri::AppHandle;
 
 use super::filter;
-use super::host::{emit_state, layout, now, rt, save};
+use super::host::{emit_state, emit_tab, layout, now, rt, save};
 use super::model::{hands_to_windows, is_web_url, opens_behind, real_title, spaced};
 
 enum Event {
     Seen { app: AppHandle, tab: String, url: String, title: String, in_page: bool },
     Sound { app: AppHandle, tab: String, on: bool },
+    /// Everything, with the next message (`state_soon`).
+    State { app: AppHandle },
+}
+
+/// How often what pages do by themselves is sent to Lens's own pages. The first change goes at
+/// once; a title that ticks, or ten tabs loading together, share the messages after it.
+pub(super) const TELL_EVERY: Duration = Duration::from_millis(250);
+
+/// What to send with the next message: some tabs, or everything (which has them in it).
+#[derive(Debug, Default, PartialEq)]
+pub(super) struct News {
+    pub all: bool,
+    pub tabs: Vec<String>,
+}
+
+impl News {
+    fn none(&self) -> bool {
+        !self.all && self.tabs.is_empty()
+    }
+
+    /// Adds what one event changed.
+    pub(super) fn add(&mut self, more: News) {
+        self.all |= more.all;
+        for t in more.tabs {
+            if !self.tabs.contains(&t) {
+                self.tabs.push(t);
+            }
+        }
+    }
+
+    fn tab(id: String) -> Self {
+        News { all: false, tabs: vec![id] }
+    }
+
+    fn all() -> Self {
+        News { all: true, tabs: vec![] }
+    }
+}
+
+fn tell(app: &AppHandle, news: News) {
+    if news.all {
+        return emit_state(app);
+    }
+    news.tabs.iter().for_each(|t| emit_tab(app, t));
 }
 
 /// One worker for every tab, so two quick moves can never land out of order.
@@ -29,22 +74,52 @@ fn worker() -> &'static mpsc::Sender<Event> {
     TX.get_or_init(|| {
         let (tx, rx) = mpsc::channel::<Event>();
         let _ = std::thread::Builder::new().name("lens-browser-pages".into()).spawn(move || {
-            for event in rx {
-                crate::failsafe::guard::ffi_guard("browser.page_event", (), || apply(event));
+            let (mut news, mut told): (News, Option<Instant>) = (News::default(), None);
+            let mut app: Option<AppHandle> = None;
+            loop {
+                let wait = told.map_or(Duration::ZERO, |t| TELL_EVERY.saturating_sub(t.elapsed()));
+                if let Some(app) = app.as_ref().filter(|_| wait.is_zero() && !news.none()) {
+                    let news = std::mem::take(&mut news);
+                    crate::failsafe::guard::ffi_guard("browser.page_tell", (), || tell(app, news));
+                    told = Some(Instant::now());
+                    continue;
+                }
+                let event = if news.none() {
+                    let Ok(event) = rx.recv() else { return };
+                    event
+                } else {
+                    match rx.recv_timeout(wait) {
+                        Ok(event) => event,
+                        Err(mpsc::RecvTimeoutError::Timeout) => continue,
+                        Err(mpsc::RecvTimeoutError::Disconnected) => return,
+                    }
+                };
+                app = Some(event.app().clone());
+                news.add(crate::failsafe::guard::ffi_guard("browser.page_event", News::default(), || apply(event)));
             }
         });
         tx
     })
 }
 
-fn apply(event: Event) {
+impl Event {
+    fn app(&self) -> &AppHandle {
+        match self {
+            Event::Seen { app, .. } | Event::Sound { app, .. } | Event::State { app } => app,
+        }
+    }
+}
+
+/// Notes the change, and says what of it Lens's pages should hear.
+fn apply(event: Event) -> News {
     match event {
-        Event::Seen { app, tab, url, title, in_page } => {
+        Event::State { .. } => News::all(),
+        Event::Seen { app: _, tab, url, title, in_page } => {
             if tab == super::host::GLANCE_ID {
                 if is_web_url(&url) && rt().glance.as_mut().is_some_and(|g| std::mem::replace(&mut g.0, url.clone()) != url) {
-                    emit_state(&app);
+                    return News::all();
                 }
-                return;
+                return News::default();
             }
             let changed = {
                 let mut r = rt();
@@ -66,11 +141,9 @@ fn apply(event: Event) {
                 }
                 moved || named
             };
-            if changed {
-                emit_state(&app);
-            }
+            if changed { News::tab(tab) } else { News::default() }
         }
-        Event::Sound { app, tab, on } => {
+        Event::Sound { app: _, tab, on } => {
             let changed = match rt().state.tab_mut(&tab) {
                 Some(t) if t.audible != on => {
                     t.audible = on;
@@ -78,11 +151,15 @@ fn apply(event: Event) {
                 }
                 _ => false,
             };
-            if changed {
-                emit_state(&app);
-            }
+            if changed { News::tab(tab) } else { News::default() }
         }
     }
+}
+
+/// Everything changed enough to send, but not because of something the person just did: it goes
+/// with the next message.
+pub fn state_soon(app: &AppHandle) {
+    let _ = worker().send(Event::State { app: app.clone() });
 }
 
 /// The engine reports the page a tab shows now. `in_page`: the address changed without a new
@@ -279,5 +356,24 @@ mod win {
             let mut token = 0i64;
             let _ = unsafe { core.add_ProcessFailed(&handler, &mut token) };
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_pages_do_shares_one_message() {
+        let mut news = News::default();
+        assert!(news.none());
+        for t in ["a", "b", "a"] {
+            news.add(News::tab(t.into()));
+        }
+        assert_eq!(news, News { all: false, tabs: vec!["a".into(), "b".into()] }, "a title that ticked twice is sent once");
+        news.add(News::all());
+        assert!(news.all, "everything has the tabs in it");
+        news.add(News::default());
+        assert!(!news.none());
     }
 }

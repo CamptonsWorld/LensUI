@@ -27,6 +27,10 @@ const LOCKED_SPACE: &str = "This space is locked. Unlock it first.";
 /// The Glance preview borrows a tab id for its webview and its per-tab notes.
 pub(super) const GLANCE_ID: &str = "glance";
 pub const EVT_STATE: &str = "lens://browser/state";
+/// One tab changed (its title, address or sound) and nothing else did: [`TabChange`].
+pub const EVT_TAB: &str = "lens://browser/tab";
+/// The window opened or closed: all the Dock wants to know (`src/dock/browserPin.ts`).
+pub const EVT_OPEN: &str = "lens://browser/open";
 pub const EVT_DOWNLOADS: &str = "lens://browser/downloads";
 pub const PAGE_AGENT: &str = include_str!("page_agent.js");
 /// The pure Magic snip logic the page agent draws from (gesture, what an area is, its actions).
@@ -246,6 +250,8 @@ pub struct BrowserView {
     pub open: bool,
 }
 
+/// Archived tabs stay out of what the pages get, except those a folder keeps: History asks for its
+/// own list (`browser_archived`), and a year of them made every message heavier.
 pub fn view_of(r: &Runtime) -> BrowserView {
     let active_url = r.state.active_tab.as_deref().and_then(|t| r.state.tab(t)).map(|t| t.url.clone()).unwrap_or_default();
     BrowserView {
@@ -257,17 +263,58 @@ pub fn view_of(r: &Runtime) -> BrowserView {
         pip: r.pip_tab.clone(),
         crashed: r.crashed.iter().cloned().collect(),
         open: r.window.is_some(),
-        state: r.state.clone(),
+        state: for_pages(&r.state),
     }
 }
 
+fn for_pages(state: &BrowserState) -> BrowserState {
+    let mut state = state.clone();
+    state.tabs.retain(|t| t.archived_ms.is_none() || t.folder_id.is_some());
+    state
+}
+
+/// Held from reading the state until it is sent, so an older copy never arrives after a newer one.
+/// Taken before the runtime lock. Sending doesn't wait for the pages.
+static SENDING: Mutex<()> = Mutex::new(());
+
+/// Sends the pages everything: something the person did, or a change to more than one tab. What a
+/// page does by itself goes through [`super::page_events`], which sends less and less often.
 pub fn emit_state(app: &AppHandle) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static OPEN: AtomicBool = AtomicBool::new(false);
+    let _turn = SENDING.lock().unwrap_or_else(|e| e.into_inner());
     let v = {
         let mut r = rt();
         r.state.settle();
         view_of(&r)
     };
+    let open = v.open;
     let _ = app.emit(EVT_STATE, v);
+    if OPEN.swap(open, Ordering::SeqCst) != open {
+        let _ = app.emit(EVT_OPEN, open);
+    }
+}
+
+/// What a page changed in its own tab.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TabChange {
+    pub tab: super::model::Tab,
+    /// Whether its address is bookmarked, for the tab in front.
+    pub bookmarked: Option<bool>,
+}
+
+fn change_of(state: &BrowserState, tab: &str) -> Option<TabChange> {
+    let t = state.tab(tab)?;
+    let front = state.active_tab.as_deref() == Some(tab);
+    Some(TabChange { bookmarked: front.then(|| state.is_bookmarked(&t.url)), tab: t.clone() })
+}
+
+/// Sends the pages one tab. A title that ticks used to send every tab, bookmark and setting.
+pub fn emit_tab(app: &AppHandle, tab: &str) {
+    let _turn = SENDING.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(change) = change_of(&rt().state, tab) else { return };
+    let _ = app.emit(EVT_TAB, change);
 }
 
 /// Saves `state.json` soon, off the caller's thread (docs/audit/browser.md, Found 15).
@@ -1049,7 +1096,7 @@ fn after_load(app: &AppHandle, tab_id: &str, url: &str, view: Webview) {
             let _ = app.emit(super::icons::EVT_ICONS, Value::Object(m));
         }
     }
-    emit_state(app);
+    super::page_events::state_soon(app);
 }
 
 /// The second after-load op, when the tab has its own volume or a scroll to come back to.
@@ -2065,6 +2112,26 @@ mod tests {
         assert_eq!(r.downloads.iter().map(|d| d.state.as_str()).collect::<Vec<_>>(), ["failed", "done", "downloading", "failed"]);
         // The page's id is only for this run: it is never written or sent.
         assert!(!serde_json::to_string(&r.downloads).unwrap().contains("t4"));
+    }
+
+    #[test]
+    fn the_pages_get_one_tab_for_one_tab_and_no_loose_archive() {
+        let mut st = BrowserState::default();
+        let a = st.open_tab("https://a.test", None, None, 1).unwrap();
+        let b = st.open_tab("https://b.test", None, None, 2).unwrap();
+        let (loose, kept) = (st.open_tab("https://c.test", None, None, 3).unwrap(), st.open_tab("https://d.test", None, None, 4).unwrap());
+        for t in [&loose, &kept] {
+            st.tab_mut(t).unwrap().archived_ms = Some(5);
+        }
+        st.tab_mut(&kept).unwrap().folder_id = Some("f".into());
+        st.active_tab = Some(b.clone());
+        let ids: Vec<String> = for_pages(&st).tabs.iter().map(|t| t.id.clone()).collect();
+        assert_eq!(ids, [a.clone(), b.clone(), kept], "an archived tab goes only when a folder keeps it");
+        assert_eq!(st.tabs.len(), 4, "nothing is forgotten");
+        assert_eq!(change_of(&st, &a).unwrap().bookmarked, None, "a tab behind says nothing about the star");
+        let front = change_of(&st, &b).unwrap();
+        assert_eq!((front.tab.id, front.bookmarked), (b, Some(false)));
+        assert!(change_of(&st, "gone").is_none());
     }
 
     #[test]

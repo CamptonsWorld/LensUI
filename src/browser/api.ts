@@ -477,6 +477,13 @@ export interface MenuEvent {
 }
 
 export const EVT_BROWSER_STATE = "lens://browser/state";
+/** One tab changed (title, address, sound) and nothing else did. */
+export const EVT_BROWSER_TAB = "lens://browser/tab";
+export interface TabChange {
+  tab: Tab;
+  /** Whether its address is bookmarked, for the tab in front; null for any other. */
+  bookmarked: boolean | null;
+}
 export const EVT_BROWSER_DOWNLOADS = "lens://browser/downloads";
 /** A shortcut pressed while a page has focus, caught before the page saw it: `{ tab, key }`. */
 export const EVT_BROWSER_KEY = "lens://browser/key";
@@ -608,7 +615,8 @@ export const shareableUrl = (tab: string) => invoke<string | null>("browser_shar
 export const pageRead = <T = PageSnapshot>(op: "snapshot" | "readable" | "status", tab?: string) => invoke<T>("browser_page", { op, tab: tab ?? null });
 /** The page's own print dialog (the command palette's Print; Ctrl+P inside the page does the same). */
 export const pagePrint = () => invoke<boolean>("browser_page", { op: "print", tab: null });
-export const pageEvents = () => invoke<MenuEvent[]>("browser_events");
+/** `null`: the page wasn't asked this time (another app is in front, and it was asked a moment ago). */
+export const pageEvents = () => invoke<MenuEvent[] | null>("browser_events");
 /** Language learning: a translation for the page that asked, or "translate" / "original". */
 export const learnSend = (p: { tab?: string | null; reply?: unknown; act?: "translate" | "original" }) =>
   invoke<void>("browser_learn", { tab: p.tab ?? null, reply: p.reply ?? null, act: p.act ?? null });

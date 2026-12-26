@@ -246,6 +246,29 @@ pub fn takes_pointer(editing: bool, held: bool, over_widget: bool) -> bool {
     editing || held || over_widget
 }
 
+/// How long the host sleeps between two looks.
+///
+/// Only the pointer coming to a widget needs a quick answer: the click that follows has to land on
+/// it. `near`: over a widget or the desktop row, or close enough to be there by the next look;
+/// `still_ms`: since the pointer last moved. A hidden host (a game, a full-screen film) and one
+/// behind an app window have nothing to take a click.
+pub fn rest_ms(shown: bool, holding: bool, covered: bool, near: bool, still_ms: u128) -> u64 {
+    match () {
+        _ if holding => 40,
+        _ if !shown => 400,
+        _ if covered => 250,
+        _ if near && still_ms < 1_000 => 40,
+        _ => 100,
+    }
+}
+
+/// Whether the pointer could reach one of `rects` before the next look: a quick flick covers about
+/// 400 px in 100 ms.
+pub fn close_to(rects: &[Rect], x: i32, y: i32, scale: f64) -> bool {
+    let m = (400.0 * scale) as i32;
+    rects.iter().any(|&(l, t, r, b)| x >= l - m && x < r + m && y >= t - m && y < b + m)
+}
+
 /// Edit mode ends by itself when another app has been in front for this long after the host held
 /// the foreground (the person Alt+Tabbed away), so the host never stays in front of their work.
 pub const EDIT_AWAY_MS: u64 = 1500;
@@ -257,6 +280,24 @@ pub fn leave_edit_when_away(held_foreground: bool, away_ms: u64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_host_looks_often_only_while_a_click_could_land() {
+        assert_eq!(rest_ms(true, false, false, true, 0), 40);
+        assert_eq!(rest_ms(true, true, true, false, 60_000), 40, "a drag or edit mode");
+        for (what, ms) in [
+            ("a game", rest_ms(false, false, false, true, 0)),
+            ("behind a window", rest_ms(true, false, true, true, 0)),
+            ("the pointer far away", rest_ms(true, false, false, false, 0)),
+            ("the pointer left on a widget", rest_ms(true, false, false, true, 5_000)),
+        ] {
+            assert!((100..=400).contains(&ms), "{what}: {ms}");
+        }
+        let rects = [(1000, 100, 1200, 300)];
+        assert!(close_to(&rects, 900, 200, 1.0) && close_to(&rects, 1100, 200, 1.0));
+        assert!(!close_to(&rects, 100, 200, 1.0));
+        assert!(!close_to(&[], 0, 0, 1.0));
+    }
 
     fn it(id: &str, kind: &str, size: &str, col: i32, row: i32) -> DeskItem {
         DeskItem { id: id.into(), kind: kind.into(), size: size.into(), col, row, params: BTreeMap::new() }

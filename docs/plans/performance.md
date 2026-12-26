@@ -303,8 +303,9 @@ click-through and overlap hysteresis (`extra_docks::Steady`, PR 101).
   `config::snapshot()`), taken again only when `config::config_version()` moves, instead of a
   whole `LensConfig` clone every pass. It never locks the settings.
 - **Watcher pacing**: the pass still runs every 65 ms while anything can change on its own: the
-  pointer moving or within a quarter of the display of any edge (at least 240 px), a flyout,
-  menu, hover card, Settings, Search or the Launcher open, any reveal, leave, idle or uncover
+  pointer moving or within an eighth of the display of any edge (at least 120 px; for three seconds
+  once it lies still there), a flyout,
+  menu, hover card, Settings beside the Dock, Search or the Launcher open, any reveal, leave, idle or uncover
   delay running, the Dock sliding or resizing, an app asking for attention. Otherwise it parks
   for up to 250 ms and is woken by a window event, the first move of the pointer, caret or any
   window (a one-shot location hook, out again after the first event), a display change, a
@@ -312,8 +313,8 @@ click-through and overlap hysteresis (`extra_docks::Steady`, PR 101).
   count the passes a park stood for, so they keep their timing.
 - **Wake-up counters** (`perf_counters.rs`): watcher, window store, window list, tiler, window
   buttons engine, stall supervisor, and the other workers that sleep until there is work (Wave A:
-  key and input watchers, Lens Magic's ticker, styling refresh, hot corners, pets) as one
-  `idle-workers` count. Written to lens.log as `[Lens Perf] wake-ups: ...` every
+  key and input watchers, Lens Magic's ticker, styling refresh, hot corners, pets, and the desktop
+  row and widgets) as one `idle-workers` count. Written to lens.log as `[Lens Perf] wake-ups: ...` every
   60 s (and to the Tester log at debug level), and listed in the Tester's environment report
   ("Wake-ups since Lens started"), so a PC trace can compare builds. `safety-checks` counts Lens's own
   checks on itself together, and the line ends with how many window events came in and which program
@@ -473,7 +474,10 @@ wake-ups a second, watcher 15. Report and `measure.ps1`: CAMPTOP
    full pace is now an eighth of the shorter side (120 px or more) instead of a quarter (240 px or
    more), so a pointer resting in the middle of a window lets it park. `[Lens Perf] wake-ups`
    lines now end with what held it awake (`watcher held: busy 12, edge 700`), so the next cut can
-   go where the passes are.
+   go where the passes are. The next cut (2026-12-25): "busy" is a flyout that is really on screen or
+   a window on its way in or out, so an open or minimised Lens app no longer counts, nor does one that
+   closed itself; and a pointer that lies still near an edge holds the pace for three seconds, not for
+   as long as it lies there. In 2,587 logged minutes "busy" held 28% and "edge" 14%.
 5. **A quieter window buttons engine** (`win_caption_engine.rs`, `caption_track::HOOK_RANGES`). Its
    WinEvent hooks spanned EVENT_SYSTEM_FOREGROUND..MINIMIZEEND and EVENT_OBJECT_DESTROY..
    LOCATIONCHANGE, so every menu, mouse capture (each click in a browser), scroll, Alt+Tab, dialog,
@@ -509,8 +513,8 @@ wake-ups a second, watcher 15. Report and `measure.ps1`: CAMPTOP
   both hooks are in), and the input watchdog refreshes a "silent" keyboard hook once per quiet
   spell (`KeySilence`) instead of every 6 s while a controller is plugged in. Idle mode and Pets
   still use Windows' idle (a windowed controller game must not bring up idle mode). The watcher
-  still holds its 65 ms pace with the pointer resting in the top-edge band (CAMPTOP's pointer sat
-  at y = 18 all night): about 15 wake-ups a second, left as it is.
+  still held its 65 ms pace with the pointer resting in the top-edge band (CAMPTOP's pointer sat
+  at y = 18 all night): about 15 wake-ups a second. Fixed on 2026-12-25 (see "Lighter at rest").
 - Checked Dec 12 and left alone: hidden Lens pages. The always-built pages with an endless orb
   (Lens Magic, the Lens menu, Magic Start, Magic Search) would cost up to ~5% of a core each if
   they kept drawing while hidden (the big orb morphs its blobs on the main thread), but on CAMPTOP
@@ -523,6 +527,24 @@ wake-ups a second, watcher 15. Report and `measure.ps1`: CAMPTOP
 - Smaller see-through windows (Dock strip), after 0.7.3.
 - Measure before and after on CAMPTOP with `measure.ps1`: memory, renderers, GPU process, wake-ups,
   Dock ready time, and that the Dock and Top Bar still reveal from every edge on every screen.
+
+## Lighter at rest (2026-12-25)
+
+The last batch of the whole-app check ([whole-app-fixes.md](whole-app-fixes.md)). None of it changes what
+you see.
+
+| Part | At rest before | Now |
+| --- | --- | --- |
+| The watcher, with a Lens app open or the pointer left near an edge | 15 passes a second | parks, about 4 a second |
+| The desktop row and widgets (`magic_waves::desktop_widgets::rest_ms`) | 25 looks a second, always | 25 with the pointer near one or a drag under way, 10 on a clear desktop, 4 while covered, 2 or 3 while a game or full screen hides them |
+| The orb on Lens Browser's own pages (`HeroOrb.tsx`) | 30 frames a second plus stars that repainted its art at 60, also behind an open tab | about 15 with the stars in the same pass, none behind a tab |
+| A page that keeps changing its title | the whole browser state to every Lens page, each time | that tab alone, four times a second at most |
+| Lens Browser asking the page you read | 5 asks a second | 4 once it has been quiet for ten seconds, 1 or 2 while another app is in front |
+| HTML wallpapers | every frame each screen shows | the wallpaper's frame rate, and still while it rests |
+
+The desktop row's loop is in the wake-up line now (`idle-workers`), so the next log shows what it costs.
+The smoothness check's recording in every page also ends with the check when it stops itself after
+15 minutes.
 
 ## Next waves (not started)
 

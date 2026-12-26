@@ -309,7 +309,11 @@ the tab script, after the page agent and the marks' pure logic, which decides th
 `browser_bookmark_toggle`, `browser_history_{search,clear}`, `browser_downloads`,
 `browser_download_reveal`, `browser_settings_set`, `browser_page(snapshot|readable|status)`,
 `browser_events`, `browser_agent_{check,describe,act}`, `browser_untrusted`, `browser_captions`,
-`browser_seek`, `browser_pip`. Events: `lens://browser/state`, `lens://browser/downloads`.
+`browser_seek`, `browser_pip`, `browser_is_open`. Events: `lens://browser/state` (everything),
+`lens://browser/tab` (one tab's title, address, icon or sound, at most four times a second for a page that
+keeps changing them), `lens://browser/open` (opened or closed, for the Dock's pin) and
+`lens://browser/downloads`. Something new that only touches one tab goes out as `tab`, never as `state`:
+the state carries every tab, folder and space.
 
 ## Shared-file edits made on this branch
 

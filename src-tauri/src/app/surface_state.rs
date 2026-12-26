@@ -126,6 +126,23 @@ pub(crate) fn is_settled(label: &str) -> bool {
     map.get(label).is_none_or(|s| matches!(s.phase, Phase::Hidden | Phase::Shown))
 }
 
+/// The window is gone, however it was closed. Its count stays, so a late answer meant for it can't
+/// close the next one.
+pub(crate) fn window_gone(label: &str) {
+    if let Some(s) = all().lock().unwrap_or_else(|e| e.into_inner()).get_mut(label) {
+        s.phase = Phase::Hidden;
+    }
+}
+
+/// The surfaces on their way in or out, and those among `flyouts` that were shown and not closed
+/// since. A page can also hide its own window, so ask the window before trusting the second kind.
+pub(crate) fn moving_or_up(flyouts: &[&str]) -> (bool, Vec<String>) {
+    let map = all().lock().unwrap_or_else(|e| e.into_inner());
+    let moving = map.values().any(|s| matches!(s.phase, Phase::Showing | Phase::Hiding));
+    let up = map.iter().filter(|(l, s)| s.phase == Phase::Shown && flyouts.contains(&l.as_str())).map(|(l, _)| l.clone()).collect();
+    (moving, up)
+}
+
 /// Phase of every surface that has been shown or hidden this run (Tester Hub).
 pub(crate) fn snapshot() -> Vec<(String, String)> {
     all()
@@ -151,6 +168,23 @@ mod tests {
         assert_eq!(s.phase, Phase::Hiding);
         assert_eq!(s.hidden(g2), Step::HideNow);
         assert_eq!(s.phase, Phase::Hidden);
+    }
+
+    #[test]
+    fn a_window_that_stays_open_keeps_nothing_awake() {
+        let up = |l: &str| {
+            let Step::Show(g) = request_show(l) else { panic!("show") };
+            mark_shown(l, g);
+        };
+        up("t-music");
+        up("t-flyout");
+        assert_eq!(moving_or_up(&["t-flyout"]).1, ["t-flyout"], "only a flyout counts");
+        window_gone("t-flyout");
+        assert!(moving_or_up(&["t-flyout"]).1.is_empty(), "closed by its own X");
+        let Step::Show(next) = request_show("t-flyout") else { panic!("show") };
+        assert!(next > 1, "a late answer from the closed one stays out of date");
+        window_gone("t-flyout");
+        window_gone("t-never-built");
     }
 
     #[test]

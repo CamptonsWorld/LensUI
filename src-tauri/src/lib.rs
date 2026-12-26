@@ -347,6 +347,7 @@ pub fn run() {
             if matches!(e, tauri::WindowEvent::Destroyed) {
                 crate::app::fastwin::forget(w.label());
                 crate::app::setup::page_closed(w.label());
+                crate::app::surface_state::window_gone(w.label());
                 crate::app::renderer::forget(w.label());
                 commands::snip::window_gone(w.label());
             }
@@ -570,6 +571,7 @@ pub fn run() {
             commands::browser::browser_favicons_fetch,
             commands::browser::browser_sent,
             commands::browser::browser_state,
+            commands::browser::browser_is_open,
             commands::browser::browser_set_viewport,
             commands::browser::browser_set_overlay,
             commands::browser::browser_navigate,

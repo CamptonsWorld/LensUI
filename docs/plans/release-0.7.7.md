@@ -30,7 +30,7 @@ passed on it and Campton has said yes, because every merge restarts Campton's Le
    - Safe and private: what you save stays saved, and what you lock stays locked. **In.**
    - Never stuck. **In.**
    - Everyday glitches. **In.**
-   - Lighter at rest
+   - Lighter at rest. **In.**
 3. **What the tries below turn up.**
 
 ## It can go out when
@@ -130,6 +130,7 @@ you talk.
 | Turn on Alt+Tab in Overview, keep Task Manager on top, and switch between two other windows | You go back and forth between those two | |
 | Choose a web page as the wallpaper, turn on Calm, then change Scale in Windows | It stays still, and never goes blank | |
 | Unpin an app from the Dock, and restart Lens | It stays off | |
+| Leave a page open in Lens Browser for ten minutes, then look at Lens in Task Manager | It uses close to no processor time | |
 
 **Left over from 0.7.6**
 

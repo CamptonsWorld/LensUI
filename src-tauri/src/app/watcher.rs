@@ -798,7 +798,13 @@ pub(crate) fn spawn_watcher(
                         // Only the small flyouts: Settings is often open as a window for a long time
                         // (first-run setup runs in it), and docked Settings has its own rule below.
                         crate::app::outside_click::want(palette_vis_now || up("launcher") || up("quicksettings"));
-                        if palette_vis_now || phases.iter().any(|(_, v)| v != "hidden") {
+                        let (moving, flyouts) = crate::app::surface_state::moving_or_up(&FLYOUTS);
+                        let on_screen = |l: &String| {
+                            watcher_handle
+                                .get_webview_window(l)
+                                .is_some_and(|w| w.fast_is_visible().unwrap_or(false) && !w.fast_is_minimized().unwrap_or(false))
+                        };
+                        if palette_vis_now || moving || flyouts.iter().any(on_screen) {
                             busy = true;
                         }
                     }
@@ -1516,7 +1522,7 @@ pub(crate) fn spawn_watcher(
                             let _ = watcher_handle.emit_to("dock", "lens://dock-dismiss-menus", ());
                         }
                         let dock_flyout_open = guard.blocks_hide;
-                        if menu_open || dock_flyout_open || settings_now_vis {
+                        if menu_open || dock_flyout_open || settings_docked {
                             busy = true;
                         }
 
@@ -1869,6 +1875,17 @@ pub(crate) const PASS_MS: u64 = 65;
 pub(crate) const PARK_MAX_MS: u64 = 250;
 /// How long the pointer must rest before the watcher may park (hover delays settle first).
 pub(crate) const POINTER_STILL_MS: u128 = 250;
+/// The same near an edge. Whatever a pointer held there opens or closes has done so by then; the
+/// next move, click or window change wakes the watcher at once.
+pub(crate) const EDGE_STILL_MS: u128 = 3_000;
+
+/// Small surfaces that close on a click outside or when the pointer leaves: the watcher keeps its
+/// quick pace while one is up. A window a person keeps open (Settings, Lens Music, Studio) isn't
+/// one: it held that pace for as long as it was open, and until the next start if it was closed
+/// with its own X.
+const FLYOUTS: [&str; 10] = [
+    "palette", "launcher", "quicksettings", "notifications", "widgets", "sizeflyout", "desktopfolder", "lensmenu", "magicsearch", "overview",
+];
 
 static WATCHER_WAKE: crate::wake::Sleeper = crate::wake::Sleeper::new();
 
@@ -1987,7 +2004,7 @@ pub(crate) fn park_blocker(i: ParkInput) -> Option<crate::perf_counters::Held> {
         Some(Held::Busy)
     } else if !i.timers_clear {
         Some(Held::Timers)
-    } else if i.pointer_near_edge {
+    } else if i.pointer_near_edge && i.pointer_still_ms < EDGE_STILL_MS {
         Some(Held::Edge)
     } else if i.pointer_still_ms < POINTER_STILL_MS {
         Some(Held::Moving)
@@ -2056,6 +2073,7 @@ mod pacing_tests {
         assert!(!may_park(ParkInput { timers_clear: false, ..quiet }));
         assert!(!may_park(ParkInput { pointer_still_ms: 100, ..quiet }));
         assert!(!may_park(ParkInput { pointer_near_edge: true, ..quiet }));
+        assert!(may_park(ParkInput { pointer_near_edge: true, pointer_still_ms: EDGE_STILL_MS, ..quiet }), "a pointer left there for the evening");
         assert!(!may_park(ParkInput { clicked: true, ..quiet }));
     }
 

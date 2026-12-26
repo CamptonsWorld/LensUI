@@ -296,6 +296,9 @@ fn spawn_sampler(app: tauri::AppHandle) {
                 push_native(batch);
                 if at.saturating_sub(began) > MAX_SESSION_MS {
                     ACTIVE.store(false, Ordering::SeqCst);
+                    // The pages stop recording as well, as they do at a stop from Tester Hub.
+                    use tauri::Emitter as _;
+                    let _ = app.emit("lens://smooth-probe", serde_json::json!({ "on": false }));
                     break;
                 }
                 std::thread::sleep(std::time::Duration::from_millis(4));

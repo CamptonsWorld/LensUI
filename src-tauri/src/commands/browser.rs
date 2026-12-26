@@ -204,6 +204,12 @@ pub fn browser_state() -> BrowserView {
     host::view_of(&rt())
 }
 
+/// Whether the window is open, for a Dock that has just loaded; `lens://browser/open` tells it later.
+#[tauri::command]
+pub fn browser_is_open() -> bool {
+    rt().window.is_some()
+}
+
 /// The UI reports where the page should be drawn (logical px inside the frame window).
 #[tauri::command]
 pub async fn browser_set_viewport(app: AppHandle, x: f64, y: f64, w: f64, h: f64) -> Result<(), String> {
@@ -1111,10 +1117,27 @@ pub async fn browser_learn(tab: Option<String>, reply: Option<Value>, act: Optio
     .await
 }
 
-/// Context-menu choices made inside the active page since the last call.
+/// How often the page is asked while another app is in front. What it has for Lens (a key, a menu
+/// choice) comes from a person at Lens Browser; anything else waits in the page until the next ask.
+const AWAY_ASK: Duration = Duration::from_millis(1200);
+
+/// Pure: whether to ask the page now, `since` the last ask.
+fn asks_now(lens_in_front: bool, since: Option<Duration>) -> bool {
+    lens_in_front || since.is_none_or(|s| s >= AWAY_ASK)
+}
+
+/// Context-menu choices made inside the active page since the last call. `null`: not asked this time.
 #[tauri::command]
 pub async fn browser_events(app: AppHandle) -> Result<Value, String> {
     blocking(move || {
+        static ASKED: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+        {
+            let mut asked = ASKED.lock().unwrap_or_else(|e| e.into_inner());
+            if !asks_now(crate::commands::clip::foreground_is_lens(), asked.map(|a| a.elapsed())) {
+                return Ok(Value::Null);
+            }
+            *asked = Some(std::time::Instant::now());
+        }
         // A link preview covers the page: what the person does is in the preview.
         let glance = rt().glance.as_ref().map(|(_, v)| v.clone());
         if let Some(view) = glance {
@@ -2343,5 +2366,19 @@ mod page_note_tests {
             assert!(!std::fs::read_to_string(file.path()).unwrap().contains("two"), "{:?}", file.file_name());
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_page_is_asked_less_while_another_app_is_in_front() {
+        let ms = |n| Some(Duration::from_millis(n));
+        assert!(asks_now(true, ms(0)) && asks_now(true, None));
+        assert!(asks_now(false, None));
+        assert!(!asks_now(false, ms(300)));
+        assert!(asks_now(false, ms(1200)));
     }
 }

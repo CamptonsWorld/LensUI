@@ -378,8 +378,9 @@ fn ensure_running(app: AppHandle) {
 }
 
 fn run_host(app: &AppHandle) {
-    const PASS: Duration = Duration::from_millis(40);
     let mut shown = false;
+    let mut pointer_at: Option<(i32, i32)> = None;
+    let mut pointer_moved = Instant::now();
     let mut click_through: Option<bool> = None;
     let mut z_now: Option<ZPlace> = None;
     let mut covered = false;
@@ -399,6 +400,8 @@ fn run_host(app: &AppHandle) {
     let due = |t: &Option<Instant>, every: Duration| t.map(|t| t.elapsed() >= every).unwrap_or(true);
 
     while enabled(app) {
+        crate::perf_counters::bump(crate::perf_counters::Counter::IdleWorkers);
+        let mut near = false;
         let Some(win) = ensure_window(app) else {
             std::thread::sleep(Duration::from_secs(2));
             continue;
@@ -500,6 +503,11 @@ fn run_host(app: &AppHandle) {
             let over_widget = cursor.map(|(x, y)| dw::hit(&rects, x, y)).unwrap_or(false);
             let over_row = cursor.map(|(x, y)| dw::hit(&row_rects, x, y)).unwrap_or(false);
             let over = over_widget || over_row;
+            near = cursor.is_some_and(|(x, y)| dw::close_to(&rects, x, y, scale) || dw::close_to(&row_rects, x, y, scale));
+            if cursor != pointer_at {
+                pointer_at = cursor;
+                pointer_moved = Instant::now();
+            }
             if pointer_over != Some(over_row) {
                 pointer_over = Some(over_row);
                 let _ = app.emit_to(LABEL, EVT_POINTER, over_row);
@@ -522,7 +530,10 @@ fn run_host(app: &AppHandle) {
                 }
             }
         }
-        std::thread::sleep(PASS);
+        let holding = EDITING.load(Ordering::SeqCst) || HELD.load(Ordering::SeqCst) || ROW_HELD.load(Ordering::SeqCst);
+        // With the desktop in front nothing covers the widgets, whatever the last count said.
+        let rest = dw::rest_ms(shown, holding, covered && !desktop_front, near, pointer_moved.elapsed().as_millis());
+        std::thread::sleep(Duration::from_millis(rest));
     }
 }
 
@@ -627,6 +638,21 @@ mod platform {
         }
     }
 
+    /// Whether the program in front is one Lens never touches. Its name is read once for each window
+    /// that comes to the front, not at every look.
+    fn is_protected(fg: isize, pid: u32) -> bool {
+        static LAST: std::sync::Mutex<Option<(isize, u32, bool)>> = std::sync::Mutex::new(None);
+        let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, _, answer)) = last.filter(|(w, p, _)| (*w, *p) == (fg, pid)) {
+            return answer;
+        }
+        // A name Windows won't give is asked for again.
+        let Some(exe) = exe_of(pid) else { return false };
+        let answer = crate::win_rules::is_anti_cheat_process(&exe.to_lowercase());
+        *last = Some((fg, pid, answer));
+        answer
+    }
+
     /// (fullscreen app in front, protected game in front, the desktop window when it is in front,
     /// the host is in front)
     pub fn front_facts(w: &tauri::WebviewWindow) -> (bool, bool, Option<isize>, bool) {
@@ -645,7 +671,7 @@ mod platform {
             if pid == std::process::id() || pid == 0 {
                 return (false, false, None, ours);
             }
-            let protected = exe_of(pid).map(|p| crate::win_rules::is_anti_cheat_process(&p.to_lowercase())).unwrap_or(false);
+            let protected = is_protected(fg.0 as isize, pid);
             let d3d = matches!(SHQueryUserNotificationState(), Ok(s) if s == QUNS_RUNNING_D3D_FULL_SCREEN || s == QUNS_PRESENTATION_MODE);
             let mut fullscreen = d3d;
             // A maximised window with a title bar covers the monitor when the Windows taskbar is

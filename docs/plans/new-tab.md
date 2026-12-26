@@ -62,12 +62,16 @@ effects", and for the search bar to have "the sunked in effect too".
 
 - **Orb:** every Lens logo above 48 px (new tab, chat page, setup, the agent panel's empty state) is now
   `HeroOrb.tsx`, a port of the site's `docs/site/js/logo.js`: the same shader turns, warps and tints the
-  nebula; a few stars twinkle; pointing at it speeds it up 1.6×, leans the glare towards the pointer and
+  nebula; a few stars twinkle, drawn in that same shader; pointing at it speeds it up 1.6×, leans the glare towards the pointer and
   tips the orb (scale 1.03, −4°) with the site's lilac glow. The art is split from the one master string in
-  `heroLogo.ts` (`HERO_NEBULA_URL`, `heroOverlay()`), so the site and the app can't drift.
+  `heroLogo.ts` (`HERO_NEBULA_URL`, `HERO_TWINKLES`, `heroOverlay()`), so the site and the app can't drift.
 - **Cost:** the still art paints first; the live layer starts once the page is idle, runs only while on
-  screen in a visible window, draws at 30 fps at rest (full rate while pointed at), and never starts with
-  reduced motion. Measured in the parity harness: about 0.04 ms of main-thread time per frame. Small logos
+  screen in a visible window, draws at about 15 fps at rest and sleeps in between (full rate while pointed
+  at), and never starts with reduced motion. Hidden behind an open tab, as the chat page's orb is while you
+  browse, it draws nothing and looks once a second whether it can be seen. Measured in the parity harness
+  on 2026-12-25 (page work per second, no graphics card): 118 ms before and 48 ms now in view, 50 ms before
+  and about 1 ms now behind a tab. Most of it was the stars, which repainted the whole art on top 60 times
+  a second. Small logos
   (tab icons, 48 px and under) stay a plain image.
 - **Search:** the centre search is a well pressed into the page: a dark rim instead of a light hairline,
   a deep shade along the top inside, a faint light on the lower inner wall and a lip of light below. Focus

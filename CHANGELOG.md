@@ -230,8 +230,11 @@ up and migrates `%APPDATA%\LensUI` where it can.
   replaces a live scene, and Backdrop Lab stays sharp on lighter PCs.
 - **Lens Mobile comes back by itself** when Wi-Fi is slow at start-up or your PC's address changes.
 - **More AI apps at once.** Up to 32 can be connected, and any app after that is told Lens is full.
-- **Lens asks less of your PC at rest.** Window buttons, the tracker and Lens's own checks wake it less
-  often, and a failed update check tries again within minutes.
+- **Lens asks less of your PC at rest.** Window buttons, window tracking, the desktop row and Lens's own
+  checks wake your PC less often, also while a Lens app is open or a game covers the screen. A failed
+  update check tries again within minutes.
+- **Lens Browser does less while you read.** The orb rests behind your page, and a page that keeps
+  changing its title no longer wakes the rest of Lens.
 
 ## [0.7.6] - 2026-12-23
 
