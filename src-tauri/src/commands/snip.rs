@@ -1633,6 +1633,11 @@ struct Recording {
     ripples: bool,
 }
 
+/// Lens is recording the screen (or starting or ending a recording). Never waits.
+pub(crate) fn is_recording() -> bool {
+    recording().try_lock().map_or(true, |r| r.is_some())
+}
+
 fn recording() -> &'static Mutex<Option<Recording>> {
     static R: std::sync::OnceLock<Mutex<Option<Recording>>> = std::sync::OnceLock::new();
     R.get_or_init(|| Mutex::new(None))

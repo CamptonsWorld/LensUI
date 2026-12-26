@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import type { SwitchOrder } from "../types/generated";
 
 /**
  * Answers the Win-key / Alt+Tab hook's liveness pings. After the hook hands a key back to Windows
@@ -30,7 +31,11 @@ export type KeyhookEvent =
 export interface KeyhookMessage {
   seq: number;
   event: KeyhookEvent;
+  /** With `overviewOpen`: the windows front to back at that moment, and the one to start on. */
+  switch?: SwitchOrder;
 }
+
+export type { SwitchOrder };
 
 export function ackKeyhook(seq: number): void {
   invoke("keyhook_ack_cmd", { seq }).catch(() => {});

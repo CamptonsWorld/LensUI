@@ -254,7 +254,7 @@ pub(crate) fn build_window_from_config(app: &AppHandle, label: &str) -> Option<t
         surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
     }
     being_built().lock().unwrap_or_else(|e| e.into_inner()).push(label.to_string());
-    let built = tauri::WebviewWindowBuilder::from_config(app, &entry).and_then(|b| b.lens_engine(label).build());
+    let built = tauri::WebviewWindowBuilder::from_config(app, &entry).and_then(|b| crate::commands::wallpaper::frame_rules(b.lens_engine(label), label).build());
     being_built().lock().unwrap_or_else(|e| e.into_inner()).retain(|l| l != label);
     match built {
         Ok(win) => {
@@ -1013,7 +1013,7 @@ pub(crate) fn start_live(
         let wa = handle.clone();
         win_tiler::set_work_area_provider(move || {
             let cfg = crate::config::snapshot();
-            tiling_work_area(&wa, &cfg).map(|(x, y, w, h)| win_tiler::TileRect { x, y, w, h })
+            tiling_work_area(&wa, &cfg)
         });
         let th = handle.clone();
         win_tiler::set_tiling_status_listener(move |s| {
@@ -1035,6 +1035,7 @@ pub(crate) fn start_live(
     win_hotcorners::apply_hot_corners_config(initial_config.hot_corners.clone());
     win_altdrag::apply_alt_drag_config(initial_config.alt_drag.clone());
     win_notifications::set_dnd_schedule(initial_config.dnd_schedule.clone());
+    win_notifications::watch_dnd(&handle); // a timed Do Not Disturb set before Lens restarted
     crate::commands::shell::sync_app_summon(&handle, &initial_config.app_summon);
 
     // Wallpaper (default off) + its pause monitor. Its window is built only while a Lens wallpaper
@@ -1078,7 +1079,7 @@ pub(crate) fn start_live(
 
     // File index for search: first build after 8 s, refresh every 15 min, cancellable
     win_search::start_file_index();
-    crate::win_quick_settings::start_night_light_schedule();
+    crate::win_night_light::start();
 
     // Plugins: copy the 4 example plugins once, all switched off
     if let Err(e) = win_plugins::install_example_plugins_if_first_run() {

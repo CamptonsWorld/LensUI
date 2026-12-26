@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { pointerMoved } from "../ui/pointerMoved";
 import { FlyoutClose } from "../ui/FlyoutClose";
 import { invoke } from "@tauri-apps/api/core";
 import { hideSurface, logFail } from "../failsafe/calls";
@@ -383,7 +384,7 @@ export const LauncherSurface: React.FC = () => {
                     data-idx={idx}
                     data-weight="light"
                     className={`ln-result ${idx === selected ? "selected" : ""} ${armed ? "armed" : ""} kind-${item.kind}`}
-                    onMouseEnter={() => setSelected(idx)}
+                    onMouseMove={(e) => pointerMoved(e) && setSelected(idx)}
                     onClick={() => search.activate(item)}
                     onContextMenu={(e) => {
                       if (item.path && (item.kind === "app" || item.kind === "file" || item.kind === "folder")) {
@@ -502,7 +503,7 @@ export const LauncherSurface: React.FC = () => {
                   data-idx={idx}
                   data-weight="medium"
                   className={`ln-tile ${idx === selected ? "selected" : ""}`}
-                  onMouseEnter={() => setSelected(idx)}
+                  onMouseMove={(e) => pointerMoved(e) && setSelected(idx)}
                   onClick={() => launch(app.path)}
                   onContextMenu={(e) => openMenu(e, app.name, app.path)}
                 >

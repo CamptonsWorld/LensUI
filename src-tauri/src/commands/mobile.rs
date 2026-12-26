@@ -32,6 +32,7 @@ pub(crate) fn mobile_set_on(app: AppHandle, state: State<AppState>, on: bool) ->
     if on {
         let level = cfg(&state).mobile.level;
         mobile::start(&app, &level)?;
+        mobile::keep_reachable(&app);
         mobile::new_pairing()
     } else {
         mobile::stop();

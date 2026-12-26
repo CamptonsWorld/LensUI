@@ -60,3 +60,16 @@ export const FIT_TO_OBJECT_FIT: Record<string, string> = {
 export function pauseFor(reason: string | null, idleWindow: boolean): string | null {
   return idleWindow && reason === "idle" ? null : reason;
 }
+
+/** Pure: what a web page used as the wallpaper is told (src-tauri/src/app/wallpaper_frame.js): how
+ *  often it may draw, and whether it holds still where it is. */
+export function frameRest(fps: number, paused: string | null): { fps: number; still: boolean } {
+  return { fps, still: !!paused };
+}
+
+/** Pure: the pauses during which nobody can see the wallpaper. A web page's frame is hidden for these
+ *  as well, which also rests what the page's own workers draw. For the others (Calm, battery) it stays
+ *  on screen, held still. */
+export function outOfSight(paused: string | null): boolean {
+  return paused === "covered" || paused === "locked";
+}

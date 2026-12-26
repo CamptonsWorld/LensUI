@@ -6,6 +6,7 @@ declare const __LENS_PETS__: boolean;
 declare const __LENS_COMMUNITY__: boolean;
 // Set from LENS_ARCADE=1 the same way (src/features.ts, ARCADE_ON).
 declare const __LENS_ARCADE__: boolean;
+declare const __LENS_APP_SETUP__: boolean;
 // Set by vite.config.ts: on for the dev server, or from LENS_SAVE_RUN=1 (src/features.ts, SAVE_RUN_ON).
 declare const __LENS_SAVE_RUN__: boolean;
 // Set by vite.config.ts: on for the dev server, or from LENS_WORLDS=1 (src/features.ts, WORLDS_ON).

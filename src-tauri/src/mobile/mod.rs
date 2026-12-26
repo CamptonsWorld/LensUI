@@ -1711,22 +1711,132 @@ pub fn players() -> Vec<(u64, String)> {
     hub(|h| h.conns.iter().map(|c| (c.serial, c.name.clone())).collect()).unwrap_or_default()
 }
 
-/// Called once at start-up: serves if the person left Lens Mobile on.
+/// Called once at start-up: serves if the person left Lens Mobile on, and keeps it reachable.
 pub fn start_if_enabled(app: &AppHandle) {
     let _ = APP.set(app.clone());
-    let cfg = crate::config::snapshot().mobile.clone();
-    if cfg.enabled {
-        if let Err(e) = start(app, &cfg.level) {
-            if let Ok(mut n) = NOTE.lock() {
-                *n = Some(e);
+    if crate::config::snapshot().mobile.enabled {
+        keep_reachable(app);
+    }
+}
+
+/// What the keeper does next.
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+enum Keep {
+    /// Reachable, or nothing to do until the network changes.
+    Fine,
+    /// Not serving yet, and there is no network to serve on: try again soon.
+    TryAgain,
+    Start,
+    /// Serving at an address this PC no longer has.
+    Move,
+}
+
+/// Pure. `serving`: the address it serves at, if it does. `still_ours`: this PC still has that
+/// address. `now`: the address a phone could use now. `away`: the network went away since.
+fn keep_step(serving: Option<Ipv4Addr>, still_ours: bool, now: Option<Ipv4Addr>, away: bool) -> Keep {
+    match (serving, now) {
+        (None, Some(_)) => Keep::Start,
+        (None, None) => Keep::TryAgain,
+        (Some(_), None) => Keep::Fine, // the next change says when there is one again
+        (Some(_), Some(_)) if still_ours && !away => Keep::Fine,
+        (Some(_), Some(_)) => Keep::Move,
+    }
+}
+
+/// How long the keeper waits after `fails` tries that didn't work.
+fn keep_wait(fails: u32) -> Duration {
+    Duration::from_secs((10u64 << fails.min(4)).min(120))
+}
+
+/// Starts Lens Mobile and keeps it where phones can reach it for as long as the setting is on: tries
+/// again when Wi-Fi comes up late, and moves when the PC's address changes (another network, a wake
+/// from sleep). Between network changes it sleeps. Once per run; any later call does nothing.
+pub fn keep_reachable(app: &AppHandle) {
+    static KEEPING: AtomicBool = AtomicBool::new(false);
+    if KEEPING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let app = app.clone();
+    let started = crate::failsafe::thread::spawn(move || {
+        let (mut fails, mut away) = (0u32, false);
+        loop {
+            let cfg = crate::config::snapshot().mobile.clone();
+            if cfg.enabled && !crate::commands::power::quitting() {
+                let now = lan_address();
+                let serving = is_running().then(|| hub(|h| h.local)).flatten();
+                let still_ours = serving.is_some_and(|a| std::net::TcpListener::bind((a, 0)).is_ok());
+                match keep_step(serving, still_ours, now, away) {
+                    Keep::Fine => fails = 0,
+                    Keep::TryAgain => fails += 1,
+                    step => {
+                        if step == Keep::Move {
+                            eprintln!("[Lens Mobile] the PC's address changed; starting again at the new one.");
+                            stop();
+                        }
+                        match start(&app, &cfg.level) {
+                            Ok(_) => (fails, away) = (0, false),
+                            Err(_) => fails += 1,
+                        }
+                        emit_info();
+                    }
+                }
+                away |= now.is_none() && serving.is_some();
+                if fails == 1 && now.is_none() {
+                    if let Ok(mut n) = NOTE.lock() {
+                        *n = Some("Lens Mobile starts by itself once this PC is on your home network.".into());
+                    }
+                    emit_info();
+                }
+            } else {
+                (fails, away) = (0, false);
+            }
+            if fails > 0 {
+                std::thread::sleep(keep_wait(fails - 1));
+            } else {
+                wait_for_address_change();
+                std::thread::sleep(Duration::from_secs(3)); // a new network settles in steps
             }
         }
+    });
+    if !started {
+        KEEPING.store(false, Ordering::SeqCst);
     }
+}
+
+/// Sleeps until one of this PC's network addresses changes.
+fn wait_for_address_change() {
+    #[cfg(windows)]
+    {
+        #[link(name = "iphlpapi")]
+        extern "system" {
+            // With no handle and no OVERLAPPED it returns when an address changes.
+            #[link_name = "NotifyAddrChange"]
+            fn lens_mobile_NotifyAddrChange(handle: *mut isize, overlapped: *mut std::ffi::c_void) -> u32;
+        }
+        if unsafe { lens_mobile_NotifyAddrChange(std::ptr::null_mut(), std::ptr::null_mut()) } == 0 {
+            return;
+        }
+    }
+    std::thread::sleep(Duration::from_secs(60)); // it can't be watched here: look once a minute
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn it_starts_when_the_network_is_late_and_moves_with_the_address() {
+        let (a, b) = (Ipv4Addr::new(192, 168, 1, 20), Ipv4Addr::new(192, 168, 7, 4));
+        assert_eq!(keep_step(None, false, None, false), Keep::TryAgain, "no Wi-Fi yet");
+        assert_eq!(keep_step(None, false, Some(a), false), Keep::Start);
+        assert_eq!(keep_step(Some(a), true, Some(a), false), Keep::Fine);
+        assert_eq!(keep_step(Some(a), true, Some(b), false), Keep::Fine, "a VPN came up: phones still reach the old address");
+        assert_eq!(keep_step(Some(a), false, Some(b), false), Keep::Move, "another network");
+        assert_eq!(keep_step(Some(a), false, None, false), Keep::Fine, "asleep or offline: nothing to serve on");
+        assert_eq!(keep_step(Some(a), true, Some(a), true), Keep::Move, "back on the same address: the old listener may be deaf");
+        assert_eq!(keep_wait(0), Duration::from_secs(10));
+        assert_eq!(keep_wait(30), Duration::from_secs(120));
+    }
 
     #[test]
     fn the_look_message_names_the_pack_and_its_colours() {

@@ -105,10 +105,13 @@ pub fn tile_windows(
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{ShowWindowAsync, SW_MINIMIZE};
 
-    let all = list_running_windows();
+    // Only the windows on the display being arranged: the others stay where the person put them.
+    let (cx, cy) = (work_x + work_w / 2, work_y + work_h / 2);
+    let mut all = list_running_windows();
+    all.retain(|w| display_of(w.hwnd).is_none_or(|d| cx >= d.x && cx < d.x + d.w && cy >= d.y && cy < d.y + d.h));
     let mut active = pick_for_tiling(all, |w| w.is_minimized);
     if active.is_empty() {
-        return Err("No open desktop windows available to tile.".into());
+        return Err("There are no open windows on this screen to arrange.".into());
     }
 
     // Put focused window first so it always takes the primary/master slot
@@ -474,17 +477,29 @@ pub fn snap_active_window(
         w: work_w,
         h: work_h,
     };
-    let target = snap_rect(slot, work, 8).ok_or_else(|| format!("Unknown snap slot '{}'.", slot))?;
     let focused = list_running_windows()
         .into_iter()
         .find(|w| w.is_focused && !w.is_minimized)
         .ok_or("No focused app window to snap.")?;
-    place_window(focused.hwnd, target.x, target.y, target.w, target.h);
+    snap_window(focused.hwnd, slot, work)?;
     Ok(format!(
         "Snapped {} to {}.",
         focused.process_name.trim_end_matches(".exe"),
         slot
     ))
+}
+
+/// Snaps one window to a half, quarter, the full work area, or the center of `work`.
+#[cfg(windows)]
+pub(crate) fn snap_window(hwnd: isize, slot: &str, work: TileRect) -> Result<(), String> {
+    let t = snap_rect(slot, work, 8).ok_or_else(|| format!("Unknown snap slot '{}'.", slot))?;
+    place_window(hwnd, t.x, t.y, t.w, t.h);
+    Ok(())
+}
+
+#[cfg(not(windows))]
+pub(crate) fn snap_window(_hwnd: isize, _slot: &str, _work: TileRect) -> Result<(), String> {
+    Err("Window tiling is only supported on Windows.".into())
 }
 
 /// Steps to the next / previous multi-window layout and applies it.
@@ -1306,6 +1321,7 @@ pub(crate) mod ffi {
         pub fn IsWindow(h: isize) -> i32;
         pub fn IsWindowVisible(h: isize) -> i32;
         pub fn IsIconic(h: isize) -> i32;
+        pub fn IsHungAppWindow(h: isize) -> i32;
         pub fn IsZoomed(h: isize) -> i32;
         pub fn GetAncestor(h: isize, flags: u32) -> isize;
         pub fn GetWindow(h: isize, cmd: u32) -> isize;
@@ -1370,6 +1386,7 @@ pub(crate) mod ffi {
     pub const HWND_TOP: isize = 0;
     pub const SW_MINIMIZE: i32 = 6;
     pub const SW_SHOWNOACTIVATE: i32 = 4;
+    pub const SW_RESTORE: i32 = 9;
     pub const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
     pub const OBJID_WINDOW: i32 = 0;
 
@@ -1568,6 +1585,42 @@ fn foreground_window() -> Option<isize> {
 #[cfg(not(windows))]
 fn foreground_window() -> Option<isize> {
     None
+}
+
+/// Opens a minimised window again without taking the front, or, for one that was maximised, lets
+/// it open maximised (Windows forgets that it was if it is told not to give it the front).
+#[cfg(windows)]
+pub(crate) fn bring_back(h: isize) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowPlacement, WINDOWPLACEMENT, WPF_RESTORETOMAXIMIZED};
+    unsafe {
+        if ffi::IsWindow(h) == 0 || ffi::IsIconic(h) == 0 {
+            return;
+        }
+        let mut wp = WINDOWPLACEMENT { length: std::mem::size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+        let maximised = GetWindowPlacement(HWND(h as *mut _), &mut wp).is_ok() && wp.flags.0 & WPF_RESTORETOMAXIMIZED.0 != 0;
+        ffi::ShowWindowAsync(h, if maximised { ffi::SW_RESTORE } else { ffi::SW_SHOWNOACTIVATE });
+    }
+}
+
+/// The whole display a window is on (a minimised one: where it was).
+#[cfg(windows)]
+pub(crate) fn display_of(h: isize) -> Option<TileRect> {
+    let mut mi = ffi::MonitorInfo { cb_size: std::mem::size_of::<ffi::MonitorInfo>() as u32, ..Default::default() };
+    let found = unsafe { ffi::GetMonitorInfoW(ffi::MonitorFromWindow(h, ffi::MONITOR_DEFAULTTONEAREST), &mut mi) } != 0;
+    found.then(|| to_tile(mi.rc_monitor))
+}
+
+#[cfg(not(windows))]
+pub(crate) fn display_of(_h: isize) -> Option<TileRect> {
+    None
+}
+
+/// The app window the person is working in: the one in front, or the topmost one while a panel of
+/// Lens's own (Search, Lens Magic) has the front.
+pub(crate) fn working_window() -> Option<isize> {
+    let wins = list_running_windows();
+    wins.iter().find(|w| w.is_focused).or_else(|| wins.iter().find(|w| !w.is_minimized)).map(|w| w.hwnd)
 }
 
 /// Moves a window so its visible frame lands exactly on `target` (compensating for the

@@ -99,7 +99,8 @@ export async function setStillWallpaper(s: BackdropState, w = screen.width * (de
   const png = await renderPng(s, Math.round(Math.min(3840, w)), Math.round(Math.min(2160, h)));
   const file = await invoke<string>("studio_save_still_wallpaper", { name: s.name || "Backdrop", data: png });
   const prev = await current();
-  await save({ ...prev, enabled: true, scene: "", file });
+  // A workspace's own scene would cover the picture.
+  await save({ ...prev, enabled: true, scene: "", workspaceScenes: {}, file });
   return prev;
 }
 
@@ -117,6 +118,8 @@ export interface ThemeResult {
   packId: string;
   report: { text: number; accent: number; ok: boolean };
   prevConfig: LensConfig;
+  /** What was applied: an Undo is `undoEdit(settings now, prevConfig, nextConfig)`. */
+  nextConfig: LensConfig;
   prevWallpaper: WallpaperSettings | null;
 }
 
@@ -132,14 +135,15 @@ export async function makeTheme(s: BackdropState, name: string, config: LensConf
   const withBackdrop = { ...file, backdrop: encodeState({ ...s, name: label }) };
   await invoke("save_theme_file_cmd", { name: label, json: JSON.stringify(withBackdrop, null, 2) });
   const prevConfig = config;
-  updateConfig(applyThemePack(config, packId));
+  const nextConfig = applyThemePack(config, packId);
+  updateConfig(nextConfig);
   let prevWallpaper: WallpaperSettings | null = null;
   try {
     prevWallpaper = await setLiveWallpaper(s);
   } catch {
     prevWallpaper = null;
   }
-  return { packId, report, prevConfig, prevWallpaper };
+  return { packId, report, prevConfig, nextConfig, prevWallpaper };
 }
 
 /**

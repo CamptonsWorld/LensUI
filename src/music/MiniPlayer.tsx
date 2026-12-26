@@ -77,18 +77,34 @@ export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, h
   });
   const motion = musicMotion(usePerfTier(), windowLabel);
 
-  // One notch up or down, from the wheel or the − / + keys. Reads the level once, then keeps it.
+  // One notch up or down, from the wheel or the − / + keys. The level is read when a run of notches
+  // begins: the keyboard, Quick settings or another screen's Dock may have changed it since.
+  const readVolume = () => invoke<[number, boolean]>("get_volume_cmd").then(([v]) => v);
+  const lastNotch = useRef(-Infinity);
+  const waiting = useRef<number | null>(null);
   const nudge = (dir: 1 | -1) => {
-    const apply = (base: number) => {
-      const v = Math.max(0, Math.min(100, Math.round(base + dir * stepRef.current)));
+    const apply = (base: number, notches: number) => {
+      const v = Math.max(0, Math.min(100, Math.round(base + notches * stepRef.current)));
+      volRef.current = v; // a second notch may come before the next draw
       setVolume(v);
       setVolShown(true);
       window.clearTimeout(volTimer.current);
       volTimer.current = window.setTimeout(() => setVolShown(false), 1200);
       if (!fixed) invoke("set_volume_cmd", { level: v }).catch(quiet); // the next notch tries again
     };
-    if (volRef.current !== null) apply(volRef.current);
-    else invoke<{ volume: number }>("get_quick_state_cmd").then((q) => apply(q.volume)).catch(quiet);
+    const now = performance.now();
+    const running = now - lastNotch.current < 1200;
+    lastNotch.current = now;
+    if (waiting.current !== null) {
+      waiting.current += dir; // still reading: this notch goes with the first
+      return;
+    }
+    if (volRef.current !== null && (running || fixed)) return apply(volRef.current, dir);
+    waiting.current = dir;
+    readVolume()
+      .then((v) => apply(v, waiting.current ?? dir))
+      .catch(quiet)
+      .finally(() => (waiting.current = null));
   };
   const nudgeRef = useRef(nudge);
   nudgeRef.current = nudge;
@@ -105,11 +121,12 @@ export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, h
     return () => el.removeEventListener("wheel", onWheel);
   });
   useEffect(() => () => window.clearTimeout(volTimer.current), []);
-  // Know the level before the first notch, so the meter shows it on hover.
-  useEffect(() => {
-    if (fixed) return;
-    invoke<{ volume: number }>("get_quick_state_cmd").then((q) => setVolume(q.volume)).catch(quiet);
-  }, [fixed]);
+  // Know the level before the first notch, so the meter shows it on hover; read again at each hover.
+  const refreshVolume = () => {
+    if (!fixed && performance.now() - lastNotch.current > 1200) readVolume().then(setVolume).catch(quiet);
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(refreshVolume, [fixed]);
 
   const playing = now?.status === "playing";
   // The visualizer follows the real sound level (the same one the Dock's music card glows with).
@@ -206,6 +223,7 @@ export const MiniPlayer: React.FC<Props> = ({ variant = "dock", onOpen, fixed, h
       className={`lm-mini lm-mini-${variant}${hover ? " is-hover" : ""}${volShown ? " is-vol" : ""}${settings ? " is-settings" : ""}${prefs.side === "start" ? " is-start" : ""}${fit === "short" ? " is-short" : ""}`}
       role="group" aria-label={`Now playing: ${s.label}. Scroll to change the volume.`}
       style={vars}
+      onMouseEnter={refreshVolume}
       onMouseLeave={() => face !== "settings" && setSettings(false)}>
       <button type="button" data-weight="medium" className="lm-mini-open" onClick={onOpen} aria-label="Open Lens Music">
         <img className="lm-mini-art" src={art} alt="" />

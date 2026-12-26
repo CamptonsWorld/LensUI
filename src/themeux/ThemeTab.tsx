@@ -402,14 +402,18 @@ export const CurrentThemeHero: React.FC<{
   // Close the accent popover on Escape or a click outside it.
   useEffect(() => {
     if (!wheelOpen) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setWheelOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault(); // closes the wheel, not Settings
+      setWheelOpen(false);
+    };
     const onDown = (e: MouseEvent) => {
       if (popRef.current && !popRef.current.contains(e.target as Node)) setWheelOpen(false);
     };
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true); // before Settings' own Escape
     window.addEventListener("mousedown", onDown);
     return () => {
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("mousedown", onDown);
     };
   }, [wheelOpen]);

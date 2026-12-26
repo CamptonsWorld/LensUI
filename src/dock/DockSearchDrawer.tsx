@@ -7,6 +7,7 @@ import { Activity, AppWindow, FileText, Folder, Search, Sparkles } from "lucide-
 import { FileIcon } from "../icons/fileIcons";
 import { FlyoutClose } from "../ui/FlyoutClose";
 import { PowerButtons } from "../ui/PowerButtons";
+import { pointerMoved } from "../ui/pointerMoved";
 import { useSlidingIndicator } from "../ui/motion/indicator";
 import type { InstalledApp } from "../types/lens";
 import { DockMatteFolderSvg } from "./DockIcons";
@@ -251,7 +252,7 @@ export function DockSearchDrawer({
                         type="button"
                         data-weight="light"
                         className={`pal-result-row dsd-result-row ${idx === dockSelectedIdx ? "selected" : ""}`}
-                        onMouseEnter={() => setDockSelectedIdx(idx)}
+                        onMouseMove={(e) => pointerMoved(e) && setDockSelectedIdx(idx)}
                         onClick={item.run}
                       >
                         <div className="dsd-result-main">

@@ -196,6 +196,12 @@ impl Store {
         self.map.len()
     }
 
+    /// Each window on screen that isn't Lens's own, with the title the store has for it.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub(crate) fn titles(&self) -> Vec<(isize, String)> {
+        self.map.values().filter(|w| w.visible && !w.own).map(|w| (w.hwnd, w.title.clone())).collect()
+    }
+
     pub(crate) fn get(&self, hwnd: isize) -> Option<&WinInfo> {
         self.map.get(&hwnd)
     }
@@ -534,6 +540,103 @@ pub(crate) fn apply_event(
     Some((changed, kind))
 }
 
+// ------------------------------------------------------------------- a program that floods names
+
+/// How long one count of name changes runs.
+const NAMES_WINDOW_MS: u64 = 10_000;
+/// Name changes a second, all of them for things inside a window, above which Lens stops listening
+/// for a while. Windows sends every one of them to every listener: one program that keeps renaming
+/// a part of its window woke Lens 200 times a second all day (2026-12 audit).
+const NAMES_FLOOD_PER_S: u64 = 60;
+/// How often the titles are read while the name hook rests.
+pub(crate) const TITLES_EVERY_MS: u32 = 2_000;
+
+/// Decides when the name-change hook rests. Pure: the hook thread hands it the time.
+#[derive(Default)]
+pub(crate) struct NameFlood {
+    since_ms: u64,
+    noise: u64,
+    rests: u32,
+    back_at_ms: u64,
+}
+
+impl NameFlood {
+    /// A name change that is no window's own title. True: take the hook out now.
+    pub(crate) fn noise(&mut self, now_ms: u64) -> bool {
+        if now_ms.saturating_sub(self.since_ms) >= NAMES_WINDOW_MS {
+            // A whole count without a flood: the next rest is a short one again.
+            if self.noise > 0 && self.noise < NAMES_FLOOD_PER_S {
+                self.rests = 0;
+            }
+            (self.since_ms, self.noise) = (now_ms, 0);
+        }
+        self.noise += 1;
+        if self.noise < NAMES_FLOOD_PER_S * NAMES_WINDOW_MS / 1000 {
+            return false;
+        }
+        // 1, 2, 4 and 8 minutes, then 15: the same program is usually still at it.
+        let minutes = (1u64 << self.rests.min(4)).min(15);
+        self.rests += 1;
+        self.back_at_ms = now_ms + minutes * 60_000;
+        (self.since_ms, self.noise) = (now_ms, 0);
+        true
+    }
+
+    /// The rest is over: the hook goes back in, and the count starts again.
+    pub(crate) fn back(&mut self, now_ms: u64) -> bool {
+        let back = now_ms >= self.back_at_ms;
+        if back {
+            (self.since_ms, self.noise) = (now_ms, 0);
+        }
+        back
+    }
+}
+
+/// What the window events were since the last performance line: how many of each sort, how many
+/// were for things inside a window (heard and dropped), and which program sent most of those.
+#[derive(Default)]
+pub(crate) struct Heard {
+    names: (u32, u32),
+    shows: (u32, u32),
+    moves: (u32, u32),
+    other: (u32, u32),
+    by_pid: HashMap<u32, u32>,
+}
+
+impl Heard {
+    pub(crate) fn note(&mut self, kind: Kind, dropped: bool) -> u32 {
+        let c = match kind {
+            Kind::Name => &mut self.names,
+            Kind::Show | Kind::Hide | Kind::Destroy => &mut self.shows,
+            Kind::Location => &mut self.moves,
+            _ => &mut self.other,
+        };
+        c.0 += 1;
+        c.1 += dropped as u32;
+        c.1
+    }
+
+    pub(crate) fn sender(&mut self, pid: u32) {
+        *self.by_pid.entry(pid).or_default() += 1;
+    }
+
+    /// The end of the performance line, and a fresh start. `name_of` names the busiest program.
+    pub(crate) fn line(&mut self, resting: bool, name_of: impl Fn(u32) -> String) -> String {
+        let h = std::mem::take(self);
+        let part = |what: &str, (all, dropped): (u32, u32)| (all > 0).then(|| format!("{what} {all} ({dropped} dropped)"));
+        let parts: Vec<String> =
+            [part("names", h.names), part("shows", h.shows), part("moves", h.moves), part("other", h.other)].into_iter().flatten().collect();
+        let mut out = if parts.is_empty() { String::new() } else { format!(" · window events: {}", parts.join(", ")) };
+        if let Some((pid, _)) = h.by_pid.iter().max_by_key(|(_, n)| **n).filter(|(_, n)| **n >= 100) {
+            out.push_str(&format!(", most from {}", name_of(*pid)));
+        }
+        if resting {
+            out.push_str(" · name changes resting");
+        }
+        out
+    }
+}
+
 #[cfg(not(windows))]
 mod imp {
     pub(super) fn running() -> bool {
@@ -571,9 +674,9 @@ mod imp {
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DispatchMessageW, EnumWindows, GetAncestor, GetClassNameW,
         GetForegroundWindow, GetMessageW, GetWindowLongW, GetWindowRect, GetWindowTextLengthW,
-        GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, PostMessageW,
+        GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, KillTimer, PostMessageW,
         RegisterClassW, SendMessageTimeoutW, SetTimer, TranslateMessage, GA_ROOT, GWL_EXSTYLE, MSG,
-        SMTO_ABORTIFHUNG, WINEVENT_OUTOFCONTEXT, WM_APP, WM_DISPLAYCHANGE,
+        SMTO_ABORTIFHUNG, WINEVENT_OUTOFCONTEXT, WM_APP, PBT_APMRESUMEAUTOMATIC, WM_POWERBROADCAST, WM_DISPLAYCHANGE,
         WM_DPICHANGED, WM_SETTINGCHANGE, WM_TIMER, WNDCLASSW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
     };
 
@@ -581,6 +684,7 @@ mod imp {
     const WM_STORE_SYNC: u32 = WM_APP + 0x31;
     const RECONCILE_TIMER: usize = 1;
     const PERF_TIMER: usize = 2;
+    const TITLES_TIMER: usize = 3;
 
     static STARTED: AtomicBool = AtomicBool::new(false);
     static RUNNING: AtomicBool = AtomicBool::new(false);
@@ -588,6 +692,67 @@ mod imp {
     static HIDDEN: AtomicIsize = AtomicIsize::new(0);
     /// The location hook (0 when out). Only the hook thread touches it.
     static LOC_HOOK: AtomicIsize = AtomicIsize::new(0);
+    /// The name-change hook (0 while it rests). Only the hook thread touches it.
+    static NAME_HOOK: AtomicIsize = AtomicIsize::new(0);
+
+    thread_local! {
+        // Both belong to the hook thread: every event and timer arrives there.
+        static FLOOD: std::cell::RefCell<NameFlood> = std::cell::RefCell::new(NameFlood::default());
+        static HEARD: std::cell::RefCell<Heard> = std::cell::RefCell::new(Heard::default());
+    }
+
+    fn clock_ms() -> u64 {
+        static EPOCH: OnceLock<std::time::Instant> = OnceLock::new();
+        EPOCH.get_or_init(std::time::Instant::now).elapsed().as_millis() as u64
+    }
+
+    unsafe fn hook_names() {
+        let hook = SetWinEventHook(EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_NAMECHANGE, None, Some(event_cb), 0, 0, WINEVENT_OUTOFCONTEXT);
+        NAME_HOOK.store(if hook.is_invalid() { 0 } else { hook.0 as isize }, Ordering::SeqCst);
+    }
+
+    /// One program floods the name hook: take it out and read the titles on a timer meanwhile.
+    unsafe fn rest_names() {
+        let h = NAME_HOOK.swap(0, Ordering::SeqCst);
+        let hidden = HIDDEN.load(Ordering::SeqCst);
+        if h != 0 && hidden != 0 {
+            let _ = UnhookWinEvent(HWINEVENTHOOK(h as *mut _));
+            SetTimer(HWND(hidden as *mut _), TITLES_TIMER, TITLES_EVERY_MS, None);
+        } else {
+            NAME_HOOK.store(h, Ordering::SeqCst);
+        }
+    }
+
+    /// While the name hook rests: pass on the titles that changed, as the hook would have.
+    unsafe fn read_titles(hwnd: HWND) {
+        let known: Vec<(isize, String)> = lock().titles();
+        for (h, was) in known {
+            if title_of(HWND(h as *mut _)) != was {
+                on_event(RawEvent { event: EVENT_OBJECT_NAMECHANGE, hwnd: h, id_object: OBJID_WINDOW, id_child: 0 });
+            }
+        }
+        if FLOOD.with(|f| f.borrow_mut().back(clock_ms())) {
+            let _ = KillTimer(hwnd, TITLES_TIMER);
+            hook_names();
+        }
+    }
+
+    /// Counts one event. One dropped event in eight is asked who sent it.
+    unsafe fn heard(kind: Kind, ev: RawEvent, dropped: bool) {
+        let n = HEARD.with(|h| h.borrow_mut().note(kind, dropped));
+        if !dropped {
+            return;
+        }
+        if n % 8 == 0 && ev.hwnd != 0 {
+            let mut pid = 0u32;
+            if GetWindowThreadProcessId(HWND(ev.hwnd as *mut _), Some(&mut pid)) != 0 {
+                HEARD.with(|h| h.borrow_mut().sender(pid));
+            }
+        }
+        if kind == Kind::Name && FLOOD.with(|f| f.borrow_mut().noise(clock_ms())) {
+            rest_names();
+        }
+    }
 
     pub(super) fn running() -> bool {
         RUNNING.load(Ordering::SeqCst)
@@ -802,7 +967,9 @@ mod imp {
             sync_hooks(false);
             crate::app::watcher::nudge();
         }
-        if ev.id_object != OBJID_WINDOW || ev.hwnd == 0 {
+        let dropped = ev.id_object != OBJID_WINDOW || ev.hwnd == 0;
+        heard(kind, ev, dropped);
+        if dropped {
             return;
         }
         // The location hook can be in for the watcher alone: the tiler only hears them while it
@@ -876,14 +1043,31 @@ mod imp {
                     WM_DISPLAYCHANGE | WM_DPICHANGED | WM_SETTINGCHANGE => {
                         DISPLAY_VERSION.fetch_add(1, Ordering::SeqCst);
                         crate::app::watcher::nudge();
+                        if msg == WM_DISPLAYCHANGE {
+                            crate::win_night_light::screens_changed();
+                        }
                         DefWindowProcW(hwnd, msg, wparam, lparam)
+                    }
+                    // The PC woke up: the displays start again with Windows' own colours.
+                    WM_POWERBROADCAST if wparam.0 == PBT_APMRESUMEAUTOMATIC as usize => {
+                        crate::win_night_light::screens_changed();
+                        LRESULT(1)
                     }
                     WM_TIMER if wparam.0 == RECONCILE_TIMER => {
                         reconcile();
                         LRESULT(0)
                     }
                     WM_TIMER if wparam.0 == PERF_TIMER => {
-                        crate::perf_counters::log_now();
+                        let resting = NAME_HOOK.load(Ordering::SeqCst) == 0;
+                        let more = HEARD.with(|h| h.borrow_mut().line(resting, |pid| {
+                            let exe = exe_of(pid);
+                            exe.rsplit('\\').next().filter(|n| !n.is_empty()).map_or_else(|| format!("process {pid}"), str::to_string)
+                        }));
+                        crate::perf_counters::log_now(&more);
+                        LRESULT(0)
+                    }
+                    WM_TIMER if wparam.0 == TITLES_TIMER => {
+                        read_titles(hwnd);
                         LRESULT(0)
                     }
                     _ => DefWindowProcW(hwnd, msg, wparam, lparam),
@@ -926,12 +1110,11 @@ mod imp {
             None,
         );
 
-        let ranges: [(u32, u32); 6] = [
+        let ranges: [(u32, u32); 5] = [
             (EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND),
             (EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND),
             (EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND),
             (EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE),
-            (EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_NAMECHANGE),
             (EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED),
         ];
         let mut hooks: Vec<HWINEVENTHOOK> = Vec::new();
@@ -945,6 +1128,8 @@ mod imp {
             eprintln!("[Lens Events] SetWinEventHook failed; the window state falls back to polling.");
             return;
         }
+        hook_names();
+        crate::perf_counters::begin();
         reconcile();
         if let Ok(hidden) = hidden {
             HIDDEN.store(hidden.0 as isize, Ordering::SeqCst);
@@ -955,7 +1140,7 @@ mod imp {
         } else {
             eprintln!("[Lens Events] Window state: no hidden window; display changes use the timer.");
         }
-        eprintln!("[Lens Events] Window state active ({} hooks, {} windows).", hooks.len(), lock().len());
+        eprintln!("[Lens Events] Window state active ({} hooks, {} windows).", hooks.len() + 1, lock().len());
 
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
@@ -963,7 +1148,7 @@ mod imp {
             DispatchMessageW(&msg);
         }
         RUNNING.store(false, Ordering::SeqCst);
-        for hook in hooks {
+        for hook in hooks.into_iter().chain(Some(HWINEVENTHOOK(NAME_HOOK.swap(0, Ordering::SeqCst) as *mut _))) {
             let _ = UnhookWinEvent(hook);
         }
     }

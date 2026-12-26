@@ -50,6 +50,7 @@ Command is Lens's "say what you want" surface: type or speak, Lens turns it into
 | Feature | Sub | Status | Evidence |
 |---|---|---|---|
 | Open Command / palette / shelf / snip | Rebindable | works | #99 |
+| Attachments | What went with a question, and what Lens attached on opening, is gone at the next open; something you added and didn't send stays | works | `src/command/CommandSurface.tsx` |
 | Conflict check | Warns on clash | works — Snip is on Ctrl+Alt+X; its field names what a clashing choice would break | `src/keys/shortcuts.ts`, `snip/config.rs::migrate`; PR #115 |
 
 ## Quick wins (≤1 day each, ranked)

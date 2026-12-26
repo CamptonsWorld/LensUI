@@ -43,6 +43,8 @@ keyboard ──► hook_proc (hook thread, never blocks)
   Win+Tab, Win+number etc. are untouched — Lens never swallows the Win key.
 * **Alt+Tab → Overview.** Alt passes through. Tab while Alt is held (no Ctrl, no Win) is swallowed
   and emits `OverviewOpen { backwards: shift }`, then `OverviewStep { ±1 }` per further Tab.
+  `OverviewOpen` carries the windows front to back at that moment and the one to start on
+  (`win_windows::switch_order`): the page sleeps while hidden, and its own list would be from last time.
   Releasing Alt emits `OverviewCommit` (after masking so the app's menu bar doesn't activate).
   Esc while cycling is swallowed and emits `OverviewCancel`. Matching key-ups of swallowed keys
   are swallowed too, so apps never see an orphan Tab-up.

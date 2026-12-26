@@ -31,6 +31,7 @@ import { reduceJobs, type Jobs } from "./jobs";
 import { autoUpdateRows, libraryModel, updatable, updateAllPreview, updateAllReference, updateAllText, type LibraryRow } from "./libraryModel";
 import { emptyQueue, itemFor, nextToStart, reduceQueue, retryMode, type QueueOp, type QueueState } from "./queue";
 import type { AppShow, Catalog, CatalogApp, InstalledInfo, PreparedRelease, RecipeStepView } from "./types";
+import { APP_SETUP_ON } from "../features";
 
 export interface AppsDemo {
   catalog?: Catalog;
@@ -173,7 +174,8 @@ export function useAppsController(catalog: Catalog | null, demo: AppsDemo | unde
   useEffect(() => {
     if (demo) return;
     for (const it of queue.items) {
-      if (it.setupPending && !recipes[it.appId]) {
+      if (it.setupPending && !APP_SETUP_ON) dispatch({ type: "setupDone", appId: it.appId });
+      else if (it.setupPending && !recipes[it.appId]) {
         recipePreview(it.appId).then(
           (r) => (r.length ? setRecipes((m) => ({ ...m, [it.appId]: r })) : dispatch({ type: "setupDone", appId: it.appId })),
           () => dispatch({ type: "setupDone", appId: it.appId }),

@@ -102,7 +102,8 @@ selects the `backdrop` Playground scene. The wallpaper window decodes the same c
 so nothing is re-encoded.
 
 - **Courtesy:** 30 fps cap; adaptive resolution (0.5–1× device pixels, adjusted from the frame cadence the
-  runner achieves); the runner's existing pause rules (covered desktop, fullscreen and games, battery);
+  runner achieves, measured against the rate it was asked for, so 15 frames a second on a light PC
+  counts as on time and the picture stays sharp); the runner's existing pause rules (covered desktop, fullscreen and games, battery);
   reduced motion → one still frame; Do Not Disturb calms motion (on by default).
 - **No flicker:** changes crossfade inside the renderer (600 ms; shaders compiled before the swap) and
   switching to or from another scene crossfades in `WallpaperSurface` (the outgoing scene keeps its

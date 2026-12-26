@@ -13,6 +13,7 @@ import { KIND_LABEL, filterClips, groupClips, type ClipFilter } from "../models/
 import { friendlyError } from "../models/load";
 import { coreApp } from "../registry";
 import { oops, quiet } from "../../ui/oops";
+import { PREVIEW_ONLY } from "../../clip/contract";
 
 const PASTE_AS: { id: PasteAs; label: string }[] = [
   { id: "original", label: "As copied" },
@@ -57,6 +58,8 @@ export const Clipboard: React.FC<{ config: LensConfig | null; updateConfig: (c: 
       .catch((e) => setToast({ text: friendlyError(String(e)), tone: "bad" }));
   const embed = useCoreAppEmbed();
   const paste = (c: ClipView) => {
+    // Said here, before the window hides: nothing would be pasted.
+    if (c.previewOnly) return setToast({ text: PREVIEW_ONLY, tone: "bad" });
     // Hide first so the paste lands in the window you were using. In a Lens Browser tab the window
     // is the browser's: it stays, and the paste lands where its focus was.
     if (embed) return void invoke("clip_paste", { id: c.id, mode }).catch((e) => setToast({ text: friendlyError(String(e)), tone: "bad" }));
@@ -173,7 +176,7 @@ export const Clipboard: React.FC<{ config: LensConfig | null; updateConfig: (c: 
                     onDoubleClick={() => paste(c)}
                   >
                     <span className="ca-item-icon" aria-hidden>
-                      {c.thumbPng ? <img src={c.thumbPng} alt="" /> : c.kind === "link" ? "↗" : c.kind === "files" ? "▤" : "T"}
+                      {c.thumbPng ? <img src={`data:image/png;base64,${c.thumbPng}`} alt="" /> : c.kind === "link" ? "↗" : c.kind === "files" ? "▤" : "T"}
                     </span>
                     <div className="ca-item-main">
                       <div className="ca-item-title">{c.title ?? c.preview}</div>

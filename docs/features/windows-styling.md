@@ -27,7 +27,8 @@ Lens restyles other apps' windows: the coloured caption buttons (close / minimis
 | Position (top-left) | Buttons 18 px in from the left edge, a plain patch over the native buttons on the right | partly — drawn where the left of the title bar is plain caption; tabbed and custom title bars keep the right. Not seen on a real PC yet | `caption_paint::left_side_is_free`, `render_cover`; PR #115 |
 | Style variants | classic, soft, small dots, pills, the in-app colours | works | `caption_paint::render_with`; parity rig runs every style on both sides; PR #115 |
 | Snap layouts | Long hover on green → Windows snap flyout | works | `win_caption_engine.rs:79/906/948` |
-| Exclusions | Per-app list, "leave alone" rules | works | `caption_rules::skip_reason`; Apps and window buttons card; PR #115 |
+| Exclusions | Per-app list, "leave alone" rules. Apps running as administrator keep their own buttons: Windows refuses the clicks Lens would pass on | works | `caption_rules::skip_reason`, `win_rights.rs`; Apps and window buttons card; PR #115 |
+| A press counts where it began | Slide off a button before letting go and nothing happens, as in Windows | works | `win_caption_engine.rs` |
 | Anti-cheat / fullscreen skip | Never draw over protected games or fullscreen | works — shared list, full path match; fullscreen = covers the monitor and not maximised | `caption_rules.rs`, `tests/win_rules.rs` source tests; PR #115 |
 
 ### 2. Frame (DWM)
@@ -43,7 +44,8 @@ Lens restyles other apps' windows: the coloured caption buttons (close / minimis
 | Feature | Sub | Status | Evidence |
 |---|---|---|---|
 | Snap layouts flyout | From green button | works | #99 |
-| Tiler | Zones, keyboard moves | works; large single file (1,974 lines) | `win_tiler.rs` |
+| Tiler | Zones, keyboard moves; Snap and Tile use the screen the window is on, at that screen's scale | works; large single file | `win_tiler.rs`, `commands/workspaces.rs` |
+| Show desktop | Clears whatever is open, and brings windows back only from a clear desktop, maximised ones maximised | works | `win_hotcorners.rs` |
 
 ### 4. Windhawk mod
 | Feature | Sub | Status | Evidence |

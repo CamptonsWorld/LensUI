@@ -78,6 +78,7 @@
       },
       {
         "label": "settings",
+        "dragDropEnabled": false,
         "title": "Lens Control Center",
         "url": "index.html?surface=settings",
         "width": 720,
@@ -187,6 +188,7 @@
       },
       {
         "label": "overview",
+        "dragDropEnabled": false,
         "title": "Lens Overview",
         "url": "index.html?surface=overview",
         "width": 1120,
@@ -239,6 +241,7 @@
       },
       {
         "label": "command",
+        "dragDropEnabled": false,
         "title": "Lens Command",
         "url": "index.html?surface=command",
         "width": 1000,
@@ -255,6 +258,7 @@
       },
       {
         "label": "edgeshelf",
+        "dragDropEnabled": false,
         "title": "Lens Shelf",
         "url": "index.html?surface=edgeshelf",
         "width": 6,
@@ -532,6 +536,7 @@
       },
       {
         "label": "cleaner",
+        "dragDropEnabled": false,
         "url": "index.html?surface=cleaner",
         "title": "Lens Cleaner",
         "width": 1040,

@@ -55,9 +55,16 @@ Lens Browser window ("browser")                    one native window
 * **Overlays.** Child webviews always draw above the UI webview, so Lens menus can't float over a
   page. The address suggestions hide the page while open (`browser_set_overlay`); everything else
   sits in the sidebar, top bar or side panel by design.
-* **Keyboard shortcuts** (Ctrl+L, Ctrl+T, Ctrl+W, Ctrl+F, Ctrl+J) work when the Lens frame has
-  focus. While a page has focus, the page gets the keys. Fixing that needs WebView2's
-  `AcceleratorKeyPressed` (see "Native WebView2 extras").
+* **Keyboard shortcuts** work while a page has focus too (`browser/keys.rs`).
+  Ctrl+L and the browser's other own keys (tabs, reload, zoom, find next) always go to Lens.
+  Everything else goes to the page first, as in Chrome.
+  Ctrl+K searches in Slack and adds a link in Docs, and opens Lens's palette only when the page doesn't use it.
+  Zoom goes by the key's place, so typing `~` or `\` on a German or Swedish
+  keyboard types it. While a link preview is open, keys act on the preview, and Ctrl+W closes that.
+* **New windows.** A window a click opens is allowed, also one that is empty at first (many sign-in,
+  payment and print buttons do that) or that shows a file the page made. One no click asked for stays
+  shut, and so does an address of a network that only ever opens ads over a page (`browser/popup.rs`,
+  `browser/filter.rs`).
 * **Content blocking** ("Lens blocks ads and trackers", on by default): every request a page makes
   goes through WebView2's `WebResourceRequested` and Lens's own matcher (`browser/blocklist/`) with
   EasyList and EasyPrivacy (downloaded weekly from easylist.to, credited in THIRD_PARTY_NOTICES)
@@ -517,7 +524,7 @@ without that switch, and sign-ins stay blocked.
 | Ask-on-Find | Done: no matches → "Ask about this page". |
 | PDF annotation + Ask this PDF | Partial: page notes (any page, PDFs included) saved locally. Highlights inside WebView2's PDF viewer and "Ask this PDF" need native access to the viewer (or bundling pdf.js); not done. |
 | Timeline polish | Done: repeated batches collapse, ×N, why line, jump to tab, plain errors + Retry. |
-| Tab sleep | Done: "N awake · N asleep · ~X GB saved" (estimate, 80 MB per sleeping tab); tabs with edited fields or a chosen upload never sleep (amber dot). |
+| Tab sleep | Done: "N awake · N asleep · ~X GB saved" (estimate, 80 MB per sleeping tab); tabs with edited fields or a chosen upload never sleep (amber dot). Time in front counts as use, so the tab you just left stays awake for its full time. |
 | Sessions | Done: state is saved atomically on every change (crash-safe); Ctrl+Shift+T reopens the last 25 closed tabs. Reopening a closed window is the same as reopening Lens Browser; a removed space can't be reopened yet. |
 | Split controls | Skipped (no split view yet). |
 | Media mini-player | Done: the sidebar shows a background tab that's playing, with play/pause and mute (can be hidden in Appearance › More options › Sidebar and window). |
@@ -525,8 +532,8 @@ without that switch, and sign-ins stay blocked.
 | Lens row | Done (parity harness): Tidy, Close duplicates and Group by site show a plan and wait for Apply; Summarise sends tab titles and hosts (never page text) to Ask. Group by task is not built. |
 | Bookmarks editing | Done: Bookmarks panel with nested folders ("A / B"), rename, move, remove. |
 | Background opens, crashed tab | Done: Ctrl/middle-click on bookmarks and pinned sites opens asleep in the background; a crashed tab says "This page crashed" with Reload, and a page that is only busy stays in view with a small bar above it (see `src/browser/PageStateBars.tsx`). |
-| Downloads | Partial: rules by file type (`downloadRules`: ext → existing folder). "Ask where to save" needs a native save dialog in the download callback; not done. |
-| Shortcuts while a page has focus | Done via an injected key bridge for Lens's own combos only (Ctrl+L/T/W/F/J/D, Ctrl+Shift+T/K); the page agent queues them and the UI polls every 300 ms. The native `AcceleratorKeyPressed` handler remains the better fix (native extras). |
+| Downloads | Partial: a download goes on when you close its tab, the link preview or the window: the page is kept out of sight and silent until the file is done. Locking or removing a space still ends its pages, and the list says the download stopped. Rules by file type (`downloadRules`: ext → existing folder). "Ask where to save" needs a native save dialog in the download callback; not done. |
+| Shortcuts while a page has focus | Done natively (`AcceleratorKeyPressed`, `browser/keys.rs`): the browser's own keys at once, the rest after the page had its turn. The page agent's listener stays as the fallback for older WebView2 runtimes. |
 | AI off means off | Done (see above). |
 
 ## AAA pass

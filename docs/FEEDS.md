@@ -56,12 +56,13 @@ A source is a `SourceCfg { id, kind, label, enabled, url, host, account, vaultKe
 
 ## Commands
 
-`feeds_get_settings`, `feeds_set_settings`, `feeds_reader_set` (the only way a tab reader goes on), `feeds_sources_list`, `feeds_source_add|remove|toggle`, `feeds_timeline`, `feeds_refresh` (emits `lens://feeds/updated`), `feeds_opml_import|export`, `feeds_connect_bluesky`, `feeds_connect_token` (GitHub / X), `feeds_connect_mastodon` (emits `lens://feeds/oauth-url`), `feeds_digest`, `feeds_compose_request`, `feeds_approve`, `feeds_deny`, `feeds_post`, `feeds_x_embed`.
+`feeds_get_settings`, `feeds_set_settings`, `feeds_reader_set` (the only way a tab reader goes on), `feeds_sources_list`, `feeds_source_add|remove|toggle`, `feeds_timeline`, `feeds_refresh` (emits `lens://feeds/updated`), `feeds_check_due` (the open column's own check, once a minute), `feeds_opml_import|export`, `feeds_connect_bluesky`, `feeds_connect_token` (GitHub / X), `feeds_connect_mastodon` (emits `lens://feeds/oauth-url`), `feeds_digest`, `feeds_compose_request`, `feeds_approve`, `feeds_deny`, `feeds_post`, `feeds_x_embed`.
 
 ## Behaviour
 
 - **Merge.** Same canonical link (tracking params stripped) or same text fingerprint within 6 h across networks → one row with "also on" dots. Reposts collapse into "Reposted by A, B +n".
 - **Mutes.** `word` (whole word, case-insensitive), `@handle`, `source:reddit`. Muted counts show in the status line; muted posts never reach the digest.
+- **Refresh every.** While the column is on screen, Lens reads the sources on this schedule, one check at a time. When none answers it looks again in two minutes. X is left to the Refresh button, as each post read there costs you money.
 - **Quiet hours.** No refresh and no "new" pill inside the window (wraps midnight).
 - **Digest.** `feeds_digest` builds the prompt; the UI sends it via `ai_ask`, so the AI privacy mode decides local vs cloud.
 - **Read later / Save.** `shelf_add` with tags `read-later` or `context`.

@@ -32,6 +32,7 @@ mod win_hook_guard;
 mod win_folders;
 mod win_media;
 mod win_quick_settings;
+mod win_night_light;
 mod win_brightness;
 mod win_sessions;
 mod win_taskbar;
@@ -62,6 +63,8 @@ mod win_monitors;
 mod win_windows;
 mod win_hotcorners;
 mod win_altdrag;
+#[cfg(windows)]
+mod win_rights;
 mod win_summon;
 mod win_crash;
 mod win_cursor_fx;
@@ -676,6 +679,7 @@ pub fn run() {
             commands::feeds::feeds_source_toggle,
             commands::feeds::feeds_timeline,
             commands::feeds::feeds_refresh,
+            commands::feeds::feeds_check_due,
             commands::feeds::feeds_opml_import,
             commands::feeds::feeds_opml_export,
             commands::feeds::feeds_connect_bluesky,
@@ -753,6 +757,7 @@ pub fn run() {
             commands::rightclick::clipper_folder_revoke,
             commands::rightclick::clipper_write,
             commands::theme::get_config,
+            app::hotkeys::hotkeys_taken_cmd,
             commands::theme::save_config_cmd,
             commands::theme::save_config_patch_cmd,
             commands::dock::set_dock_pill_width,
@@ -766,6 +771,7 @@ pub fn run() {
             commands::theme::get_windows_theme,
             commands::theme::legacy_hook_status,
             commands::dock::get_running_windows,
+            commands::dock::window_switch_order_cmd,
             commands::dock::get_window_list_cmd,
             commands::dock::get_window_icons_cmd,
             attention::get_dock_attention,

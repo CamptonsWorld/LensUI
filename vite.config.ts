@@ -28,6 +28,8 @@ export default defineConfig(({ command }) => ({
     // Backdrop Lab's worlds are on in Lens Live (the dev server) and hidden in builds until they are
     // finished (src/features.ts). LENS_WORLDS=1 shows them in a build.
     __LENS_WORLDS__: JSON.stringify(command === "serve" || process.env.LENS_WORLDS === "1"),
+    // What Lens Apps can set up after an install is hidden until Lens uses it (src/features.ts).
+    __LENS_APP_SETUP__: JSON.stringify(process.env.LENS_APP_SETUP === "1"),
     // Lens working in other apps is hidden until Pause and Undo work with it (src/features.ts).
     __LENS_PC_CONTROL__: JSON.stringify(process.env.LENS_PC_CONTROL === "1"),
     // Lens Buddy is hidden until it is complete and tested (src/features.ts). LENS_BUDDY=1 compiles

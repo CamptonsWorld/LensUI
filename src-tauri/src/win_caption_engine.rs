@@ -26,7 +26,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, GetClassNameW, DestroyWindow, DispatchMessageW, EnumWindows, GetAncestor,
     GetMessageW, GetWindow, GetWindowLongW, GetWindowRect, GetWindowThreadProcessId, IsIconic,
     IsWindow, IsWindowVisible, IsZoomed, LoadCursorW, PostMessageW, RegisterClassW, SetCursor,
-    GetForegroundWindow, KillTimer, SendMessageTimeoutW, SetTimer, SetWindowPos, ShowWindow, TranslateMessage,
+    GetDesktopWindow, GetForegroundWindow, KillTimer, SendMessageTimeoutW, SetTimer, SetWindowPos, ShowWindow, TranslateMessage,
     SMTO_ABORTIFHUNG, SW_HIDE, WM_NCHITTEST, UpdateLayeredWindow, WindowFromPoint, CS_HREDRAW,
     CS_VREDRAW, EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE,
     EVENT_SYSTEM_FOREGROUND,
@@ -100,20 +100,25 @@ fn now_ms() -> u64 {
 // that ("it removes the window icons and causes a loading wheel, so it blocks my ability to close
 // anything").
 //
-// A watchdog thread checks the engine's heartbeat. When the engine has not come back to its message
-// loop for [`STALL_MS`], the watchdog makes every Lens button window fully see-through
+// A watchdog thread checks how long the engine has been at one piece of work. When that is
+// [`STALL_MS`], the watchdog makes every Lens button window fully see-through
 // (UpdateLayeredWindow with alpha 0, which needs nothing from the stuck thread). A layered window's
 // fully transparent pixels take no clicks, so the app's own minimise, maximise and close are under
-// the pointer again. When the engine answers again it rebuilds every overlay.
+// the pointer again. When the engine answers again it paints every overlay back.
 
-/// The engine came back to its message loop at this time (`now_ms`, 0: not started).
-static ENGINE_BEAT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// When the engine started what it is doing now, one message or one window event (`now_ms`; 0:
+/// idle, waiting for the next).
+static BUSY_SINCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 /// What the engine is doing now ([`DOING`] index), for the log line when it stalls.
 static ENGINE_DOING: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 /// The watchdog has made the buttons see-through and waits for the engine to answer.
 static STEPPED_ASIDE: AtomicBool = AtomicBool::new(false);
-/// How often the watchdog looks.
+/// How often the watchdog looks while the engine works, and how many looks at an idle engine send
+/// it to sleep until the engine works again.
 const WATCH_EVERY_MS: u64 = 250;
+const WATCH_IDLE_LOOKS: u32 = 3;
+static WATCH_ASLEEP: AtomicBool = AtomicBool::new(false);
+static WATCHDOG: std::sync::OnceLock<thread::Thread> = std::sync::OnceLock::new();
 
 const DOING: [&str; 7] = [
     "waiting for work",
@@ -134,6 +139,28 @@ const DOING_VERIFY: u8 = 6;
 
 fn doing(what: u8) {
     ENGINE_DOING.store(what, Ordering::Relaxed);
+}
+
+/// Marks one piece of the engine's work. Window events arrive while it waits for messages and
+/// inside other work, so ending one goes back to whatever was running before it.
+struct Working(u64);
+
+impl Working {
+    fn start() -> Self {
+        let before = BUSY_SINCE.swap(now_ms().max(1), Ordering::SeqCst);
+        if WATCH_ASLEEP.swap(false, Ordering::SeqCst) {
+            if let Some(w) = WATCHDOG.get() {
+                w.unpark();
+            }
+        }
+        Working(before)
+    }
+}
+
+impl Drop for Working {
+    fn drop(&mut self) {
+        BUSY_SINCE.store(self.0, Ordering::SeqCst);
+    }
 }
 
 /// Every Lens button and cover window alive now, so the watchdog can reach them without the
@@ -168,26 +195,42 @@ unsafe fn step_aside_all() -> usize {
 /// The watchdog: steps the buttons aside while the engine is stuck and asks for a rebuild when it
 /// answers again.
 fn start_watchdog() {
-    let _ = thread::Builder::new().name("lens-caption-watch".into()).spawn(|| loop {
-        thread::sleep(std::time::Duration::from_millis(WATCH_EVERY_MS));
-        let beat = ENGINE_BEAT.load(Ordering::Relaxed);
-        let now = now_ms();
-        if track::engine_stuck(beat, now) {
-            if !STEPPED_ASIDE.swap(true, Ordering::SeqCst) {
-                let what = DOING.get(ENGINE_DOING.load(Ordering::Relaxed) as usize).copied().unwrap_or("?");
-                let n = crate::failsafe::guard::ffi_guard("caption_engine.step_aside", 0, || unsafe { step_aside_all() });
-                eprintln!(
-                    "[Lens UI] The window buttons have not answered for {:.1}s ({what}). Lens's buttons stepped aside on {n} windows so each app's own buttons work until they answer again.",
-                    now.saturating_sub(beat) as f64 / 1000.0
-                );
-                crate::tester::log("warn", "captions", &format!("window buttons stuck {}ms ({what}), stepped aside", now.saturating_sub(beat)));
+    let _ = thread::Builder::new().name("lens-caption-watch".into()).spawn(|| {
+        let _ = WATCHDOG.set(thread::current());
+        let mut idle = 0u32;
+        loop {
+            thread::sleep(std::time::Duration::from_millis(WATCH_EVERY_MS));
+            let beat = BUSY_SINCE.load(Ordering::SeqCst);
+            let now = now_ms();
+            idle = if beat == 0 { idle + 1 } else { 0 };
+            if idle >= WATCH_IDLE_LOOKS && !STEPPED_ASIDE.load(Ordering::SeqCst) {
+                // Nothing to watch: sleep until the engine's next piece of work. Asked again after
+                // saying so, in case it started in between.
+                idle = 0;
+                WATCH_ASLEEP.store(true, Ordering::SeqCst);
+                while WATCH_ASLEEP.load(Ordering::SeqCst) && BUSY_SINCE.load(Ordering::SeqCst) == 0 {
+                    thread::park();
+                }
+                WATCH_ASLEEP.store(false, Ordering::SeqCst);
+                continue;
             }
-        } else if beat != 0 && STEPPED_ASIDE.swap(false, Ordering::SeqCst) {
-            eprintln!("[Lens UI] The window buttons answer again; putting them back.");
-            let mgr = MANAGER_HWND.load(Ordering::SeqCst);
-            if mgr != 0 {
-                unsafe {
-                    let _ = PostMessageW(HWND(mgr as *mut _), WM_APP_REBUILD, WPARAM(0), LPARAM(0));
+            if track::engine_stuck(beat, now) {
+                if !STEPPED_ASIDE.swap(true, Ordering::SeqCst) {
+                    let what = DOING.get(ENGINE_DOING.load(Ordering::Relaxed) as usize).copied().unwrap_or("?");
+                    let n = crate::failsafe::guard::ffi_guard("caption_engine.step_aside", 0, || unsafe { step_aside_all() });
+                    eprintln!(
+                        "[Lens UI] The window buttons have not answered for {:.1}s ({what}). Lens's buttons stepped aside on {n} windows so each app's own buttons work until they answer again.",
+                        now.saturating_sub(beat) as f64 / 1000.0
+                    );
+                    crate::tester::log("warn", "captions", &format!("window buttons stuck {}ms ({what}), stepped aside", now.saturating_sub(beat)));
+                }
+            } else if STEPPED_ASIDE.swap(false, Ordering::SeqCst) {
+                eprintln!("[Lens UI] The window buttons answer again; putting them back.");
+                let mgr = MANAGER_HWND.load(Ordering::SeqCst);
+                if mgr != 0 {
+                    unsafe {
+                        let _ = PostMessageW(HWND(mgr as *mut _), WM_APP_REBUILD, WPARAM(0), LPARAM(0));
+                    }
                 }
             }
         }
@@ -211,7 +254,8 @@ const WM_APP_SYNC_SOON: u32 = WM_USER + 43;
 const WM_APP_READ_DONE: u32 = WM_USER + 44;
 /// The reader thread measured a window's own buttons (`lparam`: a boxed `ProbeDone`).
 const WM_APP_PROBE_DONE: u32 = WM_USER + 45;
-/// The engine answers again after the watchdog stepped its buttons aside: rebuild every overlay.
+/// The engine answers again after the watchdog stepped its buttons aside: paint every overlay
+/// back.
 const WM_APP_REBUILD: u32 = WM_USER + 46;
 /// A batch of reads that hasn't come back by then is given up (and the overlays put back in
 /// screen reads).
@@ -327,7 +371,7 @@ thread_local! {
     /// Round-robin cursor: one settled window is re-read per tick, so a caption that changes
     /// later (a theme switch, an app repainting) is caught within a few seconds.
     static RR: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-    /// When the last round-robin re-read was asked (`RR_EVERY_MS` apart).
+    /// When the last round-robin re-read was asked (`caption_track::settled_read_ms` apart).
     static LAST_RR: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     /// When the timed follow-up sync (`DUE_TIMER_ID`) is set to fire (0: not set).
     static DUE_AT: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
@@ -340,7 +384,7 @@ thread_local! {
     static LEFT_FREE: RefCell<HashMap<isize, (i32, i32, u32, bool)>> = RefCell::new(HashMap::new());
     /// The patches that hide native buttons (they take no clicks and show no buttons).
     static COVERS: RefCell<HashSet<isize>> = RefCell::new(HashSet::new());
-    /// A press on the green dot that may become a hold, per overlay.
+    /// The dot that was pressed (on the green one it may become a hold), per overlay.
     static PRESSES: RefCell<HashMap<isize, crate::size_flyout::Press>> = RefCell::new(HashMap::new());
     /// Per window: the last read under its hidden overlay, waiting for a second read to agree.
     static AGREE: RefCell<HashMap<isize, (Vec<u32>, u64)>> = RefCell::new(HashMap::new());
@@ -352,6 +396,12 @@ thread_local! {
     /// `caption_track::BURST_MS` after it.
     static LAST_CHANGE: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     static FAST_ON: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// When the stacking order was last followed, and whether a sync after a window without Lens's
+    /// buttons moved is on its way.
+    static LAST_REORDER: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    static UNTRACKED_DUE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The window events this thread listens to now (none while the buttons are off).
+    static HOOKS: RefCell<Vec<HWINEVENTHOOK>> = const { RefCell::new(Vec::new()) };
     static FAST_TICKS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
     /// Reads under visible overlays that came back showing Lens's own dots, in a row. After a few,
     /// see-through reads are off for this run (older Windows) and only hidden reads are used.
@@ -390,6 +440,11 @@ thread_local! {
     static SAMPLE_CHECKS: RefCell<HashMap<isize, (known::Check, i32, i32, u32)>> = RefCell::new(HashMap::new());
 }
 
+/// The dot under an overlay-client point, counted along the overlay.
+fn dot_at(slot: &CaptionSlot, x: i32, y: i32) -> Option<usize> {
+    (x >= 0 && x < slot.w && y >= 0 && y < slot.h).then(|| paint::slot_at_padded(slot.w, slot.pad, x, slot.side))
+}
+
 /// Is the overlay-client x over the green (maximise) dot of `slot`?
 fn on_green(slot: &CaptionSlot, x: i32) -> bool {
     if x < 0 || x >= slot.w {
@@ -409,7 +464,7 @@ unsafe fn open_size_flyout(overlay: HWND) {
 /// Windows' own snap layouts (Win+Z) for `hwnd`, which must be in front first.
 pub fn open_windows_snap(hwnd: isize) {
     unsafe {
-        crate::win_windows::bring_forward(hwnd);
+        crate::win_windows::focus_window(hwnd);
         std::thread::sleep(std::time::Duration::from_millis(60));
         if GetForegroundWindow().0 as isize == hwnd {
             keybd_event(VK_LWIN_CODE, 0, KEYBD_EVENT_FLAGS(0), 0);
@@ -441,8 +496,9 @@ pub fn set_caption_engine_config(controls: &crate::config::WindowControlsConfig,
 }
 
 /// The window's process as a lower-cased full path ("lens-ui.exe" for Lens itself, empty when
-/// Windows will not say). The whole path is matched against the protected lists, so a game is
-/// recognised by its folder as well as its file name.
+/// Windows will not say, or for a program with more rights than Lens: Windows refuses the clicks
+/// Lens's buttons pass on, so those windows keep their own buttons). The whole path is matched
+/// against the protected lists, so a game is recognised by its folder as well as its file name.
 fn get_process_path_lower(hwnd: HWND) -> String {
     unsafe {
         let mut pid = 0u32;
@@ -454,25 +510,27 @@ fn get_process_path_lower(hwnd: HWND) -> String {
         if let Some(p) = PATHS.with(|c| c.borrow().get(&key).and_then(|(id, p)| (*id == pid).then(|| p.clone()))) {
             return p;
         }
-        let p = process_path_uncached(pid);
-        if !p.is_empty() {
-            PATHS.with(|c| {
-                let mut c = c.borrow_mut();
-                if c.len() > 512 {
-                    c.retain(|k, _| IsWindow(HWND(*k as *mut _)).as_bool());
-                }
-                c.insert(key, (pid, p.clone()));
-            });
-        }
+        let Some(p) = process_path_uncached(pid) else { return String::new() };
+        keep_path(key, pid, p.clone());
         p
     }
 }
 
-fn process_path_uncached(pid: u32) -> String {
+/// Remembers a window's process path. An empty one keeps Lens's buttons off that window.
+unsafe fn keep_path(key: isize, pid: u32, path: String) {
+    PATHS.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.len() > 512 {
+            c.retain(|k, _| IsWindow(HWND(*k as *mut _)).as_bool());
+        }
+        c.insert(key, (pid, path));
+    });
+}
+
+/// `None` when Windows won't say (asked again later), empty for a program with more rights.
+fn process_path_uncached(pid: u32) -> Option<String> {
     unsafe {
-        let Ok(handle) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else {
-            return String::new();
-        };
+        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
         let mut buf = [0u16; 512];
         let mut len = buf.len() as u32;
         let ok = QueryFullProcessImageNameW(
@@ -482,11 +540,12 @@ fn process_path_uncached(pid: u32) -> String {
             &mut len,
         )
         .is_ok();
+        let outranks = crate::win_rights::outranks(handle) == Some(true);
         let _ = windows::Win32::Foundation::CloseHandle(handle);
-        if !ok {
-            return String::new();
+        if outranks {
+            return Some(String::new());
         }
-        String::from_utf16_lossy(&buf[..len as usize]).to_lowercase()
+        ok.then(|| String::from_utf16_lossy(&buf[..len as usize]).to_lowercase())
     }
 }
 
@@ -734,7 +793,8 @@ unsafe fn run_job(job: Job) {
 /// Lens's own dots (Windows older than 10 2004), and not while a screen capture tool or a
 /// full-screen window is in front (so a screenshot taken then never misses Lens's buttons).
 unsafe fn see_through_allowed() -> bool {
-    if LEAKS.with(|l| l.get()) >= 3 {
+    // While Lens records the screen, the buttons stay in every frame.
+    if LEAKS.with(|l| l.get()) >= 3 || crate::commands::snip::is_recording() {
         return false;
     }
     let fg = GetForegroundWindow();
@@ -1421,6 +1481,22 @@ unsafe fn hide_slot(slot: &CaptionSlot) {
     }
 }
 
+/// Paints every overlay and cover that is on screen again, where it is (`step_aside_all` made them
+/// see-through).
+unsafe fn repaint_all_slots() {
+    let slots: Vec<(isize, CaptionSlot)> = SLOTS.with(|s| s.borrow().iter().filter(|(_, sl)| sl.shown).map(|(k, sl)| (*k, *sl)).collect());
+    for (key, sl) in slots {
+        let rows = rows_of(key, sl.h, sl.bg_rgb);
+        paint_layered_caption(sl.overlay, None, sl.w, sl.pad, sl.h, &rows, sl.hovered, sl.order, sl.style, sl.side);
+        if !sl.cover.0.is_null() {
+            let mut r = RECT::default();
+            if GetWindowRect(sl.cover, &mut r).is_ok() {
+                paint_layered_cover(sl.cover, r.left, r.top, sl.w, sl.pad, sl.h, &rows);
+            }
+        }
+    }
+}
+
 unsafe fn clear_all_slots() {
     SLOTS.with(|slots_cell| {
         OVERLAY_TO_TARGET.with(|map_cell| {
@@ -1527,22 +1603,26 @@ unsafe fn force_read(keys: &[isize], settle_ms: u64) {
 
 /// The frame-rate check (`caption_track::FAST_TICK_MS`) runs while anything changed recently.
 const FAST_TIMER_ID: usize = 3;
-/// Heartbeat only: wakes the loop so the watchdog sees it alive. No sync.
-const HEARTBEAT_TIMER_ID: usize = 1;
-const HEARTBEAT_MS: u32 = 400;
+/// One look at every overlay after a burst of stacking changes.
+const REORDER_TIMER_ID: usize = 1;
+/// Stacking changes come in bursts: the first is followed at once, the rest together this much
+/// later.
+const REORDER_GAP_MS: u64 = 50;
+/// One sync after a window without Lens's buttons moved, however long it keeps moving.
+const UNTRACKED_TIMER_ID: usize = 5;
 /// One sync when the next timed read is due (a settle, follow or backoff read), else a safety
 /// resync. Syncs otherwise run on window events.
 const DUE_TIMER_ID: usize = 4;
 /// Never sooner than this after a sync (the old fixed period), never later than the safety resync.
 const DUE_MIN_MS: u64 = 220;
-const SAFETY_SYNC_MS: u64 = 2_000;
-/// One settled window is re-read about this often (`RR`).
-const RR_EVERY_MS: u64 = 880;
+fn safety_sync_ms(now: u64) -> u64 {
+    track::safety_sync_ms(now.saturating_sub(LAST_CHANGE.with(|c| c.get())))
+}
 
 /// When the next read some slot waits for becomes possible (mirrors the read conditions in
 /// `sync_all_windows`). Blocked slots wait for an event (the window above moves or closes).
 fn next_due(now: u64) -> u64 {
-    let mut due = now + SAFETY_SYNC_MS;
+    let mut due = now + safety_sync_ms(now);
     PROBE_RETRY.with(|p| {
         for (_, at) in p.borrow().values() {
             due = due.min(*at);
@@ -1565,7 +1645,7 @@ fn next_due(now: u64) -> u64 {
                 }
             }
             if sl.sampled && sl.shown {
-                due = due.min(base.max(sl.last_read_ms + track::follow_gap_ms(now.saturating_sub(sl.follow_from_ms))));
+                due = due.min(base.max(track::follow_due_ms(sl.last_read_ms, now.saturating_sub(sl.follow_from_ms))));
             }
         }
     });
@@ -1573,9 +1653,9 @@ fn next_due(now: u64) -> u64 {
 }
 
 /// Sets the follow-up sync after a sync: when the next timed read is due, at least `DUE_MIN_MS`
-/// and at most `SAFETY_SYNC_MS` away.
+/// and at most `safety_sync_ms` away.
 unsafe fn schedule_due(now: u64) {
-    let at = next_due(now).clamp(now + DUE_MIN_MS, now + SAFETY_SYNC_MS);
+    let at = next_due(now).clamp(now + DUE_MIN_MS, now + safety_sync_ms(now));
     let old = DUE_AT.with(|d| d.get());
     if old != 0 && old.abs_diff(at) < 16 {
         return;
@@ -1770,7 +1850,7 @@ fn any_pending(now: u64) -> bool {
         s.borrow().values().any(|sl| {
             let waiting = !sl.shown && !sl.blocked && now >= sl.quiet_until_ms && now >= sl.next_read_ms;
             let settling = now < sl.settle_until_ms && now >= sl.last_read_ms + READ_GAP_MS;
-            let following = sl.sampled && sl.shown && now >= sl.last_read_ms + track::follow_gap_ms(now.saturating_sub(sl.follow_from_ms));
+            let following = sl.sampled && sl.shown && now >= track::follow_due_ms(sl.last_read_ms, now.saturating_sub(sl.follow_from_ms));
             waiting || settling || following
         })
     })
@@ -1812,13 +1892,15 @@ struct Plan {
 unsafe fn sync_all_windows(mode: Resample) {
     if !ENGINE_ENABLED.load(Ordering::Relaxed) {
         clear_all_slots();
-        // Off: no timed syncs (a settings change posts WM_APP_SYNC).
+        // Off: no timed syncs and no window events (a settings change posts WM_APP_SYNC).
+        unhook_events();
         let mgr = HWND(MANAGER_HWND.load(Ordering::Relaxed) as *mut _);
         if !mgr.0.is_null() && DUE_AT.with(|d| d.replace(0)) != 0 {
             let _ = KillTimer(mgr, DUE_TIMER_ID);
         }
         return;
     }
+    hook_events();
 
     let t_start = std::time::Instant::now();
     let mut targets: Vec<EnumTarget> = Vec::with_capacity(MAX_POOL_SLOTS);
@@ -1871,9 +1953,10 @@ unsafe fn sync_all_windows(mode: Resample) {
     });
     DRAGGING.with(|d| d.borrow_mut().retain(|k| IsWindow(HWND(*k as *mut _)).as_bool()));
 
-    // Now and then one settled window is re-read (about once a second), so a caption that changes
-    // later (a theme switch, an app repainting) is caught.
-    let rr_key = if mode == Resample::Settling && !targets.is_empty() && now >= LAST_RR.with(|c| c.get()) + RR_EVERY_MS {
+    // Now and then one settled window is re-read (about once a second, less often once nothing has
+    // changed for a while), so a caption that changes later (a theme switch, an app repainting) is
+    // caught.
+    let rr_key = if mode == Resample::Settling && !targets.is_empty() && now >= LAST_RR.with(|c| c.get()) + track::settled_read_ms(now.saturating_sub(LAST_CHANGE.with(|c| c.get()))) {
         LAST_RR.with(|c| c.set(now));
         let n = RR.with(|c| {
             let v = c.get().wrapping_add(1);
@@ -2021,7 +2104,7 @@ unsafe fn sync_all_windows(mode: Resample) {
                 || hidden_readable
                 || matches!(mode, Resample::All { .. })
                 || (now < slot.settle_until_ms && now >= slot.last_read_ms + READ_GAP_MS)
-                || (slot.sampled && slot.shown && now >= slot.last_read_ms + track::follow_gap_ms(now.saturating_sub(slot.follow_from_ms)))
+                || (slot.sampled && slot.shown && now >= track::follow_due_ms(slot.last_read_ms, now.saturating_sub(slot.follow_from_ms)))
                 || rr_key == Some(key));
         if read {
             slot.last_read_ms = now;
@@ -2351,6 +2434,34 @@ unsafe fn sync_all_windows(mode: Resample) {
     PHASES.with(|p| p.set((enum_ms, read_ms, t_apply.elapsed().as_millis() as u32, n_targets, n_reads)));
 }
 
+/// Listens to other apps' windows, on this thread, only while the buttons are on.
+/// Only the events the engine acts on (caption_track::HOOK_RANGES): the wide ranges this used took
+/// every menu, click, scroll, focus and state change in every app as a wake-up. Cloaked windows
+/// (moved to another virtual desktop, or by their app) hide at once.
+/// These hooks stay here rather than on the shared window-state thread (window_store.rs): the
+/// overlays follow their windows frame by frame, and this thread has its own watchdog (PR 97).
+/// Moving them is a separate step, measured on a PC first.
+unsafe fn hook_events() {
+    HOOKS.with(|h| {
+        let mut h = h.borrow_mut();
+        if !h.is_empty() {
+            return;
+        }
+        for (lo, hi) in track::HOOK_RANGES {
+            let hook = SetWinEventHook(lo, hi, None, Some(win_event_cb), 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+            if !hook.is_invalid() {
+                h.push(hook);
+            }
+        }
+    });
+}
+
+unsafe fn unhook_events() {
+    for hook in HOOKS.with(|h| std::mem::take(&mut *h.borrow_mut())) {
+        let _ = UnhookWinEvent(hook);
+    }
+}
+
 unsafe extern "system" fn win_event_cb(
     _hook: HWINEVENTHOOK,
     event: u32,
@@ -2361,6 +2472,7 @@ unsafe extern "system" fn win_event_cb(
     _time: u32,
 ) {
     crate::perf_counters::bump(crate::perf_counters::Counter::CaptionEngine);
+    let _work = Working::start();
     // A panic must not cross into Windows (docs/FAILSAFE.md §3).
     crate::failsafe::guard::ffi_guard("caption_engine.win_event_cb", (), || win_event_cb_guarded(_hook, event, hwnd, id_object, _id_child, _thread, _time))
 }
@@ -2380,9 +2492,21 @@ unsafe fn win_event_cb_guarded(
         trace(|| format!("late event {event:#x} by {late} ms"));
     }
     if event == EVENT_OBJECT_REORDER {
-        // Something changed the stacking order: put every overlay back directly above its window
-        // now (a cheap look, no screen read).
-        if verify_all(now_ms()) {
+        // The order of the windows themselves changed: the desktop reports that, as their parent.
+        // Browsers and Electron apps send the same event for lists inside a page.
+        if hwnd != GetDesktopWindow() {
+            return;
+        }
+        // Put every overlay back directly above its window now (a cheap look, no screen read). The
+        // rest of a burst waits for one more look.
+        let now = now_ms();
+        let mgr = HWND(MANAGER_HWND.load(Ordering::Relaxed) as *mut _);
+        if now < LAST_REORDER.with(|l| l.get()) + REORDER_GAP_MS && !mgr.0.is_null() {
+            let _ = SetTimer(mgr, REORDER_TIMER_ID, REORDER_GAP_MS as u32, None);
+            return;
+        }
+        LAST_REORDER.with(|l| l.set(now));
+        if verify_all(now) {
             mark_change();
         }
         return;
@@ -2468,12 +2592,27 @@ unsafe fn win_event_cb_guarded(
         EVENT_OBJECT_LOCATIONCHANGE => {
             // A tracked window moved, sized or changed state: one cheap look follows a move at once
             // and hides on anything else. Anything else waits for a coalesced sync.
-            if tracked.is_some() {
-                LAST_MOTION.with(|m| m.set(now));
-                verify_slot(key, now);
-                mark_change();
+            if let Some(before) = tracked {
+                let changed = verify_slot(key, now);
+                if changed || SLOTS.with(|s| s.borrow().get(&key).is_some_and(|sl| sl.placed != before.placed)) {
+                    LAST_MOTION.with(|m| m.set(now));
+                }
+                if changed {
+                    mark_change();
+                }
                 return;
             }
+            // A window that has no Lens buttons: a tooltip, a menu or a helper never gets them,
+            // and another is measured again after it moved, not on each step of the way.
+            let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
+            if ex & (WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0) != 0 || GetWindow(hwnd, GW_OWNER).is_ok_and(|o| !o.0.is_null()) {
+                return;
+            }
+            let mgr = HWND(MANAGER_HWND.load(Ordering::Relaxed) as *mut _);
+            if !mgr.0.is_null() && !UNTRACKED_DUE.with(|u| u.replace(true)) {
+                let _ = SetTimer(mgr, UNTRACKED_TIMER_ID, track::STILL_MS as u32 + 20, None);
+            }
+            return;
         }
         // Activation fades the caption between its active and inactive colours and raises the
         // window above its own overlay: restack every overlay first (a cheap look), then re-read
@@ -2546,9 +2685,12 @@ unsafe fn manager_wnd_proc_guarded(
 ) -> LRESULT {
     match msg {
         WM_APP_REBUILD => {
-            // The watchdog made every overlay see-through while this thread was stuck: start afresh.
+            // The watchdog made every overlay see-through while this thread was stuck: paint them
+            // back as they were, all at once, then look at every window again.
             doing(DOING_SYNC);
-            clear_all_slots();
+            finish_flight();
+            PROBING.with(|p| p.borrow_mut().clear());
+            repaint_all_slots();
             sync_all_windows(Resample::All { settle_ms: SETTLE_AFTER_CONFIG_MS });
             LRESULT(0)
         }
@@ -2629,13 +2771,22 @@ unsafe fn manager_wnd_proc_guarded(
             }
             LRESULT(0)
         }
-        WM_TIMER if wparam.0 == HEARTBEAT_TIMER_ID => {
-            // Only a heartbeat: coming back to the loop is what the watchdog watches.
+        WM_TIMER if wparam.0 == REORDER_TIMER_ID => {
+            let _ = KillTimer(hwnd, REORDER_TIMER_ID);
+            doing(DOING_VERIFY);
+            LAST_REORDER.with(|l| l.set(now_ms()));
+            if verify_all(now_ms()) {
+                mark_change();
+            }
             LRESULT(0)
         }
         WM_TIMER => {
             doing(DOING_SYNC);
-            if wparam.0 == 2 {
+            if wparam.0 == UNTRACKED_TIMER_ID {
+                let _ = KillTimer(hwnd, UNTRACKED_TIMER_ID);
+                UNTRACKED_DUE.with(|u| u.set(false));
+                timed_sync(Resample::Settling, "moved");
+            } else if wparam.0 == 2 {
                 let _ = KillTimer(hwnd, 2);
                 // Some window just came to rest after a change: re-measure it (its hidden overlay's
                 // title bar is read on this sync).
@@ -2702,7 +2853,8 @@ unsafe fn caption_wnd_proc_guarded(
                     let mx = (lparam.0 & 0xFFFF) as i16 as i32;
                     let si = paint::slot_at_padded(slot.w, slot.pad, mx, slot.side);
                     let prev = HOVER_SLOT.with(|h| h.borrow_mut().insert(hwnd.0 as isize, si));
-                    if prev != Some(si) {
+                    let pressed = PRESSES.with(|p| p.borrow().contains_key(&(hwnd.0 as isize)));
+                    if prev != Some(si) && !pressed {
                         let _ = KillTimer(hwnd, SNAP_TIMER_ID);
                         // With Hold to size on, the flyout replaces the hover (Windows' snap
                         // layouts are one row inside it).
@@ -2760,14 +2912,17 @@ unsafe fn caption_wnd_proc_guarded(
             LRESULT(0)
         }
         WM_LBUTTONDOWN => {
-            if HOLD_ENABLED.load(Ordering::Relaxed) {
-                let x = (lparam.0 & 0xFFFF) as i16 as i32;
-                let y = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
-                let target_key = OVERLAY_TO_TARGET.with(|m| m.borrow().get(&(hwnd.0 as isize)).copied());
-                let slot = target_key.and_then(|k| SLOTS.with(|s| s.borrow().get(&k).copied()));
-                if slot.is_some_and(|sl| on_green(&sl, x)) {
-                    PRESSES.with(|p| p.borrow_mut().insert(hwnd.0 as isize, crate::size_flyout::Press::new(x, y)));
-                    let _ = SetCapture(hwnd);
+            // Which dot was pressed: letting go counts only on the same one, so sliding off
+            // cancels. The mouse stays with the buttons until then.
+            let x = (lparam.0 & 0xFFFF) as i16 as i32;
+            let y = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
+            let target_key = OVERLAY_TO_TARGET.with(|m| m.borrow().get(&(hwnd.0 as isize)).copied());
+            let slot = target_key.and_then(|k| SLOTS.with(|s| s.borrow().get(&k).copied()));
+            if let Some((sl, dot)) = slot.and_then(|sl| dot_at(&sl, x, y).map(|d| (sl, d))) {
+                let _ = KillTimer(hwnd, SNAP_TIMER_ID);
+                PRESSES.with(|p| p.borrow_mut().insert(hwnd.0 as isize, crate::size_flyout::Press::new(x, y, dot)));
+                let _ = SetCapture(hwnd);
+                if HOLD_ENABLED.load(Ordering::Relaxed) && on_green(&sl, x) {
                     let _ = SetTimer(hwnd, HOLD_TIMER_ID, crate::size_flyout::HOLD_MS, None);
                 }
             }
@@ -2799,7 +2954,7 @@ unsafe fn caption_wnd_proc_guarded(
             LRESULT(0)
         }
         // Windows took the capture away (another window captured, Alt+Tab, a secure desktop):
-        // forget the Hold-to-size press so no later click is read as its release.
+        // forget the press so no later click is read as its release.
         WM_CAPTURECHANGED_MSG => {
             if PRESSES.with(|p| p.borrow_mut().remove(&(hwnd.0 as isize))).is_some() {
                 let _ = KillTimer(hwnd, HOLD_TIMER_ID);
@@ -2830,8 +2985,10 @@ unsafe fn caption_wnd_proc_guarded(
         WM_LBUTTONUP => {
             doing(DOING_CLICK);
             let click_x = (lparam.0 & 0xFFFF) as i16 as i32;
+            let click_y = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
             let target_key = OVERLAY_TO_TARGET.with(|m| m.borrow().get(&(hwnd.0 as isize)).copied());
-            // Hold to size: a press that opened the flyout (or ended off the dot) does nothing.
+            // A press that opened the size flyout, ended off its dot or began elsewhere does
+            // nothing.
             let press = PRESSES.with(|p| p.borrow_mut().remove(&(hwnd.0 as isize)));
             if press.is_some() {
                 let _ = KillTimer(hwnd, HOLD_TIMER_ID);
@@ -2839,8 +2996,8 @@ unsafe fn caption_wnd_proc_guarded(
             }
             if let Some(key) = target_key {
                 let slot_opt = SLOTS.with(|s| s.borrow().get(&key).copied());
-                let release = slot_opt.map(|sl| crate::size_flyout::release(press, click_x, sl.w));
-                if press.is_some() && release != Some(crate::size_flyout::Release::Click) {
+                let dot = slot_opt.and_then(|sl| dot_at(&sl, click_x, click_y));
+                if crate::size_flyout::release(press, dot) != crate::size_flyout::Release::Click {
                     return LRESULT(0);
                 }
                 // Only an overlay that is on screen exactly over its window acts (seen, or unseen for
@@ -2873,7 +3030,16 @@ unsafe fn caption_wnd_proc_guarded(
                             }
                         }
                     };
-                    let _ = PostMessageW(target, WM_SYSCOMMAND, WPARAM(cmd as usize), LPARAM(0));
+                    if let Err(e) = PostMessageW(target, WM_SYSCOMMAND, WPARAM(cmd as usize), LPARAM(0)) {
+                        // Refused: the app has more rights than Lens. It keeps its own buttons
+                        // from here on, so the next click works.
+                        if e.code() == windows::Win32::Foundation::ERROR_ACCESS_DENIED.to_hresult() {
+                            let mut pid = 0u32;
+                            GetWindowThreadProcessId(target, Some(&mut pid));
+                            keep_path(key, pid, String::new());
+                            request_sync();
+                        }
+                    }
                 }
             }
             LRESULT(0)
@@ -2932,44 +3098,26 @@ pub fn start_caption_engine() {
 
         MANAGER_HWND.store(mgr_hwnd.0 as isize, Ordering::SeqCst);
 
-        // Only the events the engine acts on (caption_track::HOOK_RANGES): the wide ranges this
-        // used took every menu, click, scroll, focus and state change in every app as a wake-up.
-        // Cloaked windows (moved to another virtual desktop, or by their app) hide at once.
-        let mut hooks: Vec<HWINEVENTHOOK> = Vec::new();
-        for (lo, hi) in track::HOOK_RANGES {
-            let hook = SetWinEventHook(lo, hi, None, Some(win_event_cb), 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
-            if !hook.is_invalid() {
-                hooks.push(hook);
-            }
-        }
-        // These hooks stay here rather than on the shared window-state thread (window_store.rs):
-        // the overlays follow their windows frame by frame, and this thread has its own watchdog
-        // (PR 97). Moving them is a separate step, measured on a PC first.
-
-        SetTimer(mgr_hwnd, HEARTBEAT_TIMER_ID, HEARTBEAT_MS, None);
-        ENGINE_BEAT.store(now_ms().max(1), Ordering::Relaxed);
         start_watchdog();
-        doing(DOING_SYNC);
-        sync_all_windows(Resample::All { settle_ms: SETTLE_AFTER_CONFIG_MS });
+        {
+            let _work = Working::start();
+            doing(DOING_SYNC);
+            // Listens to window events too, if the buttons are on (`hook_events`).
+            sync_all_windows(Resample::All { settle_ms: SETTLE_AFTER_CONFIG_MS });
+        }
 
         let mut msg = MSG::default();
         loop {
             doing(DOING_IDLE);
-            ENGINE_BEAT.store(now_ms().max(1), Ordering::Relaxed);
             if !GetMessageW(&mut msg, None, 0, 0).as_bool() {
                 break;
             }
-            // Back from waiting: the heartbeat counts from here, so a quiet wait is never "stuck".
-            ENGINE_BEAT.store(now_ms().max(1), Ordering::Relaxed);
+            let _work = Working::start();
             crate::perf_counters::bump(crate::perf_counters::Counter::CaptionEngine);
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
-        ENGINE_BEAT.store(0, Ordering::Relaxed);
-
-        for hook in hooks {
-            let _ = UnhookWinEvent(hook);
-        }
+        unhook_events();
         clear_all_slots();
     });
 }

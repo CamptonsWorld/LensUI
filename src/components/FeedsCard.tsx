@@ -214,7 +214,7 @@ export function FeedsCard() {
       <div className="cc-row" style={{ marginTop: 12 }}>
         <div>
           <div className="cc-label">Refresh every</div>
-          <div className="cc-desc">Each network also has its own polite rate limit.</div>
+          <div className="cc-desc">While Feeds is open, outside your quiet hours. X with your own key costs money per post, so it waits for the Refresh button.</div>
         </div>
         <select className="cc-input" aria-label="Refresh every" value={s.refreshMinutes} onChange={(e) => save({ refreshMinutes: Number(e.target.value) })}>
           {[5, 10, 15, 30, 60, 180].map((m) => <option key={m} value={m}>{m < 60 ? `${m} min` : `${m / 60} h`}</option>)}

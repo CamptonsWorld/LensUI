@@ -138,6 +138,8 @@ export const SocialFlow: React.FC<{ onClose: () => void; accent?: string }> = ({
       const user = (form.mxUser ?? "").trim();
       await messagesApi.setSettings({ ...msgs, matrixHomeserver: (form.mxServer ?? "").trim() || null, matrixUser: user || null });
       await messagesApi.matrixLogin(form.mxPass ?? "");
+      // The rooms are there when Messages opens; if this read fails, Messages asks again.
+      void messagesApi.matrixSync().catch(quiet);
       setMatrix(user);
       setForm((f) => ({ ...f, mxPass: "" }));
       card("matrix", { note: "Signed in." });

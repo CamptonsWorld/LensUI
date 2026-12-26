@@ -78,9 +78,10 @@ export async function indexCard(card: Card): Promise<Indexed | null> {
   if (card.kind !== "image" || !card.item) return null;
   const original = await wallpapersApi.read(card.id);
   const m = await measure(originalBlob(original));
-  const meta: ItemMeta = { ...card.meta, width: m.width, height: m.height, palette: m.palette, phash: m.phash, thumbed: true };
-  const thumb = await wallpapersApi.saveThumb(card.id, m.thumbDataUrl, meta);
-  return { id: card.id, thumb, meta };
+  const found = { width: m.width, height: m.height, palette: m.palette, phash: m.phash, thumbed: true };
+  const thumb = await wallpapersApi.saveThumb(card.id, m.thumbDataUrl, { ...card.meta, ...found });
+  // Read after the save: a favourite or tag set while it was going on stays.
+  return { id: card.id, thumb, meta: { ...card.meta, ...found } };
 }
 
 /**

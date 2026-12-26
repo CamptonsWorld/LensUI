@@ -40,6 +40,12 @@ fn worker() -> &'static mpsc::Sender<Event> {
 fn apply(event: Event) {
     match event {
         Event::Seen { app, tab, url, title, in_page } => {
+            if tab == super::host::GLANCE_ID {
+                if is_web_url(&url) && rt().glance.as_mut().is_some_and(|g| std::mem::replace(&mut g.0, url.clone()) != url) {
+                    emit_state(&app);
+                }
+                return;
+            }
             let changed = {
                 let mut r = rt();
                 let (moved, named) = r.state.page_seen(&tab, &url, &title);
@@ -109,7 +115,7 @@ pub fn hand_off(url: &str) -> bool {
 
 /// A page in tab `opener` asked for a new window. Lens opens it as a tab next to that tab; the
 /// engine's own window is always refused by the caller. Same address rules as a navigation:
-/// web pages only, and nothing the block list refuses.
+/// web pages only. An ad network's own address opens only from a click or key press.
 pub fn new_window(app: &AppHandle, opener: &str, url: &str, user_initiated: bool) {
     if hand_off(url) || !is_web_url(url) {
         return;
@@ -124,7 +130,8 @@ pub fn new_window(app: &AppHandle, opener: &str, url: &str, user_initiated: bool
     crate::failsafe::thread::spawn(move || {
         let opened = {
             let mut r = rt();
-            if r.state.settings.block_trackers && filter::is_blocked(&url, &r.extra_block) {
+            let refused = filter::is_pop_under(&url) || (!user_initiated && filter::is_blocked(&url, &r.extra_block));
+            if refused && r.state.settings.block_trackers {
                 return;
             }
             let active = r.state.active_tab.clone();

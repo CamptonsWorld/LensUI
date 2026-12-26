@@ -147,30 +147,73 @@ pub async fn feeds_refresh(app: AppHandle, id: Option<String>, filter: Option<St
     if !enabled {
         return Err("Turn on Feeds in Settings first.".into());
     }
+    let all = id.is_none();
     let tl = blocking(move || {
-        for src in sources {
-            let res = feeds::fetch_source(&src);
-            let now = feeds::now_ms();
-            let mut st = lock()?;
-            let next = st.limiters.get_mut(&src.id).map(|l| now + l.wait_ms(now)).unwrap_or(now);
-            match res {
-                Ok(items) => {
-                    let n = items.len();
-                    st.items.insert(src.id.clone(), items);
-                    st.status.insert(src.id.clone(), feeds::SourceStatus { id: src.id.clone(), ok: true, items: n, message: None, next_ms: next });
-                }
-                Err(e) => {
-                    let n = st.items.get(&src.id).map(|v| v.len()).unwrap_or(0);
-                    st.status.insert(src.id.clone(), feeds::SourceStatus { id: src.id.clone(), ok: false, items: n, message: Some(feeds::redact::redact(&e)), next_ms: next });
-                }
-            }
+        let answered = read_sources(sources)?;
+        let mut st = lock()?;
+        if all {
+            st.next_check_ms = feeds::next_check(&st.settings, feeds::now_ms(), answered);
         }
-        let st = lock()?;
         Ok(feeds::build_timeline(&st, filter.as_deref().unwrap_or("all"), 150))
     })
     .await?;
     let _ = app.emit(EVT_UPDATED, tl.items.len());
     Ok(tl)
+}
+
+/// Reads each source and notes how it went. True when one of them answered. A source read from its
+/// own tab has nothing to ask for here, so it says nothing about the connection.
+fn read_sources(sources: Vec<SourceCfg>) -> Result<bool, String> {
+    let from_tab = |s: &SourceCfg| feeds::reader::site_of_source(&s.id).is_some();
+    let mut answered = sources.iter().all(from_tab);
+    for src in sources {
+        let res = feeds::fetch_source(&src);
+        let now = feeds::now_ms();
+        let mut st = lock()?;
+        let next = st.limiters.get_mut(&src.id).map(|l| now + l.wait_ms(now)).unwrap_or(now);
+        match res {
+            Ok(items) => {
+                answered |= !from_tab(&src);
+                let n = items.len();
+                st.items.insert(src.id.clone(), items);
+                st.status.insert(src.id.clone(), feeds::SourceStatus { id: src.id.clone(), ok: true, items: n, message: None, next_ms: next });
+            }
+            Err(e) => {
+                let n = st.items.get(&src.id).map(|v| v.len()).unwrap_or(0);
+                st.status.insert(src.id.clone(), feeds::SourceStatus { id: src.id.clone(), ok: false, items: n, message: Some(feeds::redact::redact(&e)), next_ms: next });
+            }
+        }
+    }
+    Ok(answered)
+}
+
+/// The Feeds column asks this when it opens and once a minute while it is on screen. It reads the
+/// sources when "Refresh every" says so, never in quiet hours, and answers `None` when there was
+/// nothing to do.
+#[tauri::command]
+pub async fn feeds_check_due(app: AppHandle, filter: Option<String>) -> Result<Option<TimelineDto>, String> {
+    let sources = {
+        let mut st = lock()?;
+        let sources = feeds::checked_alone(&st.sources);
+        let due = st.settings.enabled && !st.checking && feeds::now_ms() >= st.next_check_ms && !feeds::is_quiet(&st.settings);
+        if !due || sources.is_empty() {
+            return Ok(None);
+        }
+        st.checking = true;
+        sources
+    };
+    let read = blocking(move || {
+        let answered = read_sources(sources);
+        let mut st = lock()?;
+        st.next_check_ms = feeds::next_check(&st.settings, feeds::now_ms(), matches!(answered, Ok(true)));
+        Ok(feeds::build_timeline(&st, filter.as_deref().unwrap_or("all"), 150))
+    })
+    .await;
+    // Whatever happened to the read, the next one may run.
+    lock()?.checking = false;
+    let tl = read?;
+    let _ = app.emit(EVT_UPDATED, tl.items.len());
+    Ok(Some(tl))
 }
 
 #[tauri::command]

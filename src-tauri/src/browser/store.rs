@@ -248,8 +248,8 @@ mod tests {
         let d = tmp("dl");
         let p = d.join("downloads.json");
         let list = vec![
-            Download { id: 2, url: "https://a.test/big.zip".into(), path: Some("C:/dl/big.zip".into()), state: "downloading".into(), started_ms: 20, progress: None, error: None },
-            Download { id: 1, url: "https://a.test/a.pdf".into(), path: Some("C:/dl/a.pdf".into()), state: "done".into(), started_ms: 10, progress: None, error: None },
+            Download { id: 2, url: "https://a.test/big.zip".into(), path: Some("C:/dl/big.zip".into()), state: "downloading".into(), started_ms: 20, progress: None, error: None, tab: None },
+            Download { id: 1, url: "https://a.test/a.pdf".into(), path: Some("C:/dl/a.pdf".into()), state: "done".into(), started_ms: 10, progress: None, error: None, tab: None },
         ];
         save_downloads_to(&p, &list).unwrap();
         assert!(crate::config_store::flush_saves(std::time::Duration::from_secs(20)));

@@ -20,6 +20,7 @@ import {
 import { aboutChips, buildRequest, resolveProvider, textChip } from "./request";
 import { useCommandSettings } from "./settings";
 import { handedCards, type HandedOver } from "./handover";
+import { filePaths, unsavedNote } from "../shell/droppedFiles";
 import { EarlyEvents, newKey, threadReducer, type BridgeRequest, type ContextChip, type ThreadItem } from "./thread";
 import { ThreadCard, type CardHandlers } from "./cards/Cards";
 import { SafetyFlagBanners } from "../agentsafe/SafetyFlags";
@@ -178,6 +179,8 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
   const startMode: Mode = aiOff && settings.defaultMode === "ask" ? "do" : settings.defaultMode;
   // An open that names its mode (Lens Magic's buttons, the tests) keeps it.
   const openedWithMode = useRef(false);
+  // So does one that asks for the Shelf.
+  const openedWithShelf = useRef(false);
   const startModeRef = useRef(startMode);
   startModeRef.current = startMode;
   // Until the first open the page stays as Settings set it (compact Ask draws nothing): each open
@@ -186,7 +189,7 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
   useEffect(() => {
     if (initial || openedWithMode.current) return; // a scripted start (tests, parity) keeps its own mode
     setMode(openedOnce.current ? startMode : settings.defaultMode);
-    setDrawer(settings.showShelfDrawer);
+    if (!openedWithShelf.current) setDrawer(settings.showShelfDrawer);
   }, [startMode, settings.defaultMode, settings.showShelfDrawer]);
 
   const clipQuery = mode === "clipboard" ? text : "";
@@ -207,7 +210,7 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
     if (sel?.text) {
       const app = sel.app ? (sel.app.split(/[\\/]/).pop() ?? "").replace(/\.exe$/i, "") : "";
       setChips((cur) => [
-        { ...textChip("selection", "Selection", sel.text!), detail: app, key: "selection-uia" },
+        { ...textChip("selection", "Selection", sel.text!), detail: app, key: "selection-uia", offered: true },
         ...cur.filter((c) => c.key !== "selection-uia"),
       ]);
     }
@@ -223,7 +226,7 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
       if (latest && latest.kind !== "image" && (want.includes("clipboard") || recent)) {
         try {
           const value = await clipGetText(latest.id);
-          next.push({ ...textChip(recent ? "selection" : "clipboard", recent ? "Just copied" : "Clipboard", value, { ids: [String(latest.id)] }), localOnly: latest.localOnly });
+          next.push({ ...textChip(recent ? "selection" : "clipboard", recent ? "Just copied" : "Clipboard", value, { ids: [String(latest.id)] }), localOnly: latest.localOnly, offered: true });
         } catch {
           /* history off or gone */
         }
@@ -233,7 +236,7 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
       try {
         const wins = await invoke<RunningWindow[]>("get_running_windows");
         const w = (wins ?? []).find((x) => x.isFocused) ?? (wins ?? [])[0];
-        if (w) next.push({ ...textChip("window", w.title.slice(0, 40), w.title, { detail: sourceAppName(w.processName) ?? "" }), value: w.title, detail: sourceAppName(w.processName) ?? "" });
+        if (w) next.push({ ...textChip("window", w.title.slice(0, 40), w.title, { detail: sourceAppName(w.processName) ?? "" }), value: w.title, detail: sourceAppName(w.processName) ?? "", offered: true });
       } catch {
         /* ignore */
       }
@@ -253,11 +256,14 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
   // `run` (Lens Magic's commands and Ask box): run `text` as if Enter were pressed, once the
   // context chips are offered, through the same path (AI client, safety check, approvals).
   // `answered` (Lens Magic's Open in Command): show a run that already happened; nothing runs.
+  // `shelf` ("open the Shelf" by voice): open with the Shelf showing.
   // `about` (a spoken question, with the conversation view off): the words the person asked about.
-  type OpenPayload = { mode?: Mode; text?: string; layout?: "mini" | "full"; anchor?: string; seq?: number; run?: boolean; answered?: HandedOver; about?: AiContext } | null;
+  type OpenPayload = { mode?: Mode; text?: string; layout?: "mini" | "full"; anchor?: string; seq?: number; run?: boolean; answered?: HandedOver; shelf?: boolean; about?: AiContext } | null;
   const [runRequest, setRunRequest] = useState(0);
   const onOpenRef = useRef<(p: OpenPayload) => void>(() => {});
   const lastOpenSeq = useRef<number | null>(null);
+  /** The attachments that already went with a question since this open. */
+  const sentChips = useRef(new Set<string>());
   // Ready handshake with the backend (docs/brain/BUGS.md B-12). `linked` turns true once this
   // page's listeners are registered and it has applied the open the backend was holding for it.
   // An Enter pressed before that is kept and run then, so the first query is never lost.
@@ -282,11 +288,17 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
       setActiveTile(0);
       loadAppContext();
     }
+    // What went with the last question, and what Lens offered for it, stays there. Something the
+    // person attached and hasn't sent yet is kept.
+    setChips((cur) => cur.filter((c) => !c.offered && !sentChips.current.has(c.key)));
+    sentChips.current.clear();
     openedOnce.current = true;
     openedWithMode.current = !!payload?.mode;
     if (payload?.mode) setMode(payload.mode);
     else setMode(startModeRef.current);
     if (typeof payload?.text === "string") setText(payload.text);
+    openedWithShelf.current = !!payload?.shelf;
+    if (payload?.shelf) setDrawer(true);
     // Lens Magic may have been turned on or off since the last open.
     aiStatus().then(setAi).catch(() => setAi(null));
     if (!settings.keepThread) dispatch({ type: "clear" });
@@ -633,6 +645,7 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
     }
     dispatch({ type: "push", item: { kind: "answer", key: ansKey, reqId: null, text: "", status: "streaming", ts: Date.now() } });
     lastAsk.current[ansKey] = { text: raw, chips: chipsNow };
+    for (const c of chipsNow) sentChips.current.add(c.key);
     setText("");
     try {
       const id = await aiAsk(built.req);
@@ -1123,9 +1136,14 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
         if ((e.target as HTMLElement).closest(".cmd-shelf")) return;
         e.preventDefault();
         const files = Array.from(e.dataTransfer.files ?? []);
-        files.slice(0, 10).forEach((f) => {
-          const path = (f as unknown as { path?: string }).path ?? f.name;
-          addChip({ key: `file-${path}`, source: "file", label: f.name, detail: path, chars: 0, tokens: 0, localOnly: false, value: path });
+        const taken = files.slice(0, 10);
+        void filePaths(taken).then((paths) => {
+          taken.forEach((f, i) => {
+            const path = paths[i];
+            if (path) addChip({ key: `file-${path}`, source: "file", label: f.name, detail: path, chars: 0, tokens: 0, localOnly: false, value: path });
+          });
+          const lost = unsavedNote(taken, paths);
+          if (lost) flash(lost, false);
         });
         const t = e.dataTransfer.getData("text/plain");
         if (!files.length && t) addChip(textChip("selection", t.split("\n")[0].slice(0, 28) || "Dropped text", t));

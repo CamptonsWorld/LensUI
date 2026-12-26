@@ -15,6 +15,8 @@ export const feedsApi = {
   toggleSource: (id: string, enabled: boolean) => invoke<SourceView[]>("feeds_source_toggle", { id, enabled }),
   timeline: (filter: string, limit = 150) => invoke<TimelineDto>("feeds_timeline", { filter, limit }),
   refresh: (filter: string, id: string | null = null) => invoke<TimelineDto>("feeds_refresh", { id, filter }),
+  /** Reads the sources when "Refresh every" says it's time. Null when there was nothing to do. */
+  checkDue: (filter: string) => invoke<TimelineDto | null>("feeds_check_due", { filter }),
   importOpml: (text: string) => invoke<number>("feeds_opml_import", { text }),
   exportOpml: () => invoke<string>("feeds_opml_export"),
   connectBluesky: (handle: string, appPassword: string, pds: string | null = null) => invoke<SourceCfg>("feeds_connect_bluesky", { handle, appPassword, pds }),

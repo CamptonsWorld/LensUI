@@ -276,6 +276,12 @@ window's own buttons alone. Four rules (pure parts unit-tested in `caption_track
 | **The colour beside must be under the buttons too.** A plain strip beside the buttons names the row's colour only when it is a near shade of the colour under the buttons (`BESIDE_SHADE`, 32) or covers a fair share of that row (`BESIDE_SHARE`); otherwise the read fails and Windows' or the app's buttons show (`caption_track::row_colour`). | Steam's green account button (#3A4E1A) sits right beside its buttons on a #181D25 bar; Lens painted the green. |
 | **Keeps failing: give up.** For a guessed (sampled) colour, reads that find a title bar Lens can't match count like a known colour's mismatches (`caption_known::Check`): three in a row over 1.5 s and the window keeps its own buttons until it changes size or a setting changes (`SAMPLE_CHECKS`). | The dots no longer come and go in a wrong colour. |
 
+### At rest
+
+The engine listens only for the window events it acts on, and for none while the buttons are off. A
+burst of stacking changes is answered once, and a program's rights are looked up once. Its watchdog
+looks only while the engine works on something, so a quiet minute is no longer taken for a stuck engine.
+
 ### Window buttons never trail their window
 
 The buttons are Lens's own small window over another app's title bar, and Windows never moves two

@@ -250,9 +250,9 @@ describe("Settings › Languages", () => {
     expect(agent).toContain("if (c.learn && learnKeyed(c.learnKey)) setLearn(c.learn);");
     expect(agent).toContain("if (!learnKeyed(c.key)) return { ok: false };");
     expect(src("host.rs")).toContain("replacen(LEARN_KEY_SLOT, &learn_key, 1)");
-    // Lens sends the key whenever it asks for what was chosen on a page.
+    // Lens sends the key whenever it asks for what was chosen on a page: the page in front, the one beside it, and a link preview.
     const asks = src("../commands/browser.rs").split("\n").filter((l) => l.includes('"op": "events"'));
-    expect(asks.length).toBe(2);
+    expect(asks.length).toBe(3);
     for (const l of asks) expect(l).toContain('"key": crate::browser::learn::page_key()');
     expect(src("host.rs")).toContain('"learnKey": super::learn::page_key()');
     expect(src("host.rs")).toContain("{SITE_ACTIONS}\\n{LEARN_LOGIC}\\n{LEARN_PAGE}");

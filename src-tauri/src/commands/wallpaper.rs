@@ -8,6 +8,21 @@ use crate::*;
 /// Other screens' wallpaper windows: "wallpaper-1920_0" for the screen at (1920, 0).
 pub(crate) const EXTRA_PREFIX: &str = "wallpaper-";
 
+/// What keeps a web page used as the wallpaper to the frame rate and to Calm (see the script).
+const FRAME_RULES: &str = include_str!("../app/wallpaper_frame.js");
+
+/// Gives a wallpaper window the script its frames run first. Any other window is left as it is.
+pub(crate) fn frame_rules<'a>(
+    b: tauri::WebviewWindowBuilder<'a, tauri::Wry, AppHandle>,
+    label: &str,
+) -> tauri::WebviewWindowBuilder<'a, tauri::Wry, AppHandle> {
+    if label == "wallpaper" || is_extra_wallpaper(label) {
+        b.initialization_script_for_all_frames(FRAME_RULES)
+    } else {
+        b
+    }
+}
+
 pub(crate) fn is_extra_wallpaper(label: &str) -> bool {
     label
         .strip_prefix(EXTRA_PREFIX)
@@ -172,7 +187,7 @@ pub(crate) fn sync_extra_wallpapers(app: &AppHandle) {
                 wc.label = label.clone();
                 wc.x = Some(rect.left as f64);
                 wc.y = Some(rect.top as f64);
-                tauri::WebviewWindowBuilder::from_config(&app, &wc).and_then(|b| b.build()).ok()
+                tauri::WebviewWindowBuilder::from_config(&app, &wc).and_then(|b| frame_rules(b, &label).build()).ok()
             })();
             if built.is_some() {
                 wait_drawn(&label);

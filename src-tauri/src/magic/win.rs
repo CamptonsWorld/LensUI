@@ -13,11 +13,10 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use windows::core::PWSTR;
-use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, POINT, RECT};
-use windows::Win32::Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY};
+use windows::Win32::Foundation::{CloseHandle, HWND, POINT, RECT};
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
 use windows::Win32::System::Threading::{
-    GetCurrentProcess, OpenProcess, OpenProcessToken, QueryFullProcessImageNameW,
+    OpenProcess, QueryFullProcessImageNameW,
     PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
 };
 use windows::Win32::UI::Accessibility::{
@@ -55,7 +54,6 @@ static HELPERS_STARTED: AtomicBool = AtomicBool::new(false);
 static MACHINE: OnceLock<Mutex<Machine>> = OnceLock::new();
 static CONFIG: OnceLock<Mutex<MagicConfig>> = OnceLock::new();
 static ELIGIBLE: OnceLock<Mutex<HashMap<isize, (bool, Instant)>>> = OnceLock::new();
-static SELF_ELEVATED: OnceLock<bool> = OnceLock::new();
 
 type Opener = Box<dyn Fn(i32, i32) + Send + Sync>;
 static OPENER: OnceLock<Opener> = OnceLock::new();
@@ -303,35 +301,14 @@ fn process_path(pid: u32) -> Option<String> {
         let mut buf = [0u16; 520];
         let mut len = buf.len() as u32;
         let ok = QueryFullProcessImageNameW(handle, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len).is_ok();
-        let elevated = token_elevated(handle);
+        let outranks = crate::win_rights::outranks(handle);
         let _ = CloseHandle(handle);
-        if elevated == Some(true) && !self_elevated() {
+        if outranks == Some(true) {
             // Windows (UIPI) blocks acting on it; treat it like an inaccessible process.
             return None;
         }
         ok.then(|| String::from_utf16_lossy(&buf[..len as usize]))
     }
-}
-
-unsafe fn token_elevated(process: HANDLE) -> Option<bool> {
-    let mut token = HANDLE::default();
-    OpenProcessToken(process, TOKEN_QUERY, &mut token).ok()?;
-    let mut elev = TOKEN_ELEVATION::default();
-    let mut len = 0u32;
-    let ok = GetTokenInformation(
-        token,
-        TokenElevation,
-        Some(&mut elev as *mut _ as *mut _),
-        std::mem::size_of::<TOKEN_ELEVATION>() as u32,
-        &mut len,
-    )
-    .is_ok();
-    let _ = CloseHandle(token);
-    ok.then_some(elev.TokenIsElevated != 0)
-}
-
-fn self_elevated() -> bool {
-    *SELF_ELEVATED.get_or_init(|| unsafe { token_elevated(GetCurrentProcess()).unwrap_or(false) })
 }
 
 fn rect_of(h: HWND) -> Rect {
@@ -612,7 +589,7 @@ pub fn window_action(hwnd: isize, action: &str) -> Result<String, String> {
             .into())
         }
         "focus" => {
-            crate::win_windows::bring_forward(raw);
+            crate::win_windows::focus_window(raw);
             Ok("Brought to the front.".into())
         }
         "pin" | "unpin" => {

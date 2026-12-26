@@ -1,6 +1,6 @@
 // The switcher's pure rules: ids, what is allowed into the library file, and what comes next.
 // Linking, the Recycle Bin and the host itself are exercised on Windows by hand and by the
-// Remove-all job; nothing here touches the file system.
+// Remove-all job. Two tests here use the library file of the test's own data folder.
 use super::*;
 
 fn ids(list: &[&str]) -> Vec<String> {
@@ -193,4 +193,57 @@ fn the_clock_only_lists_folders_when_a_change_can_be_due() {
             }
         }
     }
+}
+
+fn kept(id: &str) -> ItemMeta {
+    load().meta.get(id).cloned().unwrap_or_default()
+}
+
+#[test]
+fn a_favourite_marked_while_the_library_is_indexed_stays() {
+    let id = item_id("C:\\Pics\\kept-favourite.jpg");
+    let found = Measured { width: 1920, height: 1080, palette: vec!["#102030".into()], phash: "00ff00ff00ff00ff".into() };
+    set_meta(&id, ItemMeta { favorite: true, tags: vec!["sea".into()], ..Default::default() }).unwrap();
+    note_measured(&id, found.clone());
+    // Read at once, before the few seconds are over: both are there.
+    let m = kept(&id);
+    assert!(m.favorite && m.thumbed);
+    assert_eq!((m.tags.len(), m.width, m.phash.as_str()), (1, 1920, "00ff00ff00ff00ff"));
+    // The picker still has the card from before the measuring: its zeros don't undo it.
+    set_meta(&id, ItemMeta { favorite: false, ..Default::default() }).unwrap();
+    let m = kept(&id);
+    assert!(!m.favorite);
+    assert_eq!((m.width, m.phash.as_str()), (1920, "00ff00ff00ff00ff"));
+}
+
+#[test]
+fn marks_made_at_the_same_moment_are_all_kept() {
+    let ids: Vec<String> = (0..12).map(|i| item_id(&format!("C:\\Pics\\same-moment-{i}.jpg"))).collect();
+    std::thread::scope(|s| {
+        for id in &ids {
+            s.spawn(move || set_meta(id, ItemMeta { favorite: true, ..Default::default() }).unwrap());
+        }
+    });
+    let lib = load();
+    assert!(ids.iter().all(|id| lib.meta.get(id).is_some_and(|m| m.favorite)));
+}
+
+#[test]
+fn a_picked_picture_shows_on_every_workspace_and_undo_brings_their_scenes_back() {
+    let mut now = win_wallpaper::WallpaperSettings { scene: "sand".into(), ..Default::default() };
+    now.workspace_scenes.insert("ws-1".into(), "city".into());
+    let first = now.clone();
+    let mut before = Before::default();
+    before.show(&mut now, "a.jpg");
+    assert!(now.enabled && now.scene.is_empty() && now.workspace_scenes.is_empty());
+    before.show(&mut now, "b.jpg");
+    assert_eq!(now.file, "b.jpg");
+    before.put_back(&mut now);
+    assert_eq!((now.scene, now.file, now.workspace_scenes), (first.scene.clone(), first.file.clone(), first.workspace_scenes.clone()));
+
+    // Recorded by a Lens that left them alone: undo leaves them alone too.
+    let old: Before = serde_json::from_str(r#"{ "recorded": true, "scene": "sand" }"#).unwrap();
+    let mut now = first.clone();
+    old.put_back(&mut now);
+    assert_eq!(now.workspace_scenes, first.workspace_scenes);
 }

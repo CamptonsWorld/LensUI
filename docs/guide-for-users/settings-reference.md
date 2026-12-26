@@ -14,7 +14,7 @@ Every card and option in Lens Settings, grouped by tab. Each line is where to fi
   Options: Day, Night, Switch at.
 - **Switcher** — Switcher. Settings › Appearance › Wallpaper: the Wallpaper
 - **Lens Wallpaper** — Image, looping video or HTML wallpaper drawn behind your desktop icons. Your Windows wallpaper is never changed and comes back as soon as this is off.
-  Options: Wallpapers, Fit, Pause when a window fills the screen, Pause on battery, Wallpaper accent, Follow wallpaper accent, Accent from my Windows wallpaper, Your live desktop moved to Backdrop Lab, Blur, Dim, Saturation.
+  Options: Wallpapers, Fit, Calm, Pause when a window fills the screen, Pause on battery, Wallpaper accent, Follow wallpaper accent, Accent from my Windows wallpaper, Your live desktop moved to Backdrop Lab, Blur, Dim, Saturation.
 - **Mouse pointer** — Pointer sets, how the mouse behaves, and effects. Everything here can be undone in one click.
   Options: Tone, Size, Magnifier, Colour, High visibility, Follow theme pack, Pointer speed, Enhance pointer precision, Pointer trails, Snap to default button, Swap left and right buttons, Double-click speed, ClickLock, Lines per notch, Characters per tilt, Show location when I press Ctrl, Hide while typing, Focus follows mouse, Delay, Bring it to the front, On battery, When Windows animations are off, Click ripples, Glow trail, Comet trail, Spotlight, Shake to find, Keys and clicks.
 - **Saved themes** — Save your current look as a .lenstheme file. Add a surface color to make it a pack of your own. To use someone else's theme, drop their file into the themes folder and press Refresh.

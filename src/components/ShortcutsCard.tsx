@@ -4,8 +4,10 @@
 // "Reset to simple defaults" puts every changeable shortcut back (src/keys/shortcuts.ts).
 import React, { useEffect, useMemo, useState } from "react";
 import type { LensConfig } from "../types/lens";
-import { comboFromEvent, comboProblem, shortcutsFor, withShortcut, withSimpleShortcuts, type ShortcutId } from "../keys/shortcuts";
+import { invoke } from "@tauri-apps/api/core";
+import { comboFromEvent, comboProblem, OFF, shortcutsFor, withShortcut, withSimpleShortcuts, type ShortcutId } from "../keys/shortcuts";
 import { snipStatus } from "../snip/api";
+import { quiet } from "../ui/oops";
 import "./ShortcutsCard.css";
 
 interface Props {
@@ -25,6 +27,23 @@ export const ShortcutsCard: React.FC<Props> = ({ config, onUpdateConfig }) => {
       live = false;
     };
   }, []);
+  // Keys another program holds. Asking makes Lens try them again, so this also mends one whose
+  // program has closed since.
+  const [taken, setTaken] = useState<string[]>([]);
+  const ours = [config.func.paletteHotkey, config.func.widgetsHotkey, config.func.launcherHotkey, config.func.overviewHotkey, JSON.stringify(config.command ?? null)].join("|");
+  useEffect(() => {
+    let live = true;
+    // After a change the save goes first; the keys are registered with it.
+    const t = window.setTimeout(() => {
+      invoke<string[]>("hotkeys_taken_cmd")
+        .then((ids) => live && setTaken(ids ?? []))
+        .catch(quiet);
+    }, 400);
+    return () => {
+      live = false;
+      window.clearTimeout(t);
+    };
+  }, [ours]);
   const all = useMemo(() => shortcutsFor(config, { snip }), [config, snip]);
   const [recording, setRecording] = useState<ShortcutId | null>(null);
   const [message, setMessage] = useState<{ id: ShortcutId; text: string; level: "block" | "note" } | null>(null);
@@ -32,6 +51,7 @@ export const ShortcutsCard: React.FC<Props> = ({ config, onUpdateConfig }) => {
 
   const onKey = (id: ShortcutId) => (e: React.KeyboardEvent) => {
     if (e.key === "Escape" && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault(); // this Escape is the recorder's; Settings stays open
       setRecording(null);
       return;
     }
@@ -81,6 +101,11 @@ export const ShortcutsCard: React.FC<Props> = ({ config, onUpdateConfig }) => {
                   {s.where ? `Change in ${s.where}` : ""}
                 </span>
               )}
+              {taken.includes(s.id) && s.keys !== OFF && message?.id !== s.id && (
+                <span className="ks-msg is-block" role="status">
+                  Another app is using {s.keys}, so it doesn't reach Lens. Close that app or change the keys here.
+                </span>
+              )}
               {message?.id === s.id && (
                 <span className={`ks-msg ${message.level === "block" ? "is-block" : ""}`} role="status">
                   {message.text}
@@ -95,17 +120,32 @@ export const ShortcutsCard: React.FC<Props> = ({ config, onUpdateConfig }) => {
               <kbd className="ks-keys">{s.keys}</kbd>
             )}
             {s.editable && recording !== s.id && (
-              <button data-weight="medium"
-                type="button"
-                className="cc-btn-ghost ks-change"
-                aria-label={`Change the shortcut for ${s.name}`}
-                onClick={() => {
-                  setMessage(null);
-                  setRecording(s.id);
-                }}
-              >
-                Change
-              </button>
+              <span className="ks-actions">
+                {s.canBeOff && s.keys !== OFF && (
+                  <button data-weight="medium"
+                    type="button"
+                    className="cc-btn-ghost ks-change"
+                    aria-label={`Turn off the shortcut for ${s.name}`}
+                    onClick={() => {
+                      setMessage(null);
+                      void onUpdateConfig(withShortcut(config, s.id, OFF));
+                    }}
+                  >
+                    Turn off
+                  </button>
+                )}
+                <button data-weight="medium"
+                  type="button"
+                  className="cc-btn-ghost ks-change"
+                  aria-label={`Change the shortcut for ${s.name}`}
+                  onClick={() => {
+                    setMessage(null);
+                    setRecording(s.id);
+                  }}
+                >
+                  Change
+                </button>
+              </span>
             )}
           </li>
         ))}

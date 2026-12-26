@@ -132,7 +132,7 @@ At most 8 runs work at once; the next ask is told to wait for one to finish or t
 | Tool | Risk | Runs via |
 |---|---|---|
 | `launch_app {name}` | low | Start-menu app match only (never a path or URL) → `launch_path` |
-| `focus_app {name}` | low | open window by app name or title → `bring_forward`, which never minimises a window that is in front already |
+| `focus_app {name}` | low | open window by app name or title → `focus_window`, which never minimises a window that is in front already |
 | `close_app {name \| "focused"}` | **confirm** | `WM_SYSCOMMAND SC_CLOSE` (the app can still ask to save) |
 | `set_color_mode {mode: dark\|light\|toggle}` | low | apply bridge |
 | `set_theme_pack {id}` | low | existing `lens://mcp-apply-pack` (McpBridge) |

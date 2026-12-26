@@ -2,7 +2,8 @@
  * Settings › Appearance › Creator: a compact Backdrop Lab. Live preview, a few presets, Inspire,
  * "Set as live wallpaper", "Make a theme" and the way into the full Lab window.
  */
-import React, { useEffect, useMemo, useState } from "react";
+import { undoEdit } from "../../../hooks/configPatch";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../../../ui";
 import { invoke } from "@tauri-apps/api/core";
 import { ExternalLink, Monitor, Sparkles } from "lucide-react";
@@ -35,6 +36,9 @@ const Tile: React.FC<{ svc: ThumbnailService | null; state: BackdropState; name:
 
 export const CreatorCard: React.FC<{ config: LensConfig | null; updateConfig: (c: LensConfig) => void }> = ({ config, updateConfig }) => {
   const [s, setS] = useState<BackdropState>(() => loadCurrent() ?? presetById(HERO_PRESET_ID)!.state);
+  // An Undo is pressed later than its theme was made: it edits the settings as they are then.
+  const configNow = useRef(config);
+  configNow.current = config;
   const [note, setNote] = useState<{ text: string; undo?: () => void } | null>(null);
   // Settings is a busy window: tiles stay still unless hovered, and the preview only plays on hover.
   const svc = useMemo(() => {
@@ -78,7 +82,7 @@ export const CreatorCard: React.FC<{ config: LensConfig | null; updateConfig: (c
               onClick={() =>
                 config &&
                 makeTheme(s, s.name || "My backdrop", config, updateConfig)
-                  .then((r) => setNote({ text: "Theme applied", undo: () => updateConfig(r.prevConfig) }))
+                  .then((r) => setNote({ text: "Theme applied", undo: () => configNow.current && updateConfig(undoEdit(configNow.current, r.prevConfig, r.nextConfig)) }))
                   .catch((e) => setNote({ text: String(e) }))
               }
             >

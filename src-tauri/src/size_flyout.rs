@@ -18,18 +18,20 @@ pub const HOLD_MS: u32 = 300;
 /// Moving further than this while pressed turns the hold back into a plain click.
 pub const HOLD_SLOP_PX: i32 = 6;
 
-/// A press on the green dot, in the overlay's client pixels.
+/// A press on one of the dots, in the overlay's client pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Press {
     pub x: i32,
     pub y: i32,
+    /// Which dot, counted along the overlay.
+    pub dot: usize,
     /// The hold already opened the flyout: the release must not also maximise.
     pub consumed: bool,
 }
 
 impl Press {
-    pub fn new(x: i32, y: i32) -> Self {
-        Press { x, y, consumed: false }
+    pub fn new(x: i32, y: i32, dot: usize) -> Self {
+        Press { x, y, dot, consumed: false }
     }
     /// True when the pointer has moved far enough that this is no longer a hold.
     pub fn moved_away(&self, x: i32, y: i32) -> bool {
@@ -40,20 +42,21 @@ impl Press {
 /// What a release does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Release {
-    /// The usual click (maximise / restore).
+    /// The usual click (close, minimise, maximise / restore).
     Click,
     /// The flyout already opened; swallow the release.
     Swallow,
-    /// Let go outside the dot: nothing.
+    /// Let go anywhere but on the dot that was pressed: nothing.
     Cancel,
 }
 
-/// Pure: what releasing at `x` (overlay client px, `width` wide) means for `press`.
-pub fn release(press: Option<Press>, x: i32, width: i32) -> Release {
+/// Pure: what letting go over `dot` (`None`: outside the buttons) means for `press`. As on every
+/// button, sliding off before letting go cancels, and a press that began elsewhere does nothing.
+pub fn release(press: Option<Press>, dot: Option<usize>) -> Release {
     match press {
         Some(p) if p.consumed => Release::Swallow,
-        _ if x < 0 || x >= width => Release::Cancel,
-        _ => Release::Click,
+        Some(p) if Some(p.dot) == dot => Release::Click,
+        _ => Release::Cancel,
     }
 }
 
@@ -162,11 +165,12 @@ mod tests {
 
     #[test]
     fn a_short_press_is_a_click_and_a_hold_swallows_the_release() {
-        let p = Press::new(10, 10);
-        assert_eq!(release(Some(p), 12, 60), Release::Click);
-        assert_eq!(release(Some(Press { consumed: true, ..p }), 12, 60), Release::Swallow);
-        assert_eq!(release(Some(p), 80, 60), Release::Cancel, "let go outside the dot");
-        assert_eq!(release(None, 12, 60), Release::Click);
+        let p = Press::new(10, 10, 2);
+        assert_eq!(release(Some(p), Some(2)), Release::Click);
+        assert_eq!(release(Some(Press { consumed: true, ..p }), Some(2)), Release::Swallow);
+        assert_eq!(release(Some(p), None), Release::Cancel, "let go outside the buttons");
+        assert_eq!(release(Some(p), Some(1)), Release::Cancel, "slid from one dot to another");
+        assert_eq!(release(None, Some(2)), Release::Cancel, "pressed somewhere else");
         assert!(!p.moved_away(14, 12));
         assert!(p.moved_away(17, 10));
     }

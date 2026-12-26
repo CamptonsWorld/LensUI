@@ -227,7 +227,12 @@ fn start_shell_keys(handle: &AppHandle, cfg: &LensConfig) {
             struct Msg<'a> {
                 seq: u64,
                 event: &'a win_keyhook::HookEvent,
+                /// The windows front to back, taken before Overview comes up. Its page may have
+                /// slept since it was last open, and picked from the list it had then.
+                #[serde(skip_serializing_if = "Option::is_none")]
+                switch: Option<crate::win_windows::SwitchOrder>,
             }
+            let mut switch = None;
             match &event {
                 win_keyhook::HookEvent::LauncherToggle => {
                     use crate::commands::magic_start::{on_win_tap, tap_target, TapTarget};
@@ -251,6 +256,7 @@ fn start_shell_keys(handle: &AppHandle, cfg: &LensConfig) {
                     }
                 }
                 win_keyhook::HookEvent::OverviewOpen { .. } => {
+                    switch = Some(crate::win_windows::switch_order());
                     let shown = ev_app
                         .get_webview_window("overview")
                         .map(|w| w.fast_is_visible().unwrap_or(false))
@@ -264,7 +270,7 @@ fn start_shell_keys(handle: &AppHandle, cfg: &LensConfig) {
                 }
                 _ => {}
             }
-            let _ = ev_app.emit("lens://keyhook", Msg { seq, event: &event });
+            let _ = ev_app.emit("lens://keyhook", Msg { seq, event: &event, switch });
         },
         move |seq| {
             let _ = ping_app.emit("lens://keyhook-ping", serde_json::json!({ "seq": seq }));
@@ -786,6 +792,7 @@ pub(crate) fn sync_command_hotkeys(app: &AppHandle, cfg: &LensConfig) {
     for s in reg.drain(..) {
         let _ = app.global_shortcut().unregister(s);
     }
+    crate::app::hotkeys::note("command", true);
     if !cfg.command_enabled() {
         return;
     }
@@ -814,6 +821,7 @@ pub(crate) fn sync_command_hotkeys(app: &AppHandle, cfg: &LensConfig) {
                 show_command(&h_cmd, payload);
             }
         });
+        crate::app::hotkeys::note("command", res.is_ok());
         if res.is_ok() {
             reg.push(cmd_shortcut);
         } else {

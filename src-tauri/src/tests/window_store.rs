@@ -200,3 +200,32 @@ fn subscribers_get_only_their_events() {
     assert_eq!(got.iter().filter(|e| e.event == EVENT_SYSTEM_MOVESIZEEND && e.hwnd == 2).count(), 1);
     assert!(got.iter().all(|e| e.event == EVENT_SYSTEM_MOVESIZEEND));
 }
+
+#[test]
+fn a_program_that_floods_names_rests_the_name_hook() {
+    // 50 a second is busy, not a flood.
+    let mut f = NameFlood::default();
+    assert!((0..50 * 60).all(|i| !f.noise(i * 20)));
+    // 200 a second is. The first rest is a minute.
+    let mut f = NameFlood::default();
+    let hit = (0..).map(|i| i * 5).find(|t| f.noise(*t)).unwrap();
+    assert!(hit < 10_000, "{hit}");
+    assert!(!f.back(hit + 59_000));
+    assert!(f.back(hit + 60_000));
+    // Still at it after that: a longer rest.
+    let again = (0..).map(|i| hit + 60_000 + i * 5).find(|t| f.noise(*t)).unwrap();
+    assert!(!f.back(again + 119_000) && f.back(again + 120_000));
+}
+
+#[test]
+fn the_performance_line_says_what_the_events_were() {
+    let mut h = Heard::default();
+    assert_eq!(h.line(false, |_| "x".into()), "");
+    for _ in 0..200 {
+        h.note(Kind::Name, true);
+        h.sender(7);
+    }
+    h.note(Kind::Show, false);
+    assert_eq!(h.line(true, |p| format!("app{p}.exe")), " · window events: names 200 (200 dropped), shows 1 (0 dropped), most from app7.exe · name changes resting");
+    assert_eq!(h.line(false, |_| "x".into()), "", "each line starts from nothing");
+}

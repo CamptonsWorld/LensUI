@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::privacy::{self, PrivacySignals, Verdict};
+use crate::snip::stitch::Img;
 
 pub const DAY_MS: u64 = 86_400_000;
 
@@ -45,15 +46,37 @@ pub struct ClipItem {
     /// The source asked not to sync it: never sent to a cloud provider.
     #[serde(default)]
     pub local_only: bool,
+    /// The sealed file that holds a long clip's text, formatting and preview (`clip::parts`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part: Option<String>,
+    /// The sealed file that holds the full picture. `None`: only the preview was kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub picture: Option<String>,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub picture_bytes: usize,
+    /// Tells two pictures apart whose previews look the same.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub picture_hash: Option<u64>,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 impl ClipItem {
-    /// Approximate stored size in bytes.
+    /// The bytes of its text, formatting and preview.
+    pub fn stored_text_bytes(&self) -> usize {
+        self.text.len() + self.html.as_ref().map_or(0, |h| h.len()) + self.thumb_png.as_ref().map_or(0, |t| t.len())
+    }
+
+    /// Approximate stored size in bytes, without the full picture ([`ClipItem::picture_bytes`]).
     pub fn bytes(&self) -> usize {
-        self.text.len()
-            + self.html.as_ref().map_or(0, |h| h.len())
-            + self.thumb_png.as_ref().map_or(0, |t| t.len())
-            + self.files.iter().map(|f| f.len()).sum::<usize>()
+        self.stored_text_bytes() + self.files.iter().map(|f| f.len()).sum::<usize>()
+    }
+
+    /// A picture Lens has only the preview of: there is nothing whole to paste.
+    pub fn preview_only(&self) -> bool {
+        self.kind == ClipKind::Image && self.picture.is_none()
     }
 
     /// The key used to de-duplicate: same kind and content.
@@ -62,6 +85,8 @@ impl ClipItem {
             && self.text == other.text
             && self.files == other.files
             && self.thumb_png == other.thumb_png
+            && self.image_size == other.image_size
+            && (self.picture_hash.is_none() || other.picture_hash.is_none() || self.picture_hash == other.picture_hash)
     }
 }
 
@@ -73,6 +98,9 @@ pub struct Capture {
     pub files: Vec<String>,
     pub thumb_png: Option<String>,
     pub image_size: Option<(u32, u32)>,
+    /// The full picture, for its file (`service::on_capture`).
+    pub picture: Option<Img>,
+    pub picture_hash: Option<u64>,
     pub source_app: Option<String>,
     pub url: Option<String>,
     pub signals: PrivacySignals,
@@ -85,7 +113,8 @@ pub struct ClipSettings {
     pub max_items: usize,
     /// 0 = keep until the count or size limit evicts.
     pub max_days: u32,
-    /// Total stored bytes before the oldest unpinned clips go.
+    /// Total stored bytes before the oldest unpinned clips go. Full pictures count on their own,
+    /// against the same number, so a run of screenshots never pushes out the text.
     pub max_total_bytes: usize,
     /// Single clips larger than this are not recorded at all.
     pub max_item_bytes: usize,
@@ -143,6 +172,8 @@ pub struct ClipView {
     pub ts_ms: u64,
     pub pinned: bool,
     pub local_only: bool,
+    /// A picture kept only as its small preview: it can't be pasted.
+    pub preview_only: bool,
 }
 
 const PREVIEW_CHARS: usize = 240;
@@ -214,6 +245,10 @@ impl ClipHistory {
             files,
             thumb_png: thumb,
             image_size: if kind == ClipKind::Image { cap.image_size } else { None },
+            part: None,
+            picture: None,
+            picture_bytes: 0,
+            picture_hash: if kind == ClipKind::Image { cap.picture_hash } else { None },
             source_app: cap.source_app.clone(),
             url: cap.url.clone(),
             title: None,
@@ -229,8 +264,10 @@ impl ClipHistory {
             let mut existing = self.items.remove(pos);
             existing.ts_ms = now_ms;
             existing.local_only |= local_only;
-            if existing.html.is_none() {
+            if existing.html.is_none() && item.html.is_some() {
                 existing.html = item.html;
+                // Its part file has no formatting: the next save writes a new one.
+                existing.part = None;
             }
             let id = existing.id;
             self.items.insert(0, existing);
@@ -262,7 +299,34 @@ impl ClipHistory {
                 None => break,
             }
         }
+        while self.items.iter().map(|i| i.picture_bytes).sum::<usize>() > settings.max_total_bytes {
+            match self.items.iter().rposition(|i| !i.pinned && i.picture_bytes > 0) {
+                Some(p) => {
+                    self.items.remove(p);
+                }
+                None => break,
+            }
+        }
         before - self.items.len()
+    }
+
+    /// Notes where a picture's full copy is. False when the clip is gone or has one already.
+    pub fn set_picture(&mut self, id: u64, name: &str, bytes: usize) -> bool {
+        match self.items.iter_mut().find(|i| i.id == id && i.preview_only()) {
+            Some(i) => {
+                i.picture = Some(name.to_string());
+                i.picture_bytes = bytes;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Notes that a long clip's part file is written, unless the clip got its formatting since.
+    pub fn set_part(&mut self, w: &super::parts::Written) {
+        if let Some(i) = self.items.iter_mut().find(|i| i.id == w.id && i.part.is_none() && i.html.is_some() == w.had_html) {
+            i.part = Some(w.part.clone());
+        }
     }
 
     pub fn get(&self, id: u64) -> Option<&ClipItem> {
@@ -359,6 +423,7 @@ pub fn view_of(i: &ClipItem) -> ClipView {
         ts_ms: i.ts_ms,
         pinned: i.pinned,
         local_only: i.local_only,
+        preview_only: i.preview_only(),
     }
 }
 

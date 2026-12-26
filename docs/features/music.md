@@ -52,7 +52,7 @@ already look, without a new player.
   allow-listing) — works in tests; real OAuth loopback unverified.
   - Playlists in sidebar, add to queue, like/save, "More by" — works when connected.
 - **Last.fm** (own key/secret, desktop auth, scrobble rules) — works in tests; timing unverified.
-- **Speaker level meter** (`IAudioMeterInformation`, one number) — works; device changes unverified.
+- **Speaker level meter** (`IAudioMeterInformation`, one number) — works; follows a change of device, not yet tried on a real PC.
 - **Theme follows the music** (art colours → surface tokens) — works (`themeFollow.ts`).
 - **Playground scene** — works (`scene.ts`).
 - **Voice / Command intents** ("pause", "next", "what's playing") — works.
@@ -96,7 +96,7 @@ already look, without a new player.
 |---|---|---|---|
 | B-02 (fixed) | — | `spicetify.rs`, `win_uninstall.rs` | Spicetify theme now removed by Remove all |
 | S1 | — fixed (Fable pass) | `music/spotify.rs`, `commands/music.rs` | the port was bound only after the browser had opened, so a busy 43117 surfaced late or not at all. Now bound in `music_spotify_begin`, with fallbacks 43118/43119 (listed as optional redirect URIs), a notice when a fallback is used and an immediate error naming the ports when none is free. Tests: `a_busy_port_falls_back…`, `every_port_busy…`, `the_sign_in_reply_arrives_on_the_fallback_port` |
-| Suspected S2 | Low | `levels.rs` | output device change (Bluetooth connect) may leave the meter on the old endpoint until restart |
+| S2 (fixed) | Low | `levels.rs` | After a switch of speakers or headphones the meter stayed on the old device; it now follows within a second |
 | Suspected S3 | Low | `themeFollow.ts` | theme-follow + a user theme switch can race (last write wins); respect an explicit theme pick for the session |
 | Suspected S4 | Low | `session.rs` | two sessions with identical metadata (browser tab + Spotify) may flip the chosen session |
 | B-18 share | Low | `src/music/*` | swallowed errors |

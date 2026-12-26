@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 use crate::win_wallpaper::{self, WallpaperKind};
 
@@ -113,6 +113,40 @@ pub struct Before {
     pub file: String,
     pub scene: String,
     pub scene_options: serde_json::Value,
+    /// The workspaces' own scenes. None in a file from before the switcher replaced those too.
+    pub workspace_scenes: Option<std::collections::BTreeMap<String, String>>,
+}
+
+impl Before {
+    /// Shows the picture `file` instead of what `s` shows, and keeps what the first one replaced.
+    fn show(&mut self, s: &mut win_wallpaper::WallpaperSettings, file: &str) {
+        if !self.recorded {
+            *self = Before {
+                recorded: true,
+                enabled: s.enabled,
+                file: s.file.clone(),
+                scene: s.scene.clone(),
+                scene_options: s.scene_options.clone(),
+                workspace_scenes: None,
+            };
+        }
+        s.enabled = true;
+        s.file = file.to_string();
+        s.scene.clear();
+        // A workspace's own scene would cover the picture.
+        let scenes = std::mem::take(&mut s.workspace_scenes);
+        self.workspace_scenes.get_or_insert(scenes);
+    }
+
+    fn put_back(self, s: &mut win_wallpaper::WallpaperSettings) {
+        s.enabled = self.enabled;
+        s.file = self.file;
+        s.scene = self.scene;
+        s.scene_options = self.scene_options;
+        if let Some(scenes) = self.workspace_scenes {
+            s.workspace_scenes = scenes;
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -458,11 +492,86 @@ fn thumb_path(id: &str) -> PathBuf {
 pub fn load() -> Library {
     let mut lib: Library = crate::keep::load(&library_path());
     lib.settings = sanitize_settings(std::mem::take(&mut lib.settings));
+    // What was measured since the last save (see [`note_measured`]).
+    for (id, m) in measured().iter() {
+        m.put(lib.meta.entry(id.clone()).or_default());
+    }
     lib
 }
 
-pub fn save(lib: &Library) -> Result<(), String> {
-    crate::keep::save(&library_path(), lib)
+/// Changes the library: read, changed and saved as one step. Every change goes through here. Two
+/// that overlapped used to save over each other, and a favourite marked while the library was
+/// being indexed was gone.
+fn change<R>(f: impl FnOnce(&mut Library) -> Result<R, String>) -> Result<R, String> {
+    static ONE: Mutex<()> = Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let had: Vec<String> = measured().keys().cloned().collect();
+    let mut lib = load();
+    let out = f(&mut lib)?;
+    crate::keep::save(&library_path(), &lib)?;
+    // `load` put these in, so they are saved now. One that came meanwhile waits for the next.
+    let mut m = measured();
+    for id in had {
+        m.remove(&id);
+    }
+    Ok(out)
+}
+
+/// What the indexer measured of one picture. Its own fields only: your favourites, tags and
+/// collections are never the indexer's to write.
+#[derive(Debug, Clone, PartialEq)]
+struct Measured {
+    width: u32,
+    height: u32,
+    palette: Vec<String>,
+    phash: String,
+}
+
+impl Measured {
+    fn of(meta: ItemMeta) -> Self {
+        let m = sanitize_meta(meta);
+        Self { width: m.width, height: m.height, palette: m.palette, phash: m.phash }
+    }
+
+    fn put(&self, meta: &mut ItemMeta) {
+        meta.width = self.width;
+        meta.height = self.height;
+        meta.palette = self.palette.clone();
+        meta.phash = self.phash.clone();
+        meta.thumbed = true;
+    }
+}
+
+fn measured() -> std::sync::MutexGuard<'static, std::collections::HashMap<String, Measured>> {
+    static WAITING: OnceLock<Mutex<std::collections::HashMap<String, Measured>>> = OnceLock::new();
+    WAITING.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Keeps one picture's measurements and saves them with the others that come within a few seconds:
+/// a library of thousands of pictures wrote its whole file once for each. If Lens ends before the
+/// save, those few pictures are measured again.
+fn note_measured(id: &str, m: Measured) {
+    const TOGETHER: std::time::Duration = std::time::Duration::from_secs(4);
+    let first = {
+        let mut waiting = measured();
+        let first = waiting.is_empty();
+        waiting.insert(id.to_string(), m);
+        first
+    };
+    // The first of a group starts the clock; the rest go with it.
+    let save = || {
+        if let Err(e) = change(|_| Ok(())) {
+            eprintln!("[Lens UI] The wallpaper library could not be saved: {e}");
+        }
+    };
+    if first
+        && !crate::failsafe::thread::spawn(move || {
+            std::thread::sleep(TOGETHER);
+            save();
+        })
+    {
+        save();
+    }
 }
 
 fn now_ms() -> u64 {
@@ -629,21 +738,26 @@ pub fn find(id: &str) -> Result<LibraryItem, String> {
 }
 
 pub fn save_settings(settings: SwitcherSettings) -> Result<(), String> {
-    let mut lib = load();
-    lib.settings = sanitize_settings(settings);
-    save(&lib)
+    change(|lib| {
+        lib.settings = sanitize_settings(settings);
+        Ok(())
+    })
 }
 
 pub fn set_meta(id: &str, meta: ItemMeta) -> Result<(), String> {
     if !is_item_id(id) {
         return Err("That wallpaper is not in the library.".into());
     }
-    let mut lib = load();
     let mut clean = sanitize_meta(meta);
-    // Only the indexer says a thumbnail exists.
+    // Only the indexer says a thumbnail exists, and what it measured.
     clean.thumbed = thumb_path(id).is_file();
-    lib.meta.insert(id.to_string(), clean.clone());
-    save(&lib)?;
+    let clean = change(|lib| {
+        if let Some(old) = lib.meta.get(id).filter(|m| m.thumbed) {
+            Measured::of(old.clone()).put(&mut clean);
+        }
+        lib.meta.insert(id.to_string(), clean.clone());
+        Ok(clean)
+    })?;
     let mut cache = LAST_SCAN.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(item) = cache.iter_mut().find(|i| i.id == id) {
         item.meta = clean;
@@ -667,7 +781,11 @@ pub fn save_thumb(id: &str, bytes: &[u8], meta: ItemMeta) -> Result<String, Stri
     }
     let path = thumb_path(id);
     fs::write(&path, bytes).map_err(|e| e.to_string())?;
-    set_meta(id, meta)?;
+    let m = Measured::of(meta);
+    if let Some(item) = LAST_SCAN.lock().unwrap_or_else(|e| e.into_inner()).iter_mut().find(|i| i.id == id) {
+        m.put(&mut item.meta);
+    }
+    note_measured(id, m);
     Ok(path.to_string_lossy().to_string())
 }
 
@@ -735,30 +853,20 @@ fn prune_linked(keep: &[String]) {
 pub fn set_current(id: &str) -> Result<Switched, String> {
     let item = find(id)?;
     let file = link_into_wallpapers(&item)?;
-    let mut lib = load();
-    let mut settings = win_wallpaper::load_settings();
-    if !lib.before.recorded {
-        lib.before = Before {
-            recorded: true,
-            enabled: settings.enabled,
-            file: settings.file.clone(),
-            scene: settings.scene.clone(),
-            scene_options: settings.scene_options.clone(),
-        };
-    }
-    settings.enabled = true;
-    settings.file = file.clone();
-    settings.scene = String::new();
-    win_wallpaper::save_settings(settings)?;
-    lib.current = item.id.clone();
-    lib.history.retain(|h| h != &item.id);
-    lib.history.push(item.id.clone());
-    if lib.history.len() > HISTORY {
-        let extra = lib.history.len() - HISTORY;
-        lib.history.drain(0..extra);
-    }
-    lib.last_change_ms = now_ms();
-    save(&lib)?;
+    let lib = change(|lib| {
+        let mut settings = win_wallpaper::load_settings();
+        lib.before.show(&mut settings, &file);
+        win_wallpaper::save_settings(settings)?;
+        lib.current = item.id.clone();
+        lib.history.retain(|h| h != &item.id);
+        lib.history.push(item.id.clone());
+        if lib.history.len() > HISTORY {
+            let extra = lib.history.len() - HISTORY;
+            lib.history.drain(0..extra);
+        }
+        lib.last_change_ms = now_ms();
+        Ok(lib.clone())
+    })?;
     let mut keep: Vec<String> = lib.history.iter().rev().take(KEEP_LINKED).cloned().collect();
     // Pictures another screen shows ("Different on each") stay too.
     keep.extend(screen_linked_ids(&win_wallpaper::load_settings()));
@@ -824,13 +932,15 @@ pub fn recycle(id: &str) -> Result<(), String> {
     let item = find(id)?;
     crate::cleaner::win::recycle(&[PathBuf::from(&item.path)])?;
     let _ = fs::remove_file(thumb_path(&item.id));
-    let mut lib = load();
-    lib.meta.remove(&item.id);
-    lib.history.retain(|h| h != &item.id);
-    if lib.current == item.id {
-        lib.current.clear();
-    }
-    save(&lib)?;
+    measured().remove(&item.id);
+    change(|lib| {
+        lib.meta.remove(&item.id);
+        lib.history.retain(|h| h != &item.id);
+        if lib.current == item.id {
+            lib.current.clear();
+        }
+        Ok(())
+    })?;
     LAST_SCAN.lock().unwrap_or_else(|e| e.into_inner()).retain(|i| i.id != item.id);
     Ok(())
 }
@@ -839,27 +949,26 @@ pub fn recycle(id: &str) -> Result<(), String> {
 /// change. The `wallpaper` row then detaches the host, so your own Windows wallpaper (never
 /// written by Lens) is what you see.
 pub fn undo() -> Result<String, String> {
-    let mut lib = load();
-    let was_auto = lib.settings.auto.enabled;
-    if !was_auto && !lib.before.recorded {
+    let used = |lib: &Library| lib.settings.auto.enabled || lib.before.recorded;
+    if !used(&load()) {
         // Never used: leave the data folder exactly as it is.
         return Ok("The Wallpaper Switcher had not changed anything.".to_string());
     }
-    lib.settings.auto.enabled = false;
-    let mut said = if was_auto { "Automatic wallpaper changes are off." } else { "Wallpapers were not changing on their own." }.to_string();
-    if lib.before.recorded {
-        let mut settings = win_wallpaper::load_settings();
-        settings.enabled = lib.before.enabled;
-        settings.file = lib.before.file.clone();
-        settings.scene = lib.before.scene.clone();
-        settings.scene_options = lib.before.scene_options.clone();
-        win_wallpaper::save_settings(settings)?;
-        lib.before = Before::default();
-        lib.current.clear();
-        said.push_str(" The wallpaper from before the switcher is back.");
-    }
+    let said = change(|lib| {
+        let was_auto = lib.settings.auto.enabled;
+        lib.settings.auto.enabled = false;
+        let mut said = if was_auto { "Automatic wallpaper changes are off." } else { "Wallpapers were not changing on their own." }.to_string();
+        if lib.before.recorded {
+            let mut settings = win_wallpaper::load_settings();
+            lib.before.clone().put_back(&mut settings);
+            win_wallpaper::save_settings(settings)?;
+            lib.before = Before::default();
+            lib.current.clear();
+            said.push_str(" The wallpaper from before the switcher is back.");
+        }
+        Ok(said)
+    })?;
     prune_linked(&[]);
-    save(&lib)?;
     Ok(said)
 }
 

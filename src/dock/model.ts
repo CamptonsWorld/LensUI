@@ -251,6 +251,18 @@ export function reorderUnpinned(groupKeys: readonly string[], fromItemKey: strin
   return next;
 }
 
+/**
+ * The order running apps came in: those seen before keep their place, new ones go to the end, and
+ * one that closed gives its place up. Windows lists windows front to back, so without this every
+ * switch between two apps moved their icons, and Alt+number opened another app than a moment ago.
+ */
+export function keepOrder(seen: readonly string[], now: readonly string[]): string[] {
+  const here = new Set(now);
+  const kept = seen.filter((k) => here.has(k));
+  const before = new Set(kept);
+  return [...kept, ...now.filter((k) => !before.has(k))];
+}
+
 /** Running groups in the order the person dragged them into; never-dragged ones keep their place after. */
 export function orderGroups(groups: WindowGroup[], order: string[]): WindowGroup[] {
   return [...groups].sort((a, b) => {

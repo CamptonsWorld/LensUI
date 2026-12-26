@@ -230,6 +230,28 @@ fn compositor_pid() -> u32 {
     pick_compositor(&dwms, mine, |pid| opened(pid).or_else(|| listed.iter().find(|(p, _)| *p == pid).map(|(_, s)| *s)))
 }
 
+/// Whether process `pid` still runs. Asks about that one id, so it costs next to nothing beside
+/// listing every process on the PC. Not being allowed to open it (dwm.exe has its own account)
+/// means it is there.
+#[cfg(windows)]
+fn still_runs(pid: u32) -> bool {
+    use windows::Win32::Foundation::{CloseHandle, E_ACCESSDENIED, WAIT_TIMEOUT};
+    use windows::Win32::System::Threading::{OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE};
+    // SAFETY: a handle opened here is closed here.
+    match unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, pid) } {
+        Ok(h) => unsafe {
+            let runs = WaitForSingleObject(h, 0) == WAIT_TIMEOUT;
+            let _ = CloseHandle(h);
+            runs
+        },
+        Err(e) => e.code() == E_ACCESSDENIED,
+    }
+}
+
+/// How often every process is listed anyway: the id could have gone to another program.
+#[cfg(windows)]
+const LIST_EVERY: Duration = Duration::from_secs(60);
+
 /// Every process's (id, session) from the session list, read without opening any of them.
 #[cfg(windows)]
 fn wts_sessions() -> Vec<(u32, u32)> {
@@ -279,11 +301,17 @@ pub(crate) fn watch_compositor(app: &tauri::AppHandle) {
             }
             let mut suspect = 0u32;
             let mut misses = 0u32;
+            let mut listed = std::time::Instant::now();
             loop {
                 std::thread::sleep(CHECK_EVERY);
+                crate::perf_counters::bump(crate::perf_counters::Counter::SafetyChecks);
                 if crate::commands::power::quitting() {
                     return;
                 }
+                if seen != 0 && suspect == 0 && listed.elapsed() < LIST_EVERY && still_runs(seen) {
+                    continue;
+                }
+                listed = std::time::Instant::now();
                 let now = compositor_pid();
                 if now == 0 {
                     misses += 1;

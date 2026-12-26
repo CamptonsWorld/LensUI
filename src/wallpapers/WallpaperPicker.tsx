@@ -5,6 +5,7 @@
  * them. Choosing one shows it through the Lens wallpaper host: the Windows wallpaper is never
  * changed. See docs/WALLPAPER_SWITCHER.md.
  */
+import { undoEdit } from "../hooks/configPatch";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -291,16 +292,22 @@ export const WallpaperPicker: React.FC<{ windowControls?: React.ReactNode; onOpe
       .catch(() => {});
   }, []);
 
+  // An Undo is pressed later than its theme was made: it edits the settings as they are then.
+  const configNow = useRef(config);
+  configNow.current = config;
   const themeFrom = useCallback(
     async (card: Card) => {
       if (!config) return;
       try {
-        const undo = (prev: LensConfig) => ({ label: "Undo", onClick: () => updateConfig(prev) });
+        const undo = (r: { prevConfig: LensConfig; nextConfig: LensConfig }) => ({
+          label: "Undo",
+          onClick: () => configNow.current && updateConfig(undoEdit(configNow.current, r.prevConfig, r.nextConfig)),
+        });
         if (card.kind === "preset") {
           const preset = presetById(card.id.slice("preset:".length));
           if (!preset) return;
           const r = await makeTheme(preset.state, card.name, config, updateConfig);
-          toast.success(`Theme made from ${card.name} and applied.`, { action: undo(r.prevConfig) });
+          toast.success(`Theme made from ${card.name} and applied.`, { action: undo(r) });
           return;
         }
         if (card.palette.length < 3 || (card.kind === "image" && !card.meta.palette.length)) {
@@ -308,7 +315,7 @@ export const WallpaperPicker: React.FC<{ windowControls?: React.ReactNode; onOpe
           return;
         }
         const r = await themeFromPalette(byLightness(card.palette), card.name, config, updateConfig);
-        toast.success(`Theme "${r.label}" made from this wallpaper and applied.`, { action: undo(r.prevConfig) });
+        toast.success(`Theme "${r.label}" made from this wallpaper and applied.`, { action: undo(r) });
       } catch (e) {
         toast.error(errorText(e, "A theme could not be made from this one."));
       }

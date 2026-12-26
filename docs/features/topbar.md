@@ -36,7 +36,7 @@ The Top Bar is Lens's slim bar along the top of the screen. It holds the launche
 ### 2. Clock and calendar
 | Feature | Sub | Status | Evidence |
 |---|---|---|---|
-| Clock flyout | Month view, events, reminders, world clocks | works | `CalendarClockPane.tsx` |
+| Clock flyout | Month view, events, reminders (never for a time that has passed: Lens asks for a later one), world clocks | works | `CalendarClockPane.tsx` |
 | Done box | Named checkbox | works | B-16 fixed (#72) |
 | Focus timer from the clock | | partly — lives in Focus, not the clock flyout | `FocusPage.tsx` |
 
@@ -45,7 +45,7 @@ The Top Bar is Lens's slim bar along the top of the screen. It holds the launche
 |---|---|---|---|
 | Tiles | Wi-Fi, Bluetooth, Do not disturb, Night light, Power mode, Dock auto-hide, Start with Windows, Theme pack, accent, layouts | works | `QuickSettingsSurface.tsx`, `QuickPage.tsx` |
 | Sliders | Volume, brightness (fill sliders) | works | `fillSlider.test.ts` |
-| Live rows | Night light panel via `usePresence` | works | `src/quicksettings/LiveRows.tsx` |
+| Live rows | Night light panel via `usePresence`; one warmth for the switch, the slider and the schedule; on every screen, back after sleep, off when Lens closes | works | `src/quicksettings/LiveRows.tsx` |
 | Auto-close when the pointer leaves | ~1.5 s, never under the pointer | works | #101 |
 | Dismiss on other app in front | Foreground-window check | works | #94 |
 

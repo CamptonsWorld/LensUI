@@ -56,7 +56,9 @@ Shots: `node tools/parity/build.mjs && node tools/parity/screens/shoot.mjs`.
 
 Thumbnails, palettes and hashes are made in the webview (it already decodes every format the host can
 show): Rust hands over one original at a time, only from a folder you added and only up to 48 MB, and
-stores what comes back. Indexing runs while the picker is open, nearest the card in focus first.
+stores what comes back. Indexing runs while the picker is open, nearest the card in focus first. It
+saves its measurements every few seconds, together, and only those: favourites, tags and collections
+are yours, and one you set while it runs stays (`wallpapers::change`).
 
 ## The picker
 
@@ -98,8 +100,25 @@ The fan moves with transform and opacity only, on the motion tokens; panels ente
 
 It pauses with the wallpaper itself: in fullscreen apps and games, while a window covers the desktop,
 and on battery or battery saver (the host's own pause rules, `win_wallpaper::pause_reason`). It also
-waits while Calm is on or while a living scene, not a picture, is the wallpaper. The wallpaper surface
+waits while Calm is on or while a living scene, not a picture, is the wallpaper. Picking a picture ends
+the scene, on this workspace and the others.
+
+**Calm** holds every wallpaper still: scenes, videos and HTML. The switch is in Settings › Appearance ›
+Wallpaper. The wallpaper surface
 asks once a minute; the rules are in Rust (`wallpapers::due`, `pick_next`) and are unit-tested.
+
+## Web pages as wallpapers
+
+An HTML wallpaper is a web page in a sandboxed frame. It keeps to the wallpaper's frame rate (30 or 60
+fps, less on the Light performance tier) on every screen, and rests when any wallpaper would: Calm,
+battery, a covering window, no one at the PC, the lock screen. While it rests it stays on screen on the
+picture it had: no frames, no timers, videos and animations paused. It carries on from there. Behind a
+covering window or the lock screen the frame is hidden as well.
+
+`src-tauri/src/app/wallpaper_frame.js` does this inside the page: Lens runs it there before the page's own
+scripts, and `WallpaperSurface.tsx` tells it the frame rate and whether to hold still. A page that starts
+while Calm is on first gets about three seconds after it loads to draw its picture. Lens can't reach the
+page's own workers, so a wallpaper that draws in one is only stopped by hiding it.
 
 ## Where it is
 

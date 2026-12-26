@@ -120,7 +120,8 @@ export const WallpaperCard: React.FC<Props> = ({ config, onUpdateConfig }) => {
   const shownFile = other ? (otherChoice?.show === "file" ? otherChoice.file : "") : s.file;
   const shownFit = other ? (otherChoice?.show === "file" ? otherChoice.fit : s.fit) : s.fit;
   const pickFile = (name: string) => {
-    if (!other) return void save({ file: name });
+    // A live scene shows ahead of a picture, so picking a picture lets the scenes go.
+    if (!other) return void save({ file: name, scene: "", workspaceScenes: {} });
     const prev = otherChoice ?? { show: "main", file: "", fit: "cover" };
     void save({ perScreen: { ...(s.perScreen ?? {}), [other.key]: { ...prev, show: "file", file: name } } });
   };
@@ -160,7 +161,7 @@ export const WallpaperCard: React.FC<Props> = ({ config, onUpdateConfig }) => {
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(112px, 1fr))", gap: 8 }}>
           {files.map((f) => {
-            const active = f.name === shownFile;
+            const active = f.name === shownFile && (!!other || !s.scene);
             return (
               <button data-weight="medium"
                 key={f.path}
@@ -280,6 +281,19 @@ export const WallpaperCard: React.FC<Props> = ({ config, onUpdateConfig }) => {
         onChange={(v) => save({ saturation: v })}
       />
 
+      <div className="cc-row">
+        <div>
+          <div className="cc-label">Calm</div>
+          <div className="cc-desc">Holds moving wallpapers still, and stops the Wallpaper Switcher changing them.</div>
+        </div>
+        <button data-weight="light"
+          type="button"
+          className={`cc-toggle ${s.calm ? "on" : ""}`}
+          aria-label="Calm"
+          aria-pressed={s.calm}
+          onClick={() => save({ calm: !s.calm })}
+        />
+      </div>
       <div className="cc-row">
         <div>
           <div className="cc-label">Pause when a window fills the screen</div>

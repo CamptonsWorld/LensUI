@@ -315,7 +315,10 @@ click-through and overlap hysteresis (`extra_docks::Steady`, PR 101).
   key and input watchers, Lens Magic's ticker, styling refresh, hot corners, pets) as one
   `idle-workers` count. Written to lens.log as `[Lens Perf] wake-ups: ...` every
   60 s (and to the Tester log at debug level), and listed in the Tester's environment report
-  ("Wake-ups since Lens started"), so a PC trace can compare builds.
+  ("Wake-ups since Lens started"), so a PC trace can compare builds. `safety-checks` counts Lens's own
+  checks on itself together, and the line ends with how many window events came in and which program
+  sent the most. When one program renames parts of its window 60 or more times a second, Lens stops
+  listening for names for a while (1, 2, 4, 8, then 15 minutes) and reads the titles every 2 s.
 
 Expected (from code, to confirm with the counters on CAMPTOP): with tiling or workspaces on, 14
 hook ranges on 3 threads become 10 on 2 (the caption engine's 3 included); with both off, the store

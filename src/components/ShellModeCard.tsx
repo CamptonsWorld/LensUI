@@ -129,6 +129,7 @@ export const ShellModeCard: React.FC = () => {
               onKeyDown={(e) => {
                 if (e.key === "Enter") enable();
                 if (e.key === "Escape") {
+                  e.preventDefault(); // cancels this, not Settings
                   setConfirming(false);
                   setConfirmText("");
                 }

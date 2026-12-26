@@ -1,5 +1,6 @@
 // The Shelf drawer: named shelves of context items. Tick items to use them as context; drag text
 // or files in; drag items out into other apps; drag to reorder.
+import { filePaths, unsavedNote } from "../shell/droppedFiles";
 import { friendlyError } from "../coreapps/models/load";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { contextOrigin, LensContextMenu, type MenuAt } from "../magic/LensContextMenu";
@@ -95,11 +96,15 @@ export function ShelfDrawer({
     const files = Array.from(e.dataTransfer.files ?? []);
     try {
       if (files.length) {
-        for (const f of files.slice(0, 20)) {
-          const path = (f as unknown as { path?: string }).path ?? f.name;
-          await shelfAdd({ kind: "file", title: f.name, path }, shelf);
+        const taken = files.slice(0, 20);
+        const paths = await filePaths(taken);
+        for (const [i, f] of taken.entries()) {
+          const path = paths[i];
+          if (path) await shelfAdd({ kind: "file", title: f.name, path }, shelf);
         }
-        onNotice(`Added ${files.length} file${files.length > 1 ? "s" : ""} to ${info?.name ?? "Shelf"}`);
+        const kept = paths.filter(Boolean).length;
+        const lost = unsavedNote(taken, paths);
+        onNotice(lost ?? `Added ${kept} file${kept > 1 ? "s" : ""} to ${info?.name ?? "Shelf"}`, !lost);
         return;
       }
       const url = e.dataTransfer.getData("text/uri-list");

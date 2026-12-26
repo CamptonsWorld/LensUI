@@ -55,6 +55,36 @@ over an older Lens. The installer check in CI covers the setup and the full unin
 Still to try on a real PC: a stuck start, going back a version, a full PC, a frozen Explorer, and
 a tab's engine ended from Task Manager.
 
+## Batch 3
+
+- **Lens Chat and AI:** an answer lands in the chat it belongs to, skills and routine steps stay while
+  you type, voice opens and clears the Shelf, and 32 AI apps can connect ([MCP.md](../MCP.md)).
+- **Lens Browser:** windows that open empty, downloads that outlive their tab, the page's own
+  shortcuts first, and keys that act on the link preview ([LENS_BROWSER.md](../LENS_BROWSER.md)).
+- **Night light and Do Not Disturb:** one owner each (`win_night_light.rs`, `win_notifications.rs`),
+  so the switch, the slider, the schedule and every timer agree.
+- **Windows:** showing a window never minimises it, snapping uses its own screen, and an app with more
+  rights than Lens is left alone (`win_rights.rs`).
+- **Window buttons:** a press counts where it began, and the engine rests while nothing moves
+  ([WINDOW_STYLING.md](../WINDOW_STYLING.md)).
+- **Clipboard history and files:** big clips have files of their own, and dropped files say where they
+  are ([SHELF.md](../SHELF.md)).
+- **Feeds, Matrix, pins, updates:** each keeps its own schedule and tries again after a miss.
+- **Dock, Overview, Settings:** a steady order, the window used before this one, one Esc for one thing,
+  and an Undo that edits the settings as they are now (`undoEdit`).
+- **Wallpaper and music:** library changes are one step at a time, Calm covers every kind, HTML
+  wallpapers keep to the frame rate ([WALLPAPER_SWITCHER.md](../WALLPAPER_SWITCHER.md)), and the
+  controls follow what is playing.
+- **Shortcuts:** the Launcher and Overview keys are on the list, and a key another app holds says so.
+- **The performance line** counts Lens's own checks and names the program that sends the most window
+  events ([performance.md](performance.md)).
+
+The setup checklist in Lens Apps is hidden until something reads what it saves (`LENS_APP_SETUP=1`).
+
+Still to try on a real PC: Night light on two screens and after sleep, files dragged from Explorer,
+an HTML wallpaper with Calm on and on battery, window buttons beside an administrator app, Alt+Tab in Overview, Quit with the taskbar hidden, and
+a switch to headphones while music plays.
+
 ## What the check rested on
 
 - Seven areas read closely, every finding checked a second time against the code, and the worst ones

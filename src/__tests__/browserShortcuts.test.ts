@@ -6,6 +6,8 @@
 //   page    a page (or a frame inside it) has focus: src-tauri/src/browser/keys.rs catches the key
 //           before the page (WebView2 AcceleratorKeyPressed) and the frame runs it; the page
 //           agent's LENS_KEYS is the fallback for runtimes without that event.
+//           Keys web apps use for themselves (PAGE_FIRST_COMBOS) reach the page first, as in
+//           Chrome, and Lens runs them when the page didn't.
 //   engine  WebView2 does it itself, as Chrome does (Back, Forward, Print, Save as).
 // This test reads those sources, so a shortcut can't quietly drop out of one of them.
 import { describe, expect, test } from "bun:test";
@@ -26,10 +28,16 @@ function rustList(name: string): Set<string> {
   return new Set([...m![1].matchAll(/"([^"]+)"/g)].map((x) => x[1]));
 }
 const FRAME = rustList("FRAME_COMBOS");
+const PAGE_FIRST = rustList("PAGE_FIRST_COMBOS");
 const DEVTOOLS = rustList("DEVTOOLS_COMBOS");
 const ENGINE = rustList("ENGINE_COMBOS");
 const comboCases = new Set([...surface.matchAll(/case "([^"]+)":/g)].map((x) => x[1]));
-const lensKeys = new Set([...agent.slice(agent.indexOf("const LENS_KEYS"), agent.indexOf("const pushKey")).matchAll(/"([a-z0-9+=/\-]+)": 1/g)].map((x) => x[1]));
+const agentList = (name: string) => {
+  const from = agent.indexOf(`const ${name} = {`);
+  return new Set([...agent.slice(from, agent.indexOf("};", from)).matchAll(/"([a-z0-9+=/\-]+)": 1/g)].map((x) => x[1]));
+};
+const lensKeys = agentList("LENS_KEYS");
+const agentPageFirst = agentList("PAGE_FIRST");
 const listed = new Set(COMMANDS.flatMap((c) => c.keys ?? []).map((k) => k.toLowerCase()));
 
 type Who = "lens" | "devtools" | "engine";
@@ -89,14 +97,14 @@ describe("Chrome's shortcuts in Lens Browser", () => {
   for (const [chrome, name, who, list] of CHROME) {
     test(`${chrome}`, () => {
       if (who === "lens") {
-        expect(FRAME.has(name)).toBe(true); // caught in a page before the page sees it
+        expect(FRAME.has(name) || PAGE_FIRST.has(name)).toBe(true); // caught in a page before it, or after it left the key alone
         expect(comboCases.has(name) || /^ctrl\+[1-9]$/.test(name)).toBe(true); // the frame runs it
       } else if (who === "devtools") {
-        expect(DEVTOOLS.has(name)).toBe(true);
+        expect(DEVTOOLS.has(name) || PAGE_FIRST.has(name)).toBe(true);
         expect(comboCases.has(name)).toBe(true); // also from the frame
       } else {
         expect(ENGINE.has(name)).toBe(true);
-        expect(FRAME.has(name)).toBe(false);
+        expect(FRAME.has(name) || PAGE_FIRST.has(name)).toBe(false);
       }
       if (list) expect(listed.has(list)).toBe(true); // in the shortcuts list (Ctrl+/)
     });
@@ -108,6 +116,14 @@ describe("Chrome's shortcuts in Lens Browser", () => {
     const missing = [...FRAME, ...DEVTOOLS].filter((k) => k.startsWith("ctrl+") && k !== "ctrl+r" && k !== "ctrl+f5" && !lensKeys.has(k));
     expect(missing).toEqual([]);
     for (const k of ["F6: \"f6\"", "F11: \"f11\"", "F12: \"f12\"", "home: \"alt+home\"", "d: \"alt+d\""]) expect(agent).toContain(k);
+  });
+
+  test("web apps get their own keys first, and the browser's never leave it", () => {
+    expect([...agentPageFirst].sort()).toEqual([...PAGE_FIRST].sort());
+    for (const k of PAGE_FIRST) expect(FRAME.has(k) || DEVTOOLS.has(k) || lensKeys.has(k)).toBe(false);
+    for (const k of ["ctrl+k", "ctrl+d", "ctrl+h", "ctrl+f", "ctrl+shift+c"]) expect(PAGE_FIRST.has(k)).toBe(true);
+    for (const k of ["ctrl+t", "ctrl+w", "ctrl+l", "ctrl+tab", "ctrl+="]) expect(FRAME.has(k)).toBe(true);
+    for (const k of PAGE_FIRST) expect(comboCases.has(k)).toBe(true);
   });
 
   test("nothing Lens takes is also left to the engine", () => {

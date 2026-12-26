@@ -69,10 +69,12 @@ const PickButton: React.FC<{ label: string; onPicked: (w: Gen.PickedWindow) => v
   useEffect(() => {
     if (state !== "picking") return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") cancel();
+      if (e.key !== "Escape") return;
+      e.preventDefault(); // stops the picking, not Settings
+      cancel();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true); // before Settings' own Escape
+    return () => window.removeEventListener("keydown", onKey, true);
   });
   return state === "picking" ? (
     <button data-weight="medium" type="button" className="cc-btn-ghost" onClick={cancel} aria-live="polite">

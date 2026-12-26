@@ -42,7 +42,8 @@ The Dock is Lens's replacement for the Windows taskbar: one bar of pinned and ru
 ### 2. Pins, running apps and order
 | Feature | Sub / minute features | Status | Evidence |
 |---|---|---|---|
-| Pinned apps | Mirror the Windows taskbar pins and their order; `pinsUserOrdered` once you reorder | works | B-22 fixed (`config.rs:scan_windows_taskbar_pins`) |
+| Pinned apps | Mirror the Windows taskbar pins and their order; `pinsUserOrdered` once you reorder. Each taskbar pin comes in once, so an app you unpin from the Dock stays off until you pin it to the taskbar again | works | B-22 fixed (`config.rs`, `win_pin_order.rs`) |
+| Running apps that aren't pinned | Keep the place they came in at while you switch between them; a closed app gives its place up | works | `src/dock/model.ts` (`keepOrder`), `dockModel.test.ts` |
 | Pinned folders | `pinnedFolders` stacks | **not built in the Dock** (found in the Fable pass): the setting, the type and a folder menu exist, but nothing draws pinned folders on the Dock and nothing opens that menu | `config.dock.pinnedFolders`, `DockContextMenu.tsx` (`kind: "folder"`) |
 | Reorder by drag | Pointer drag, FLIP motion; locked Dock refuses | works | `dock.locked` (`DockTab.tsx:160`) |
 | Smooth reflow | Pin, unpin, reorder, open, close: icons glide along the Dock (transform only, two layout reads per change), new icons grow in; reduced motion = instant | works (headless) | `src/dock/reflow.ts`, `dockUnified.test.ts` |

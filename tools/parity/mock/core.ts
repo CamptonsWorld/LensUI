@@ -549,6 +549,8 @@ handlers.magic_mouse_preview = (a: any) => {
     { role: "Wait", label: "Busy", size: 64, hotX: 36, hotY: 36, frames: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => frame(i, false)) },
   ];
 };
+handlers.hotkeys_taken_cmd = () => [];
+handlers.window_switch_order_cmd = () => ({ order: running.map((w) => w.hwnd), start: 1 });
 handlers.magic_mouse_status = () => ({ wanted: !!(config as any).magicWaves?.mouse, pointerApplied: !!(config as any).magicWaves?.mouse, gesturesOn: !!(config as any).magicWaves?.mouse, hookLive: false, steppedAside: false, presses: 0, leftAlone: "", holds: 0, grabs: 0, last: "" });
 // Magic Start and Shelf → Notes (wave M4).
 handlers.magic_start_available = () => !!(config as any).magicWaves?.startButton;

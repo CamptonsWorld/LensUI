@@ -16,6 +16,8 @@ export interface ContextChip {
   value?: string;
   url?: string;
   ids?: string[];
+  /** Lens attached it when the window opened; the next open starts without it. */
+  offered?: boolean;
 }
 
 export interface BridgeRequest {

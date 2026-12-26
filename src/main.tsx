@@ -20,6 +20,7 @@ import { installPress } from "./ui/press";
 import { installOriginBeacon } from "./ui/motion/origin";
 import { installLeaving } from "./ui/motion/leaving";
 import { installAutocorrect } from "./autocorrect/live";
+import { installDropGuard } from "./shell/droppedFiles";
 import { installAppMenu } from "./menu/appMenu";
 import { installCloudFeel } from "./presence/cloudFeel";
 import { toastBus } from "./ui/toastBus";
@@ -198,6 +199,7 @@ installLeaving(surfaceName);
 installCloudFeel();
 // Autocorrect like Word's in every text box Lens draws (docs/plans/qa-languages-autocorrect.md §3).
 installAutocorrect();
+installDropGuard();
 // The right-click menu in text fields and on selected text; nothing where nothing fits
 // (docs/plans/context-menu.md). The dev server (port 1420) keeps WebView2's menu there, for Inspect.
 installAppMenu({ nativeElsewhere: window.location.port === "1420" });

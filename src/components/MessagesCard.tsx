@@ -45,6 +45,18 @@ export function MessagesCard() {
   );
   const list = (v: string[]) => v.join(", ");
   const parse = (v: string) => v.split(",").map((x) => x.trim()).filter(Boolean);
+  const signInToMatrix = async () => {
+    try {
+      await messagesApi.matrixLogin(pw);
+      setPw("");
+      setMsg("Matrix connected. Reading your rooms…");
+      const rooms = await messagesApi.matrixSync();
+      setMsg(`Matrix connected: ${rooms.length} ${rooms.length === 1 ? "room is" : "rooms are"} in Messages.`);
+    } catch (e) {
+      setMsg(String(e));
+    }
+  };
+
   return (
     <div className="cc-card">
       <div className="cc-row">
@@ -123,7 +135,7 @@ export function MessagesCard() {
         </div>
         <div className="cc-row" style={{ gap: 6, marginTop: 6 }}>
           <input className="cc-input" aria-label="Matrix password" type="password" placeholder="Password (not stored — only the session token is)" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="off" />
-          <button data-weight="medium" className="cc-btn" onClick={() => void messagesApi.matrixLogin(pw).then(() => { setPw(""); setMsg("Matrix connected."); }).catch((e) => setMsg(String(e)))}>Sign in</button>
+          <button data-weight="medium" className="cc-btn" onClick={() => void signInToMatrix()}>Sign in</button>
           <button data-weight="medium" className="cc-btn" onClick={() => void messagesApi.matrixLogout().then(() => setMsg("Signed out of Matrix.")).catch((e) => setMsg(String(e)))}>Sign out</button>
         </div>
       </div>

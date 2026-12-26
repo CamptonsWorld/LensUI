@@ -9,8 +9,10 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::history::{Capture, ClipHistory, ClipSettings, PushOutcome};
+use super::parts;
 use super::seal::{platform_sealer, Sealer};
 use super::store;
+use crate::snip::stitch::Img;
 
 type ChangeFn = Box<dyn Fn() + Send + Sync>;
 
@@ -24,6 +26,9 @@ static SERVICE: OnceLock<Mutex<Service>> = OnceLock::new();
 static SEALER: OnceLock<Box<dyn Sealer + Send + Sync>> = OnceLock::new();
 static ON_CHANGE: OnceLock<ChangeFn> = OnceLock::new();
 static SAVE_PENDING: AtomicBool = AtomicBool::new(false);
+/// Held while the history or its part files are written, so one save never tidies away what
+/// another has just written. Taken before the service's own lock, never after it.
+static SAVING: Mutex<()> = Mutex::new(());
 /// The session history (Settings › "Clipboard history" in the Widget Drawer): the last few pieces
 /// of text, kept in memory only. It uses this same store and listener; it only differs in limits
 /// and in never being written to disk.
@@ -33,6 +38,8 @@ static SESSION_ON: AtomicBool = AtomicBool::new(false);
 pub const SESSION_MAX_ITEMS: usize = 50;
 /// …of at most this many bytes each (about 20,000 characters).
 pub const SESSION_MAX_ITEM_BYTES: usize = 80_000;
+/// A picture larger than this as a PNG file is kept as its preview only.
+pub const PICTURE_MAX_BYTES: usize = 24 * 1024 * 1024;
 
 /// The limits the session history records under. Text only, nothing saved.
 pub fn session_settings(base: &ClipSettings) -> ClipSettings {
@@ -110,7 +117,9 @@ fn needs_load(s: &Service) -> bool {
 /// Reads and unseals the saved history. Slow for a big history (disk, DPAPI, parsing), so it
 /// takes no lock.
 fn read_saved() -> Option<ClipHistory> {
-    store::load_kept(sealer(), &history_path(), "your clipboard history")
+    let mut h: ClipHistory = store::load_kept(sealer(), &history_path(), "your clipboard history")?;
+    parts::fill(sealer(), &parts::dir(), &mut h);
+    Some(h)
 }
 
 /// Puts what [`read_saved`] found in place.
@@ -190,14 +199,53 @@ pub fn schedule_save() {
     }
 }
 
+/// Writes what changed: a long clip once, to a file of its own, and the small history file.
 pub fn save_now() {
-    let (enabled, snapshot) = with(|h, s| (s.enabled, h.clone()));
-    if !enabled {
+    let _turn = SAVING.lock().unwrap_or_else(|p| p.into_inner());
+    let Some(mut split) = with(|h, s| s.enabled.then(|| parts::split(h))) else { return };
+    let dir = parts::dir();
+    let written = split.write_parts(sealer(), &dir, now_ms());
+    match store::save_kept(sealer(), &history_path(), &split.main) {
+        Ok(()) => {
+            with(|h, _| written.iter().for_each(|w| h.set_part(w)));
+            parts::sweep(&dir, &split.main);
+        }
+        Err(e) => {
+            eprintln!("[Lens Clip] could not save history: {e}");
+            written.iter().for_each(|w| parts::remove(&dir, &w.part));
+        }
+    }
+}
+
+/// Keeps a picture's full copy beside the history, so choosing the clip pastes the picture.
+fn keep_picture(id: u64, picture: &Img) {
+    // Copied again, or kept already: its file is there.
+    if !with(|h, s| s.enabled && h.get(id).is_some_and(|i| i.preview_only())) {
         return;
     }
-    if let Err(e) = store::save_kept(sealer(), &history_path(), &snapshot) {
-        eprintln!("[Lens Clip] could not save history: {e}");
+    let Ok(png) = crate::snip::image::encode_png(picture, true) else { return };
+    if png.len() > PICTURE_MAX_BYTES {
+        return;
     }
+    let _turn = SAVING.lock().unwrap_or_else(|p| p.into_inner());
+    let (dir, name) = (parts::dir(), parts::new_name(now_ms()));
+    if let Err(e) = parts::write_picture(sealer(), &dir, &name, &png) {
+        eprintln!("[Lens Clip] a picture is kept as its preview only: {e}");
+        return;
+    }
+    let noted = with(|h, s| {
+        let noted = h.set_picture(id, &name, png.len());
+        h.prune(s, now_ms());
+        noted
+    });
+    if !noted {
+        parts::remove(&dir, &name);
+    }
+}
+
+/// The full picture of a clip, as a PNG file's bytes.
+pub fn picture(name: &str) -> Result<Vec<u8>, String> {
+    parts::read_picture(sealer(), &parts::dir(), name)
 }
 
 pub fn save_settings(settings: &ClipSettings) -> Result<(), String> {
@@ -230,13 +278,17 @@ pub fn replace_settings(new: ClipSettings) -> bool {
 }
 
 /// Called by the capture layer for every clipboard change.
-pub fn on_capture(cap: Capture) -> PushOutcome {
+pub fn on_capture(mut cap: Capture) -> PushOutcome {
+    let picture = cap.picture.take();
     let session = session_on();
     let outcome = with(|h, s| match effective_settings(s, session) {
         Some(rules) => h.push(cap, &rules, now_ms()),
         None => PushOutcome::Disabled,
     });
-    if matches!(outcome, PushOutcome::Added(_) | PushOutcome::Bumped(_)) {
+    if let PushOutcome::Added(id) | PushOutcome::Bumped(id) = outcome {
+        if let Some(p) = &picture {
+            keep_picture(id, p);
+        }
         schedule_save();
         notify();
     }
@@ -245,10 +297,12 @@ pub fn on_capture(cap: Capture) -> PushOutcome {
 
 /// Wipes the history in memory and on disk.
 pub fn wipe() -> Result<(), String> {
+    let _turn = SAVING.lock().unwrap_or_else(|p| p.into_inner());
     with(|h, _| *h = ClipHistory::default());
-    store::remove_kept(&history_path())?;
+    // Both are tried, whichever fails.
+    let (main, rest) = (store::remove_kept(&history_path()), parts::wipe(&parts::dir()));
     notify();
-    Ok(())
+    main.and(rest)
 }
 
 pub fn is_enabled() -> bool {

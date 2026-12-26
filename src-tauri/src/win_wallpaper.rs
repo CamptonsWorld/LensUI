@@ -1600,6 +1600,7 @@ where
         let mut mends: std::collections::HashMap<isize, Mend> = Default::default();
         loop {
             std::thread::sleep(std::time::Duration::from_millis(1000));
+            crate::perf_counters::bump(crate::perf_counters::Counter::SafetyChecks);
             let stamp = fs::metadata(settings_path()).and_then(|m| m.modified()).ok();
             if settings.as_ref().map(|(t, _)| *t != stamp || stamp.is_none()).unwrap_or(true) {
                 settings = Some((stamp, load_settings()));

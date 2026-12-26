@@ -653,7 +653,7 @@ const Shelf: React.FC<{
                 void rename(sel, String(new FormData(e.currentTarget).get("name") ?? ""));
               }}
             >
-              <input name="name" className="cc-input" defaultValue={sel.name} maxLength={LIMITS.name} aria-label={`New name for ${sel.name}`} autoFocus onKeyDown={(e) => e.key === "Escape" && setRenaming(null)} />
+              <input name="name" className="cc-input" defaultValue={sel.name} maxLength={LIMITS.name} aria-label={`New name for ${sel.name}`} autoFocus onKeyDown={(e) => e.key === "Escape" && (e.preventDefault(), setRenaming(null))} />
               <Button size="sm" type="submit">
                 Save
               </Button>

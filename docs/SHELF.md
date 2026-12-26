@@ -109,6 +109,8 @@ Event: **`lens://clip/changed`**.
 - `markdown`: HTML converted locally, links titled.
 - `trimmed`: each line trimmed, at most one blank line.
 
+A picture goes back as a picture (`CF_DIB` and PNG) and copied files go back as files (`CF_HDROP`), whatever the mode. What can't be pasted is said before the clipboard is touched, so what is on it stays.
+
 **What is never recorded**
 
 - **The three Windows private formats** (Microsoft Learn, "Clipboard Formats"):
@@ -118,16 +120,25 @@ Event: **`lens://clip/changed`**.
 - **`Clipboard Viewer Ignore`.**
 - **Copies from excluded apps.** The 12 password managers in `clip::privacy::DEFAULT_EXCLUDED_APPS` are excluded by default; users can add or remove apps.
 - **While paused, or the single copy after "skip next".**
-- **Anything larger than the item cap** (2 MB by default).
+- **Anything larger than the item cap** (2 MB by default). A picture has its own limit: up to 24 MB as a PNG it is kept whole, above that only its small preview is, and choosing it says so instead of pasting.
 
-**Retention.** Keep for 1 day / 1 week / 1 month / 3 months / until full, with an item cap of 100–10 000 and a 64 MB total. Pinned clips never expire.
+**Retention.** Keep for 1 day / 1 week / 1 month / 3 months / until full, with an item cap of 100–10 000 and a 64 MB total for text and another 64 MB for pictures, so a run of screenshots never pushes out your text. Pinned clips never expire.
 
 **Storage.** `%APPDATA%\LensUI\clip\history.bin` and `%APPDATA%\LensUI\shelf\shelves.bin`.
 
+- **Big clips have files of their own**, sealed the same way, in `clip\parts` (`clip/parts.rs`): a long clip's text and formatting, and a picture's full copy, are written once. The history file stays small, so a copy writes little. A clip you delete takes its file with it.
 - **Container:** `LENSSEAL` · version · scheme (1 = DPAPI current user, with Lens-specific entropy) · payload.
 - **Damaged files** (another user, corruption) are set aside as `<name>.unreadable-<time>`, never overwritten, and the last good copy (`<name>.bak`, sealed the same way) is used.
 - **A file Lens can't read right now** is tried again for about a second and never saved over. Lens's other stores share the rule: `src-tauri/src/keep/file.rs`.
 - **Saves are atomic:** write to a temp file, flush it to disk, then rename. The copy is written with every save, so a clip you delete is gone from both files, and **Clear all** removes everything.
+
+## Dropping files
+
+A page can't see where a dropped file is on the PC, and Tauri's own file drop takes every drag away from
+the page on Windows. The Shelf, Edge Shelf, Lens Command, Settings, Overview and Cleaner windows
+therefore take drags themselves, hand the files to WebView2, and Lens answers with their paths
+(`src-tauri/src/app/dropped_files.rs`, `src/shell/droppedFiles.ts`). A picture dragged out of a web page
+has no file, and Lens says which ones it couldn't keep. A file dropped where nothing takes it does nothing.
 
 ## Retiring the old in-memory history
 

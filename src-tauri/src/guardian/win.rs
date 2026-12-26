@@ -51,8 +51,6 @@ extern "system" {
     fn guardian_IsWindow(hwnd: HWND) -> BOOL;
     #[link_name = "IsWindowVisible"]
     fn guardian_IsWindowVisible(hwnd: HWND) -> BOOL;
-    #[link_name = "IsIconic"]
-    fn guardian_IsIconic(hwnd: HWND) -> BOOL;
     #[link_name = "IsHungAppWindow"]
     fn guardian_IsHungAppWindow(hwnd: HWND) -> BOOL;
     #[link_name = "GetWindowLongW"]
@@ -145,7 +143,6 @@ const WAIT_FAILED: u32 = 0xFFFF_FFFF;
 const STILL_ACTIVE: u32 = 259;
 
 const SW_SHOW: i32 = 5;
-const SW_SHOWNOACTIVATE: i32 = 4;
 const GWL_EXSTYLE: i32 = -20;
 const WS_EX_LAYERED: u32 = 0x0008_0000;
 const LWA_ALPHA: u32 = 0x2;
@@ -511,14 +508,6 @@ fn unpin(hwnd: HWND) {
     }
 }
 
-fn unminimize(hwnd: HWND) {
-    unsafe {
-        if guardian_IsWindow(hwnd) != 0 && guardian_IsIconic(hwnd) != 0 {
-            guardian_ShowWindowAsync(hwnd, SW_SHOWNOACTIVATE);
-        }
-    }
-}
-
 /// Re-applies the person's own wallpaper, so nothing of the Lens live wallpaper stays on screen.
 fn repaint_wallpaper() {
     unsafe {
@@ -559,13 +548,16 @@ pub fn apply(plan: &Plan, lens_pid: u32) {
         unpin(h);
     }
     for &h in &plan.unminimize {
-        unminimize(h);
+        crate::win_tiler::bring_back(h);
     }
     if plan.repaint_wallpaper {
         repaint_wallpaper();
     }
     if plan.announce_taskbar {
         announce_taskbar();
+    }
+    if plan.cool_screens {
+        crate::win_night_light::put_back();
     }
 }
 

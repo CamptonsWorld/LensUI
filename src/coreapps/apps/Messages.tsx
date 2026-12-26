@@ -12,7 +12,7 @@ import { fromInbox, type Chat } from "../../chat/model";
 import { loadChats, saveChats } from "../../chat/store";
 import { looksFrom, type ChatLooks } from "../../chat/themes/chatThemes";
 import { messagesApi, EVT_UNREAD } from "../../messages/api";
-import { useBeeperSync } from "../../messages/useBeeper";
+import { useInboxSync } from "../../messages/useBeeper";
 import { quiet } from "../../ui/oops";
 import "../../feeds/Feeds.css";
 import "../../messages/Messages.css";
@@ -31,7 +31,7 @@ export const Messages: React.FC<{ config: LensConfig | null; updateConfig: (c: L
     }
   });
   const [rows, setRows] = useState<Conversation[]>([]);
-  useBeeperSync();
+  useInboxSync();
   useEffect(() => {
     void messagesApi.inbox().then(setRows).catch(quiet);
     // Unsubscribes even when the app closes before the subscription is ready.

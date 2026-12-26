@@ -24,6 +24,7 @@ pub mod bar;
 pub mod compat;
 pub mod dib;
 pub mod history;
+pub mod parts;
 pub mod paste;
 pub mod privacy;
 pub mod selection_rules;

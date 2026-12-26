@@ -31,6 +31,7 @@ import { ShieldButton, SplitDivider, SplitDropZone, SplitPill } from "./SplitVie
 import { FindBar, useFinder } from "./FindBar";
 import { openAddressMenu, pasteAndGoKey } from "./addressMenu";
 import { QrPopover } from "./QrPopover";
+import { glanceKey } from "./glanceKeys";
 import { clampRatio, members, pairFor, pairOnRow, placeAfter, splitOf, splitTiles, SPLIT_MAX_TABS, type Rect } from "./split";
 import { TabStrip } from "./TabStrip";
 import { BrowserSetup, type SetupSeed } from "./BrowserSetup";
@@ -251,6 +252,7 @@ function forgetLocal(p: SitePermissions, origin: string, kind: PermissionKind | 
 }
 
 /** Shortcuts the frame handles itself (the page agent forwards the same set while a page has focus). */
+const nothing = () => {};
 const FRAME_KEYS = new Set([
   "ctrl+l", "ctrl+t", "ctrl+w", "ctrl+f", "ctrl+j", "ctrl+shift+t", "ctrl+d", "ctrl+shift+k", "ctrl+shift+a", "ctrl+tab", "ctrl+shift+tab", "ctrl+h", "ctrl+r",
   "ctrl+shift+s", "ctrl+shift+x", "ctrl+shift+l", "ctrl+shift+u", "ctrl+shift+r", "ctrl+pageup", "ctrl+pagedown", "ctrl+shift+delete", "ctrl+k", "ctrl+e", "ctrl+/",
@@ -984,8 +986,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       setQuick({ prompt: e.payload.action ? `${e.payload.action.replace(/_/g, " ")} this` : "Search for this and give a short, cited answer.", selection: q, page: false });
     });
     // Shortcuts pressed while a page (or a frame inside it) has focus, caught before the page
-    // sees them (src-tauri/src/browser/keys.rs). The page agent's poll below stays as the fallback.
-    const un8 = listen<{ tab: string; key: string }>(EVT_BROWSER_KEY, (e) => comboRef.current(e.payload.key));
+    // sees them (src-tauri/src/browser/keys.rs). "ask": the page was given the key first, so it is
+    // asked in a moment whether it left it to Lens. The page agent's poll below stays as the fallback.
+    const un8 = listen<{ tab: string; key: string }>(EVT_BROWSER_KEY, (e) => {
+      if (e.payload.key === "ask") window.setTimeout(() => askPageRef.current(), 30);
+      else comboRef.current(e.payload.key);
+    });
     return () => {
       un8.then((u) => u());
       un1.then((u) => u());
@@ -1324,8 +1330,32 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     if (next && !next.shown) cycTimer.current = window.setTimeout(() => cycleEnd(), 1200);
   }, [cycleEnd]);
 
+  // The link preview (Glance), and what its bar's three buttons do.
+  const glanceUp = useRef(false);
+  glanceUp.current = !!view?.glance;
+  const closeGlance = useCallback(() => {
+    setGlanceSummary(null);
+    setView((v) => v && { ...v, glance: null });
+    return glance("close").then(() => undefined, quiet);
+  }, []);
+  const promoteGlance = useCallback(() => {
+    setGlanceSummary(null);
+    void glance("promote").catch((e) => flash(String(e)));
+  }, []);
+  const canSumGlance = aiOn && ai.pageSummaries && glanceSummary === null;
+  const canSumGlanceRef = useRef(canSumGlance);
+  canSumGlanceRef.current = canSumGlance;
+
   const combo = useCallback(
     (k: string) => {
+      if (glanceUp.current) {
+        const what = glanceKey(k);
+        if (what === "ignore") return;
+        if (what === "open") return promoteGlance();
+        if (what === "summary") return canSumGlanceRef.current ? void glanceSummarise(setGlanceSummary) : undefined;
+        if (what) void closeGlance();
+        if (what === "close") return;
+      }
       // A Lens tab in front hides the page: Ctrl+W closes the Lens tab, page shortcuts do nothing.
       const lensTab = lensFrontRef.current;
       if (lensTab) {
@@ -1508,7 +1538,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         }
       }
     },
-    [tab, apply, aiOn, s, locked, startOpen, nav.loading, zoomTo, reload, reader, magicAsk, openAddress, cycle, cycleEnd, finder, live, picked, ra, closeLens]
+    [tab, apply, aiOn, s, locked, startOpen, nav.loading, zoomTo, reload, reader, magicAsk, openAddress, cycle, cycleEnd, finder, live, picked, ra, closeLens, closeGlance, promoteGlance]
   );
   const comboRef = useRef(combo);
   comboRef.current = combo;
@@ -1526,6 +1556,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           setQuick({ prompt: plan.prompt, selection: plan.selection, url: ev.url, title: ev.title, page: plan.page });
           return;
         case "capture": {
+          // A picture is taken of the tab, and a link preview covers it.
+          if (glanceUp.current) return flash("Open this page as a tab to capture from it");
           const info = await magicCapture(ev.magic.rect, ev.magic.dpr, plan.mode);
           if (plan.mode !== "capture" || !info) return plan.toast ? flash(plan.toast) : undefined;
           if (plan.then === "ocr") {
@@ -1706,6 +1738,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // Collect Lens right-click choices and shortcuts from the active page. One ask at a time: a page
   // that is busy, or has a question open, can't answer, and is asked again until it can.
   const asking = useRef(false);
+  const askPageRef = useRef(nothing);
   const onMenuRef = useRef(onMenu);
   onMenuRef.current = onMenu;
   const activeId = tab?.id;
@@ -1715,7 +1748,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     setQuietTab(null);
     if (!live) return;
     let on = true;
-    const id = window.setInterval(() => {
+    const ask = () => {
       if (document.visibilityState !== "visible" || asking.current) return;
       asking.current = true;
       pageEvents()
@@ -1733,9 +1766,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         .finally(() => {
           asking.current = false;
         });
-    }, 300);
+    };
+    askPageRef.current = ask;
+    const id = window.setInterval(ask, 300);
     return () => {
       on = false;
+      askPageRef.current = nothing;
       window.clearInterval(id);
     };
   }, [live, activeId, activeLive]);
@@ -1776,6 +1812,11 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         return combo(e.key === "ArrowLeft" ? "alt+left" : "alt+right");
       }
       if (e.key === "Escape" && !typing) return combo("esc");
+      // The link preview's own keys, unless a button has the focus and takes Enter itself.
+      if (glanceUp.current && !typing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && (e.key === "Enter" || e.key === "s") && !(e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement)) {
+        e.preventDefault();
+        return combo(e.key.toLowerCase());
+      }
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       const c = `ctrl+${e.shiftKey ? "shift+" : ""}${e.key.toLowerCase()}`;
       if (FRAME_KEYS.has(c)) {
@@ -2706,12 +2747,12 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           <div className="lb-glance-bar">
             <span className="lb-ok-tag"><ExternalLink size={13} /> Glance</span>
             <span className="lb-mono lb-dim">{hostOf(view.glance)}</span>
-            {aiOn && ai.pageSummaries && glanceSummary === null ? (
+            {canSumGlance ? (
               <button data-weight="light" className="lb-chip" onClick={() => void glanceSummarise(setGlanceSummary)}><Sparkles size={12} /> 5-second summary <Key k="S" /></button>
             ) : null}
             <span className="lb-push" />
-            <button data-weight="heavy" className="lb-btn lb-btn-sm lb-btn-primary" onClick={() => void glance("promote").catch((e) => flash(String(e)))}>Open as tab <Key k="⏎" /></button>
-            <button data-weight="medium" className="lb-btn lb-btn-sm" onClick={() => { setGlanceSummary(null); void glance("close").catch(quiet); }}>Close <Key k="Esc" /></button>
+            <button data-weight="heavy" className="lb-btn lb-btn-sm lb-btn-primary" onClick={promoteGlance}>Open as tab <Key k="⏎" /></button>
+            <button data-weight="medium" className="lb-btn lb-btn-sm" onClick={() => void closeGlance()}>Close <Key k="Esc" /></button>
             {glanceSummary ? <p className="lb-glance-sum">{glanceSummary}</p> : null}
           </div>
         ) : null}

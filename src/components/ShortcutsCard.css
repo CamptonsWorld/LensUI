@@ -30,3 +30,4 @@
   font-weight: 500;
 }
 .ks-change { font-size: 12px; }
+.ks-actions { display: flex; gap: 6px; justify-content: flex-end; }

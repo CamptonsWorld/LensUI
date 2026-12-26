@@ -196,6 +196,8 @@ mod tests {
         assert!(d.contains("game_guard::game_in_front()"), "extra Docks are not re-shown over a game");
         assert!(d.contains("game_guard::dock_under_game("), "an extra Dock on the game's screen stays hidden");
         assert!(w.contains("game_guard::dock_under_game("), "so does the main Dock");
+        assert_eq!(w.matches("a game is in front on this screen").count(), 1, "the Top Bar steps aside for a game even with auto-hide off");
+        assert!(w.contains("!under_game"), "so do the Top Bars on other screens");
         assert!(w.matches("game_guard::edge_live(").count() >= 2, "Top Bar edges are dead over a game");
     }
 }

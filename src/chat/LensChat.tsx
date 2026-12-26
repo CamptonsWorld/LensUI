@@ -69,12 +69,23 @@ export const LensChat: React.FC<LensChatProps> = ({ chats, onChats, now: nowProp
   /** New chat: a new character, opened with its sheet so it gets a name, a face and an AI. */
   const addCharacter = () => {
     const a = newAgent("claude", "New character");
-    onChats([...chats, { id: a.id, contact: a, messages: [], unread: 0, mentions: 0, lastAt: Date.now() }]);
+    change((all) => [...all, { id: a.id, contact: a, messages: [], unread: 0, mentions: 0, lastAt: Date.now() }]);
     setFresh(a.id);
     setOpenId(a.id);
   };
 
-  const update = useCallback((id: string, fn: (c: Chat) => Chat) => onChats(chats.map((c) => (c.id === id ? fn(c) : c))), [chats, onChats]);
+  // An answer arrives piece by piece, long after the press that asked for it: each change starts from
+  // the chats as they are then, not as they were when that press was drawn.
+  const latest = useRef(chats);
+  latest.current = chats;
+  const change = useCallback(
+    (fn: (all: Chat[]) => Chat[]) => {
+      latest.current = fn(latest.current);
+      onChats(latest.current);
+    },
+    [onChats],
+  );
+  const update = useCallback((id: string, fn: (c: Chat) => Chat) => change((all) => all.map((c) => (c.id === id ? fn(c) : c))), [change]);
   const pick = (id: string) => {
     setOpenId(id);
     const c = chats.find((x) => x.id === id);
@@ -247,7 +258,7 @@ const Conversation: React.FC<{
     const sent = sendText(chat, t, at, replyTo ?? undefined);
     const id = sent.messages[sent.messages.length - 1].id;
     const next = isAgent ? setReceipt(sent, id, "read", at) : sent;
-    onChange(() => next);
+    onChange((x) => ({ ...x, ...next, messages: [...x.messages, next.messages[next.messages.length - 1]] }));
     setDraft("");
     setReplyTo(null);
     if (isAgent) void replyFromAgent(next, `Reply to the last message as ${c.name}.`);

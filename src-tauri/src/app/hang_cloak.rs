@@ -29,6 +29,9 @@ pub(crate) const CLOAK_AFTER_STARTING: Duration = Duration::from_secs(12);
 /// How long "starting" lasts for the rule above.
 pub(crate) const STARTING_FOR: Duration = Duration::from_secs(90);
 const CHECK_EVERY: Duration = Duration::from_millis(250);
+/// ... and while the main thread answers. A stall counts from 2 s (`mainwatch::STALL`) and is acted
+/// on after [`CLOAK_AFTER`], so the slower look never makes the first one late.
+const LOOK_EVERY: Duration = Duration::from_secs(1);
 pub(crate) const TEST_FREEZE_ENV: &str = "LENS_TEST_FREEZE_UI_SECS";
 // After the start-up window (STARTING_FOR), so the test sees the everyday rule.
 const TEST_FREEZE_AFTER: Duration = Duration::from_secs(100);
@@ -156,7 +159,9 @@ pub(crate) fn start(app: &tauri::AppHandle) {
             let born = std::time::Instant::now();
             let mut cloaked_windows: Vec<isize> = Vec::new();
             loop {
-                std::thread::sleep(CHECK_EVERY);
+                let calm = !cloaked() && crate::app::mainwatch::stalled_for().is_none();
+                std::thread::sleep(if calm { LOOK_EVERY } else { CHECK_EVERY });
+                crate::perf_counters::bump(crate::perf_counters::Counter::SafetyChecks);
                 let quitting = crate::commands::power::quitting();
                 match step(crate::app::mainwatch::stalled_for(), cloaked(), quitting, born.elapsed()) {
                     Step::Cloak => {

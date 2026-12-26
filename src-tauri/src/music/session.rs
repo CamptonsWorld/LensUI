@@ -36,6 +36,22 @@ pub struct SourcePrefs {
     pub allow_only: Vec<String>,
 }
 
+/// When each app last started playing, as one watcher saw it.
+#[derive(Debug, Default)]
+pub struct Recency {
+    seen: std::collections::HashMap<String, (Status, u64)>,
+}
+
+impl Recency {
+    /// Notes the app's state now and gives back when it last started playing (0 = never seen).
+    pub fn note(&mut self, app_id: &str, status: Status, now_ms: u64) -> u64 {
+        let (was, at) = self.seen.get(app_id).copied().unwrap_or((Status::Other, 0));
+        let at = if status == Status::Playing && was != Status::Playing { now_ms } else { at };
+        self.seen.insert(app_id.to_string(), (status, at));
+        at
+    }
+}
+
 fn matches(app_id: &str, pattern: &str) -> bool {
     let p = pattern.trim().to_ascii_lowercase();
     !p.is_empty() && app_id.to_ascii_lowercase().contains(&p)
@@ -135,6 +151,19 @@ mod tests {
 
     fn s(app: &str, status: Status, last: u64, cur: bool) -> SessionFacts {
         SessionFacts { app_id: app.into(), status, last_playing_ms: last, is_system_current: cur }
+    }
+
+    #[test]
+    fn a_paused_spotify_gives_way_to_what_plays() {
+        let mut seen = Recency::default();
+        let now = |seen: &mut Recency, spotify: Status, browser: Status, ms: u64| {
+            let facts = [("Spotify.exe", spotify), ("msedge.exe", browser)].map(|(id, st)| s(id, st, seen.note(id, st, ms), false));
+            choose_active(&facts, &SourcePrefs::default()).unwrap()
+        };
+        assert_eq!(now(&mut seen, Status::Playing, Status::Paused, 1), 0);
+        assert_eq!(now(&mut seen, Status::Paused, Status::Playing, 2), 1, "the video plays");
+        assert_eq!(now(&mut seen, Status::Paused, Status::Paused, 3), 1, "and stays after its pause, so play resumes it");
+        assert_eq!(now(&mut seen, Status::Playing, Status::Paused, 4), 0);
     }
 
     #[test]

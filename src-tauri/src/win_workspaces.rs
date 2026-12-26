@@ -541,11 +541,7 @@ pub fn restore_all_windows() {
     };
     #[cfg(windows)]
     for h in hidden {
-        unsafe {
-            if crate::win_tiler::ffi::IsWindow(h) != 0 && crate::win_tiler::ffi::IsIconic(h) != 0 {
-                crate::win_tiler::ffi::ShowWindowAsync(h, crate::win_tiler::ffi::SW_SHOWNOACTIVATE);
-            }
-        }
+        crate::win_tiler::bring_back(h);
     }
     #[cfg(not(windows))]
     let _ = hidden;
@@ -595,8 +591,8 @@ fn switch_groups(from: usize, to: usize) {
         let owner = *s.membership.entry(w.hwnd).or_insert(from);
         unsafe {
             if owner == to {
-                if s.lens_minimized.remove(&w.hwnd) && ffi::IsIconic(w.hwnd) != 0 {
-                    ffi::ShowWindowAsync(w.hwnd, ffi::SW_SHOWNOACTIVATE);
+                if s.lens_minimized.remove(&w.hwnd) {
+                    crate::win_tiler::bring_back(w.hwnd);
                 }
             } else if owner == from && !w.minimized {
                 ffi::ShowWindowAsync(w.hwnd, ffi::SW_MINIMIZE);
@@ -645,9 +641,7 @@ pub fn move_window(hwnd: isize, target: &str) -> Result<WorkspaceStatus, String>
             }
             s.lens_minimized.insert(w.hwnd);
         } else if s.lens_minimized.remove(&w.hwnd) {
-            unsafe {
-                ffi::ShowWindowAsync(w.hwnd, ffi::SW_SHOWNOACTIVATE);
-            }
+            crate::win_tiler::bring_back(w.hwnd);
         }
     }
     #[cfg(not(windows))]

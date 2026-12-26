@@ -21,6 +21,8 @@ export interface PaletteTheme {
   label: string;
   report: { text: number; accent: number; ok: boolean };
   prevConfig: LensConfig;
+  /** What was applied: an Undo is `undoEdit(settings now, prevConfig, nextConfig)`. */
+  nextConfig: LensConfig;
 }
 
 export async function themeFromPalette(palette: string[], name: string, config: LensConfig, updateConfig: (c: LensConfig) => void): Promise<PaletteTheme> {
@@ -29,6 +31,7 @@ export async function themeFromPalette(palette: string[], name: string, config: 
   const file = exportLensThemeAsCustomPack(config, label, { ...pack, id: label });
   const packId = file.theme.preset;
   await invoke("save_theme_file_cmd", { name: label, json: JSON.stringify(file, null, 2) });
-  updateConfig(applyThemePack(config, packId));
-  return { packId, label, report, prevConfig: config };
+  const nextConfig = applyThemePack(config, packId);
+  updateConfig(nextConfig);
+  return { packId, label, report, prevConfig: config, nextConfig };
 }

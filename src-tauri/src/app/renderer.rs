@@ -65,6 +65,25 @@ pub(crate) fn classify(kind: i32) -> Failure {
     }
 }
 
+/// `FRAME_RENDER_PROCESS_EXITED`: a frame inside the page went, the page itself is fine.
+const FRAME_EXITED: i32 = 3;
+
+/// Whether this failure took a wallpaper's own frame. Any other page's frames load again when the
+/// page does.
+pub(crate) fn frame_gone(label: &str, kind: i32) -> bool {
+    kind == FRAME_EXITED && crate::backdrop_guard::is_backdrop_label(label)
+}
+
+/// A helper process ended and WebView2 starts another: one line for each kind on each page, so a
+/// report of a flickering or blank page has something to go on.
+fn log_helper(label: &str, kind: i32) {
+    static SAID: OnceLock<Mutex<HashSet<(String, i32)>>> = OnceLock::new();
+    let said = SAID.get_or_init(Default::default);
+    if said.lock().unwrap_or_else(|e| e.into_inner()).insert((label.to_string(), kind)) {
+        crate::tester::log("warn", "renderer", &format!("{label}: a WebView2 helper exited (kind {kind}); it restarts by itself"));
+    }
+}
+
 /// WebView2's own browser process ended (`BROWSER_PROCESS_EXITED`). Every Lens page goes with it
 /// and none can be reloaded: the controllers are dead.
 pub(crate) fn browser_gone(kind: i32) -> bool {
@@ -116,7 +135,15 @@ pub(crate) fn steps_aside(label: &str) -> bool {
 /// `shared`: Lens's pages share one renderer this run (app/page_share.rs).
 pub(crate) fn on_failure(label: &str, kind: i32, shared: bool) -> Response {
     let nothing = Response::default();
+    if frame_gone(label, kind) {
+        // An HTML wallpaper runs in a frame of its own. WebView2 leaves its error page there and
+        // says nothing more, so Backdrop is held and built again like after any other failure.
+        crate::tester::log("error", "renderer", &format!("{label} wallpaper frame exited (kind {kind})"));
+        crate::backdrop_guard::page_failed(label, kind);
+        return nothing;
+    }
     if classify(kind) == Failure::Ignore {
+        log_helper(label, kind);
         return nothing;
     }
     if is_browser_tab(label) {
@@ -267,6 +294,11 @@ pub(crate) fn forget(label: &str) {
     down().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
     hung_pages().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
     tops().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+    // The window built next may get its page at the same address: without this it would pass for
+    // the one already watched, and go unwatched.
+    watched_labels().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+    #[cfg(windows)]
+    let _ = WATCHED.try_with(|w| w.borrow_mut().remove(label));
 }
 
 /// The top-level window of every watched page, by label, as WebView2 named it when the page was
@@ -766,7 +798,7 @@ fn register<W: HostsWebview>(webview: &W, label: String, attempt: u32) {
                     if let Some(args) = args.as_ref() {
                         let _ = args.ProcessFailedKind(&mut kind);
                     }
-                    if crate::backdrop_guard::is_backdrop_label(&for_handler) && classify(kind.0) != Failure::Ignore {
+                    if crate::backdrop_guard::is_backdrop_label(&for_handler) && (classify(kind.0) != Failure::Ignore || frame_gone(&for_handler, kind.0)) {
                         crate::win_wallpaper::hide_failed_window(fills);
                     }
                     let response = on_failure(&for_handler, kind.0, shared());
@@ -792,6 +824,7 @@ fn register<W: HostsWebview>(webview: &W, label: String, attempt: u32) {
                     tops().lock().unwrap_or_else(|e| e.into_inner()).insert(label.clone(), top);
                 }
                 watched_labels().lock().unwrap_or_else(|e| e.into_inner()).insert(label.clone());
+                crate::app::dropped_files::attach(&core, &label);
                 eprintln!("[Lens UI] Watching the {label} page's renderer (attempt {attempt}, controller {addr:#x}).");
             } else {
                 eprintln!("[Lens UI] Could not watch the {label} page's renderer (add_ProcessFailed failed).");
@@ -871,6 +904,9 @@ mod tests {
         assert_eq!(classify(2), Failure::PageGone);
         assert_eq!(classify(3), Failure::Ignore);
         assert_eq!(classify(6), Failure::Ignore);
+        // An HTML wallpaper is a frame: when that goes, the wallpaper has gone.
+        assert!(frame_gone("wallpaper", 3) && frame_gone("wallpaper-1920_0", 3));
+        assert!(!frame_gone("settings", 3) && !frame_gone("wallpaper", 6));
     }
 
     #[test]

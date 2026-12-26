@@ -7,7 +7,7 @@ import type { Conversation, UnreadDto } from "./model";
 import { browserOpen } from "../browser/api";
 import { useAiRequest } from "../ai/client";
 import { oops, quiet } from "../ui/oops";
-import { useBeeperLines, useBeeperSync } from "./useBeeper";
+import { useBeeperLines, useInboxSync } from "./useBeeper";
 
 /** The live Messages surface: inbox ⇄ conversation, Focus, catch-up, Matrix quick reply. */
 export function MessagesPanel() {
@@ -18,7 +18,7 @@ export function MessagesPanel() {
   const ai = useAiRequest();
   const [catchUpFor, setCatchUpFor] = useState<string | null>(null);
   const [sent, setSent] = useState(0);
-  useBeeperSync();
+  useInboxSync();
   const lines = useBeeperLines(open, sent);
 
   const load = useCallback(async () => {

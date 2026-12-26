@@ -70,6 +70,9 @@ export interface SceneContext {
   /** The GPU is software here (a preview only): a scene that can should skip WebGL and draw its
    *  light 2D stand-in, since building a GL context alone takes seconds on such a machine. */
   noGpu?: boolean;
+  /** Milliseconds between frames at the rate the runner is asked for now. A scene that watches its
+   *  own pace compares with this: on a light PC 67 ms is on time, not slow. */
+  frameMs?: () => number;
 }
 
 export interface SceneInstance {

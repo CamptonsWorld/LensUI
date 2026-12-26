@@ -72,14 +72,14 @@
   "categories": {
     "AI access": 18,
     "Alt+drag": 6,
-    "Behaviour": 25,
+    "Behaviour": 27,
     "Camera gestures": 11,
     "Clipboard": 10,
     "Command & Shelf": 1,
     "Desktop": 1,
     "Desktop pet": 33,
     "Do Not Disturb": 3,
-    "Dock": 30,
+    "Dock": 31,
     "Hot corners": 8,
     "Icons & folders": 4,
     "Internal": 10,
@@ -101,7 +101,7 @@
     "Window styling": 9,
     "Workspaces & tiling": 10
   },
-  "count": 314,
+  "count": 317,
   "entries": [
     {
       "capability": "change_settings",
@@ -1478,6 +1478,19 @@
     },
     {
       "capability": "change_look",
+      "category": "Dock",
+      "default": null,
+      "description": "The Windows taskbar pins Lens has added to the Dock before. One you take off the Dock stays off.",
+      "example": "{\"args\":{\"changes\":{\"dock.windowsPinsSeen\":null}},\"tool\":\"lens_set\"}",
+      "label": "Taskbar pins already added",
+      "path": "dock.windowsPinsSeen",
+      "reversible": true,
+      "risk": "low",
+      "schema": {},
+      "store": "config"
+    },
+    {
+      "capability": "change_look",
       "category": "Icons & folders",
       "default": false,
       "description": "Applies the folder theme to every folder in File Explorer (reversible, asks first).",
@@ -1709,6 +1722,22 @@
     {
       "capability": "change_settings",
       "category": "Behaviour",
+      "default": "Alt+A",
+      "description": "Sets the launcher hotkey option under Behaviour.",
+      "example": "{\"args\":{\"changes\":{\"func.launcherHotkey\":\"Alt+A\"}},\"tool\":\"lens_set\"}",
+      "label": "Launcher hotkey",
+      "path": "func.launcherHotkey",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "maxLength": 400,
+        "type": "string"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Behaviour",
       "default": false,
       "description": "Sets the lazy windows option under Behaviour.",
       "example": "{\"args\":{\"changes\":{\"func.lazyWindows\":true}},\"tool\":\"lens_set\"}",
@@ -1733,6 +1762,22 @@
       "risk": "low",
       "schema": {
         "type": "boolean"
+      },
+      "store": "config"
+    },
+    {
+      "capability": "change_settings",
+      "category": "Behaviour",
+      "default": "Alt+`",
+      "description": "Sets the overview hotkey option under Behaviour.",
+      "example": "{\"args\":{\"changes\":{\"func.overviewHotkey\":\"Alt+`\"}},\"tool\":\"lens_set\"}",
+      "label": "Overview hotkey",
+      "path": "func.overviewHotkey",
+      "reversible": true,
+      "risk": "low",
+      "schema": {
+        "maxLength": 400,
+        "type": "string"
       },
       "store": "config"
     },

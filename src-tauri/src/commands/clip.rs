@@ -5,7 +5,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::clip::history::{ClipKind, ClipSettings, ClipView};
-use crate::clip::paste::{render, PasteAs};
+use crate::clip::paste::{render, PasteAs, Picture, Rendered};
 use crate::clip::service;
 use crate::shelf::{service as shelf_service, ShelfItemInput, ShelfKind};
 
@@ -152,20 +152,38 @@ pub(crate) fn clip_ignore_next(app: AppHandle) -> ClipStatus {
     status()
 }
 
-fn rendered(id: u64, mode: PasteAs) -> Result<crate::clip::paste::Rendered, String> {
-    service::with(|h, s| {
+/// What a clip puts on the clipboard. An error here comes before anything touches the clipboard,
+/// so what is on it stays.
+fn rendered(id: u64, mode: PasteAs) -> Result<Rendered, String> {
+    let (picture, text) = service::with(|h, s| {
         h.get(id).map(|i| {
-            let mode = if s.prefer_plain_paste && mode == PasteAs::Original { PasteAs::Plain } else { mode };
-            render(i, mode)
+            if i.kind == ClipKind::Image {
+                return (Some(i.picture.clone()), Rendered::default());
+            }
+            // "Plain by default" is about formatting; files stay files.
+            let plain = s.prefer_plain_paste && mode == PasteAs::Original && i.kind != ClipKind::Files;
+            (None, render(i, if plain { PasteAs::Plain } else { mode }))
         })
     })
-    .ok_or_else(|| "That clip is gone.".into())
+    .ok_or("That clip is gone.")?;
+    match picture {
+        None => Ok(text),
+        Some(None) => Err("Lens has only a small preview of this picture. Copy it again to keep it whole.".into()),
+        Some(Some(name)) => {
+            let picture = service::picture(&name).and_then(Picture::from_png).map_err(|e| {
+                eprintln!("[Lens Clip] a picture couldn't be read: {e}");
+                "Lens couldn't read this picture. Copy it again to paste it."
+            })?;
+            Ok(Rendered { picture: Some(picture), ..Default::default() })
+        }
+    }
 }
 
 /// Puts a clip back on the clipboard (no paste).
-#[tauri::command]
+// Off the main thread: a picture is read from its file and decoded.
+#[tauri::command(async)]
 pub(crate) fn clip_copy(id: u64, mode: Option<PasteAs>) -> Result<(), String> {
-    let _r = rendered(id, mode.unwrap_or(PasteAs::Original))?;
+    let _r = crate::blocking::block_here(|| rendered(id, mode.unwrap_or(PasteAs::Original)))?;
     #[cfg(windows)]
     {
         crate::clip::win::write(_r, false)
@@ -178,9 +196,9 @@ pub(crate) fn clip_copy(id: u64, mode: Option<PasteAs>) -> Result<(), String> {
 
 /// Pastes a clip into the app the user came from: hides Lens Command, then sends Ctrl+V to the
 /// foreground window (never to a Lens window). Only ever runs because the user picked the clip.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn clip_paste(app: AppHandle, id: u64, mode: Option<PasteAs>) -> Result<(), String> {
-    let r = rendered(id, mode.unwrap_or(PasteAs::Original))?;
+    let r = crate::blocking::block_here(|| rendered(id, mode.unwrap_or(PasteAs::Original)))?;
     paste_rendered(&app, r)
 }
 
@@ -190,10 +208,10 @@ pub(crate) fn clip_paste_text(app: AppHandle, text: String) -> Result<(), String
     if text.is_empty() {
         return Err("Nothing to paste.".into());
     }
-    paste_rendered(&app, crate::clip::paste::Rendered { text, html: None })
+    paste_rendered(&app, Rendered::text(text))
 }
 
-fn paste_rendered(app: &AppHandle, _r: crate::clip::paste::Rendered) -> Result<(), String> {
+fn paste_rendered(app: &AppHandle, _r: Rendered) -> Result<(), String> {
     if let Some(w) = app.get_webview_window("command") {
         let _ = w.hide();
     }
