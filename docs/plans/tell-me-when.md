@@ -24,7 +24,7 @@ A sentence is all it should take, and the numbers behind it are Lens's business.
 | when Photoshop opens, has started | the open windows | one of them is that app's |
 | when Blender is done, when the render is done (the app in front) | how much of the processor the app and the programs it started are using | it has worked for 4 seconds, and has gone quiet for 20, or it closed |
 | when the PC is done | the whole processor | the same, for 30 seconds |
-| when the download is done | half-finished files in Downloads, and Steam | none of the ones that were running is left |
+| when the download is done | half-finished files in Downloads, and Steam | none of the ones that were running is left. With a shutdown or the like to follow, also none that began later |
 | when the files are copied | Windows' own copy window | it is gone |
 | when the battery is full, at 80%, below 20% | the battery | it gets there; "full" is also when it stops charging before 100% |
 | when the charger comes out, is back in | the battery | it changes |
@@ -83,8 +83,10 @@ A sentence is all it should take, and the numbers behind it are Lens's business.
   made today, or be growing. When one goes without a finished file in its place, Lens says it was stopped. An older
   file of the same name isn't the finished one: it has to be as new as the download. One that hasn't grown for ten
   minutes is told once: "The download has stalled."
-- *Videos.* yt-dlp, which saves the ones Lens Browser downloads, fetches the picture and the sound in pieces and
-  then joins them. All of that is one download, and it is done when the whole video is there.
+- *Asked before it begins.* With nothing coming in, the next one is meant. Some programs give a file its last name
+  first and fill it then, so a new file counts once two looks in a row find it the same size.
+- *Videos.* yt-dlp, which saves the videos you download in Lens Browser, fetches the picture and the sound in
+  pieces and then joins them. All of that is one download, and it is done when the whole video is there.
 - *Steam* keeps a file for each game that says whether it is whole (`StateFlags`). Steam swaps that file while it
   works, so a game counts as gone only when two looks in a row don't find it.
 - *The internet* is what Windows itself believes (`INetworkListManager`). Lens asks no server.
@@ -137,7 +139,7 @@ ends" is what people try first, shutting down closes every app anyway, and the a
 - "Shutting down in a minute" · The download is done. An app with unsaved work asks you first. **Stop**.
 - It stays up for the whole minute, comes through Do Not Disturb, and goes when it is stopped any other way:
   "stop waiting", the key in Lens Timer. It has no X, a click on it doesn't put it away, and newer
-  notifications don't push it out: gone from the screen, it would still shut the PC down.
+  notifications come in above it and never push it out: gone from the screen, it would still shut the PC down.
 - **Not over a game or a film.** With an app in full screen in front, a notice can't be seen, and a gamepad doesn't
   count as somebody at the keyboard. The minute starts once the full-screen app has gone from the front. A film
   nobody has touched the PC during for 15 minutes counts as over.
@@ -150,7 +152,13 @@ ends" is what people try first, shutting down closes every app anyway, and the a
 isn't what they were waiting for. "Lens didn't shut down the PC. The download was stopped. It ended without a
 finished file." With several, Lens says so the moment one is stopped, while they may still be at the PC: "Lens
 won't shut down the PC. A download was stopped. b.zip is still coming in. Ask again to wait for it." A half file
-that never moved since they asked is an old one: it holds nothing up, also when it is cleared away.
+that never moved since they asked is an old one: it holds nothing up, and clearing it away stops nothing unless
+it was the only one.
+
+**Not while another one is coming in.** After a download, whatever gives a minute's notice also waits for the ones
+that began since they asked: a second film before going to bed, or the next game in Steam's queue, which Steam
+begins only when the one before is done. If the notice is up already, Lens takes it down and says "Lens is waiting
+for another download." Stopping one of those stops nothing else, because it isn't what they asked about.
 
 **Safety** ([AGENTS.md](../../AGENTS.md) §5)
 
@@ -199,7 +207,7 @@ reminder that a timer can't do. Started 2026-12-24.
 - [x] Do Not Disturb lets it, timers and alarms through, on the way out of Lens and on the page
 - [x] Buddy hands the whole sentence over, jumps, says it aloud or shows it, and keeps it for you while you are away
 - [x] What follows: read, put off, done, undone, stopped, held back by a game, left out after sleep, left out when the
-  download was stopped
+  download was stopped, waiting for one that began later
 - [x] Again and again: the time away, a game in between, a restart, the same time every day, "stop reminding me"
 - [x] On GitHub's Windows PC: Notepad closing, a half file turning into a whole one, a busy program going quiet
 - [x] There too: the Dock hidden and put back with Undo, and a notice that Stop ends or that runs out

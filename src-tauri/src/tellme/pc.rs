@@ -6,11 +6,13 @@ use crate::cleaner::steam;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-/// What Lens keeps between two looks: how much of the processor each app had used, and where Steam is.
+/// What Lens keeps between two looks: how much of the processor each app had used, where Steam is, and the
+/// newest file there was, by since when it was asked for.
 #[derive(Default)]
 pub struct Real {
     used: std::collections::HashMap<String, work::Meter>,
     steam: Option<Vec<PathBuf>>,
+    newest: std::collections::HashMap<i64, Option<Coming>>,
 }
 
 fn downloads() -> Option<PathBuf> {
@@ -54,7 +56,7 @@ pub(super) fn landed_in(folder: &Path, was: &Coming) -> Option<String> {
         std::fs::metadata(folder.join(name)).is_ok_and(|m| m.is_file() && m.len() > 0 && touched(&m) > was.made - 60_000)
     };
     if let Some(video) = video_of(&was.file) {
-        let its = |file: &str| is_whole(file) && file.rsplit_once('.').is_some_and(|(name, ending)| name == video && MEDIA.contains(&ending));
+        let its = |file: &str| file.rsplit_once('.').is_some_and(|(name, ending)| name == video && MEDIA.contains(&ending));
         return files_in(folder, its).into_iter().map(|f| f.file).find(|f| new(f));
     }
     if let Some(name) = whole_name(&was.file).filter(|n| new(n)) {
@@ -76,8 +78,14 @@ pub(super) fn coming_in(folder: &Path) -> Vec<Coming> {
     out
 }
 
-pub(super) fn arrived_in(folder: &Path, since: i64) -> Option<String> {
-    files_in(folder, is_whole).into_iter().filter(|f| f.size > 0 && f.made > since).max_by_key(|f| f.made).map(|f| f.file)
+/// The newest finished file made after `since`. Some programs give a file its name first and fill it then, so
+/// it counts once it is as large as at the look before (`was`).
+pub(super) fn arrived_in(folder: &Path, since: i64, was: &mut Option<Coming>) -> Option<String> {
+    let new = files_in(folder, is_whole).into_iter().filter(|f| f.size > 0 && f.made > since).max_by_key(|f| f.made)?;
+    let grown = was.as_ref() != Some(&new);
+    let file = new.file.clone();
+    *was = Some(new);
+    (!grown).then_some(file)
 }
 
 /// What Steam says of a game in its own file: its name, and whether it is whole (4 is "installed,
@@ -97,7 +105,7 @@ pub(super) fn games_in(libraries: &[PathBuf]) -> Vec<Game> {
         for id in all.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit())) {
             if let Some((name, false)) = game_file(&lib, &id) {
                 if !out.iter().any(|g| g.id == id) {
-                    out.push(Game { id, name, gone: 0 });
+                    out.push(Game { id, name, ..Default::default() });
                 }
             }
         }
@@ -152,7 +160,7 @@ impl Pc for Real {
     }
 
     fn arrived(&mut self, since: i64) -> Option<String> {
-        arrived_in(&downloads()?, since)
+        arrived_in(&downloads()?, since, self.newest.entry(since).or_default())
     }
 
     fn games(&mut self) -> Vec<Game> {
