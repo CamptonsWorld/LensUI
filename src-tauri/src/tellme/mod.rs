@@ -1023,13 +1023,14 @@ impl For {
     }
 
     /// Downloads that began after they asked are waited for as well, where what follows would cut them short:
-    /// "then shut down the PC". True when there is a new one.
+    /// "then shut down the PC". True when there is a new one, or one that stood still goes on.
     fn take_in(&mut self, coming: &[Coming], steam: Vec<Game>, now: i64) -> bool {
         let For::Download { files, games, done, ready, since, .. } = self else { return false };
         // Nothing had begun when they asked, so the next one is meant (`download`).
         if files.is_empty() && games.is_empty() && done.is_empty() && ready.is_empty() {
             return false;
         }
+        let goes_on = files.iter().any(|f| coming.iter().find(|c| f.was.is(c)).is_some_and(|c| c.size > f.was.size));
         let had = files.len() + games.len();
         for c in coming.iter().filter(|c| c.made > *since && !done.contains(&c.file)) {
             if !files.iter().any(|f| f.was.is(c) || f.was.made == c.made) {
@@ -1041,7 +1042,7 @@ impl For {
                 games.push(Game { late: true, ..g });
             }
         }
-        files.len() + games.len() > had
+        goes_on || files.len() + games.len() > had
     }
 
     fn download(&mut self, pc: &mut dyn Pc, now: i64, joined: bool, asked: &str, cuts: bool) -> Look {
@@ -1371,7 +1372,8 @@ impl Wait {
             news.push(News::Say(self.clone(), self.left_out(&due.what)));
             return false;
         }
-        // The next game in Steam's queue begins only when the one before is done.
+        // The next game in Steam's queue begins only when the one before is done, and a download that stood still
+        // when this was decided can go on.
         if matches!(self.what, For::Download { .. }) && self.what.take_in(&pc.coming(), pc.games(), now) {
             self.due = None;
             if due.at.is_some() {

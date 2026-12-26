@@ -756,6 +756,26 @@ fn a_later_download_takes_no_shutdown_away() {
     grow(&mut r, "a.iso", 90);
     lands(&mut r, "a.iso.crdownload", "a.iso");
     notice(&mut r, 4, "a.iso has finished downloading. ");
+    // It goes on again while the notice is up, or while a game in front holds the notice back.
+    for cover in [None, Some(Cover::Game)] {
+        let mut r = asked("a.iso.crdownload");
+        begins(&mut r, "b.mkv.crdownload");
+        grow(&mut r, "", 3);
+        grow(&mut r, "a.iso", 90);
+        r.pc.cover = cover;
+        lands(&mut r, "a.iso.crdownload", "a.iso");
+        if cover.is_none() {
+            notice(&mut r, 4, "a.iso has finished downloading. ");
+            r.pc.coming[0].size += 5;
+            assert!(matches!(r.news(2), Some(News::Say(_, t)) if t.title == "Lens is waiting for another download" && t.body == "Lens will shut down the PC when b.mkv has finished downloading."));
+        }
+        assert_eq!(r.news(10), None);
+        grow(&mut r, "b.mkv", 60);
+        r.pc.cover = None;
+        grow(&mut r, "b.mkv", 60);
+        lands(&mut r, "b.mkv.crdownload", "b.mkv");
+        notice(&mut r, 4, "2 downloads are done. ");
+    }
     // It is another game, and ready first.
     let mut r = asked("a.iso.crdownload");
     grow(&mut r, "a.iso", 3);

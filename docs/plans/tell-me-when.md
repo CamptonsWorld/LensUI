@@ -158,8 +158,10 @@ it was the only one.
 **Not while another one is coming in.** After a download, whatever gives a minute's notice also waits for the ones
 that began since they asked: a second film before going to bed, or the next game in Steam's queue, which Steam
 begins only when the one before is done. If the notice is up already, Lens takes it down and says "Lens is waiting
-for another download." A later download only holds things up while it is coming in. Nothing else changes when it is
-stopped, paused or done first, because it isn't what the person asked about.
+for another download." One that stood still and goes on again counts too. A later download only holds things up
+while it is coming in. Nothing else changes when it is stopped, paused or done first, because it isn't what the
+person asked about. The one exception is a later game paused in Steam: Lens can't tell it from one that waits its
+turn, so it waits until the game is done or taken out of the queue.
 
 **Safety** ([AGENTS.md](../../AGENTS.md) §5)
 
