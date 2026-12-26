@@ -681,7 +681,7 @@ const LEFT_OUT: &[(&str, &[&str])] = &[
         "config-redacted.json", "coreapps-timers.json", "flakes.json", "history.json", "recent.json", "results.json", "search-usage.json",
         "tellme.json",
     ]),
-    ("how this run of Lens is going", &["boot-guard.json", "bridge-endpoint.json", "features.json", "mcp-endpoint.json"]),
+    ("how this run of Lens is going", &["boot-guard.json", "bridge-endpoint.json", "features.json", "mcp-endpoint.json", "previous.json"]),
 ];
 
 /// Every `"name.json"` in Lens's code outside tests and comments; `settings.json` with its source

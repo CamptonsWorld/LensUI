@@ -41,6 +41,8 @@ static CLOAKED: AtomicBool = AtomicBool::new(false);
 pub(crate) enum Step {
     Nothing,
     Cloak,
+    /// Still frozen: the windows that refused, or came up since, are asked again.
+    CloakRest,
     Uncloak,
 }
 
@@ -50,6 +52,7 @@ pub(crate) fn step(stalled: Option<Duration>, cloaked: bool, quitting: bool, up:
     let after = if up < STARTING_FOR { CLOAK_AFTER_STARTING } else { CLOAK_AFTER };
     match (stalled, cloaked) {
         (Some(d), false) if d >= after && !quitting => Step::Cloak,
+        (Some(_), true) if !quitting => Step::CloakRest,
         (None, true) => Step::Uncloak,
         _ => Step::Nothing,
     }
@@ -164,6 +167,16 @@ pub(crate) fn start(app: &tauri::AppHandle) {
                             cloaked_windows.len()
                         );
                     }
+                    Step::CloakRest => {
+                        let left: Vec<isize> = win::own_visible_windows()
+                            .into_iter()
+                            .filter(|h| !cloaked_windows.contains(h) && win::set_cloak(*h, true))
+                            .collect();
+                        if !left.is_empty() {
+                            eprintln!("[Lens UI] {} more Lens window(s) stepped out of the way.", left.len());
+                            cloaked_windows.extend(left);
+                        }
+                    }
                     Step::Uncloak => {
                         for h in cloaked_windows.drain(..) {
                             // A window whose page is down stays out of the way until the page is
@@ -202,7 +215,8 @@ mod tests {
         assert_eq!(step(None, false, false, up), Step::Nothing);
         assert_eq!(step(Some(Duration::from_millis(5999)), false, false, up), Step::Nothing);
         assert_eq!(step(Some(CLOAK_AFTER), false, false, up), Step::Cloak);
-        assert_eq!(step(Some(Duration::from_secs(9)), true, false, up), Step::Nothing, "once per freeze");
+        assert_eq!(step(Some(Duration::from_secs(9)), true, false, up), Step::CloakRest, "one that refused is asked again");
+        assert_eq!(step(Some(Duration::from_secs(9)), true, true, up), Step::Nothing);
         assert_eq!(step(None, true, false, up), Step::Uncloak);
         assert_eq!(step(Some(Duration::from_secs(9)), false, true, up), Step::Nothing, "Quit hides them itself");
     }

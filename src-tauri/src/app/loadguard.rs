@@ -212,7 +212,7 @@ fn reveal(app: &AppHandle, took: Duration) {
     // posted to the main thread, which can be busy for a moment), so the desktop never goes
     // empty and nothing moves.
     let dock = app.get_webview_window("dock");
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         let t0 = std::time::Instant::now();
         while t0.elapsed() < Duration::from_secs(5) {
             if dock.as_ref().map_or(true, |d| d.fast_is_visible().unwrap_or(false)) {
@@ -301,7 +301,7 @@ pub(crate) fn ready_budget(timeout: Duration, building_update: bool) -> Duration
     }
 }
 
-fn app_handle() -> &'static OnceLock<AppHandle> {
+pub(crate) fn app_handle() -> &'static OnceLock<AppHandle> {
     static APP: OnceLock<AppHandle> = OnceLock::new();
     &APP
 }
@@ -371,11 +371,11 @@ pub(crate) fn start(app: &AppHandle) {
     let _ = app_handle().set(app.clone());
     {
         let app = app.clone();
-        thread::spawn(move || reveal_when_ready(app));
+        crate::failsafe::thread::spawn(move || reveal_when_ready(app));
     }
     for label in GUARDED {
         let app = app.clone();
-        thread::spawn(move || watch(app, label));
+        crate::failsafe::thread::spawn(move || watch(app, label));
     }
 }
 
@@ -391,13 +391,21 @@ pub(crate) fn browser_gone() {
     let Some(app) = app_handle().get().cloned() else {
         return;
     };
-    thread::spawn(move || {
-        // Let the other pages' failure reports arrive first.
-        thread::sleep(Duration::from_millis(500));
+    let fresh = move || {
         // Not the update swap (a second Lens beside this one): on 2026-12-16 it didn't come up in
         // a PC out of memory. Quit, and the guardian starts the fresh Lens (app/fresh_start.rs).
         crate::app::fresh_start::restart(&app, "WebView2's browser process ended");
+    };
+    let later = fresh.clone();
+    let started = crate::failsafe::thread::spawn(move || {
+        // Let the other pages' failure reports arrive first.
+        thread::sleep(Duration::from_millis(500));
+        later();
     });
+    // A PC out of memory may refuse the thread, and this is what gives the person their desktop back.
+    if !started {
+        fresh();
+    }
 }
 
 /// A guarded page's renderer exited (app::renderer). Its watch thread picks that up within a
@@ -421,7 +429,7 @@ pub(crate) fn kick(label: &str) {
         }
         let idle = ticks().lock().unwrap_or_else(|e| e.into_inner()).get(label).map(|t| t.elapsed()).unwrap_or_default();
         let app2 = app.clone();
-        thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             let main = match main_thread_answers(&app2, Duration::from_secs(1)) {
                 Some(d) => format!("the main thread answers in {}ms", d.as_millis()),
                 None => "the main thread did not answer within 1s".to_string(),
@@ -433,7 +441,7 @@ pub(crate) fn kick(label: &str) {
     }
     eprintln!("[Lens UI] No load guard was watching the {label} page; starting one to reload it.");
     crate::tester::log("warn", "loadguard", &format!("no watch thread for {label}; restarted"));
-    thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         let Some(_running) = Running::claim(label) else {
             return;
         };
@@ -488,7 +496,7 @@ fn revive(app: &AppHandle, label: &'static str) {
 fn page_url(win: &tauri::WebviewWindow, limit: Duration) -> Option<tauri::Url> {
     let (tx, rx) = std::sync::mpsc::channel();
     let win = win.clone();
-    thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         let _ = tx.send(win.url().ok());
     });
     rx.recv_timeout(limit).ok().flatten()
@@ -500,7 +508,7 @@ fn page_url(win: &tauri::WebviewWindow, limit: Duration) -> Option<tauri::Url> {
 /// reload a page whose renderer died meanwhile. Returns whether `f` finished in time.
 fn bounded(limit: Duration, f: impl FnOnce() + Send + 'static) -> bool {
     let (tx, rx) = std::sync::mpsc::channel();
-    thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         f();
         let _ = tx.send(());
     });
@@ -1070,7 +1078,7 @@ Windows taskbar.\n\nLens keeps trying in the background and puts them back by it
 If they still don't load in a couple of minutes, Lens may restart itself. To restart Lens now, \
 right-click its icon by the clock and choose Restart Lens. If this keeps happening, run \
 Fix-My-Desktop.bat in the Lens folder.";
-    thread::spawn(move || notify(message));
+    crate::failsafe::thread::spawn(move || notify(message));
 }
 
 #[cfg(windows)]

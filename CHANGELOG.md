@@ -82,6 +82,17 @@ up and migrates `%APPDATA%\LensUI` where it can.
   it again at any time, or choose Remove the lock.
 - **Clear browsing data covers every unlocked space.** It clears spaces with no open tab too, and
   names any space it didn't clear.
+- **A start that gets stuck starts over.** If Lens is still starting after a minute and a half, it
+  closes and starts again by itself. Open Lens while it's frozen and it offers to close and start
+  fresh. Not yet checked on a real PC.
+- **An update that doesn't start can be taken back.** Lens keeps the version before an update until the
+  new one has come up. If the new one fails twice, Lens offers to go back, with your settings. Not yet
+  checked on a real PC.
+- **Lens Magic keeps your last answer.** Open it again up to ten minutes after an answer finishes: the
+  answer, its steps and Undo are still there. A routine carries on while it's closed, and Open in
+  Command brings the answer along.
+- **Connected apps show what they do.** Every change a connected app makes now shows the "is
+  controlling Lens" banner and stops when you press Stop, with an Undo where Lens can put it back.
 
 ### Fixed
 - **Lens Browser's menus follow your hand.** The right-click menu, the Magic menu and Lens's buttons on
@@ -171,6 +182,16 @@ up and migrates `%APPDATA%\LensUI` where it can.
   registry key.
 - **Lens Live closes only Lens.** Starting it no longer ends the Claude app's Lens tools or another
   program.
+- **A frozen program no longer holds up Lens.** Tiling, window layouts, desktop icons and the wallpaper
+  skip a window that has stopped answering, and Quit and sign-out put everything else back on time.
+- **Lens holds up better when memory runs low.** It frees what it can, waits to show a large wallpaper
+  until there's room, and stays open if Windows can't start one of its jobs.
+- **Stop works at once.** Stop now works before the answer starts, and a long answer is no longer cut
+  off after a few minutes.
+- **Undo works while Pause agents is on.** So does Apply in Lens Studio.
+- **Undo after a voice command no longer freezes the Dock.**
+- **A busy page stays in view.** Lens Browser used to cover a page that was only busy or was asking you
+  something. Now a small bar tells you, and Reload also works after the browser engine crashes.
 
 ## [0.7.6] - 2026-12-23
 

@@ -124,9 +124,9 @@ mod win {
         // From this (the UI) thread `run_on_main_thread` would run the dialog right here, inside
         // the handler. Posted from another thread it runs on a later turn of the UI loop.
         let app = app.clone();
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             let app2 = app.clone();
-            let _ = app.run_on_main_thread(move || {
+            let _ = crate::app::mainwatch::on_main(&app, "the Save as window", move || {
                 crate::failsafe::guard::ffi_guard("browser.save_ask_dialog", (), || ask(&app2, id, &url, &suggested));
             });
         });

@@ -54,6 +54,8 @@ pub struct Journal {
     pub minimized: Vec<isize>,
     pub wallpaper_attached: bool,
     pub tray_host: bool,
+    /// This Lens runs in Safe Mode, and so does the one started after it if it crashes.
+    pub safe_mode: bool,
 }
 
 impl Journal {
@@ -72,6 +74,7 @@ impl Journal {
             && self.minimized == other.minimized
             && self.wallpaper_attached == other.wallpaper_attached
             && self.tray_host == other.tray_host
+            && self.safe_mode == other.safe_mode
     }
 
     /// An updated Lens started by a swap takes over what the previous Lens had hidden, so if it

@@ -77,6 +77,44 @@ fn own_card(tool: &str, args: &serde_json::Value, summary: &str) -> serde_json::
     })
 }
 
+/// One request in flight. However it ends, also in a crash or because Windows gave it no thread,
+/// it leaves the list of running ones and the page that asked is told.
+struct Run {
+    id: String,
+    app: AppHandle,
+    told: bool,
+}
+
+impl Run {
+    /// A request for a model: only so many run at once.
+    fn start(app: &AppHandle) -> Result<(Run, std::sync::Arc<std::sync::atomic::AtomicBool>), String> {
+        let (id, cancel) = ai::runtime().start()?;
+        Ok((Run { id, app: app.clone(), told: false }, cancel))
+    }
+
+    /// The person's own command or routine, which needs no model: always taken, also right after a
+    /// Stop.
+    fn start_own(app: &AppHandle) -> Result<(Run, std::sync::Arc<std::sync::atomic::AtomicBool>), String> {
+        let (id, cancel) = ai::runtime().start_own()?;
+        crate::presence::person_starts();
+        Ok((Run { id, app: app.clone(), told: false }, cancel))
+    }
+
+    fn finished(mut self) {
+        self.told = true;
+    }
+}
+
+impl Drop for Run {
+    fn drop(&mut self) {
+        ai::runtime().finish(&self.id);
+        if !self.told {
+            let error = Some("That stopped unexpectedly. Try again.".to_string());
+            TauriSink { app: self.app.clone() }.done(&DoneEvent { id: self.id.clone(), provider: String::new(), model: String::new(), usage: None, error });
+        }
+    }
+}
+
 /// The shared approval card's data for a step the assistant proposed.
 fn proposal_preview(app: &AppHandle, ev: &ToolProposalEvent) -> serde_json::Value {
     use serde_json::json;
@@ -117,10 +155,11 @@ fn transport() -> Arc<dyn Transport> {
 
 /// Runs `f` on a fresh OS thread (outside the async runtime) and waits for it.
 async fn off_runtime<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
-    tauri::async_runtime::spawn_blocking(move || std::thread::spawn(f).join())
+    tauri::async_runtime::spawn_blocking(move || crate::failsafe::thread::start(f).and_then(|h| h.join().ok()))
         .await
-        .map_err(|_| "Lens Magic hit an internal error.".to_string())?
-        .map_err(|_| "Lens Magic hit an internal error.".to_string())
+        .ok()
+        .flatten()
+        .ok_or_else(|| "Lens Magic hit an internal error.".to_string())
 }
 
 /// Loopback probe (or the user's own endpoint). Call only off the async runtime.
@@ -288,10 +327,14 @@ pub(crate) fn ai_ask(app: AppHandle, req: AiRequest) -> Result<String, String> {
         }
     }
 
-    let (id, cancel) = ai::runtime().start();
+    if req.allow_tools || req.new_task {
+        crate::presence::person_starts();
+    }
+    let (run, cancel) = Run::start(&app)?;
+    let id = run.id.clone();
     let request_id = id.clone();
     let allow_tools = req.allow_tools && cfg.allow_tools;
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         let started = Instant::now();
         let sink = TauriSink { app: app.clone() };
         let req = AiRequest { allow_tools, ..req };
@@ -327,7 +370,7 @@ pub(crate) fn ai_ask(app: AppHandle, req: AiRequest) -> Result<String, String> {
         if cfg.usage_log {
             ai::append_usage(&ai::usage_line(&done, &fields, &tools_run, started.elapsed().as_millis() as u64));
         }
-        ai::runtime().finish(&request_id);
+        run.finished();
     });
     Ok(id)
 }
@@ -366,16 +409,18 @@ pub(crate) fn ai_run_intent(app: AppHandle, intent: Intent) -> Result<String, St
     if !cfg.allow_tools {
         return Err("AI actions are turned off in Lens settings › Lens Magic.".into());
     }
-    let (id, cancel) = ai::runtime().start();
+    let (run, cancel) = Run::start_own(&app)?;
+    let id = run.id.clone();
     let request_id = id.clone();
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         let sink = TauriSink { app: app.clone() };
         // While Lens watches what they do, what they tell it is part of that (pc/watch.rs).
         let steps = intent.args[SAID].as_str().map(|said| (session::told(None), ai::steps_told(said)).1).unwrap_or_default();
-        let done = without_model(&app, &cfg, &request_id, &cancel, &sink, |deps| ai::run_intent(&request_id, &intent, deps));
+        let done = without_model(&app, &cfg, &cancel, &sink, |deps| ai::run_intent(&request_id, &intent, deps));
         for step in steps.iter().filter(|_| done.error.is_none()) {
             session::told(Some(step));
         }
+        run.finished();
     });
     Ok(id)
 }
@@ -384,7 +429,7 @@ pub(crate) fn ai_run_intent(app: AppHandle, intent: Intent) -> Result<String, St
 const SAID: &str = "_said";
 
 /// Runs something that needs no model, on this thread: the same tools, cards, Pause and Undo.
-fn without_model(app: &AppHandle, cfg: &AiConfig, id: &str, cancel: &AtomicBool, sink: &dyn AiSink, run: impl FnOnce(&RunDeps) -> (DoneEvent, Vec<String>)) -> DoneEvent {
+fn without_model(app: &AppHandle, cfg: &AiConfig, cancel: &AtomicBool, sink: &dyn AiSink, run: impl FnOnce(&RunDeps) -> (DoneEvent, Vec<String>)) -> DoneEvent {
     let started = Instant::now();
     let host = LensToolHost { app: app.clone() };
     let deps = RunDeps {
@@ -404,7 +449,6 @@ fn without_model(app: &AppHandle, cfg: &AiConfig, id: &str, cancel: &AtomicBool,
     if cfg.usage_log {
         ai::append_usage(&ai::usage_line(&done, &[], &tools_run, started.elapsed().as_millis() as u64));
     }
-    ai::runtime().finish(id);
     done
 }
 
@@ -456,8 +500,10 @@ pub(crate) fn run_here(app: &AppHandle, intent: &Intent, waits: &(dyn Fn() + Syn
         return Err("AI actions are turned off in Lens settings › Lens Magic.".into());
     }
     let sink = Listening { ui: TauriSink { app: app.clone() }, waits, said: Mutex::new(Said { text: String::new(), undo: Vec::new(), error: None }) };
-    let (id, cancel) = ai::runtime().start();
-    let done = without_model(app, &cfg, &id, &cancel, &sink, |deps| ai::run_intent(&id, intent, deps));
+    let (run, cancel) = Run::start_own(app)?;
+    let id = run.id.clone();
+    let done = without_model(app, &cfg, &cancel, &sink, |deps| ai::run_intent(&id, intent, deps));
+    run.finished();
     let said = sink.said.into_inner().unwrap_or_else(|e| e.into_inner());
     Ok(Said { error: done.error, ..said })
 }
@@ -621,19 +667,21 @@ pub(crate) fn magic_run_routine(app: AppHandle, id: String) -> Result<String, St
     if saved.is_none() && routine.steps.is_empty() {
         return Err(format!("{} has no steps yet.", routine.name));
     }
-    let (rid, cancel) = ai::runtime().start();
+    let (run, cancel) = Run::start_own(&app)?;
+    let rid = run.id.clone();
     let request_id = rid.clone();
     // An app that comes up now is nothing that they opened.
     let watched = session::told(None);
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         let sink = TauriSink { app: app.clone() };
-        let done = without_model(&app, &cfg, &request_id, &cancel, &sink, |deps| match &saved {
+        let done = without_model(&app, &cfg, &cancel, &sink, |deps| match &saved {
             Some(run) => ai::run_saved(&request_id, &run.name, &run.steps, deps),
             None => ai::run_routine(&request_id, &routine.name, &routine.steps, deps),
         });
         for step in routine.steps.iter().filter(|_| watched && done.error.is_none()) {
             session::told(Some(step));
         }
+        run.finished();
     });
     Ok(rid)
 }
@@ -671,7 +719,7 @@ pub(crate) fn ai_local_pull(app: AppHandle, model: Option<String>) -> Result<Str
         return Err("That isn't a model name Ollama knows.".into());
     }
     let name = model.clone();
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         let emit = |status: &str, completed: u64, total: u64, done: bool, error: Option<String>| {
             let _ = app.emit("lens://ai/local-pull", serde_json::json!({ "model": name, "status": status, "completed": completed, "total": total, "done": done, "error": error }));
         };

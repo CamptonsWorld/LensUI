@@ -17,11 +17,14 @@ pub(crate) fn list_desktop_items_cmd() -> Vec<DesktopItem> {
     })
 }
 
-#[tauri::command]
+// Async: the change waits for Explorer (at most 1.5 s), which must never hold the main thread.
+#[tauri::command(async)]
 pub(crate) fn set_desktop_icons_hidden_cmd(hide: bool) -> bool {
-    crate::app::desktop_folder::set_user_hidden(hide);
-    set_desktop_icons_hidden(hide);
-    is_desktop_icons_hidden()
+    crate::blocking::block_here(|| {
+        crate::app::desktop_folder::set_user_hidden(hide);
+        set_desktop_icons_hidden(hide);
+        is_desktop_icons_hidden()
+    })
 }
 
 // Async so the desktop tab's poll never waits on the main thread (it reads one flag).
@@ -244,7 +247,7 @@ pub(crate) fn glide_hide_surface(app: &AppHandle, label: &str) {
     let app_clone = app.clone();
     let label_owned = label.to_string();
     let fallback_ms = exit_fallback_ms(label);
-    thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         thread::sleep(Duration::from_millis(fallback_ms));
         finish_hide(&app_clone, &label_owned, gen);
     });
@@ -660,7 +663,7 @@ fn qs_hover_watch(app: &AppHandle) {
         h.generation
     };
     let app = app.clone();
-    thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         let mut outside_since: Option<std::time::Instant> = None;
         loop {
             thread::sleep(Duration::from_millis(QS_HOVER_TICK_MS));
@@ -1180,7 +1183,7 @@ pub(crate) fn peek_native_taskbar_cmd(seconds: u64) {
     // cannot end the peek early; the timer below lets go itself.
     crate::win_taskbar::begin_peek(shown_for + Duration::from_secs(2));
     set_native_taskbar_hidden(false);
-    thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         thread::sleep(shown_for);
         // Only the most recent peek re-hides, and only if the user still wants the taskbar hidden.
         if TASKBAR_PEEK_GEN.load(Ordering::SeqCst) == gen {

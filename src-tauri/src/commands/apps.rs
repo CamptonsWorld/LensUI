@@ -361,7 +361,7 @@ fn spawn_winget_job(app: AppHandle, job_id: String, app_id: String, op: String, 
     let child = Arc::new(Mutex::new(Some(child)));
     let cancelled = Arc::new(std::sync::atomic::AtomicBool::new(false));
     jobs().lock().map_err(|_| "busy")?.insert(job_id.clone(), Job { child: child.clone(), cancelled: cancelled.clone() });
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         let mut parser = progress::ProgressParser::new();
         let mut buf = [0u8; 4096];
         let mut carry: Vec<u8> = Vec::new();

@@ -28,11 +28,16 @@
 //! instead: one Claude Code stays open for the talk, and it may be offered Lens's tools.
 
 use super::claude_talk::Talking;
-use super::{Block, ChatRequest, Output, Provider, Role};
+use super::{read_stream_lines, Block, ChatRequest, Output, Pieces, Provider, Role};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::time::Duration;
+
+/// How long Claude Code may say nothing. It tries again by itself when Claude is busy, and says
+/// nothing while it does, so this is longer than the wait for a service.
+const QUIET: Duration = Duration::from_secs(300);
 
 /// The route's id in `AiConfig::claude_via`.
 pub const VIA: &str = "plan";
@@ -230,17 +235,17 @@ fn first_line(s: &str) -> String {
 /// Runs the program and feeds its output lines. Swappable for tests.
 pub trait Runner: Send + Sync {
     /// Starts `exe args…` in `dir`, writes `stdin`, closes it, and calls `on_line` for each line
-    /// of output until it returns false (then the program is stopped). Returns what it printed on
-    /// stderr (trimmed to a few lines).
-    fn run(&self, exe: &Path, args: &[String], dir: &Path, stdin: &str, on_line: &mut dyn FnMut(&str) -> bool) -> Result<String, String>;
+    /// of output until it returns false or `cancel` is set (then the program is stopped). Returns
+    /// what it printed on stderr (trimmed to a few lines).
+    fn run(&self, exe: &Path, args: &[String], dir: &Path, stdin: &str, cancel: &AtomicBool, on_line: &mut dyn FnMut(&str) -> bool) -> Result<String, String>;
 }
 
 /// The real runner: the program itself, no shell, no console window.
 pub struct ProcessRunner;
 
 impl Runner for ProcessRunner {
-    fn run(&self, exe: &Path, args: &[String], dir: &Path, stdin: &str, on_line: &mut dyn FnMut(&str) -> bool) -> Result<String, String> {
-        use std::io::{BufRead, BufReader, Read, Write};
+    fn run(&self, exe: &Path, args: &[String], dir: &Path, stdin: &str, cancel: &AtomicBool, on_line: &mut dyn FnMut(&str) -> bool) -> Result<String, String> {
+        use std::io::{BufReader, Read, Write};
         use std::process::{Command, Stdio};
         if !runnable(exe) {
             return Err(NOT_INSTALLED.into());
@@ -256,32 +261,60 @@ impl Runner for ProcessRunner {
         crate::failsafe::job::adopt(&child); // the run ends with Lens
         // The question goes in on stdin, then stdin closes so Claude Code starts.
         let input = stdin.to_string();
-        let mut sin = child.stdin.take().ok_or("Couldn't start Claude Code.")?;
-        let writer = std::thread::spawn(move || {
-            let _ = sin.write_all(input.as_bytes());
-        });
-        let mut serr = child.stderr.take().ok_or("Couldn't start Claude Code.")?;
-        let err_reader = std::thread::spawn(move || {
-            let mut s = String::new();
-            let _ = serr.read_to_string(&mut s);
-            s
-        });
-        let out = child.stdout.take().ok_or("Couldn't start Claude Code.")?;
-        let mut stopped = false;
-        for line in BufReader::new(out).lines() {
-            let Ok(line) = line else { break };
-            if !on_line(&line) {
-                stopped = true;
-                break;
+        let (sin, serr, out) = (child.stdin.take(), child.stderr.take(), child.stdout.take());
+        let (said_tx, said) = std::sync::mpsc::channel();
+        let (tx, pieces) = std::sync::mpsc::channel();
+        let reading = crate::failsafe::thread::spawn(move || {
+            if let Some(mut p) = sin {
+                let _ = p.write_all(input.as_bytes());
             }
-        }
-        if stopped {
+        }) && crate::failsafe::thread::spawn(move || {
+            let mut s = String::new();
+            if let Some(mut p) = serr {
+                let _ = p.read_to_string(&mut s);
+            }
+            let _ = said_tx.send(s);
+        }) && crate::failsafe::thread::spawn(move || {
+            let mut buf = [0u8; 16 * 1024];
+            if let Some(mut p) = out {
+                while let Ok(n @ 1..) = p.read(&mut buf) {
+                    if tx.send(Ok(buf[..n].to_vec())).is_err() {
+                        break;
+                    }
+                }
+            }
+        });
+        if !reading {
             let _ = child.kill();
+            let _ = child.wait();
+            return Err("Couldn't start Claude Code.".into());
         }
-        let _ = child.wait();
-        let _ = writer.join();
-        let err = err_reader.join().unwrap_or_default();
+        let mut stopped = false;
+        let read = read_stream_lines(BufReader::new(Pieces::new(pieces, QUIET, cancel)), &mut |line| {
+            let go = on_line(line);
+            stopped |= !go;
+            go
+        });
+        if stopped || read.is_err() || cancel.load(Ordering::Relaxed) || !ended_within(&mut child, Duration::from_secs(5)) {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        read?;
+        // Something Claude Code started may still hold this open: not waited for long.
+        let err = said.recv_timeout(Duration::from_secs(2)).unwrap_or_default();
         Ok(err.lines().take(6).collect::<Vec<_>>().join("\n"))
+    }
+}
+
+/// True once the program has ended by itself.
+fn ended_within(child: &mut std::process::Child, limit: Duration) -> bool {
+    let since = std::time::Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => return true,
+            Ok(None) if since.elapsed() < limit => std::thread::sleep(Duration::from_millis(30)),
+            _ => return false,
+        }
     }
 }
 
@@ -342,7 +375,7 @@ impl Provider for ClaudePlanProvider {
         let mut out = Output::default();
         let mut streamed = false;
         let mut done: Option<(bool, String)> = None;
-        let printed_err = self.runner.run(exe, &args(&system_file), &self.dir, &compose(req), &mut |line| {
+        let printed_err = self.runner.run(exe, &args(&system_file), &self.dir, &compose(req), cancel, &mut |line| {
             if cancel.load(Ordering::Relaxed) {
                 return false;
             }
@@ -432,9 +465,10 @@ pub fn status() -> PlanStatus {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
-    let (signed_in, other_sign_in) = match cmd.output() {
-        Ok(o) => read_auth(&String::from_utf8_lossy(&o.stdout)),
-        Err(_) => (false, false),
+    let asked = crate::failsafe::call::with_timeout("claude auth status", Duration::from_secs(15), move || cmd.output());
+    let (signed_in, other_sign_in) = match asked {
+        Ok(Ok(o)) => read_auth(&String::from_utf8_lossy(&o.stdout)),
+        _ => (false, false),
     };
     PlanStatus { installed: true, npm_only: false, signed_in, other_sign_in }
 }
@@ -474,7 +508,7 @@ mod tests {
         seen: Mutex<Option<(Vec<String>, String)>>,
     }
     impl Runner for Spy {
-        fn run(&self, _exe: &Path, args: &[String], _dir: &Path, stdin: &str, on_line: &mut dyn FnMut(&str) -> bool) -> Result<String, String> {
+        fn run(&self, _exe: &Path, args: &[String], _dir: &Path, stdin: &str, _: &AtomicBool, on_line: &mut dyn FnMut(&str) -> bool) -> Result<String, String> {
             *self.seen.lock().unwrap() = Some((args.to_vec(), stdin.to_string()));
             for l in &self.lines {
                 if !on_line(l) {

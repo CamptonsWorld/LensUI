@@ -125,6 +125,7 @@ pub(crate) fn apply_system_wide(cfg: &LensConfig, write_win_accent: bool, epoch:
             && crate::app::theme_apply::changed("accent", &cfg.theme.custom_accent)
         {
             let _ = set_windows_accent_color(&cfg.theme.custom_accent);
+            crate::app::theme_apply::note_accent_written(epoch);
         }
     }
     if frames_of(cfg) != win_dwm_engine::Frames::Lens {
@@ -232,9 +233,7 @@ pub(crate) fn put_in_place(app: &AppHandle, new_config: LensConfig) -> std::sync
 
     // "Also use this accent in Windows" turned off: put Windows' own accent back now.
     if prev_config.theme.write_windows_accent && !new_config.theme.write_windows_accent {
-        let _io = crate::app::theme_apply::cancel_accent_writes();
-        let _ = crate::win_theme::restore_windows_accent();
-        crate::app::theme_apply::forget_written_accent();
+        crate::app::theme_apply::restore_accent_soon();
     }
     // Other apps' windows wait until setup is done, also while it is still open (app::first_setup).
     let wait = crate::app::first_setup::setup_pending(&new_config);

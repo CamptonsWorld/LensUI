@@ -155,7 +155,7 @@ impl ToolServer {
                         continue;
                     }
                     let (shared, key) = (shared.clone(), key.clone());
-                    std::thread::spawn(move || {
+                    crate::failsafe::thread::spawn(move || {
                         // Counted down on the way out even if this panics.
                         struct Slot<'a>(&'a Shared);
                         impl Drop for Slot<'_> {

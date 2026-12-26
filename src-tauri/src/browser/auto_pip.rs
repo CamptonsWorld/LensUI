@@ -101,7 +101,7 @@ pub fn run_with_gesture(view: &Webview, expr: String, done: impl FnOnce(Option<S
             crate::failsafe::guard::ffi_guard("browser.auto_pip", Ok(()), || {
                 let answer = if res.is_ok() { answer_of(&json) } else { None };
                 // Off the main thread: `done` may take the runtime lock and emit.
-                std::thread::spawn(move || done(answer));
+                crate::failsafe::thread::spawn(move || done(answer));
                 Ok(())
             })
         }));

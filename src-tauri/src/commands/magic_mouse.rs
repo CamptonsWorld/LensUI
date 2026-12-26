@@ -247,7 +247,13 @@ pub(crate) struct MagicMouseStatus {
     pub pointer_applied: bool,
     pub gestures_on: bool,
     pub hook_live: bool,
+    /// Presses are left alone now: something is in front that Magic Mouse steps aside for, or was
+    /// at the watcher's last look.
     pub stepped_aside: bool,
+    /// Presses the mouse hook brought to Magic Mouse since Lens started.
+    pub presses: u32,
+    /// Why the last press that was left alone was: "stepping aside", "a key was held", "a Lens window", "busy" ("" = none yet).
+    pub left_alone: String,
     pub holds: u32,
     pub grabs: u32,
     pub last: String,
@@ -265,12 +271,18 @@ pub(crate) fn magic_mouse_status() -> MagicMouseStatus {
     let (gestures_on, hook_live, holds, grabs, last) = crate::magic_waves::mouse_win::status();
     #[cfg(not(windows))]
     let (gestures_on, hook_live, holds, grabs, last) = (false, false, 0, 0, String::new());
+    #[cfg(windows)]
+    let (aside, (presses, left_alone)) = (crate::magic_waves::mouse_win::aside(), crate::magic_waves::mouse_win::presses());
+    #[cfg(not(windows))]
+    let (aside, (presses, left_alone)) = (false, (0, ""));
     MagicMouseStatus {
         wanted: WANTED.load(Ordering::SeqCst),
         pointer_applied: applied(),
         gestures_on,
         hook_live,
-        stepped_aside: WANTED.load(Ordering::SeqCst) && step_aside_now(),
+        stepped_aside: WANTED.load(Ordering::SeqCst) && (aside || step_aside_now()),
+        presses,
+        left_alone: left_alone.to_string(),
         holds,
         grabs,
         last,

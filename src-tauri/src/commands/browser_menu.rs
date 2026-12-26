@@ -311,7 +311,7 @@ pub async fn browser_save_url(app: AppHandle, url: String, page: Option<String>)
     }
     let id = host::download_add(&app, &url, None);
     let view = host::view_for(None).ok().map(|(_, v)| v);
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         let result = (|| -> Result<PathBuf, String> {
             let mut resp = fetch(&url, page.as_deref(), |to| tab_cookies(view.as_ref(), to), "Couldn't reach that site. Check your connection and try again.")?;
             if !resp.status().is_success() {

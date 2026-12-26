@@ -701,7 +701,7 @@ pub fn on_window_event(hwnd: isize, shown: bool) {
         if target != active {
             if follow {
                 let t = (target + 1).to_string();
-                std::thread::spawn(move || {
+                crate::failsafe::thread::spawn(move || {
                     let _ = switch_workspace(&t);
                 });
             } else {

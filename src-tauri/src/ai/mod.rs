@@ -310,6 +310,11 @@ pub struct AiRequest {
     /// asks and may use Lens's tools (`providers::claude_talk`). Every other AI ignores it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub talk: Option<TalkPart>,
+    /// The person just asked for this, and it acts outside this request: the first turn of a Lens
+    /// Browser task. A Stop they pressed just before doesn't hold it back. Never set on the later
+    /// turns of a task: those must stay stopped.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub new_task: bool,
 }
 
 /// One ask's place in a talk, for an answerer that remembers what was said before.
@@ -1867,38 +1872,65 @@ pub fn run_request(id: &str, req: &AiRequest, deps: &RunDeps) -> (DoneEvent, Vec
 #[derive(Default)]
 pub struct Runtime {
     pub approvals: Approvals,
-    cancels: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    live: Mutex<HashMap<String, Live>>,
     next: AtomicU64,
 }
 
+/// One request in flight.
+struct Live {
+    /// Raised to stop it.
+    stop: Arc<AtomicBool>,
+    /// It waits on a model, so it counts towards [`MAX_LIVE`].
+    model: bool,
+}
+
+/// How many requests may wait on a model at once. Each holds a thread and a connection for as long as its
+/// answer takes, and a PC's own model answers one at a time anyway.
+pub const MAX_LIVE: usize = 8;
+pub const BUSY: &str = "Lens is already working on 8 things. Wait for one to finish, or press Stop, then ask again.";
+
 impl Runtime {
-    pub fn start(&self) -> (String, Arc<AtomicBool>) {
+    /// A new request for a model: its id and the flag that stops it. Refused while [`MAX_LIVE`] run.
+    pub fn start(&self) -> Result<(String, Arc<AtomicBool>), String> {
+        self.begin(true)
+    }
+
+    /// The same for what needs no model (a command, a routine): never refused for what else runs.
+    pub fn start_own(&self) -> Result<(String, Arc<AtomicBool>), String> {
+        self.begin(false)
+    }
+
+    fn begin(&self, model: bool) -> Result<(String, Arc<AtomicBool>), String> {
+        let mut live = self.live.lock().unwrap_or_else(|e| e.into_inner());
+        if model && live.values().filter(|l| l.model).count() >= MAX_LIVE {
+            return Err(BUSY.into());
+        }
         let n = self.next.fetch_add(1, Ordering::Relaxed) + 1;
         let id = format!("ai-{}-{}", crate::win_mcp::now_ms() % 100_000_000, n);
         let flag = Arc::new(AtomicBool::new(false));
-        self.cancels.lock().unwrap_or_else(|e| e.into_inner()).insert(id.clone(), flag.clone());
-        (id, flag)
+        live.insert(id.clone(), Live { stop: flag.clone(), model });
+        Ok((id, flag))
     }
 
     pub fn finish(&self, id: &str) {
-        self.cancels.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
+        self.live.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
         self.approvals.cancel_request(id);
     }
 
     /// Whether the person called this request off, while it is still running.
     pub fn called_off(&self, id: &str) -> bool {
-        self.cancels.lock().unwrap_or_else(|e| e.into_inner()).get(id).is_some_and(|f| f.load(Ordering::Relaxed))
+        self.live.lock().unwrap_or_else(|e| e.into_inner()).get(id).is_some_and(|l| l.stop.load(Ordering::Relaxed))
     }
 
     /// Requests in flight now (Lens Mobile's Agents tab lists them with a Stop button).
     pub fn live(&self) -> Vec<String> {
-        let mut ids: Vec<String> = self.cancels.lock().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect();
+        let mut ids: Vec<String> = self.live.lock().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect();
         ids.sort();
         ids
     }
 
     pub fn cancel(&self, id: &str) -> bool {
-        let flag = self.cancels.lock().unwrap_or_else(|e| e.into_inner()).get(id).cloned();
+        let flag = self.live.lock().unwrap_or_else(|e| e.into_inner()).get(id).map(|l| l.stop.clone());
         self.approvals.cancel_request(id);
         match flag {
             Some(f) => {
@@ -1913,7 +1945,7 @@ impl Runtime {
 impl Runtime {
     /// Cancels every request in flight (Stop / Esc while Lens is at work). Returns how many.
     pub fn cancel_all(&self) -> usize {
-        let ids: Vec<String> = self.cancels.lock().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect();
+        let ids: Vec<String> = self.live.lock().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect();
         ids.iter().filter(|id| self.cancel(id)).count()
     }
 }

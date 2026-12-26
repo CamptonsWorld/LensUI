@@ -466,7 +466,7 @@ fn steps_that_the_person_did_are_no_work() {
 #[test]
 fn a_step_that_waits_hears_that_its_request_was_called_off() {
     let rt = Runtime::default();
-    let (id, _) = rt.start();
+    let (id, _) = rt.start().unwrap();
     assert!(!rt.called_off(&id));
     rt.cancel(&id);
     assert!(rt.called_off(&id) && !rt.called_off("another"));
@@ -477,7 +477,7 @@ fn a_step_that_waits_hears_that_its_request_was_called_off() {
 #[test]
 fn cancelling_stops_and_clears_approvals() {
     let rt = Runtime::default();
-    let (id, flag) = rt.start();
+    let (id, flag) = rt.start().unwrap();
     let rx = rt.approvals.register(&id, "c1", Origin::Agent);
     assert!(rt.cancel(&id));
     assert!(flag.load(Ordering::Relaxed));
@@ -485,6 +485,27 @@ fn cancelling_stops_and_clears_approvals() {
     assert!(rt.approvals.resolve("c1", true, None).is_err());
     rt.finish(&id);
     assert!(!rt.cancel(&id));
+}
+
+#[test]
+fn only_so_many_requests_run_at_once() {
+    let rt = Runtime::default();
+    let ids: Vec<String> = (0..MAX_LIVE).map(|_| rt.start().unwrap().0).collect();
+    assert_eq!(rt.start().unwrap_err(), BUSY);
+    // What needs no model still runs, and doesn't take a place.
+    let own: Vec<String> = (0..MAX_LIVE).map(|_| rt.start_own().unwrap().0).collect();
+    rt.finish(&ids[0]);
+    assert!(rt.start().is_ok());
+    assert!(own.iter().all(|id| rt.cancel(id)));
+    // Every request the commands start is let go of however it ends.
+    let me = include_str!("../commands/ai.rs");
+    assert_eq!(me.matches("runtime().start()").count(), 1, "only Run::start");
+    assert_eq!(me.matches("runtime().start_own()").count(), 1, "only Run::start_own");
+    assert_eq!(me.matches("runtime().finish(").count(), 1, "only Run's drop");
+    // The later turns of a browser task, and what runs in the background, never lift a Stop.
+    let ask = &me[me.find("fn ai_ask(").unwrap()..];
+    assert!(ask[..ask.find("Run::start(&app)?").unwrap()].contains("if req.allow_tools || req.new_task {\n        crate::presence::person_starts();"));
+    assert_eq!(me.matches("person_starts()").count(), 2);
 }
 
 // --- context ---------------------------------------------------------------------------------

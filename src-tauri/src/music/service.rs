@@ -510,7 +510,7 @@ fn on_new_track(w: &mut Watcher, n: &NowPlaying) {
     w.tracker = Some(super::scrobble::ListenTracker::start(&n.track_key, now_unix_ms() / 1000, n.duration_ms));
     if cfg.lastfm && n.status == "playing" {
         let (a, t, al, d) = (n.artist.clone(), n.title.clone(), n.album.clone(), n.duration_ms);
-        std::thread::spawn(move || super::lastfm::now_playing(&a, &t, &al, d));
+        crate::failsafe::thread::spawn(move || super::lastfm::now_playing(&a, &t, &al, d));
     }
 }
 
@@ -533,7 +533,7 @@ fn tick(w: &mut Watcher) {
             if t.due() {
                 t.scrobbled = true;
                 let (a, ti, al, d, at) = (n.artist.clone(), n.title.clone(), n.album.clone(), n.duration_ms, t.started_unix_s);
-                std::thread::spawn(move || {
+                crate::failsafe::thread::spawn(move || {
                     if let Err(e) = super::lastfm::scrobble(&a, &ti, &al, d, at) {
                         crate::tester::log("warn", "music", &format!("Last.fm scrobble failed: {}", e));
                     }

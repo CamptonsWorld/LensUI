@@ -443,12 +443,20 @@ pub async fn restart_to_update(app: &AppHandle) -> Result<String, String> {
     st.state = "installing".into();
     st.message = format!("Installing Lens {version}…");
     publish(app, st);
+    // A copy of this version first, in case the new one doesn't start here (app/go_back.rs).
+    if let Err(e) = crate::app::go_back::keep(&app.package_info().version.to_string(), &version) {
+        crate::tester::log("warn", "update", &format!("This version could not be kept to go back to: {e}"));
+    }
+    crate::commands::power::leaving_for_an_update();
     crate::commands::power::restore_before_exit(app);
     // The installer starts the new Lens with this one's arguments; it must not ask "Start Lens?".
     crate::app::autostart_guard::note_update_restart();
     if let Err(e) = p.update.install(&p.bytes) {
         crate::tester::log("error", "update", &format!("Installing {version} failed: {e}"));
-        // The desktop is already handed back; start Lens again as it was.
+        // The desktop is already handed back; start Lens again as it was, also in Safe Mode.
+        if crate::failsafe::features::safe_mode() {
+            crate::app::autostart_guard::forget_update_restart();
+        }
         app.restart();
     }
     // Windows: the installer has taken over and Lens is exiting. Elsewhere: start the new build.
@@ -485,7 +493,7 @@ pub fn start_background_check(app: AppHandle) {
                 settings.last_check_ms = now_ms();
                 let _ = save_settings(settings.clone());
                 let st = check(&app).await;
-                if st.state != "available" {
+                if st.state != "available" || didnt_start_here(&st, crate::app::go_back::skipped().as_deref()) {
                     keep_quietly(st);
                 } else if !(settings.mode == "auto" && download(&app).await.is_ok()) {
                     publish_if(&app, st);
@@ -494,6 +502,12 @@ pub fn start_background_check(app: AppHandle) {
             tokio_sleep(15 * 60).await;
         }
     });
+}
+
+/// Pure: the update found is the version that didn't start on this PC (`skipped`): Lens went back
+/// from it, so it is not fetched or announced by itself. Check now still offers it.
+fn didnt_start_here(st: &UpdateStatus, skipped: Option<&str>) -> bool {
+    skipped.is_some() && st.new_version.as_deref() == skipped
 }
 
 /// Source builds: look at origin/main a minute after start, then every 30 minutes, unless updates

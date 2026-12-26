@@ -70,9 +70,10 @@ pub fn voice_answer(yes: bool) {
     voice::answer(yes);
 }
 
-#[tauri::command]
+/// Off the main thread, like `control_undo`: putting a change back can wait on another app.
+#[tauri::command(async)]
 pub fn voice_undo() -> Result<String, String> {
-    voice::undo_last()
+    crate::blocking::block_here(voice::undo_last)
 }
 
 /// A typed command through the same pipeline and gating (HUD text box, settings "Try it").

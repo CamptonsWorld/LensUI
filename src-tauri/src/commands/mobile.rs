@@ -114,7 +114,7 @@ pub(crate) fn open_arcade(app: &AppHandle, game: &str, player: Option<u64>) {
     }
     let app = app.clone();
     let game = game.to_string();
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         let fresh = app.get_webview_window(ARCADE).is_none();
         match ensure(&app, ARCADE) {
             Ok(w) => {
@@ -277,7 +277,7 @@ pub(crate) fn watch_gestures(app: &AppHandle) {
 /// Settings calls this after turning gestures on or off (the setting is saved with the config).
 #[tauri::command]
 pub(crate) fn gestures_apply(app: AppHandle) {
-    std::thread::spawn(move || watch_gestures(&app));
+    crate::failsafe::thread::spawn(move || watch_gestures(&app));
 }
 
 /// Practice is open in Settings or the gestures setup: the camera may run while it is on screen,
@@ -289,7 +289,7 @@ pub(crate) fn gestures_practice(app: AppHandle, on: bool) {
         *CAMERA_TRY.lock().unwrap_or_else(|e| e.into_inner()) = None;
     }
     let _ = app.emit_to(GESTURES, "lens://gestures/practice", on);
-    std::thread::spawn(move || watch_gestures(&app));
+    crate::failsafe::thread::spawn(move || watch_gestures(&app));
 }
 
 /// The gestures setup (or Practice) tries a camera before Finish saves it. `None` goes back to
@@ -378,10 +378,10 @@ fn run_gesture_action(app: &AppHandle, action: &str) -> Result<(), String> {
     match action {
         "overview" => {
             let h = app.clone();
-            app.run_on_main_thread(move || crate::commands::surfaces::toggle_surface(h, "overview".into())).map_err(|_| "Overview couldn't open.".to_string())?;
+            crate::app::mainwatch::on_main(&app, "opening Overview from the phone", move || crate::commands::surfaces::toggle_surface(h, "overview".into())).map_err(|_| "Overview couldn't open.".to_string())?;
         }
         "show_desktop" => {
-            std::thread::spawn(crate::win_hotcorners::toggle_show_desktop);
+            crate::failsafe::thread::spawn(crate::win_hotcorners::toggle_show_desktop);
         }
         "desktop_next" | "desktop_prev" => {
             let next = action == "desktop_next";
@@ -418,7 +418,7 @@ fn run_simple_action(app: &AppHandle, action: &str) {
         }
         "voice" => {
             let a = app.clone();
-            std::thread::spawn(move || {
+            crate::failsafe::thread::spawn(move || {
                 crate::commands::voice::voice_ptt(a.clone(), true);
                 std::thread::sleep(std::time::Duration::from_secs(5));
                 crate::commands::voice::voice_ptt(a, false);

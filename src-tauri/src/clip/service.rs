@@ -180,11 +180,14 @@ pub fn schedule_save() {
     if SAVE_PENDING.swap(true, Ordering::SeqCst) {
         return;
     }
-    std::thread::spawn(|| {
+    let started = crate::failsafe::thread::spawn_marked(&SAVE_PENDING, || {
         std::thread::sleep(Duration::from_millis(1500));
         SAVE_PENDING.store(false, Ordering::SeqCst);
         save_now();
     });
+    if !started {
+        save_now();
+    }
 }
 
 pub fn save_now() {

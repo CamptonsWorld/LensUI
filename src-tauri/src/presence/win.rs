@@ -413,7 +413,7 @@ pub fn sync_hotkey(app: &AppHandle, text: &str) -> bool {
         .on_shortcut(sc, move |_a, _s, ev| {
             if ev.state == ShortcutState::Pressed {
                 let h = h.clone();
-                std::thread::spawn(move || {
+                crate::failsafe::thread::spawn(move || {
                     let on = !super::pause::paused();
                     if let Err(e) = super::set_paused(&h, on) {
                         eprintln!("[Lens presence] saving Pause agents: {e}");

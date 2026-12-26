@@ -184,6 +184,10 @@ fn process(s: &Shared, dir: &Path, id: u32, is_root: bool, now: std::time::Syste
 
 /// Scans `root`. `progress` is called about every 120 ms from the calling thread.
 pub fn scan(root: &Path, threads: usize, cancel: &AtomicBool, progress: &dyn Fn(TreeProgress)) -> Tree {
+    scan_with(root, threads.clamp(1, 16), cancel, progress)
+}
+
+pub(super) fn scan_with(root: &Path, threads: usize, cancel: &AtomicBool, progress: &dyn Fn(TreeProgress)) -> Tree {
     let started = Instant::now();
     let now = std::time::SystemTime::now();
     let root_name = root.to_string_lossy().into_owned();
@@ -202,10 +206,10 @@ pub fn scan(root: &Path, threads: usize, cancel: &AtomicBool, progress: &dyn Fn(
     });
     let stop = Arc::new(AtomicBool::new(false));
     let mut handles = Vec::new();
-    for _ in 0..threads.clamp(1, 16) {
+    for _ in 0..threads {
         let s = shared.clone();
         let stop = stop.clone();
-        handles.push(std::thread::spawn(move || loop {
+        handles.extend(crate::failsafe::thread::start(move || loop {
             let job = {
                 let mut q = s.queue.lock().unwrap_or_else(|e| e.into_inner());
                 loop {
@@ -237,17 +241,23 @@ pub fn scan(root: &Path, threads: usize, cancel: &AtomicBool, progress: &dyn Fn(
             s.cv.notify_all();
         }));
     }
-    loop {
-        let finished = handles.iter().all(|h| h.is_finished());
-        if cancel.load(Ordering::Relaxed) {
-            stop.store(true, Ordering::Relaxed);
-        }
+    let tell = || {
         progress(TreeProgress {
             files: shared.files.load(Ordering::Relaxed),
             bytes: shared.bytes.load(Ordering::Relaxed),
             folders: shared.folders.load(Ordering::Relaxed),
             current: shared.current.lock().map(|c| c.clone()).unwrap_or_default(),
-        });
+        })
+    };
+    if handles.is_empty() {
+        scan_here(&shared, now, cancel, &tell);
+    }
+    loop {
+        let finished = handles.iter().all(|h| h.is_finished());
+        if cancel.load(Ordering::Relaxed) {
+            stop.store(true, Ordering::Relaxed);
+        }
+        tell();
         if finished {
             break;
         }
@@ -267,6 +277,22 @@ pub fn scan(root: &Path, threads: usize, cancel: &AtomicBool, progress: &dyn Fn(
     };
     aggregate(&mut t.nodes);
     t
+}
+
+/// The whole scan on the calling thread: Windows was too short of memory to give any worker one.
+fn scan_here(s: &Shared, now: std::time::SystemTime, cancel: &AtomicBool, tell: &dyn Fn()) {
+    let mut told = Instant::now();
+    while !cancel.load(Ordering::Relaxed) {
+        let job = s.queue.lock().unwrap_or_else(|e| e.into_inner()).0.pop();
+        let Some((dir, id, is_root)) = job else { return };
+        if told.elapsed() >= Duration::from_millis(120) {
+            told = Instant::now();
+            *s.current.lock().unwrap_or_else(|e| e.into_inner()) = dir.to_string_lossy().into_owned();
+            tell();
+        }
+        let more = process(s, &dir, id, is_root, now);
+        s.queue.lock().unwrap_or_else(|e| e.into_inner()).0.extend(more);
+    }
 }
 
 /// Children always have higher ids than their parents, so one reverse pass sums the tree.

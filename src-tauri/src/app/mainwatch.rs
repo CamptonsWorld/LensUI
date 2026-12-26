@@ -12,9 +12,10 @@
 //! was stuck, which lost their state and could end with the Windows taskbar restored.
 //!
 //! This module does two things:
-//! * it names the culprit: a sync command that holds the main thread longer than
-//!   [`SLOW_COMMAND`] is logged with its name, and a stall longer than [`STALL`] is logged with
-//!   the command running at the time (or "no Lens command" for a window call or internal task);
+//! * it names the culprit: a sync command, or a job sent to the main thread with [`on_main`], that
+//!   holds it longer than [`SLOW_COMMAND`] is logged with its name, and a stall longer than
+//!   [`STALL`] is logged with what was running at the time: that work, the window being built, or
+//!   the whole PC having paused (this watch's own short sleep ran long too);
 //! * it tells the load guard when the main thread is (or just was) stuck, so a page that could
 //!   not answer because of it is not reloaded (`loadguard::liveness`).
 
@@ -50,8 +51,10 @@ static PING_SENT_MS: AtomicU64 = AtomicU64::new(0);
 static STALL_ENDED_MS: AtomicU64 = AtomicU64::new(0);
 static STARTED: AtomicBool = AtomicBool::new(false);
 
-/// The sync command the main thread is running right now, and since when.
-static RUNNING: Mutex<Option<(String, Instant)>> = Mutex::new(None);
+/// What the main thread is running right now, and since when: the innermost last.
+static RUNNING: Mutex<Vec<(String, Instant)>> = Mutex::new(Vec::new());
+/// This watch's own sleep running this much over means the whole PC paused, not only Lens.
+const PC_PAUSE: Duration = Duration::from_millis(1500);
 
 fn slow_logged() -> &'static Mutex<HashMap<String, Instant>> {
     static M: OnceLock<Mutex<HashMap<String, Instant>>> = OnceLock::new();
@@ -73,16 +76,28 @@ pub(crate) fn unanswered_for(sent_ms: u64, now_ms: u64) -> Option<Duration> {
     (sent_ms != 0).then(|| Duration::from_millis(now_ms.saturating_sub(sent_ms)))
 }
 
-/// Pure: the log line for a stall.
-pub(crate) fn describe_stall(age: Duration, running: Option<(&str, Duration)>) -> String {
+/// Pure: the log line for a stall. `building`: windows being built now; `paused`: how long the
+/// whole PC paused in it.
+pub(crate) fn describe_stall(age: Duration, running: Option<(&str, Duration)>, building: &[String], paused: Duration) -> String {
     let what = match running {
-        Some((name, d)) => format!("running the {name} command for {}ms", d.as_millis()),
+        Some((name, d)) => format!("running {name} for {}ms", d.as_millis()),
+        None if !building.is_empty() => format!("building the {} window", building.join(" and ")),
+        None if !paused.is_zero() => format!("the whole PC paused for {:.1}s", paused.as_secs_f64()),
         None => "no Lens command is running, so a window call or an internal task holds it".to_string(),
     };
     format!(
         "[Lens UI] The main thread has not answered for {:.1}s ({what}). Every Lens window waits until it is free.",
         age.as_secs_f64()
     )
+}
+
+/// Runs `f` on the main thread, under a name the log can give when it takes too long. Use this
+/// instead of `run_on_main_thread`.
+pub(crate) fn on_main<R: tauri::Runtime>(app: &tauri::AppHandle<R>, name: &'static str, f: impl FnOnce() + Send + 'static) -> tauri::Result<()> {
+    app.run_on_main_thread(move || {
+        let _running = command_started(name);
+        f();
+    })
 }
 
 /// Marks a command as running on the main thread for as long as the guard lives.
@@ -96,7 +111,7 @@ pub(crate) struct CommandGuard {
 pub(crate) fn command_started(name: &str) -> CommandGuard {
     let started = Instant::now();
     if let Ok(mut r) = RUNNING.lock() {
-        *r = Some((name.to_string(), started));
+        r.push((name.to_string(), started));
     }
     CommandGuard { name: name.to_string(), started }
 }
@@ -104,8 +119,8 @@ pub(crate) fn command_started(name: &str) -> CommandGuard {
 impl Drop for CommandGuard {
     fn drop(&mut self) {
         if let Ok(mut r) = RUNNING.lock() {
-            if matches!(r.as_ref(), Some((n, t)) if *n == self.name && *t == self.started) {
-                *r = None;
+            if let Some(i) = r.iter().rposition(|(n, t)| *n == self.name && *t == self.started) {
+                r.remove(i);
             }
         }
         let elapsed = self.started.elapsed();
@@ -123,7 +138,7 @@ impl Drop for CommandGuard {
         };
         if log {
             eprintln!(
-                "[Lens UI] The {} command held the main thread for {}ms; every Lens window waited for it (make it async).",
+                "[Lens UI] {} held the main thread for {}ms; every Lens window waited for it (make it async).",
                 self.name,
                 elapsed.as_millis()
             );
@@ -132,9 +147,9 @@ impl Drop for CommandGuard {
     }
 }
 
-/// The sync command running on the main thread now, and for how long (never blocks).
+/// What is running on the main thread now, and for how long (never blocks).
 pub(crate) fn running_command() -> Option<(String, Duration)> {
-    RUNNING.try_lock().ok().and_then(|r| r.as_ref().map(|(n, t)| (n.clone(), t.elapsed())))
+    RUNNING.try_lock().ok().and_then(|r| r.last().map(|(n, t)| (n.clone(), t.elapsed())))
 }
 
 /// How long the main thread has been stuck right now (None: it answers, or the watch is off).
@@ -159,10 +174,15 @@ pub(crate) fn start(app: &AppHandle) {
     let app = app.clone();
     let _ = std::thread::Builder::new().name("lens-mainwatch".into()).spawn(move || {
         let mut reported: Option<Instant> = None;
+        // How long the whole PC paused since the main thread last answered.
+        let mut paused = Duration::ZERO;
         loop {
+            let before = Instant::now();
             std::thread::sleep(PING_EVERY);
+            let over = before.elapsed().saturating_sub(PING_EVERY);
             let sent = PING_SENT_MS.load(Ordering::SeqCst);
             if sent == 0 {
+                paused = Duration::ZERO;
                 if let Some(at) = reported.take() {
                     eprintln!("[Lens UI] The main thread is free again after {:.1}s.", at.elapsed().as_secs_f64() + STALL.as_secs_f64());
                     STALL_ENDED_MS.store(now_ms(), Ordering::SeqCst);
@@ -178,10 +198,15 @@ pub(crate) fn start(app: &AppHandle) {
                 }
                 continue;
             }
+            if over >= PC_PAUSE {
+                paused += over;
+            }
             if let Some(age) = stalled_for() {
                 if reported.is_none() {
                     let running = running_command();
-                    let line = describe_stall(age, running.as_ref().map(|(n, d)| (n.as_str(), *d)));
+                    let mut building: Vec<String> = crate::app::setup::windows_being_built();
+                    building.sort_unstable();
+                    let line = describe_stall(age, running.as_ref().map(|(n, d)| (n.as_str(), *d)), &building, paused);
                     eprintln!("{line}");
                     crate::tester::log("error", "mainthread", &line);
                     reported = Some(Instant::now());
@@ -221,11 +246,38 @@ mod tests {
 
     #[test]
     fn a_stall_names_the_command_holding_the_main_thread() {
-        let line = describe_stall(Duration::from_millis(3400), Some(("snip_record_stop", Duration::from_millis(3300))));
+        let none: [String; 0] = [];
+        let line = describe_stall(Duration::from_millis(3400), Some(("snip_record_stop", Duration::from_millis(3300))), &none, Duration::ZERO);
         assert!(line.contains("3.4s"), "{line}");
         assert!(line.contains("snip_record_stop"), "{line}");
-        let line = describe_stall(Duration::from_secs(5), None);
+        let line = describe_stall(Duration::from_secs(5), None, &none, Duration::ZERO);
         assert!(line.contains("no Lens command"), "{line}");
+        let line = describe_stall(Duration::from_secs(5), None, &["settings".to_string()], Duration::from_secs(3));
+        assert!(line.contains("building the settings window"), "{line}");
+        let line = describe_stall(Duration::from_secs(5), None, &none, Duration::from_secs(4));
+        assert!(line.contains("the whole PC paused for 4.0s"), "{line}");
+    }
+
+    #[test]
+    fn every_job_sent_to_the_main_thread_has_a_name() {
+        // These run on the UI thread already or send nothing but an answer: the watch's own ping,
+        // the load guard's, frame_guard's window call and the freeze used in tests.
+        let allowed = ["mainwatch.rs", "loadguard.rs", "frame_guard.rs", "hang_cloak.rs"];
+        fn walk(dir: &std::path::Path, out: &mut Vec<(String, String)>) {
+            for e in std::fs::read_dir(dir).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    walk(&p, out);
+                } else if p.extension().is_some_and(|x| x == "rs") {
+                    out.push((p.file_name().unwrap().to_string_lossy().into_owned(), std::fs::read_to_string(&p).unwrap_or_default()));
+                }
+            }
+        }
+        let mut files = Vec::new();
+        walk(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut files);
+        let call = concat!(".run_on_main", "_thread(");
+        let unnamed: Vec<&String> = files.iter().filter(|(n, t)| !allowed.contains(&n.as_str()) && t.contains(call)).map(|(n, _)| n).collect();
+        assert!(unnamed.is_empty(), "use mainwatch::on_main with a name in {unnamed:?}");
     }
 
     #[test]

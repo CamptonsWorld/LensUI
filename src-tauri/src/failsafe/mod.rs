@@ -5,6 +5,7 @@
 //! * [`breaker`]: a feature that keeps failing is paused for the session and says so once.
 //! * [`features`]: kill switches (`features.json`) and Safe Mode (every optional feature off).
 //! * [`boot`]: the crash-loop guard; two failed starts in five minutes lead to Safe Mode.
+//! * [`thread`]: a thread Windows won't start is a job that didn't run, never the end of Lens.
 //! * [`config_check`]: a damaged `config.json` loses only its damaged parts.
 //!
 //! Everything here is plain logic over std and serde, unit-tested without Windows.
@@ -16,6 +17,7 @@ pub mod config_check;
 pub mod features;
 pub mod guard;
 pub mod job;
+pub mod thread;
 
 use serde::Serialize;
 use std::sync::{Mutex, OnceLock};

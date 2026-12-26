@@ -211,12 +211,11 @@ pub(crate) async fn launch_app_cmd(app: AppHandle, path: String) -> Result<(), S
     // The Lens Apps pin ("lens-surface:apps") opens the Lens Apps window.
     if crate::coreapps::is_store_pin(&path) {
         let h = app.clone();
-        return app
-            .run_on_main_thread(move || {
-                let st = h.state::<crate::app::AppState>();
-                crate::commands::surfaces::open_surface(h.clone(), st, "apps".into());
-            })
-            .map_err(|e| e.to_string());
+        return crate::app::mainwatch::on_main(&app, "opening Lens Apps", move || {
+            let st = h.state::<crate::app::AppState>();
+            crate::commands::surfaces::open_surface(h.clone(), st, "apps".into());
+        })
+        .map_err(|e| e.to_string());
     }
     // A game opens on the screen it was opened from.
     crate::app::launch_screen::note_open(&path);

@@ -247,7 +247,7 @@ pub(crate) fn watch(app: &AppHandle) {
         return;
     }
     let app = app.clone();
-    thread::spawn(move || {
+    crate::failsafe::thread::spawn_marked(&WATCHING, move || {
         let mut was: BTreeMap<&str, bool> = BTreeMap::new();
         loop {
             let mut up = false;
@@ -303,7 +303,7 @@ pub(crate) fn notice_area_cmd(app: AppHandle, label: String, area: Option<[f64; 
     }
     if label == VOICE {
         // On a thread of its own: it looks at the app in front first.
-        thread::spawn(move || follow_voice(&app));
+        crate::failsafe::thread::spawn(move || follow_voice(&app));
     }
 }
 

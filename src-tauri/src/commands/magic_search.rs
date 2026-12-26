@@ -196,11 +196,11 @@ pub(crate) async fn magic_search_web(query: String) -> Result<WebAnswer, String>
     tauri::async_runtime::spawn_blocking(move || {
         let ddg = readable.then(|| {
             let q = q.clone();
-            std::thread::spawn(move || fetch(&ms::ddg_url(&q), ms::DDG_HOST).map(|b| ms::parse_ddg_html(&b)))
+            crate::failsafe::thread::start(move || fetch(&ms::ddg_url(&q), ms::DDG_HOST).map(|b| ms::parse_ddg_html(&b)))
         });
         let wiki = {
             let q = q.clone();
-            std::thread::spawn(move || {
+            crate::failsafe::thread::start(move || {
                 fetch(&ms::wiki_url(&q), ms::WIKI_HOST).and_then(|b| serde_json::from_str::<serde_json::Value>(&b).map_err(|_| "Wikipedia's answer couldn't be read.".to_string())).map(|j| ms::parse_wikipedia(&j, "en"))
             })
         };
@@ -214,9 +214,9 @@ pub(crate) async fn magic_search_web(query: String) -> Result<WebAnswer, String>
             Err(e) => sources.push(WebSourceStatus { id: id.into(), label: label.into(), host: host.into(), ok: false, count: 0, error: Some(e) }),
         };
         if let Some(h) = ddg {
-            take("duckduckgo", "DuckDuckGo", ms::DDG_HOST, h.join().unwrap_or_else(|_| Err("DuckDuckGo stopped unexpectedly.".into())));
+            take("duckduckgo", "DuckDuckGo", ms::DDG_HOST, h.and_then(|h| h.join().ok()).unwrap_or_else(|| Err("DuckDuckGo stopped unexpectedly.".into())));
         }
-        take("wikipedia", "Wikipedia", ms::WIKI_HOST, wiki.join().unwrap_or_else(|_| Err("Wikipedia stopped unexpectedly.".into())));
+        take("wikipedia", "Wikipedia", ms::WIKI_HOST, wiki.and_then(|h| h.join().ok()).unwrap_or_else(|| Err("Wikipedia stopped unexpectedly.".into())));
         WebAnswer { results: ms::merge(lists, ms::MAX_RESULTS), sources, engine_url, engine_name: engine_name.into(), stub: false }
     })
     .await

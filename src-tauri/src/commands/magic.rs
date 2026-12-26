@@ -165,7 +165,7 @@ fn sync_hotkey(app: &AppHandle, cfg: &MagicConfig) {
         .on_shortcut(shortcut, move |_a, _s, ev| {
             if ev.state == ShortcutState::Pressed {
                 let h = handle.clone();
-                std::thread::spawn(move || {
+                crate::failsafe::thread::spawn(move || {
                     let (x, y) = cursor();
                     if let Err(e) = open_at(&h, x, y, None, "hotkey") {
                         crate::tester::log("warn", "magic", &format!("open failed: {}", e));
@@ -197,7 +197,7 @@ fn apply(app: &AppHandle, cfg: &MagicConfig) {
     if cfg.enabled {
         let a = app.clone();
         // Window creation must not run on the IPC thread that is waiting for it.
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             let _ = ensure_window(&a);
         });
     } else if let Some(w) = app.get_webview_window(LABEL) {
@@ -284,7 +284,7 @@ pub(crate) fn magic_open(app: AppHandle, lens: Option<LensTargetInput>) -> Resul
         return Err("Turn on the magic window in Settings first.".into());
     }
     let (x, y) = cursor();
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         if let Err(e) = open_at(&app, x, y, lens, "lens") {
             crate::tester::log("warn", "magic", &format!("open failed: {}", e));
         }

@@ -386,7 +386,7 @@ pub fn start_file_index() {
     if INDEXER_STARTED.swap(true, Ordering::SeqCst) {
         return;
     }
-    std::thread::spawn(|| {
+    crate::failsafe::thread::spawn_marked(&INDEXER_STARTED, || {
         std::thread::sleep(Duration::from_secs(8));
         loop {
             rebuild_index_blocking();
@@ -396,7 +396,7 @@ pub fn start_file_index() {
 }
 
 pub fn request_rebuild() {
-    std::thread::spawn(rebuild_index_blocking);
+    crate::failsafe::thread::spawn(rebuild_index_blocking);
 }
 
 pub fn search_files(query: &str, limit: usize) -> Vec<FileHit> {

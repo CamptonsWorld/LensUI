@@ -41,7 +41,7 @@ pub(super) fn show_help(app: &AppHandle) -> Result<String, String> {
     }
     crate::app::setup::when_page_ready(app, notices::VOICE, || super::help(true));
     let h = app.clone();
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         if notices::voice_shows(&h) && crate::presence::esc::pressed_while(|| notices::voice_is_up(&h)) {
             super::help(false);
         }
@@ -95,7 +95,7 @@ const SELECT_FIRST: &str = "Select the words first, then say \"summarise the sel
 pub(super) fn ask_in_command(app: &AppHandle, q: Question) -> Result<(), String> {
     let open = json!({ "layout": "full", "mode": "ask", "text": q.text, "run": true, "about": q.about });
     let h = app.clone();
-    app.run_on_main_thread(move || crate::app::integration::show_command(&h, open)).map_err(|e| e.to_string())
+    crate::app::mainwatch::on_main(app, "opening Command by voice", move || crate::app::integration::show_command(&h, open)).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

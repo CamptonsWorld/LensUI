@@ -501,6 +501,24 @@ pub(crate) async fn cleaner_space_scan(app: AppHandle, root: String) -> Result<S
     Ok(sum)
 }
 
+/// Whether Lens Cleaner is on screen now.
+pub(crate) fn window_open() -> bool {
+    use crate::app::fastwin::FastWin as _;
+    let app = crate::app::loadguard::app_handle().get();
+    app.and_then(|a| a.get_webview_window(CLEANER_WINDOW)).is_some_and(|w| w.fast_is_visible().unwrap_or(false))
+}
+
+/// Lens Cleaner's window is gone, or the PC is short of memory while it is hidden: the space maps
+/// (tens of MB a drive) and the previews go. The page says "Scan this drive first." without one.
+pub(crate) fn forget_maps() {
+    let (trees, plans) = {
+        let mut st = lock();
+        (std::mem::take(&mut st.trees), std::mem::take(&mut st.plans))
+    };
+    // Freed after the lock: a map has hundreds of thousands of entries.
+    drop((trees, plans));
+}
+
 fn tree_for(root: &str) -> Result<Arc<tree::Tree>, String> {
     lock().trees.get(&cleaner::guard::norm(Path::new(root))).cloned().ok_or_else(|| "Scan this drive first.".to_string())
 }
@@ -810,7 +828,7 @@ pub(crate) fn cleaner_share(app: AppHandle, png: String) -> Result<String, Strin
             .unwrap_or(0);
         let p2 = path.clone();
         let (tx, rx) = std::sync::mpsc::channel();
-        app.run_on_main_thread(move || {
+        crate::app::mainwatch::on_main(&app, "the share sheet", move || {
             let _ = tx.send(crate::snip::share::show(hwnd, &p2, "I made some room"));
         })
         .map_err(|e| e.to_string())?;
@@ -830,7 +848,7 @@ pub(crate) fn cleaner_share(app: AppHandle, png: String) -> Result<String, Strin
 /// Hourly, while Lens runs: the daily snapshot, the low-space alert and the weekly SAFE clean.
 /// Each one is off until you turn it on in Lens Cleaner.
 pub(crate) fn start_background(app: AppHandle) {
-    std::thread::spawn(move || loop {
+    crate::failsafe::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_secs(90));
         let mut s = load_settings();
         if s.history {

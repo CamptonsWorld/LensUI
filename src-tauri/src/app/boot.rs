@@ -159,7 +159,7 @@ pub(crate) fn finish(app: &AppHandle) {
     } else {
         Duration::ZERO
     };
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         std::thread::sleep(fade);
         // Off screen first, without Lens's main thread (busy for a moment while every surface
         // appears), then destroy, not close: Lens keeps most windows alive by turning a close

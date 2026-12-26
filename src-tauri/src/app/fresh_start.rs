@@ -38,6 +38,8 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use crate::guardian::relaunch::Why;
+
 /// How often the compositor's process id is read.
 pub(crate) const CHECK_EVERY: Duration = Duration::from_secs(2);
 /// How long the new compositor gets before Lens starts again on it.
@@ -100,39 +102,59 @@ pub(crate) fn dev_restart_note() -> std::path::PathBuf {
     crate::guardian::guardian_dir().join("dev-restart")
 }
 
-/// Starts a fresh Lens: the guardian starts it once this one is gone. `why` goes to the logs.
-/// Once per run; safe from any thread.
+/// Starts a fresh Lens because this one can't be trusted any more: the guardian starts it once this
+/// one is gone. `why` goes to the logs. Once per run; safe from any thread.
 pub(crate) fn restart(app: &tauri::AppHandle, why: &str) {
+    restart_as(app, why, Why::Fresh);
+}
+
+fn restart_as(app: &tauri::AppHandle, why: &str, kind: Why) {
     // A Quit, sign-out or update already under way finishes as it is: never a restart.
-    if crate::commands::power::quitting() || RESTARTING.swap(true, Ordering::SeqCst) {
+    if leaving() || RESTARTING.swap(true, Ordering::SeqCst) {
         return;
     }
-    let dev = std::env::current_exe().is_ok_and(|exe| crate::guardian::relaunch::is_dev_build(&exe));
-    if dev {
-        // The guardian never starts a development build again (Lens Live runs it from the dev
-        // server, which ends with it). Quit anyway: dead windows over the desktop are worse
-        // than none, and Lens-Live.bat reads this note and starts Lens Live again.
-        let _ = std::fs::create_dir_all(crate::guardian::guardian_dir());
-        let _ = std::fs::write(dev_restart_note(), b"");
-        eprintln!("[Lens UI] {why}; this development build quits so Windows is put back. Lens-Live.bat starts it again; otherwise start it by hand.");
-        crate::guardian::log(&format!("{why}; a development build quits (Lens-Live.bat starts it again)"));
-    } else if !crate::guardian::watching() {
-        eprintln!("[Lens UI] {why}; no guardian is watching, so after this Quit Lens has to be started by hand.");
-        crate::guardian::log(&format!("{why}; no guardian watching, Lens quits and stays closed"));
-    } else {
-        eprintln!("[Lens UI] {why}; starting a fresh Lens.");
-        crate::guardian::log(&format!("{why}; starting a fresh Lens"));
-    }
-    crate::guardian::relaunch::request(std::process::id());
+    eprintln!("[Lens UI] {why}; starting a fresh Lens.");
+    crate::guardian::log(&format!("{why}; starting a fresh Lens"));
+    hand_over(kind);
     // A Quit that can't finish (its pages are dead, or the main thread is stuck) must not leave
     // Lens's windows on screen: end the process, and the guardian puts back what is left.
     let _ = std::thread::Builder::new().name("lens-fresh-start".into()).spawn(|| {
         std::thread::sleep(QUIT_LIMIT);
         eprintln!("[Lens UI] Quit didn't finish in {} s; ending Lens so the guardian can start a fresh one.", QUIT_LIMIT.as_secs());
         crate::guardian::log("quit didn't finish; ending Lens so the guardian starts a fresh one");
-        std::process::exit(3);
+        crate::guardian::end_self();
     });
     crate::commands::power::quit_in_background(app);
+}
+
+/// Lens is on its way out already: a Quit, or an update whose installer is about to run.
+fn leaving() -> bool {
+    crate::commands::power::quitting() || crate::commands::power::restored_before_exit()
+}
+
+/// Leaves word for whatever starts Lens again once this one is gone: the guardian, or Lens-Live.bat
+/// for a development build. With neither, the new Lens is started now and waits for this one to end.
+pub(crate) fn hand_over(kind: Why) {
+    let dev = std::env::current_exe().is_ok_and(|exe| crate::guardian::relaunch::is_dev_build(&exe));
+    if dev {
+        // The guardian never starts a development build again (Lens Live runs it from the dev
+        // server, which ends with it). Quit anyway: dead windows over the desktop are worse
+        // than none, and Lens-Live.bat reads this note and starts Lens Live again.
+        let _ = std::fs::create_dir_all(crate::guardian::guardian_dir());
+        let _ = std::fs::write(dev_restart_note(), kind.word());
+        eprintln!("[Lens UI] This development build quits so Windows is put back. Lens-Live.bat starts it again; otherwise start it by hand.");
+        crate::guardian::log("a development build quits (Lens-Live.bat starts it again)");
+    }
+    if dev || crate::guardian::watching() {
+        crate::guardian::relaunch::request(std::process::id(), kind);
+        return;
+    }
+    let said = match crate::guardian::relaunch::start_beside(kind) {
+        Ok(pid) => format!("no guardian is watching, so the new Lens ({pid}) was started now and waits for this one"),
+        Err(e) => format!("no guardian is watching and a new Lens was not started ({e}); start Lens by hand"),
+    };
+    eprintln!("[Lens UI] {said}");
+    crate::guardian::log(&said);
 }
 
 /// Restart Lens, asked for by the person (the tray icon's Restart Lens). When something will start
@@ -142,7 +164,7 @@ pub(crate) fn restart(app: &tauri::AppHandle, why: &str) {
 pub(crate) fn restart_by_hand(app: &tauri::AppHandle) {
     let dev = std::env::current_exe().is_ok_and(|exe| crate::guardian::relaunch::is_dev_build(&exe));
     if dev || crate::guardian::watching() {
-        restart(app, "Restart Lens (asked for from the tray)");
+        restart_as(app, "Restart Lens (asked for from the tray)", Why::Hand);
         return;
     }
     let app = app.clone();
@@ -345,11 +367,16 @@ mod tests {
     #[test]
     fn a_fresh_lens_goes_through_the_guardian_never_the_update_swap() {
         let me = include_str!("fresh_start.rs").replace("\r\n", "\n");
-        let body = &me[me.find("pub(crate) fn restart(").unwrap()..];
+        let body = &me[me.find("fn restart_as(").unwrap()..];
         let body = &body[..body.find("\n}\n").unwrap()];
-        let at = |s: &str| body.find(s).unwrap_or_else(|| panic!("{s} is in restart"));
-        assert!(at("relaunch::request(") < at("quit_in_background(app)"), "the guardian knows before Lens goes");
-        assert!(at("std::process::exit(") < at("quit_in_background(app)"), "a stuck Quit can't keep the windows up");
+        let at = |s: &str| body.find(s).unwrap_or_else(|| panic!("{s} is in restart_as"));
+        assert!(at("hand_over(kind)") < at("quit_in_background(app)"), "the guardian knows before Lens goes");
+        assert!(at("guardian::end_self()") < at("quit_in_background(app)"), "a stuck Quit can't keep the windows up");
+        assert!(at("leaving()") < at("hand_over(kind)"), "a Quit or an update under way finishes as it is");
+        let over = &me[me.find("pub(crate) fn hand_over(").unwrap()..];
+        let over = &over[..over.find("\n}\n").unwrap()];
+        // The guardian starts the new Lens; with no guardian, this one does.
+        assert!(over.find("relaunch::request(").unwrap() < over.find("relaunch::start_beside(").unwrap());
         let guard = include_str!("loadguard.rs").replace("\r\n", "\n");
         let gone = &guard[guard.find("pub(crate) fn browser_gone()").unwrap()..];
         let gone = &gone[..gone.find("\n}\n").unwrap()];

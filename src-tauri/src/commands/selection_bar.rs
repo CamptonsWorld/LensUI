@@ -401,10 +401,10 @@ pub(crate) fn hide_offer(app: &AppHandle, reason: &str, seq: u64) {
     crate::app::place::set_click_through(&w, true);
     let _ = app.emit_to(LABEL, EVT_HIDE, BarHide { seq, reason: reason.to_string() });
     let app = app.clone();
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(FADE_MAX_MS));
         let main = app.clone();
-        let _ = app.run_on_main_thread(move || gone(&main, seq));
+        let _ = crate::app::mainwatch::on_main(&app, "hiding the selection bar", move || gone(&main, seq));
     });
 }
 
@@ -724,7 +724,7 @@ fn sync_hotkeys(app: &AppHandle, cfg: &SelectionBarConfig) {
             }
             let h = h.clone();
             let action = action.clone();
-            std::thread::spawn(move || run_hotkey(&h, &action));
+            crate::failsafe::thread::spawn(move || run_hotkey(&h, &action));
         });
         if res.is_ok() {
             reg.push(sc);

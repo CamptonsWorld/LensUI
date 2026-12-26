@@ -10,6 +10,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
+/// How long Claude may say nothing. While it thinks it sends a sign of life every few seconds.
+const QUIET: Duration = Duration::from_secs(120);
+
 pub const DEFAULT_MODEL: &str = "claude-sonnet-5-5";
 pub const API_URL: &str = "https://api.anthropic.com/v1/messages";
 pub const API_VERSION: &str = "2023-06-01";
@@ -123,7 +126,7 @@ impl Provider for ClaudeProvider {
             }
             true
         };
-        self.transport.post_stream(&self.url, &headers, &body, Duration::from_secs(300), &mut |line| {
+        self.transport.post_stream(&self.url, &headers, &body, QUIET, cancel, &mut |line| {
             if cancel.load(Ordering::Relaxed) {
                 return false;
             }

@@ -2016,23 +2016,23 @@ pub mod host {
     pub fn open_lens(app: &AppHandle, w: LensWindow) -> Result<(), String> {
         let surface = |label: &'static str| {
             let h = app.clone();
-            app.run_on_main_thread(move || commands::surfaces::open_surface(h.clone(), h.state(), label.into())).map_err(|e| e.to_string())
+            crate::app::mainwatch::on_main(app, "a plain command", move || commands::surfaces::open_surface(h.clone(), h.state(), label.into())).map_err(|e| e.to_string())
         };
         match w {
             LensWindow::Surface(label) => surface(label),
             LensWindow::Panel(tab) => {
                 let h = app.clone();
                 let section = (tab == "calendar").then(|| tab.to_string());
-                app.run_on_main_thread(move || commands::surfaces::open_quicksettings_tab_cmd(h.clone(), h.state(), tab.into(), section, None)).map_err(|e| e.to_string())
+                crate::app::mainwatch::on_main(app, "a plain command", move || commands::surfaces::open_quicksettings_tab_cmd(h.clone(), h.state(), tab.into(), section, None)).map_err(|e| e.to_string())
             }
             LensWindow::Search => {
                 let h = app.clone();
-                app.run_on_main_thread(move || commands::surfaces::search_key(h)).map_err(|e| e.to_string())
+                crate::app::mainwatch::on_main(app, "a plain command", move || commands::surfaces::search_key(h)).map_err(|e| e.to_string())
             }
             LensWindow::Command | LensWindow::Shelf => {
                 let h = app.clone();
                 let open = if w == LensWindow::Shelf { json!({ "layout": "full", "mode": "shelf" }) } else { json!({ "layout": "full" }) };
-                app.run_on_main_thread(move || crate::app::integration::show_command(&h, open)).map_err(|e| e.to_string())
+                crate::app::mainwatch::on_main(app, "a plain command", move || crate::app::integration::show_command(&h, open)).map_err(|e| e.to_string())
             }
             LensWindow::Home => commands::dashboard::open_dashboard(app.clone()),
             LensWindow::Magic => commands::lens_magic::open_lens_magic(app),
@@ -2048,7 +2048,7 @@ pub mod host {
             LensWindow::Snip => commands::snip::snip_start(app.clone(), None, None),
             LensWindow::BackdropLab => {
                 let h = app.clone();
-                app.run_on_main_thread(move || {
+                crate::app::mainwatch::on_main(app, "a plain command", move || {
                     if let Err(e) = commands::studio::open(&h, Some("backdrop")) {
                         eprintln!("[Lens UI] Backdrop Lab: {e}");
                     }

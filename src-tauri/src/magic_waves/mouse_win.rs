@@ -14,7 +14,7 @@
 //! Nothing here captures the screen. A grab hands its rectangle to the handler the command layer
 //! sets, which captures that region once, on the gesture.
 
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicU8, Ordering};
 use std::sync::mpsc;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -69,6 +69,10 @@ static HOLD_MS: AtomicU64 = AtomicU64::new(400);
 static HELPERS: AtomicBool = AtomicBool::new(false);
 static HOLDS: AtomicU32 = AtomicU32::new(0);
 static GRABS: AtomicU32 = AtomicU32::new(0);
+/// Presses the hook brought here, and why the last one that was left alone was ("" = none yet).
+static PRESSES: AtomicU32 = AtomicU32::new(0);
+static LEFT_ALONE: AtomicU8 = AtomicU8::new(0);
+const LEFT_ALONE_WHY: [&str; 5] = ["", "stepping aside", "a key was held", "a Lens window", "busy"];
 static GESTURE: OnceLock<Mutex<Gesture>> = OnceLock::new();
 static UI_TX: OnceLock<Mutex<Option<mpsc::Sender<Ui>>>> = OnceLock::new();
 static TICKER: OnceLock<std::thread::Thread> = OnceLock::new();
@@ -133,6 +137,18 @@ fn cancel() {
             ui(Ui::Hide);
         }
     }
+}
+
+/// Whether presses are left alone right now. The watcher looks once a second, so for up to a
+/// second after a fullscreen app goes this is still true while [`should_step_aside`] is not.
+pub fn aside() -> bool {
+    ASIDE.load(Ordering::SeqCst)
+}
+
+/// `(presses heard, why the last one left alone was)` for the status command and the E2E.
+pub fn presses() -> (u32, &'static str) {
+    let why = LEFT_ALONE.load(Ordering::Relaxed) as usize;
+    (PRESSES.load(Ordering::Relaxed), LEFT_ALONE_WHY.get(why).copied().unwrap_or_default())
 }
 
 /// `(on, hook live, holds, grabs, last action)` for the status command and the E2E.
@@ -221,14 +237,31 @@ pub fn input_mouse(e: &MouseEvent) -> bool {
         WM_MOUSEMOVE => Ev::Move { x: e.x, y: e.y, t },
         _ => return false,
     };
+    let press = matches!(ev, Ev::Down { .. });
+    if press {
+        PRESSES.fetch_add(1, Ordering::Relaxed);
+    }
     let Ok(mut g) = gesture().try_lock() else {
+        if press {
+            LEFT_ALONE.store(4, Ordering::Relaxed);
+        }
         return false;
     };
     match ev {
         // Cheap path: moves matter only while a press is pending.
         Ev::Move { .. } if !g.active() => return false,
         Ev::Down { x, y, .. } => {
-            if ASIDE.load(Ordering::Relaxed) || modifier_held() || over_lens(x, y) {
+            let why = if ASIDE.load(Ordering::Relaxed) {
+                1
+            } else if modifier_held() {
+                2
+            } else if over_lens(x, y) {
+                3
+            } else {
+                0
+            };
+            if why != 0 {
+                LEFT_ALONE.store(why, Ordering::Relaxed);
                 return false;
             }
         }

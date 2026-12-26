@@ -220,7 +220,7 @@ pub fn start(app: &tauri::AppHandle, url: &str, page: &str) -> Result<u64, Strin
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
     let app = app.clone();
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         let shown = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
         let report = {
             let app = app.clone();
@@ -234,7 +234,7 @@ pub fn start(app: &tauri::AppHandle, url: &str, page: &str) -> Result<u64, Strin
             }
         };
         let err_report = report.clone();
-        let err_thread = std::thread::spawn(move || {
+        let err_thread = crate::failsafe::thread::start(move || {
             let mut last = String::new();
             if let Some(e) = stderr {
                 for line in BufReader::new(e).lines().map_while(Result::ok) {
@@ -262,7 +262,7 @@ pub fn start(app: &tauri::AppHandle, url: &str, page: &str) -> Result<u64, Strin
             }
         }
         let ok = child.wait().map(|s| s.success()).unwrap_or(false);
-        let err = err_thread.join().unwrap_or_default();
+        let err = err_thread.and_then(|h| h.join().ok()).unwrap_or_default();
         let ok = ok && saved.as_ref().is_some_and(|p| p.is_file());
         super::host::download_update(&app, id, |d| {
             d.state = if ok { "done".into() } else { "failed".into() };

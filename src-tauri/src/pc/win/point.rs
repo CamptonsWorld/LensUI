@@ -683,7 +683,7 @@ impl Point {
     fn up_with<'a>(&'a self, want: &Want, win: Win, ui: &IUIAutomationElement, e: &Elem, mut news: ShowNews, way: Vec<String>, glance: bool) -> Out<'a> {
         let mut eyes = Watch::of(self, win, ui, e, model::editable(e) && !e.password);
         if !eyes.shows(&e.rect) {
-            crate::win_windows::bring_forward(eyes.win.hwnd as isize);
+            crate::win_windows::focus_window(eyes.win.hwnd as isize);
             let began = Instant::now();
             while !eyes.shows(&eyes.rect_now().unwrap_or(e.rect)) && began.elapsed() < FRONT {
                 std::thread::sleep(Duration::from_millis(15));

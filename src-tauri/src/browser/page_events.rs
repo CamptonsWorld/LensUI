@@ -100,7 +100,7 @@ pub fn hand_off(url: &str) -> bool {
     static LAST: AtomicU64 = AtomicU64::new(0);
     if spaced(&LAST, now(), 2_000) {
         let url = url.to_string();
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             let _ = crate::win_windows::launch_path(&url);
         });
     }
@@ -121,7 +121,7 @@ pub fn new_window(app: &AppHandle, opener: &str, url: &str, user_initiated: bool
     }
     let (ctrl, shift) = keys_held();
     let (app, opener, url) = (app.clone(), opener.to_string(), url.to_string());
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         let opened = {
             let mut r = rt();
             if r.state.settings.block_trackers && filter::is_blocked(&url, &r.extra_block) {
@@ -264,7 +264,7 @@ mod win {
                         let _ = unsafe { args.ProcessFailedKind(&mut kind) };
                     }
                     if super::page_gone(kind.0) {
-                        crate::browser::host::engine_failed(&app_fail, &tab_fail);
+                        crate::browser::host::engine_failed(&app_fail, &tab_fail, kind.0 == 0);
                     }
                     Ok(())
                 })

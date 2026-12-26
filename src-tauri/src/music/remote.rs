@@ -588,7 +588,7 @@ pub fn start(idle_min: u32) -> Result<RemoteInfo, String> {
     let idle_ms = idle_min as u64 * 60_000;
     let gen = GEN.fetch_add(1, Ordering::SeqCst) + 1;
     // Idle timer: sleeps until the idle limit, then wakes the server so it stops itself.
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         while GEN.load(Ordering::SeqCst) == gen && RUNNING.load(Ordering::SeqCst) && !STOP.load(Ordering::SeqCst) {
             let deadline = LAST_ACTIVITY.load(Ordering::SeqCst).saturating_add(idle_ms);
             let now = super::now_unix_ms();
@@ -600,7 +600,7 @@ pub fn start(idle_min: u32) -> Result<RemoteInfo, String> {
             }
         }
     });
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         let mut note = None;
         loop {
             let now = super::now_unix_ms();

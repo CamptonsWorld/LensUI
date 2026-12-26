@@ -89,18 +89,26 @@ fn sleeping_respects_active_audio_and_budget() {
     let ids: Vec<String> = (0..6).map(|i| s.open_tab(&format!("https://t{i}.test"), None, None, i * 1000).unwrap()).collect();
     let now = 5 * 60_000; // five minutes in: nothing idle long enough yet
     s.tab_mut(&ids[1]).unwrap().audible = true;
-    let sleepy = s.sleep_candidates(now);
+    let sleepy = s.sleep_candidates(now, false);
     // Active is ids[5]; budget 3 includes it, so 2 more stay live (most recent: 4, 3); audible 1 stays.
     assert!(!sleepy.contains(&ids[5]));
     assert!(!sleepy.contains(&ids[1]));
     assert!(!sleepy.contains(&ids[4]) && !sleepy.contains(&ids[3]));
     assert!(sleepy.contains(&ids[0]) && sleepy.contains(&ids[2]));
     // After 20 minutes everything idle sleeps, still never the active or audible tab.
-    let later = s.sleep_candidates(25 * 60_000);
+    let later = s.sleep_candidates(25 * 60_000, false);
     assert_eq!(later.len(), 4);
+    // Short of memory: two idle minutes are enough, the same tabs stay safe, and off stays off.
+    s.settings.max_live_tabs = 20;
+    assert!(s.sleep_candidates(130_000, false).is_empty());
+    let short = s.sleep_candidates(130_000, true);
+    assert!(short.contains(&ids[0]) && !short.contains(&ids[1]) && !short.contains(&ids[5]));
+    s.settings.sleep_after_min = 0;
+    assert!(s.sleep_candidates(25 * 60_000, true).is_empty());
+    s.settings.sleep_after_min = 10;
     // Muted audio may sleep.
     s.tab_mut(&ids[1]).unwrap().muted = true;
-    assert!(s.sleep_candidates(25 * 60_000).contains(&ids[1]));
+    assert!(s.sleep_candidates(25 * 60_000, false).contains(&ids[1]));
 }
 
 #[test]
@@ -292,7 +300,7 @@ fn closing_one_side_of_a_split_keeps_the_other_and_never_sleeps_it() {
     for t in s.tabs.iter_mut() {
         t.life = TabLife::Live;
     }
-    let sleepy = s.sleep_candidates(10_000_000);
+    let sleepy = s.sleep_candidates(10_000_000, false);
     assert!(!sleepy.contains(&b), "the page beside the active one is on screen");
     assert_eq!(s.close_tab(&a).as_deref(), Some(b.as_str()), "the other side takes over");
     assert!(s.splits.is_empty());

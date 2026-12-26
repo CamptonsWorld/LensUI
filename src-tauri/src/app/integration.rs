@@ -108,7 +108,7 @@ fn build_extra_topbars(handle: &AppHandle, cfg: &LensConfig) {
         let Some(m) = monitors.get(i).cloned() else { continue };
         let app = handle.clone();
         let cfg = cfg.clone();
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             let Some(mut wc) = app.config().app.windows.iter().find(|w| w.label == "topbar").cloned() else {
                 return;
             };
@@ -154,7 +154,7 @@ pub(crate) fn on_config_saved(app: &AppHandle, prev: &LensConfig, next: &LensCon
         };
         // Light packs (tokens.css [data-scheme="light"]) get light pointers.
         let dark = !matches!(next.theme.preset.as_str(), "alabaster-daylight" | "paper-minimal" | "lilac-dawn" | "lens-expressive-light");
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             let _ = win_cursors::on_theme_changed(&accent, dark);
         });
     }
@@ -177,7 +177,7 @@ pub(crate) fn on_config_saved(app: &AppHandle, prev: &LensConfig, next: &LensCon
     // Edge Shelf: create on enable; the surface hides itself when turned off.
     if next.edge_shelf_enabled() && !prev.edge_shelf_enabled() && app.get_webview_window("edgeshelf").is_none() {
         let a = app.clone();
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             let _ = crate::app::setup::build_window_from_config(&a, "edgeshelf");
         });
     }
@@ -312,7 +312,7 @@ pub(crate) fn ensure_cursor_fx_window(app: &AppHandle) {
         return;
     }
     let h = app.clone();
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn_marked(&CURSOR_FX_BUILDING, move || {
         crate::commands::surfaces::surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).remove("cursorfx");
         if let Some(w) = crate::app::setup::build_window_from_config(&h, "cursorfx") {
             let started = std::time::Instant::now();
@@ -369,7 +369,7 @@ fn start_playground_idle(handle: &AppHandle) {
         },
         move |show| {
             let h = ih.clone();
-            let _ = ih.run_on_main_thread(move || show_playground_idle(&h, show));
+            let _ = crate::app::mainwatch::on_main(&ih, "the idle backdrop", move || show_playground_idle(&h, show));
         },
     );
 }
@@ -559,7 +559,7 @@ fn open_in_browser(app: &AppHandle, url: String) {
     // 0.7.2 real-PC check had no trace of it either way).
     eprintln!("[Lens UI] Lens Browser asked to open ({})", if url.is_empty() { "shortcut" } else { "link" });
     let app = app.clone();
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         let r = tauri::async_runtime::block_on(crate::commands::browser::browser_open(app, Some(url), Some("Windows".into())));
         if let Err(e) = r {
             eprintln!("[Lens UI] couldn't open Lens Browser: {e}");
@@ -574,7 +574,7 @@ fn wire_browser_welcome(handle: &AppHandle) {
     // This process was started by a link (no Lens was running): open it once Lens is up.
     if let Some(url) = crate::browser::default_browser::take_pending() {
         let app = handle.clone();
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_millis(1500));
             open_in_browser(&app, url);
         });
@@ -589,7 +589,7 @@ fn wire_browser_welcome(handle: &AppHandle) {
     // never opens windows on its own: the tests drive every window themselves.
     if first_run && !automated(handle) {
         let app = handle.clone();
-        std::thread::spawn(move || watch_first_setup(app));
+        crate::failsafe::thread::spawn(move || watch_first_setup(app));
     }
 }
 
@@ -615,7 +615,7 @@ fn open_browser_welcome(app: &AppHandle, why: &str) {
     }
     let app = app.clone();
     let why = why.to_string();
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         if crate::browser::host::rt().state.settings.setup_seen {
             eprintln!("[Lens UI] Lens Browser welcome not needed ({why}): the browser is already set up");
             return;
@@ -833,7 +833,7 @@ pub(crate) fn sync_command_hotkeys(app: &AppHandle, cfg: &LensConfig) {
             return;
         }
         let h = h_shelf.clone();
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             let msg = match crate::commands::clip::selection_to_shelf(h.clone(), None) {
                 Ok(_) => "Added the selection to your Shelf.".to_string(),
                 Err(e) => e,

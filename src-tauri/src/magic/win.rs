@@ -31,7 +31,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GetAncestor, GetClassNameW, GetCursorPos, GetForegroundWindow, GetWindowRect, GetWindowThreadProcessId,
-    InternalGetWindowText, IsWindow, IsZoomed, SetWindowPos, ShowWindow, WindowFromPoint, GA_ROOT,
+    InternalGetWindowText, IsHungAppWindow, IsWindow, IsZoomed, SetWindowPos, ShowWindow, WindowFromPoint, GA_ROOT,
     SWP_NOACTIVATE, SWP_NOZORDER, SW_RESTORE, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP,
     WM_MOUSEMOVE, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_XBUTTONDOWN, WM_XBUTTONUP,
 };
@@ -521,7 +521,7 @@ pub fn gather(x: i32, y: i32, lens: Option<LensFact>) -> Vec<Target> {
     let same_app = unsafe { GetAncestor(GetForegroundWindow(), GA_ROOT) } == root;
     if same_app && !win.own_process && !win.inaccessible {
         let ex = excluded.clone();
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             let policy = crate::commands::clip::load_policy();
             let r = crate::clip::uia::read_selection(&policy, &ex, crate::clip::selection_rules::Trigger::Request);
             let _ = stx.send(r.ok().map(|(text, fg)| SelFact { text, process: fg.process }));
@@ -533,7 +533,7 @@ pub fn gather(x: i32, y: i32, lens: Option<LensFact>) -> Vec<Target> {
     let (etx, erx) = mpsc::channel();
     if !win.own_process && !win.inaccessible && !win.fullscreen {
         let w2 = win.clone();
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             let _ = etx.send(unsafe { element_fact(pt, &w2) });
         });
     } else {
@@ -570,13 +570,28 @@ fn monitor_index_for(r: Rect, ms: &[super::placement::Monitor]) -> usize {
     super::placement::monitor_at(ms, cx, cy).unwrap_or(0)
 }
 
-fn set_rect(h: HWND, r: Rect) {
-    unsafe {
-        if IsZoomed(h).as_bool() {
-            let _ = ShowWindow(h, SW_RESTORE);
-        }
-        let _ = SetWindowPos(h, HWND::default(), r.x, r.y, r.w, r.h, SWP_NOZORDER | SWP_NOACTIVATE);
+/// How long an app gets to move its own window before Lens stops waiting for it.
+const MOVE_WAIT: Duration = Duration::from_millis(1500);
+
+/// Moves an app's window and waits until it has moved, so what reads its place next (the undo
+/// record) sees the new one. The wait is on the app: one that has stopped answering is not asked,
+/// and one that stops now is given up on (docs/SAFETY_STANDARDS.md S3).
+fn set_rect(h: HWND, r: Rect) -> Result<(), String> {
+    const FROZEN: &str = "That app isn't answering right now, so its window can't be moved.";
+    if unsafe { IsHungAppWindow(h) }.as_bool() {
+        return Err(FROZEN.into());
     }
+    let raw = h.0 as isize;
+    crate::failsafe::call::with_timeout("Moving the window", MOVE_WAIT, move || {
+        let h = HWND(raw as *mut _);
+        unsafe {
+            if IsZoomed(h).as_bool() {
+                let _ = ShowWindow(h, SW_RESTORE);
+            }
+            let _ = SetWindowPos(h, HWND::default(), r.x, r.y, r.w, r.h, SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    })
+    .map_err(|_| FROZEN.to_string())
 }
 
 /// Runs a window action from the magic window. `close` is only sent after the surface showed a
@@ -611,7 +626,7 @@ pub fn window_action(hwnd: isize, action: &str) -> Result<String, String> {
             let m = ms.get(monitor_index_for(r, &ms)).ok_or("No monitor found.")?;
             let work = crate::win_tiler::TileRect { x: m.work.x, y: m.work.y, w: m.work.w, h: m.work.h };
             let t = crate::win_tiler::snap_rect(arg, work, 8).ok_or_else(|| format!("Unknown snap position '{}'.", arg))?;
-            set_rect(h, Rect { x: t.x, y: t.y, w: t.w, h: t.h });
+            set_rect(h, Rect { x: t.x, y: t.y, w: t.w, h: t.h })?;
             Ok(format!("Snapped to {}.", arg))
         }
         "size" => {
@@ -625,7 +640,7 @@ pub fn window_action(hwnd: isize, action: &str) -> Result<String, String> {
             let m = ms.get(monitor_index_for(r, &ms)).ok_or("No monitor found.")?;
             let work = crate::win_tiler::TileRect { x: m.work.x, y: m.work.y, w: m.work.w, h: m.work.h };
             let t = crate::size_flyout::exact_rect(w, hh, work).ok_or("That size is too small.")?;
-            set_rect(h, Rect { x: t.x, y: t.y, w: t.w, h: t.h });
+            set_rect(h, Rect { x: t.x, y: t.y, w: t.w, h: t.h })?;
             Ok(if t.w < w || t.h < hh { format!("Made it {} × {} (the most that fits).", t.w, t.h) } else { format!("Made it {} × {}.", w, hh) })
         }
         "monitor" => {
@@ -644,7 +659,7 @@ pub fn window_action(hwnd: isize, action: &str) -> Result<String, String> {
             if to == from {
                 return Ok("It's already on that monitor.".into());
             }
-            set_rect(h, move_between(r, ms[from].work, ms[to].work));
+            set_rect(h, move_between(r, ms[from].work, ms[to].work))?;
             Ok(format!("Moved to monitor {}.", to + 1))
         }
         "workspace" => {

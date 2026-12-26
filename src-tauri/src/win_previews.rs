@@ -925,7 +925,7 @@ mod sys {
     fn ensure_thread() -> Hwnd {
         START.get_or_init(|| {
             let (tx, rx) = mpsc::channel::<isize>();
-            std::thread::spawn(move || unsafe {
+            crate::failsafe::thread::spawn(move || unsafe {
                 let hinst = GetModuleHandleW(std::ptr::null());
                 let class_name = wide("LensDockPreviewControl");
                 let wc = WndClassW {

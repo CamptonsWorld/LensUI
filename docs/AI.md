@@ -108,7 +108,9 @@ AiConfig {
 | `cloud` | OpenAI-compatible `POST {base}/chat/completions` with the preset's fixed HTTPS base URL (api.openai.com, generativelanguage.googleapis.com, openrouter.ai, api.groq.com, api.mistral.ai), the preset's own key as a bearer token, SSE streaming and tool calls (shares the `local` provider's code). Always counts as cloud | Cloud |
 | `claude` | Anthropic Messages API, `stream: true`, native tool use, `anthropic-version: 2023-06-01`. The key travels only in the `x-api-key` header, over HTTPS only. Redirects are never followed | Cloud |
 
-HTTP uses `reqwest` (blocking, rustls with ring), always on a plain OS thread and never on the async runtime. Tests swap in a `MockTransport`.
+HTTP uses `reqwest` (rustls with ring). An answer is read as it arrives (`Transport::post_stream`), so Stop takes effect at once, also while the AI is silent. There is no limit on how long an answer may take, only on silence: 2 minutes for Claude, 10 minutes for a local or OpenAI-compatible AI (a big local model can take that long to load), 5 minutes for the Claude plan. Tests swap in a `MockTransport`.
+
+At most 8 runs work at once; the next ask is told to wait for one to finish or to press Stop. A run that ends in a way Lens didn't expect tells the page, so an ask never waits for ever.
 
 ## Privacy
 

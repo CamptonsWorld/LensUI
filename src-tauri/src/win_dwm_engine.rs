@@ -2,7 +2,6 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, Ordering};
 use std::sync::{Mutex, OnceLock};
-use std::thread;
 
 pub const SHARED_MEM_MAGIC: u32 = 0x4C45_4E53; // "LENS"
 
@@ -700,13 +699,13 @@ pub fn refresh_all_windows() {
 fn ensure_refresh_worker() {
     if !REFRESH_WORKER_STARTED.swap(true, Ordering::SeqCst) {
         // Sleeps until asked, then waits 75 ms so a burst of changes is one refresh.
-        thread::spawn(|| {
+        crate::failsafe::thread::spawn_marked(&REFRESH_WORKER_STARTED, || {
             REFRESH_WAKE.register();
             loop {
                 while !REFRESH_PENDING.load(Ordering::SeqCst) {
                     crate::wake::park();
                 }
-                thread::sleep(std::time::Duration::from_millis(75));
+                std::thread::sleep(std::time::Duration::from_millis(75));
                 if REFRESH_PENDING.swap(false, Ordering::SeqCst) {
                     broadcast_refresh();
                 }
@@ -864,7 +863,7 @@ pub fn start_dwm_hook_engine() {
     };
     eprintln!("[Lens DWM Engine] Hook DLL ready: {}", dll_path.display());
 
-    thread::spawn(move || {
+    crate::failsafe::thread::spawn_marked(&ENGINE_STARTED, move || {
         use crate::win_hook_guard::{Action, Guard, POLL_MS};
         use windows::core::{PCSTR, PCWSTR};
         use windows::Win32::Foundation::FreeLibrary;
@@ -997,7 +996,7 @@ pub fn stop_dwm_hook_engine() {
                 let _ = PostThreadMessageW(tid, WM_QUIT, WPARAM(0), LPARAM(0));
             }
         }
-        thread::sleep(std::time::Duration::from_millis(20));
+        std::thread::sleep(std::time::Duration::from_millis(20));
     }
 }
 

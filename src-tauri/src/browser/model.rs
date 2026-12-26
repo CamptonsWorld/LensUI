@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 
 pub const STATE_VERSION: u32 = 1;
 pub const HISTORY_CAP: usize = 5_000;
+/// Idle minutes after which a hidden tab rests while the PC is short of memory.
+pub const SHORT_SLEEP_MIN: u32 = 2;
 pub const MAX_TITLE: usize = 300;
 pub const MAX_URL: usize = 4_096;
 
@@ -1580,12 +1582,15 @@ impl BrowserState {
     /// Which live tabs should go to sleep now. Never the active tab, a tab playing audio, or a
     /// pinned tab used in the last `sleep_after` window. Tabs idle longer than `sleep_after_min`
     /// sleep; and if more than `max_live_tabs` are live, the least recently used extras sleep too.
-    pub fn sleep_candidates(&self, now: u64) -> Vec<String> {
+    /// `short`: the PC is short of memory, so [`SHORT_SLEEP_MIN`] idle minutes are enough (never
+    /// when the person turned resting off).
+    pub fn sleep_candidates(&self, now: u64, short: bool) -> Vec<String> {
         let s = &self.settings;
         let active = self.active_tab.as_deref();
         // The other side of the active split is on screen too.
         let beside: Vec<String> = active.map(|a| self.split_mates(a)).unwrap_or_default();
-        let idle_ms = u64::from(s.sleep_after_min) * 60_000;
+        let idle_min = if short { s.sleep_after_min.min(SHORT_SLEEP_MIN) } else { s.sleep_after_min };
+        let idle_ms = u64::from(idle_min) * 60_000;
         let mut live: Vec<&Tab> = self
             .tabs
             .iter()

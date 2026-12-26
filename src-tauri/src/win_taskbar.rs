@@ -222,7 +222,17 @@ pub fn set_native_taskbar_hidden(hide: bool) {
             // watcher's next try; a show is posted without waiting, and TASKBAR_HIDDEN_BY_LENS
             // stays set so the next call, the guardian or the sign-in restore finishes it.
             let hung = unsafe { IsHungAppWindow(HWND(real as *mut _)) }.as_bool();
-            let state = if hung { None } else { appbar_message(ABM_GETSTATE, real, 0) };
+            // Leaving, with the taskbar Lens's to put back: a change is needed whatever Explorer
+            // says, so the question (up to APPBAR_WAIT) is skipped. "Auto-hide on" is what Lens
+            // left it at.
+            let leaving = !hide && exiting() && TASKBAR_HIDDEN_BY_LENS.load(Ordering::SeqCst);
+            let state = if hung {
+                None
+            } else if leaving {
+                Some(ABS_AUTOHIDE as usize)
+            } else {
+                appbar_message(ABM_GETSTATE, real, 0)
+            };
             note_explorer_answering(state.is_some());
             let Some(state) = state else {
                 if !hide {
@@ -345,119 +355,227 @@ pub fn set_native_taskbar_hidden(hide: bool) {
 #[cfg(not(windows))]
 pub fn set_native_taskbar_hidden(_hide: bool) {}
 
-#[cfg(windows)]
-pub fn set_desktop_icons_hidden(hide: bool) {
-    use windows::core::PCWSTR;
-    use windows::Win32::Foundation::{BOOL, HWND, LPARAM};
-    use windows::Win32::Graphics::Gdi::{RedrawWindow, HRGN, RDW_ALLCHILDREN, RDW_ERASE, RDW_INVALIDATE, RDW_UPDATENOW};
-    use windows::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, FindWindowExW, FindWindowW, GetAncestor, ShowWindow, GA_PARENT, SW_HIDE, SW_SHOW,
-    };
+/// How long hiding or showing the desktop icons may take before Lens stops waiting for Explorer.
+const ICONS_WAIT: std::time::Duration = std::time::Duration::from_millis(1500);
 
-    unsafe {
-        let defview_cls: Vec<u16> = "SHELLDLL_DefView\0".encode_utf16().collect();
-        let progman_cls: Vec<u16> = "Progman\0".encode_utf16().collect();
-        let mut target_defview = HWND::default();
+/// What happened to a desktop icon change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(not(windows), allow(dead_code))]
+enum IconsChange {
+    /// Explorer did it.
+    Done,
+    /// Explorer was already not answering (or its icon view is gone): nothing was asked of it.
+    NotAsked,
+    /// Asked, and no answer in time: Explorer may still do it when it wakes up.
+    MayStillHappen,
+}
 
-        if let Ok(progman) = FindWindowW(PCWSTR(progman_cls.as_ptr()), PCWSTR::null()) {
-            if !progman.0.is_null() {
-                if let Ok(dv) = FindWindowExW(
-                    progman,
-                    HWND::default(),
-                    PCWSTR(defview_cls.as_ptr()),
-                    PCWSTR::null(),
-                ) {
-                    if !dv.0.is_null() {
-                        target_defview = dv;
-                    }
-                }
-            }
-        }
-
-        if target_defview.0.is_null() {
-            struct FindCtx {
-                defview_ptr: *const u16,
-                found: HWND,
-            }
-            unsafe extern "system" fn cb(hwnd: HWND, lparam: LPARAM) -> BOOL {
-                // A panic must not cross into Windows (docs/FAILSAFE.md §3).
-                crate::failsafe::guard::ffi_guard("taskbar.cb", BOOL(1), || cb_guarded(hwnd, lparam))
-            }
-
-            unsafe fn cb_guarded(hwnd: HWND, lparam: LPARAM) -> BOOL {
-                let ctx = &mut *(lparam.0 as *mut FindCtx);
-                if let Ok(dv) = FindWindowExW(
-                    hwnd,
-                    HWND::default(),
-                    PCWSTR(ctx.defview_ptr),
-                    PCWSTR::null(),
-                ) {
-                    if !dv.0.is_null() {
-                        ctx.found = dv;
-                        return BOOL(0);
-                    }
-                }
-                BOOL(1)
-            }
-            let mut ctx = FindCtx {
-                defview_ptr: defview_cls.as_ptr(),
-                found: HWND::default(),
-            };
-            let _ = EnumWindows(Some(cb), LPARAM(&mut ctx as *mut _ as isize));
-            target_defview = ctx.found;
-        }
-
-        if !target_defview.0.is_null() {
-            // Only the icon list (SysListView32) goes, as Windows' own "Show desktop icons" does.
-            // On Windows 11 24H2 the wallpaper is drawn through SHELLDLL_DefView, so hiding the
-            // whole view turned the desktop black (0.7.3 clean-PC check, Tidy desktop and Tuck
-            // away). Showing puts back the view too, for one an older Lens hid.
-            let cmd = if hide { SW_HIDE } else { SW_SHOW };
-            if !hide {
-                let _ = ShowWindow(target_defview, SW_SHOW);
-            }
-            let listview_cls: Vec<u16> = "SysListView32\0".encode_utf16().collect();
-            if let Ok(lv) = FindWindowExW(
-                target_defview,
-                HWND::default(),
-                PCWSTR(listview_cls.as_ptr()),
-                PCWSTR::null(),
-            ) {
-                if !lv.0.is_null() {
-                    let _ = ShowWindow(lv, cmd);
-                }
-            }
-            // The view doesn't repaint the spot the list leaves by itself: a still picture of the
-            // icons stayed, dead to clicks (0.7.3 clean-PC check, Tuck away). Repaint the view and
-            // the window holding it (Progman or a WorkerW), wallpaper first.
-            let repaint = RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW;
-            let holder = GetAncestor(target_defview, GA_PARENT);
-            if !holder.0.is_null() {
-                let _ = RedrawWindow(holder, None, HRGN::default(), repaint);
-            }
-            let _ = RedrawWindow(target_defview, None, HRGN::default(), repaint);
-            DESKTOP_ICONS_HIDDEN_BY_LENS.store(hide, Ordering::SeqCst);
-            crate::guardian::poke();
-        }
+/// Pure: whether the icons count as hidden by Lens after a change. A hide that may still happen
+/// counts, so every way back undoes it; a show that didn't happen leaves them Lens's to put back
+/// (the desktop's own watch, the guardian or the next start does it).
+fn icons_mark_after(hide: bool, was_hidden: bool, change: IconsChange) -> bool {
+    match change {
+        IconsChange::Done => hide,
+        IconsChange::NotAsked => was_hidden,
+        IconsChange::MayStillHappen => hide || was_hidden,
     }
 }
 
+/// Explorer's view of the desktop icons (`SHELLDLL_DefView`), 0 when there is none. Sends nothing.
+#[cfg(windows)]
+fn desktop_icon_view() -> isize {
+    use windows::core::PCWSTR;
+    use windows::Win32::Foundation::{BOOL, HWND, LPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, FindWindowExW, FindWindowW};
+
+    let defview_cls: Vec<u16> = "SHELLDLL_DefView\0".encode_utf16().collect();
+    let progman_cls: Vec<u16> = "Progman\0".encode_utf16().collect();
+    unsafe {
+        if let Ok(progman) = FindWindowW(PCWSTR(progman_cls.as_ptr()), PCWSTR::null()) {
+            if !progman.0.is_null() {
+                if let Ok(dv) = FindWindowExW(progman, HWND::default(), PCWSTR(defview_cls.as_ptr()), PCWSTR::null()) {
+                    if !dv.0.is_null() {
+                        return dv.0 as isize;
+                    }
+                }
+            }
+        }
+        struct FindCtx {
+            defview_ptr: *const u16,
+            found: HWND,
+        }
+        unsafe extern "system" fn cb(hwnd: HWND, lparam: LPARAM) -> BOOL {
+            // A panic must not cross into Windows (docs/FAILSAFE.md §3).
+            crate::failsafe::guard::ffi_guard("taskbar.cb", BOOL(1), || cb_guarded(hwnd, lparam))
+        }
+
+        unsafe fn cb_guarded(hwnd: HWND, lparam: LPARAM) -> BOOL {
+            let ctx = &mut *(lparam.0 as *mut FindCtx);
+            if let Ok(dv) = FindWindowExW(hwnd, HWND::default(), PCWSTR(ctx.defview_ptr), PCWSTR::null()) {
+                if !dv.0.is_null() {
+                    ctx.found = dv;
+                    return BOOL(0);
+                }
+            }
+            BOOL(1)
+        }
+        let mut ctx = FindCtx { defview_ptr: defview_cls.as_ptr(), found: HWND::default() };
+        let _ = EnumWindows(Some(cb), LPARAM(&mut ctx as *mut _ as isize));
+        ctx.found.0 as isize
+    }
+}
+
+/// Hides or shows the icon list inside Explorer's view and repaints what is under it. Every call
+/// waits for Explorer, so this only ever runs on a thread nobody needs
+/// (`change_desktop_icons`), never on the caller's.
+#[cfg(windows)]
+fn change_icons_and_wait(view: isize, hide: bool) {
+    use windows::core::PCWSTR;
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Gdi::{RedrawWindow, HRGN, RDW_ALLCHILDREN, RDW_ERASE, RDW_INVALIDATE, RDW_UPDATENOW};
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, GetAncestor, ShowWindow, GA_PARENT, SW_HIDE, SW_SHOW};
+    let view = HWND(view as *mut _);
+    unsafe {
+        // Only the icon list (SysListView32) goes, as Windows' own "Show desktop icons" does.
+        // On Windows 11 24H2 the wallpaper is drawn through SHELLDLL_DefView, so hiding the
+        // whole view turned the desktop black (0.7.3 clean-PC check, Tidy desktop and Tuck
+        // away). Showing puts back the view too, for one an older Lens hid.
+        if !hide {
+            let _ = ShowWindow(view, SW_SHOW);
+        }
+        let listview_cls: Vec<u16> = "SysListView32\0".encode_utf16().collect();
+        if let Ok(lv) = FindWindowExW(view, HWND::default(), PCWSTR(listview_cls.as_ptr()), PCWSTR::null()) {
+            if !lv.0.is_null() {
+                let _ = ShowWindow(lv, if hide { SW_HIDE } else { SW_SHOW });
+            }
+        }
+        // The view doesn't repaint the spot the list leaves by itself: a still picture of the
+        // icons stayed, dead to clicks (0.7.3 clean-PC check, Tuck away). Repaint the view and
+        // the window holding it (Progman or a WorkerW), wallpaper first, once the list has gone:
+        // that order is why the calls wait instead of being posted.
+        let repaint = RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW;
+        let holder = GetAncestor(view, GA_PARENT);
+        if !holder.0.is_null() {
+            let _ = RedrawWindow(holder, None, HRGN::default(), repaint);
+        }
+        let _ = RedrawWindow(view, None, HRGN::default(), repaint);
+    }
+}
+
+/// Asks Explorer to hide or show the icons, waiting at most [`ICONS_WAIT`]. An Explorer that has
+/// stopped answering is not asked at all (docs/SAFETY_STANDARDS.md S3).
+#[cfg(windows)]
+fn change_desktop_icons(hide: bool) -> IconsChange {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::IsHungAppWindow;
+    let view = desktop_icon_view();
+    if view == 0 || unsafe { IsHungAppWindow(HWND(view as *mut _)) }.as_bool() {
+        return IconsChange::NotAsked;
+    }
+    match crate::failsafe::call::with_timeout("The desktop", ICONS_WAIT, move || change_icons_and_wait(view, hide)) {
+        Ok(()) => IconsChange::Done,
+        Err(crate::failsafe::call::CallError::Busy { .. }) => IconsChange::NotAsked,
+        Err(_) => IconsChange::MayStillHappen,
+    }
+}
+
+/// One desktop icon change at a time.
+static ICONS_TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+/// Counts the changes asked for, so one that waited its turn gives way to a newer one.
+static ICONS_ASKED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn icons_ticket() -> u64 {
+    ICONS_ASKED.fetch_add(1, Ordering::SeqCst) + 1
+}
+
+/// Hides or shows Windows' desktop icons. Never waits on Explorer for longer than [`ICONS_WAIT`].
+pub fn set_desktop_icons_hidden(hide: bool) {
+    change_icons_in_turn(hide, icons_ticket());
+}
+
+/// Shows them on a thread of its own. The ask counts from now: a hide asked for right after
+/// still wins, whichever thread gets there first. None: no thread could start, so it ran here.
+pub fn show_desktop_icons_beside() -> Option<std::thread::JoinHandle<()>> {
+    let ticket = icons_ticket();
+    let spawned = std::thread::Builder::new().name("lens-icons-show".into()).spawn(move || change_icons_in_turn(false, ticket));
+    if spawned.is_err() {
+        change_icons_in_turn(false, ticket);
+    }
+    spawned.ok()
+}
+
+fn change_icons_in_turn(hide: bool, ticket: u64) {
+    // Bounded, like the taskbar's: a thread that panicked mid-change may still hold the turn.
+    wait_for_change(&ICONS_TURN, ICONS_WAIT * 2);
+    let _turn = ICONS_TURN.try_lock();
+    if ICONS_ASKED.load(Ordering::SeqCst) != ticket {
+        return; // a newer change was asked for and does it all
+    }
+    change_icons(hide);
+}
+
 #[cfg(not(windows))]
-pub fn set_desktop_icons_hidden(_hide: bool) {}
+fn change_icons(_hide: bool) {}
+
+#[cfg(windows)]
+fn change_icons(hide: bool) {
+    if hide && exiting() {
+        return; // the desktop's watch still ticks while Lens hands everything back
+    }
+    let was = is_desktop_icons_hidden();
+    let change = change_desktop_icons(hide);
+    if change != IconsChange::Done {
+        note_icons_waiting(hide, change);
+    }
+    let mark = icons_mark_after(hide, was, change);
+    DESKTOP_ICONS_HIDDEN_BY_LENS.store(mark, Ordering::SeqCst);
+    if change == IconsChange::Done || mark != was {
+        crate::guardian::poke();
+    }
+}
+
+/// Says at most once a minute that the desktop icons could not be changed (the desktop's own
+/// watch tries twice a second).
+#[cfg(windows)]
+fn note_icons_waiting(hide: bool, change: IconsChange) {
+    static LAST: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if last.is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(60)) {
+        return;
+    }
+    *last = Some(std::time::Instant::now());
+    let verb = if hide { "hide" } else { "show" };
+    crate::tester::log("warn", "taskbar", &format!("the desktop icons did not {verb} yet ({change:?}): Explorer is not answering"));
+}
 
 pub fn is_desktop_icons_hidden() -> bool {
     DESKTOP_ICONS_HIDDEN_BY_LENS.load(Ordering::SeqCst)
 }
 
-pub fn restore_taskbar_if_hidden() {
+/// Leaving: ask for the bar first, without waiting for anything. The screen is empty by then, and
+/// each step that follows can take a second or more when Explorer is slow (5.2 s in all once on
+/// CAMPTOP, 2026-12-18).
+fn ask_for_taskbar_now() {
+    #[cfg(windows)]
+    if TASKBAR_HIDDEN_BY_LENS.load(Ordering::SeqCst) {
+        post_taskbar_show(crate::win_tray::real_shell_tray_hwnd());
+    }
+}
+
+fn restore_taskbar_if_hidden() {
+    use crate::commands::power::timed_step;
+    ask_for_taskbar_now();
+    // The icons beside it: they never hold up the bar.
+    let icons = is_desktop_icons_hidden().then(show_desktop_icons_beside).flatten();
     // A hide in flight marks the taskbar as Lens's only when it is done. Read before that, the
     // mark says "not hidden" and Quit leaves the PC without a taskbar (nightly, 2026-12-21).
-    wait_for_change(&ONE_AT_A_TIME, CHANGE_LIMIT);
+    timed_step("a taskbar change under way", || wait_for_change(&ONE_AT_A_TIME, CHANGE_LIMIT));
     if TASKBAR_HIDDEN_BY_LENS.load(Ordering::SeqCst) {
-        set_native_taskbar_hidden(false);
+        timed_step("the taskbar and its auto-hide", || set_native_taskbar_hidden(false));
     }
-    if DESKTOP_ICONS_HIDDEN_BY_LENS.load(Ordering::SeqCst) {
-        set_desktop_icons_hidden(false);
+    if let Some(icons) = icons {
+        // Bounded: the change itself gives up on Explorer after ICONS_WAIT.
+        timed_step("the desktop icons", || drop(icons.join()));
     }
 }
 
@@ -609,14 +727,14 @@ mod desktop_icons_tests {
     fn only_the_icon_list_is_hidden_never_the_view_that_draws_the_wallpaper() {
         // 0.7.3 clean-PC check: on Windows 11 24H2 hiding SHELLDLL_DefView blanked the wallpaper.
         let me = include_str!("win_taskbar.rs").replace("\r\n", "\n");
-        let f = &me[me.find("pub fn set_desktop_icons_hidden(hide: bool)").unwrap()..];
+        let f = &me[me.find("fn change_icons_and_wait(view: isize, hide: bool)").unwrap()..];
         let f = &f[..f.find("\n}\n").unwrap()];
-        assert!(!f.contains("ShowWindow(target_defview, cmd)"), "the view is never hidden");
-        assert!(f.contains("if !hide {\n                let _ = ShowWindow(target_defview, SW_SHOW);"));
-        assert!(f.contains("ShowWindow(lv, cmd)"));
+        assert_eq!(f.matches("ShowWindow(view,").count(), 1, "the view is never hidden");
+        assert!(f.contains("if !hide {\n            let _ = ShowWindow(view, SW_SHOW);"));
+        let list = "ShowWindow(lv, if hide { SW_HIDE } else { SW_SHOW })";
         // Then the desktop repaints where the icons were, or a still picture of them stays.
-        let shown = f.find("ShowWindow(lv, cmd)").unwrap();
-        assert!(f[shown..].contains("RedrawWindow(target_defview, None, HRGN::default(), repaint)"));
+        let shown = f.find(list).unwrap();
+        assert!(f[shown..].contains("RedrawWindow(view, None, HRGN::default(), repaint)"));
     }
 }
 
@@ -702,9 +820,31 @@ mod exit_tests {
         assert!(waiter.join().unwrap(), "carries on once the change is done");
         // The exit latches first, then waits, then reads the mark: no later hide can start.
         let me = include_str!("win_taskbar.rs");
-        let restore = &me[me.find("pub fn restore_taskbar_if_hidden").unwrap()..];
+        let restore = &me[me.find("\nfn restore_taskbar_if_hidden").unwrap()..];
         let at = |s: &str| restore.find(s).unwrap();
         assert!(at("wait_for_change(&ONE_AT_A_TIME") < at("TASKBAR_HIDDEN_BY_LENS.load"));
+    }
+
+    #[test]
+    fn icons_that_may_still_go_count_as_hidden() {
+        use super::{icons_mark_after, IconsChange::*};
+        assert!(icons_mark_after(true, false, Done) && !icons_mark_after(false, true, Done));
+        // Explorer frozen: nothing was asked, so nothing changed.
+        assert!(!icons_mark_after(true, false, NotAsked) && icons_mark_after(false, true, NotAsked));
+        // Asked and no answer: a hide may still land, and a show is still owed.
+        assert!(icons_mark_after(true, false, MayStillHappen) && icons_mark_after(false, true, MayStillHappen));
+        assert!(!icons_mark_after(false, false, MayStillHappen));
+    }
+
+    #[test]
+    fn nothing_waits_on_explorer_for_the_icons_without_a_limit() {
+        // The calls that wait live in one function, reached only through the time limit.
+        let me = include_str!("win_taskbar.rs").replace("\r\n", "\n");
+        let code = &me[..me.find("mod desktop_icons_tests").unwrap()];
+        let ask = &code[code.find("fn change_desktop_icons(hide: bool)").unwrap()..];
+        let ask = &ask[..ask.find("\n}\n").unwrap()];
+        assert!(ask.contains("IsHungAppWindow") && ask.contains("with_timeout(\"The desktop\", ICONS_WAIT"));
+        assert_eq!(code.matches("change_icons_and_wait(").count(), 2, "its definition and the one bounded call");
     }
 
     #[test]
@@ -719,7 +859,9 @@ mod exit_tests {
         let quit = &power[power.find("fn restore_before_exit").unwrap()..];
         assert!(quit[..quit.find("\n}").unwrap()].contains("win_taskbar::restore_taskbar_for_exit"));
         let end = &power[power.find("fn restore_for_session_end").unwrap()..];
-        assert!(end[..end.find("\n}").unwrap()].contains("win_taskbar::restore_taskbar_for_exit()"));
+        assert!(end[..end.find("\n}").unwrap()].contains("short_restore_steps()"));
+        let short = &power[power.find("fn short_restore_steps").unwrap()..];
+        assert!(short[..short.find("\n}").unwrap()].contains("win_taskbar::restore_taskbar_for_exit()"));
         let ctrl = &me[me.find("fn ctrl_handler").unwrap()..];
         assert!(ctrl[..ctrl.find("BOOL(0)").unwrap()].contains("restore_for_session_end("));
         let hide = &me[me.find("pub fn set_native_taskbar_hidden(hide: bool)").unwrap()..];

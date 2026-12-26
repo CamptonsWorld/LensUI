@@ -205,6 +205,11 @@ pub(crate) fn note_update_restart() {
     let _ = std::fs::write(update_restart_marker(), b"1");
 }
 
+/// The update didn't install, so the next start is the same version again.
+pub(crate) fn forget_update_restart() {
+    let _ = std::fs::remove_file(update_restart_marker());
+}
+
 /// Pure: a marker written `age` ago still counts.
 pub(crate) fn update_restart_fresh(age: Option<Duration>) -> bool {
     age.is_some_and(|a| a <= UPDATE_RESTART_FRESH)

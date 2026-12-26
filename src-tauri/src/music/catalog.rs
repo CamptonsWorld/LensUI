@@ -724,7 +724,7 @@ pub fn cover(mbid: &str) -> Option<String> {
 /// Fills the cache for the song that's playing, in the background, once it has played for a
 /// while: so its artist and album pages open instantly. Skipped songs cost nothing.
 pub fn prefetch_later(track_key: String, artist: String, album: String) {
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(20));
         let cfg = super::config();
         if !cfg.enabled || !cfg.catalog || super::now().track_key != track_key {

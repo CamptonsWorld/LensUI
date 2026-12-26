@@ -9,23 +9,48 @@
 use crate::failsafe::{boot, features};
 
 /// Starts Lens in Safe Mode without asking (support, and the tests).
-const SAFE_MODE_ARG: &str = "--safe-mode";
+pub(crate) const SAFE_MODE_ARG: &str = "--safe-mode";
 
-/// Returns an exit code when Lens should not start at all.
-pub(crate) fn begin() -> Option<i32> {
+/// Returns an exit code when Lens should not start at all. `version`: the version this is, as updates
+/// number it (the main channel numbers every build). `started_again`: by itself, after the last one
+/// stopped or got stuck.
+pub(crate) fn begin(version: &str, started_again: bool) -> Option<i32> {
     let dir = crate::config::config_dir();
     let _ = std::fs::create_dir_all(&dir);
-    let forced = std::env::args().any(|a| a == SAFE_MODE_ARG);
-    let reason = match boot::begin(&dir, boot::now_ms(), !tauri::is_dev()) {
-        boot::BootMode::Safe { reason } => reason,
-        boot::BootMode::Normal if forced => "Lens was started with --safe-mode.".to_string(),
+    // An update starts the new version with the arguments of the old one, and the person who asked for
+    // Safe Mode then wants to see whether the new one works.
+    let forced = std::env::args().any(|a| a == SAFE_MODE_ARG) && !super::autostart_guard::take_update_restart();
+    let (reason, failed) = match boot::begin(&dir, boot::now_ms(), !tauri::is_dev()) {
+        boot::BootMode::Safe { reason, failed } => (reason, failed),
+        boot::BootMode::Normal if forced => ("Lens was started with --safe-mode.".to_string(), false),
         boot::BootMode::Normal => return None,
     };
+    // Safe Mode carried over from the last Lens (guardian/relaunch.rs): the person answered then.
+    let forced = forced || (started_again && !failed);
     eprintln!("[Lens failsafe] {reason}");
     // Whatever went wrong last time, the Windows taskbar comes back before anything else.
     crate::win_taskbar::set_native_taskbar_hidden(false);
-    let choice = if forced { boot::Choice::Safe } else { boot::ask(&reason) };
+    let previous = failed.then(|| super::go_back::previous(version)).flatten();
+    let choice = if forced { boot::Choice::Safe } else { boot::ask(&reason, previous.as_ref().map(|p| p.version.as_str())) };
     match choice {
+        boot::Choice::Back => {
+            boot::clear(&dir);
+            let line = match super::go_back::go_back(version) {
+                Ok(()) => {
+                    boot::mark_ok(&dir);
+                    format!("Lens {version} did not start; went back to the version before it")
+                }
+                Err(e) => format!("could not go back to the version before this one ({e})"),
+            };
+            crate::guardian::log(&line);
+            crate::tester::log("warn", "update", &line);
+            if super::go_back::previous(version).is_some() {
+                // It is still there, so it was not put back: Safe Mode is what is left.
+                features::enter_safe_mode(&reason);
+                return None;
+            }
+            Some(0)
+        }
         boot::Choice::Normal => {
             boot::clear(&dir);
             None
@@ -56,9 +81,10 @@ pub(crate) fn mark_started() {
 }
 
 /// Marks the start good once Lens has been up for a while and at least one surface page has
-/// reported ready. A Lens whose windows never load stays an unfinished start.
+/// reported ready. Called when its hooks and services start (app/setup.rs `start_live`). A Lens
+/// whose windows never load stays an unfinished start.
 pub(crate) fn mark_started_when_up() {
-    std::thread::spawn(|| {
+    crate::failsafe::thread::spawn(|| {
         std::thread::sleep(std::time::Duration::from_secs(boot::UP_AFTER_SECS));
         // Slow machines get five more minutes; after that the start simply stays unfinished.
         for _ in 0..150 {
@@ -68,6 +94,12 @@ pub(crate) fn mark_started_when_up() {
                 .is_empty();
             if up {
                 mark_started();
+                // A version that came up needs no way back to the one before it. In Safe Mode only a
+                // part of it came up, and a development build is not the Lens the copy is for.
+                if !features::safe_mode() && !tauri::is_dev() {
+                    super::go_back::forget();
+                }
+                super::go_back::clean_up();
                 return;
             }
             std::thread::sleep(std::time::Duration::from_secs(2));

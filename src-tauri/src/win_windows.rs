@@ -65,6 +65,34 @@ fn cached_icon(entry: Option<&IconEntry>, now: Instant) -> Option<Option<String>
     }
 }
 
+/// The most icons kept, and how many go when there are more. One that went is read again when a
+/// window or a list needs it.
+#[cfg_attr(not(windows), allow(dead_code))]
+const ICONS_KEPT: usize = 400;
+#[cfg_attr(not(windows), allow(dead_code))]
+const ICONS_DROPPED: usize = 100;
+
+/// Drops the oldest reads once there are [`ICONS_KEPT`]: every program ever opened or searched for
+/// used to stay in memory until Lens quit.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn make_room(cache: &mut HashMap<String, IconEntry>) {
+    if cache.len() < ICONS_KEPT {
+        return;
+    }
+    let mut by_age: Vec<(Instant, String)> = cache.iter().map(|(k, e)| (e.at, k.clone())).collect();
+    by_age.sort_unstable();
+    for (_, k) in by_age.into_iter().take(ICONS_DROPPED) {
+        cache.remove(&k);
+    }
+}
+
+/// The PC is short of memory: every kept icon goes.
+pub(crate) fn forget_icons() {
+    if let Ok(mut c) = icon_cache().lock() {
+        c.clear();
+    }
+}
+
 #[cfg_attr(not(windows), allow(dead_code))]
 static ICON_CACHE: OnceLock<Mutex<HashMap<String, IconEntry>>> = OnceLock::new();
 
@@ -438,6 +466,7 @@ pub fn extract_icon_for_path(path: &str) -> Option<String> {
             (None, Some(prev)) => prev.fails + 1,
             (None, None) => 1,
         };
+        make_room(&mut cache);
         cache.insert(path.to_string(), IconEntry { url: result.clone(), at: Instant::now(), fails });
     }
     result

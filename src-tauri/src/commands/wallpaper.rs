@@ -165,7 +165,8 @@ pub(crate) fn sync_extra_wallpapers(app: &AppHandle) {
         }
         forget_drawn(&label);
         let app = app.clone();
-        std::thread::spawn(move || {
+        let building = label.clone();
+        let started = crate::failsafe::thread::spawn(move || {
             let built = (|| {
                 let mut wc = app.config().app.windows.iter().find(|w| w.label == "wallpaper").cloned()?;
                 wc.label = label.clone();
@@ -184,6 +185,9 @@ pub(crate) fn sync_extra_wallpapers(app: &AppHandle) {
                 None => eprintln!("[Lens Wallpaper] could not build {label}"),
             }
         });
+        if !started {
+            BUILDING.lock().unwrap_or_else(|e| e.into_inner()).retain(|l| *l != building);
+        }
     }
 }
 
@@ -213,7 +217,7 @@ fn build_main_wallpaper(app: &AppHandle) {
         return;
     }
     let app = app.clone();
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn_marked(&MAIN_BUILDING, move || {
         forget_drawn("wallpaper");
         let built = crate::app::setup::build_window_from_config(&app, "wallpaper").is_some();
         if built {
@@ -259,12 +263,37 @@ pub(crate) fn sync_wallpaper_soon(app: &AppHandle) {
     }
 }
 
+/// The bytes of the wallpaper file that are read whole for each screen: a page or a picture. A
+/// video is read in parts, and a scene has no file.
+fn whole_file_bytes(state: &win_wallpaper::WallpaperState) -> u64 {
+    match (&state.path, &state.kind) {
+        (Some(_), Some(win_wallpaper::WallpaperKind::Video)) | (None, _) => 0,
+        (Some(path), _) => std::fs::metadata(path).map(|m| m.len()).unwrap_or(0),
+    }
+}
+
+/// True when a Lens wallpaper is wanted and the PC has the memory for it now. Asked before its
+/// window is built and before it shows another file: that is when the file is read. Without room
+/// Backdrop is held, and comes back by itself (backdrop_guard.rs).
+pub(crate) fn has_room(app: &AppHandle, state: &win_wallpaper::WallpaperState) -> bool {
+    static SHOWN: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+    if !win_wallpaper::should_attach(state) {
+        return false;
+    }
+    let mut shown = SHOWN.lock().unwrap_or_else(|e| e.into_inner());
+    if app.get_webview_window("wallpaper").is_none() || *shown != state.path {
+        crate::backdrop_guard::check_room(whole_file_bytes(state), screens(app).len());
+        *shown = state.path.clone();
+    }
+    !crate::backdrop_guard::held()
+}
+
 pub(crate) fn sync_wallpaper(app: &AppHandle) {
     let state = win_wallpaper::current_state();
-    // Held off (its page failed, or the PC is short of memory: backdrop_guard.rs): the Windows
-    // wallpaper shows, and the window is closed rather than hidden so its memory goes back.
-    let held = crate::backdrop_guard::held();
-    let wanted = win_wallpaper::should_attach(&state) && !held;
+    let wanted = has_room(app, &state);
+    // Held off (its page failed, or the PC is short of memory: backdrop_guard.rs) or turned off:
+    // the Windows wallpaper shows, and the window is closed rather than hidden so its memory goes
+    // back. It is built again when it is wanted.
     let Some(win) = app.get_webview_window("wallpaper") else {
         // Not built while the Lens wallpaper is off: build it now that it is wanted.
         if wanted {
@@ -294,12 +323,8 @@ pub(crate) fn sync_wallpaper(app: &AppHandle) {
         }
     } else {
         win_wallpaper::detach_wallpaper_window();
-        if held {
-            forget_drawn("wallpaper");
-            let _ = win.destroy();
-        } else {
-            let _ = win.hide();
-        }
+        forget_drawn("wallpaper");
+        let _ = win.destroy();
     }
     sync_extra_wallpapers(app);
     let _ = app.emit("lens://wallpaper-changed", ());

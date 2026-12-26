@@ -404,7 +404,7 @@ mod host {
     use std::ptr::{null, null_mut};
     use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
     use std::sync::{Arc, Mutex, OnceLock};
-    use std::thread::{self, JoinHandle};
+    use std::thread::JoinHandle;
 
     use crate::ffi::{
         CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, Msg, Point, Rect,
@@ -864,9 +864,12 @@ mod host {
             list.clear();
         }
         TIMER_TICKS.store(0, Ordering::Relaxed);
-        let handle = thread::spawn(host_thread);
+        let handle = crate::failsafe::thread::start(host_thread);
+        if handle.is_none() {
+            RUNNING.store(false, Ordering::SeqCst); // a later start tries again
+        }
         if let Ok(mut slot) = thread_slot().lock() {
-            *slot = Some(handle);
+            *slot = handle;
         }
     }
 

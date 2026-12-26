@@ -722,7 +722,7 @@ pub fn start_explorer_as_shell(keep_enabled: bool, wait: bool) -> Result<(), Str
             if wait {
                 restore();
             } else {
-                std::thread::spawn(restore);
+                crate::failsafe::thread::spawn(restore);
             }
         }
         _ => {

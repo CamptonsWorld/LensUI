@@ -64,6 +64,20 @@ describe("Use your AI", () => {
     expect(src.match(/max_tokens: CHAT_MAX_TOKENS/g)?.length).toBe(2);
   });
 
+  test("Stop ends a page task wherever it is: nothing more is read, asked or run", () => {
+    const panel = readFileSync("src/browser/AgentPanel.tsx", "utf8").replace(/\r\n/g, "\n");
+    const turn = panel.slice(panel.indexOf("const runTurn = useCallback"), panel.indexOf("const addVerb"));
+    const read = turn.indexOf('pageRead<PageSnapshot>("snapshot")');
+    const stopped = "if (stops.current !== before) return;";
+    expect(turn.indexOf(stopped)).toBeLessThan(read); // after the pause
+    expect(turn.lastIndexOf(stopped)).toBeGreaterThan(read); // and after the page was read
+    expect(turn.lastIndexOf(stopped)).toBeLessThan(turn.indexOf("await ai.ask("));
+    // An answer that comes after Stop runs nothing.
+    const late = panel.indexOf("if (askedAt.current !== stops.current) return;");
+    expect(late).toBeGreaterThan(0);
+    expect(late).toBeLessThan(panel.indexOf("const plan = parsePlan(ai.text);"));
+  });
+
   test("rows say what they need", () => {
     const [lens, claude, , , gemini] = ENGINES;
     expect(rowState(claude, "claude", {}, false)).toBe("in-use");

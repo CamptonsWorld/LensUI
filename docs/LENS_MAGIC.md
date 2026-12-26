@@ -69,7 +69,8 @@ can see all of it, and **Reset** deletes it. It's kept in one file on this PC,
   from the orb, by typing its name in Lens Command, with **Run** in Settings, or by asking for it in
   search or aloud: "run focus", "do the morning routine again". A routine holds up to 24 steps.
   Routines use the offline engine, so they work with any AI or none. Steps that need your OK
-  still ask first.
+  still ask first. Close Lens Magic while one runs and it carries on: open it again and its steps
+  and **Stop** are there.
 - **Skills.** Instructions Lens Magic follows while a skill is on, whatever AI you use. For
   example, *Short answers* or *Release notes*. They import and export as `SKILL.md` files (a
   `name` and `description` front matter, then the instructions), so you can share them.

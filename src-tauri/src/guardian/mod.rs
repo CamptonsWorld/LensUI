@@ -51,6 +51,8 @@ use std::path::PathBuf;
 pub const GUARDIAN_FLAG: &str = "--lens-guardian";
 /// `--lens-guardian-launch <pid> <created>`: start the guardian detached and exit with its pid.
 pub const LAUNCH_FLAG: &str = "--lens-guardian-launch";
+/// `--lens-guardian-end <pid>`: keep a snapshot of that Lens, then end it ([`end_from_outside`]).
+const END_FLAG: &str = "--lens-guardian-end";
 /// Where the guardian's copy of the exe `current` lives, and the size it must have.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn guardian_copy_path(current: &std::path::Path) -> Option<(PathBuf, u64)> {
@@ -209,6 +211,7 @@ mod live {
         j.keep_windows(&win::is_window);
         j.wallpaper_attached = crate::win_wallpaper::is_attached();
         j.tray_host = crate::win_tray::tray_host_hwnd() != 0;
+        j.safe_mode = crate::failsafe::features::safe_mode();
         if let Some(prev) = &l.inherited {
             j.inherit_from(prev);
         }
@@ -533,7 +536,11 @@ mod keeper {
             };
             eprintln!("[Lens] Guardian {gpid} is watching this Lens.");
             let Some(watched) = win::Watched::open(gpid, 0) else {
+                // Gone already, or Windows won't let Lens watch it: never a tight loop of starts.
+                let wait = journal::keeper_backoff(failures);
                 failures += 1;
+                log(&format!("guardian {gpid} ended at once or can't be watched; starting another in {} s", wait.as_secs()));
+                std::thread::sleep(wait);
                 continue;
             };
             let up = std::time::Instant::now();
@@ -735,6 +742,52 @@ pub fn sweep(own_pid: u32) -> usize {
     n
 }
 
+/// The running Lens of this session whose windows have stopped answering, if there is one.
+pub fn frozen_lens() -> Option<u32> {
+    #[cfg(windows)]
+    {
+        let own = std::process::id();
+        return read_all()
+            .into_iter()
+            .filter(|j| j.pid != own && j.state == LensState::Running && win::alive(j.pid, j.created))
+            .find(|j| win::lens_not_responding(j.pid, j.main_thread))
+            .map(|j| j.pid);
+    }
+    #[cfg(not(windows))]
+    None
+}
+
+/// Closes a frozen Lens the person agreed to close, after keeping a snapshot of it. Its guardian puts
+/// back what it had changed.
+pub fn end_lens(pid: u32) {
+    if let Some(name) = exits::write_minidump(pid) {
+        log(&format!("kept a snapshot of the frozen Lens: crashes\\{name}"));
+    }
+    #[cfg(windows)]
+    win::terminate(pid);
+}
+
+/// Has another process keep a snapshot of this Lens and end it. Returns only if that didn't work.
+pub fn end_from_outside() {
+    let Ok(exe) = std::env::current_exe() else { return };
+    let mut cmd = std::process::Command::new(exe);
+    cmd.args([END_FLAG, &std::process::id().to_string()])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    if let Ok(mut child) = cmd.spawn() {
+        let _ = child.wait();
+    }
+}
+
+/// Ends this process at once, whatever its threads are doing: a normal exit can wait for ever on a
+/// lock a stuck thread holds. The guardian puts back what is left.
+pub fn end_self() -> ! {
+    #[cfg(windows)]
+    win::terminate(std::process::id());
+    std::process::exit(3)
+}
+
 // ============================================================================ the guardian side
 
 /// Checked first thing in `run()`: the guardian, its launcher and the sign-in restore are this
@@ -746,6 +799,16 @@ pub fn early_exit_code() -> Option<i32> {
     match flag {
         GUARDIAN_FLAG => Some(run_guardian(num(1) as u32, num(2))),
         LAUNCH_FLAG => Some(run_launcher(num(1) as u32, num(2))),
+        END_FLAG => {
+            // Only ever another process of this same program.
+            let name = |p: PathBuf| p.file_name().map(|n| n.to_string_lossy().to_lowercase());
+            let pid = num(1) as u32;
+            let me = std::env::current_exe().ok().and_then(name);
+            if me.is_some() && relaunch::exe_of(pid).and_then(name) == me {
+                end_lens(pid);
+            }
+            Some(0)
+        }
         RESTORE_FLAG => Some(run_signin_restore()),
         handback::QUIT_FLAG => Some(handback::run_quit()),
         handback::GIVE_BACK_FLAG => Some(handback::run_give_back()),
@@ -817,19 +880,18 @@ fn run_guardian(pid: u32, created: u64) -> i32 {
                 }
                 HangStep::Ask => {
                     if !asking.swap(true, Ordering::SeqCst) {
-                        let asking = asking.clone();
-                        std::thread::spawn(move || {
+                        let mark = asking.clone();
+                        let started = crate::failsafe::thread::spawn(move || {
                             // Still not responding when the person answers: then close it.
                             if win::ask_close_lens() && win::lens_not_responding(pid, main_thread) {
                                 log(&format!("closing Lens {pid}, which stopped responding (the person said yes)"));
-                                // A snapshot of the frozen Lens first, so the freeze can be looked into.
-                                if let Some(name) = exits::write_minidump(pid) {
-                                    log(&format!("kept a snapshot of the frozen Lens: crashes\\{name}"));
-                                }
-                                win::terminate(pid);
+                                end_lens(pid);
                             }
-                            asking.store(false, Ordering::SeqCst);
+                            mark.store(false, Ordering::SeqCst);
                         });
+                        if !started {
+                            asking.store(false, Ordering::SeqCst);
+                        }
                     }
                 }
                 HangStep::Recovered => {
@@ -844,8 +906,10 @@ fn run_guardian(pid: u32, created: u64) -> i32 {
         exit_code = watched.exit_code();
     }
     let _ = std::fs::remove_file(hang_marker_path(pid));
+    // Read before its journal goes: a Lens started again stays in Safe Mode.
+    let safe_mode = read_journal(pid).is_some_and(|j| j.safe_mode);
     let quit_clean = after_lens_ended(pid, exit_code);
-    relaunch::after_exit(pid, exit_code, lens_exe.as_deref(), quit_clean);
+    relaunch::after_exit(&relaunch::Ended { pid, code: exit_code, exe: lens_exe, quit_clean, safe_mode });
     0
 }
 
@@ -1003,8 +1067,10 @@ mod tests {
         assert!(start[..start.find("\n}").unwrap()].contains("session::watch(crate::commands::power::session_ended)"));
         let end = &power[power.find("fn restore_for_session_end").unwrap()..];
         let end = &end[..end.find("\n}").unwrap()];
-        assert!(end.find("restore_taskbar_for_exit()").unwrap() < end.find("guardian::mark_clean()").unwrap());
+        assert!(end.find("short_restore_steps()").unwrap() < end.find("guardian::mark_clean()").unwrap());
         assert!(end.contains("if taskbar_back"));
+        let steps = &power[power.find("fn short_restore_steps").unwrap()..];
+        assert!(steps[..steps.find("\n}").unwrap()].contains("restore_taskbar_for_exit()"));
         let taskbar_rs = include_str!("../win_taskbar.rs");
         let ctrl = &taskbar_rs[taskbar_rs.find("fn ctrl_handler").unwrap()..];
         assert!(ctrl[..ctrl.find("BOOL(0)").unwrap()].contains("restore_for_session_end("));

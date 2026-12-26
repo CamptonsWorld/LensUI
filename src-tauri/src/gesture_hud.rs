@@ -49,7 +49,7 @@ pub(crate) fn gestures_hud(app: AppHandle, card: serde_json::Value) {
     *LAST.lock().unwrap_or_else(|e| e.into_inner()) = Some(card.clone());
     let show = wants_shown(&card);
     // Windows are built off the main thread (a sync command runs on it).
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         let _one = BUSY.lock().unwrap_or_else(|e| e.into_inner());
         win::apply(&app, show);
         let _ = app.emit_to(LABEL, EVT_HUD, card);

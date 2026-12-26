@@ -58,7 +58,7 @@ pub(crate) fn thumbdesk_open() -> Result<(), String> {
 /// Keeps the badge on ThumbDesk's Dock icon current ("Voice" while listening, "Paused" while a game
 /// has it paused). Only talks to ThumbDesk while it is pinned to the Dock; otherwise it just sleeps.
 pub(crate) fn start_badge(app: AppHandle) {
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         let mut last: Option<(String, Option<String>)> = None;
         loop {
             std::thread::sleep(Duration::from_secs(6));

@@ -235,6 +235,10 @@ the full Windows check. Worth trying once it's built:
 
 ## Status
 
+- 2026-12-25: wave 2b and the follow-ups from the freeze work are in batch 2 of the whole-app fixes
+  ([whole-app-fixes.md](whole-app-fixes.md)), in 0.7.7. Crash recovery shipped in
+  0.7.6 (PR 204). On CAMPTOP a freeze clears in about 19 s: windows step aside after 9.7 s and the
+  frozen renderer is ended at 14.7 s.
 - 2026-12-22: wave 1 and 2a shipped in Lens 0.7.5 (PR 193). Wave 2c (crash recovery, PR 196) tried
   on CAMPTOP: a crash clears in 0.4 s, a freeze in 38 s (to shorten next). It goes into 0.7.6 with
   the two-engines change (PR 197).

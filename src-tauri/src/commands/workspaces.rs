@@ -84,9 +84,33 @@ pub(crate) fn run_tiling(app: &AppHandle, action: &str, arg: &str) -> Result<Str
     win_tiler::run_tiling_action(action, arg, x, y, w, h)
 }
 
-#[tauri::command]
+// Off the main thread, like tile_windows_cmd: it lists every window and works on other apps'.
+#[tauri::command(async)]
 pub(crate) fn tiling_action_cmd(app: AppHandle, action: String, arg: String) -> Result<String, String> {
-    run_tiling(&app, &action, &arg)
+    crate::blocking::block_here(|| run_tiling(&app, &action, &arg))
+}
+
+/// The tiling shortcuts: key presses arrive on the main thread, the work runs on one thread of
+/// its own, in the order the keys were pressed.
+pub(crate) fn run_tiling_from_key(app: &AppHandle, action: &'static str, arg: &'static str) {
+    use std::sync::mpsc::{channel, Sender};
+    static KEYS: std::sync::Mutex<Option<Sender<(&'static str, &'static str)>>> = std::sync::Mutex::new(None);
+    let mut keys = KEYS.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(tx) = keys.as_ref() {
+        if tx.send((action, arg)).is_ok() {
+            return;
+        }
+    }
+    let (tx, rx) = channel::<(&'static str, &'static str)>();
+    let worker = app.clone();
+    let spawned = std::thread::Builder::new().name("lens-tiling-keys".into()).spawn(move || {
+        while let Ok((action, arg)) = rx.recv() {
+            let _ = crate::failsafe::guard::guard("tiling.key", || run_tiling(&worker, action, arg));
+        }
+    });
+    if spawned.is_ok() && tx.send((action, arg)).is_ok() {
+        *keys = Some(tx);
+    }
 }
 
 #[tauri::command]

@@ -895,7 +895,7 @@ pub fn catch_up_after_swap() {
     let Some(repo) = std::env::var_os(SWAP_CATCH_UP_ENV).map(PathBuf::from) else { return };
     let from = std::env::var(SWAP_FROM_PID_ENV).ok().and_then(|p| p.parse::<u32>().ok());
     std::env::remove_var(SWAP_CATCH_UP_ENV);
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         let started = std::time::Instant::now();
         while from.is_some_and(process_alive) && started.elapsed() < std::time::Duration::from_secs(90) {
             std::thread::sleep(std::time::Duration::from_millis(500));
@@ -953,7 +953,7 @@ pub fn start_prepare(repo: &Path, version: Option<String>, publish: impl Fn(Upda
         e.to_string()
     })?;
     let repo = repo.to_path_buf();
-    std::thread::spawn(move || {
+    let started = crate::failsafe::thread::spawn_marked(&BUSY, move || {
         let status = |state: &str, message: String, progress: Option<u8>| UpdateStatus { state: state.into(), new_version: version.clone(), message, progress, ..base_status() };
         let step = |m: &str, pct: u8| publish(status("downloading", m.to_string(), Some(pct)));
         // Ok((built, message)): built is false for a dev build, which reloads by itself.
@@ -993,7 +993,7 @@ pub fn start_prepare(repo: &Path, version: Option<String>, publish: impl Fn(Upda
         }
         BUSY.store(false, Ordering::SeqCst);
     });
-    Ok(())
+    started.then_some(()).ok_or_else(|| "Windows is short of memory. Try again in a moment.".to_string())
 }
 
 /// Set by the old Lens when it starts the new one: the file the new Lens writes once its start-up
@@ -1057,8 +1057,9 @@ pub fn restart_into_build(app: &tauri::AppHandle) -> Result<String, String> {
     // The guardian leaves the taskbar hidden while the new Lens runs (and puts it back if the new
     // Lens is gone too).
     crate::guardian::handover_to(child.id());
+    let leaving = app.clone();
     let app = app.clone();
-    std::thread::spawn(move || {
+    let started = crate::failsafe::thread::spawn(move || {
         let started = std::time::Instant::now();
         let outcome = loop {
             if ready.exists() {
@@ -1091,6 +1092,10 @@ pub fn restart_into_build(app: &tauri::AppHandle) -> Result<String, String> {
         }
         app.exit(0);
     });
+    if !started {
+        // Nobody can wait for the new Lens, and two must not stay: it has the desktop from here.
+        leaving.exit(0);
+    }
     Ok("Switching to the new Lens…".into())
 }
 

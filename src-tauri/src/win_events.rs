@@ -203,7 +203,7 @@ where
     // Styling thread: styles windows the hook queued, so a slow app never stalls tracking.
     let (tx, rx) = channel::<isize>();
     let _ = STYLE_QUEUE.set(Mutex::new(tx));
-    thread::spawn(move || run_style_worker(rx));
+    crate::failsafe::thread::spawn(move || run_style_worker(rx));
 
     // The window-state thread owns the hooks; the tracker hears the same events it used to hook.
     crate::window_store::subscribe_inline(TRACKER_EVENTS, on_window_event);
@@ -211,7 +211,7 @@ where
 
     // Debounce thread: collapses bursts of events into one notification.
     // Sleeps until an event marks the windows dirty, then waits 120 ms for the rest of the burst.
-    thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         DIRTY_WAKE.register();
         WINDOWS_DIRTY.store(true, Ordering::Relaxed);
         loop {

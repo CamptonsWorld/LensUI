@@ -124,7 +124,7 @@ mod win {
             return;
         }
         let app = app.clone();
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn_marked(&WATCHING, move || {
             let mut shown = false;
             while wanted(&crate::music::config()) {
                 let Some(w) = ensure(&app) else { break };

@@ -217,7 +217,7 @@ fn older(id: u64, text: &str, how: &Manner, tell: Tell) -> Result<(), String> {
     }
     let out = child.stdout.take().ok_or("Couldn't read Windows speech.")?;
     begin(id, By::Older(child));
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         let mut done = false;
         let mut ended = None;
         for line in BufReader::new(out).lines().map_while(Result::ok) {

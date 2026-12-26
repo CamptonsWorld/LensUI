@@ -254,8 +254,16 @@ pub(crate) fn start(app: AppHandle) {
 /// desktop moves, and Lens shows the icons again when it closes, even after a crash.
 fn set_row_icons(app: &AppHandle, hide: bool) {
     crate::app::desktop_folder::set_user_hidden(hide);
-    crate::win_taskbar::set_desktop_icons_hidden(hide);
-    let _ = app.emit("lens://desktop-icons-hidden", crate::win_taskbar::is_desktop_icons_hidden());
+    // On a thread of its own: Explorer may ask Lens's own Backdrop window to paint before it
+    // answers, and a save runs on the thread that window belongs to. No thread: the desktop's own
+    // watch does it within a second.
+    let app = app.clone();
+    crate::failsafe::thread::spawn(move || {
+        if crate::app::desktop_folder::user_hidden() == hide {
+            crate::win_taskbar::set_desktop_icons_hidden(hide);
+        }
+        let _ = app.emit("lens://desktop-icons-hidden", crate::win_taskbar::is_desktop_icons_hidden());
+    });
 }
 
 /// Called after settings are saved, for `func.desktopRow`.
@@ -337,7 +345,7 @@ fn ensure_running(app: AppHandle) {
         s.running = true;
         s.hidden_reason = Some("starting".into());
     });
-    std::thread::spawn(move || {
+    let started = crate::failsafe::thread::spawn_marked(&RUNNING, move || {
         run_host(&app);
         if let Some(w) = app.get_webview_window(LABEL) {
             let _ = w.hide();
@@ -362,6 +370,11 @@ fn ensure_running(app: AppHandle) {
             ensure_running(app);
         }
     });
+    if !started {
+        if let Ok(mut s) = STATUS.lock() {
+            *s = None;
+        }
+    }
 }
 
 fn run_host(app: &AppHandle) {

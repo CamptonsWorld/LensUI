@@ -27,7 +27,9 @@ import { cardModel, toApprovalRequest } from "./approvalShape";
 import { agentPrompt, parsePlan, scanForInjection, wrapUntrusted, type PlanStep } from "./guard";
 import { elapsed, hostOf } from "./model";
 import { ResultView } from "./ResultCards";
+import { listen } from "@tauri-apps/api/event";
 import { pageStep } from "../presence/browser";
+import { EVT_STOP } from "../presence/types";
 import { setAgentsPaused, useAgentsPaused } from "../presence/paused";
 import { Avatar } from "./Sidebar";
 import { oops, quiet } from "./oops";
@@ -170,8 +172,9 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
   const whileHeld = async () => {
     while (held()) await new Promise<void>((r) => (resume.current = r));
   };
-  // Goes up on Stop, so a turn that waited knows it is over.
+  // Goes up on Stop, so a turn that waited knows it is over, and an answer that comes late runs nothing.
   const stops = useRef(0);
+  const askedAt = useRef(0);
 
   const push = (it: AgentItem) => setItems((x) => [...x, it]);
   const itemsCb = useRef(onItems);
@@ -197,10 +200,12 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
       snap = await pageRead<PageSnapshot>("snapshot");
       lastSnap.current = snap;
     } catch (e) {
+      if (stops.current !== before) return;
       push({ kind: "say", key: key(), text: `I can't read this page yet (${String(e)}).`, at: Date.now() });
       setRunning(false);
       return;
     }
+    if (stops.current !== before) return; // stopped while the page was read: nothing of it is sent
     const flags = scanForInjection(snap.text);
     if (flags.length && !flagged.current) {
       flagged.current = true;
@@ -208,10 +213,13 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
     }
     const notes = steer.current.length ? `\nThe user added while you worked: ${steer.current.join(" / ")}` : "";
     const kept = notesPreamble(notesRef.current);
+    askedAt.current = before;
     await ai.ask({
       prompt: agentPrompt(goal.current + notes + (kept ? `\n${kept}` : ""), snap.elements),
       context: { url: snap.url, page_text: wrapUntrusted(snap.url, snap.text.slice(0, 60000)) },
       allow_tools: false,
+      // A Stop just before holds back what was going on, not what was asked for after it.
+      new_task: turn.current === 0,
       ...engineRequest(engineRef.current),
     });
   }, [ai]);
@@ -300,6 +308,7 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
       setRunning(false);
       return;
     }
+    if (askedAt.current !== stops.current) return; // the task was stopped: its next steps don't run
     const plan = parsePlan(ai.text);
     const host = hostOf(acting?.url ?? "");
     if (plan.steps.length) {
@@ -542,6 +551,18 @@ export function AgentPanel({ seed, taskCaps, quick, onAwaiting, now, acting, onO
     approveResolve.current?.(false);
     setRunning(false);
   };
+
+  // Stop on the banner, the orb or Esc ends the task too, also while it waits between two steps.
+  const stopTask = useRef(() => {});
+  stopTask.current = () => {
+    if (running && mode.current === "agent") stop();
+  };
+  useEffect(() => {
+    const un = listen(EVT_STOP, () => stopTask.current()).catch(() => () => {});
+    return () => {
+      void un.then((f) => f());
+    };
+  }, []);
 
   // Words for the chat box from a message's options (Edit, Ask about this).
   const [fill, setFill] = useState<{ seq: number; text: string } | null>(null);

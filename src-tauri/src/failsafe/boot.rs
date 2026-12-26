@@ -37,13 +37,14 @@ pub struct Record {
 #[derive(Debug, Clone, PartialEq)]
 pub enum BootMode {
     Normal,
-    Safe { reason: String },
+    /// `failed`: because the last starts didn't finish, not because the person asked.
+    Safe { reason: String, failed: bool },
 }
 
 /// Pure decision over the record as it was before this start.
 pub fn decide(record: &Record, now: u64) -> BootMode {
     if record.safe_next {
-        return BootMode::Safe { reason: "You asked Lens to start in Safe Mode.".into() };
+        return BootMode::Safe { reason: "You asked Lens to start in Safe Mode.".into(), failed: false };
     }
     let failed = record
         .starts
@@ -55,6 +56,7 @@ pub fn decide(record: &Record, now: u64) -> BootMode {
             reason: format!(
                 "Lens did not finish starting the last {failed} times, so it has not turned its features on this time."
             ),
+            failed: true,
         };
     }
     BootMode::Normal
@@ -160,25 +162,47 @@ pub enum Choice {
     Safe,
     /// Do not start; open the crash reports folder.
     Quit,
+    /// Put the version before the last update back and start that (app/go_back.rs).
+    Back,
 }
 
-/// `LENS_SAFE_MODE_CHOICE` (normal | safe | quit) answers the question without a dialog
+/// `LENS_SAFE_MODE_CHOICE` (normal | safe | quit | back) answers the question without a dialog
 /// (automation, and people who cannot reach the dialog).
 pub fn choice_from_env(value: Option<&str>) -> Option<Choice> {
     match value.map(|v| v.trim().to_ascii_lowercase()).as_deref() {
         Some("normal") => Some(Choice::Normal),
         Some("safe") => Some(Choice::Safe),
         Some("quit") => Some(Choice::Quit),
+        Some("back") => Some(Choice::Back),
         _ => None,
     }
 }
 
+/// Pure: the question, and what its Yes button does. `previous`: the version before the last
+/// update, when it can be put back; starting this one normally is not offered then, because it has
+/// never come up on this PC.
+pub fn question(reason: &str, previous: Option<&str>) -> (String, Choice) {
+    let (yes, choice) = match previous {
+        Some(v) => (format!("Yes: go back to Lens {v}, the version before the last update. Your settings stay."), Choice::Back),
+        None => ("Yes: start Lens normally (everything on, as you left it).".to_string(), Choice::Normal),
+    };
+    let text = format!(
+        "{reason}\n\nYour Windows taskbar is back and Lens has changed nothing else.\n\n\
+{yes}\n\
+No: start in Safe Mode (the Dock and Settings only; hooks, window styling and other optional features stay off).\n\
+Cancel: do not start Lens, and open the crash reports folder so you can send a report."
+    );
+    (text, choice)
+}
+
 /// Asks with a native message box (no WebView needed: the WebView may be what is crashing).
-/// Yes = start normally, No = Safe Mode, Cancel = quit and show the crash reports.
+/// Yes = start normally or go back a version ([`question`]), No = Safe Mode, Cancel = quit and show
+/// the crash reports.
 #[cfg(windows)]
-pub fn ask(reason: &str) -> Choice {
+pub fn ask(reason: &str, previous: Option<&str>) -> Choice {
     if let Some(c) = choice_from_env(std::env::var("LENS_SAFE_MODE_CHOICE").ok().as_deref()) {
-        return c;
+        // With no version to go back to, Back starts this one.
+        return if c == Choice::Back && previous.is_none() { Choice::Normal } else { c };
     }
     #[link(name = "user32")]
     extern "system" {
@@ -188,23 +212,18 @@ pub fn ask(reason: &str) -> Choice {
     const FLAGS: u32 = 0x0000_0003 | 0x0000_0030 | 0x0000_0100 | 0x0001_0000 | 0x0004_0000;
     const IDYES: i32 = 6;
     const IDNO: i32 = 7;
-    let message = format!(
-        "{reason}\n\nYour Windows taskbar is back and Lens has changed nothing else.\n\n\
-Yes: start Lens normally (everything on, as you left it).\n\
-No: start in Safe Mode (the Dock and Settings only; hooks, window styling and other optional features stay off).\n\
-Cancel: do not start Lens, and open the crash reports folder so you can send a report."
-    );
+    let (message, yes) = question(reason, previous);
     let text: Vec<u16> = message.encode_utf16().chain(std::iter::once(0)).collect();
     let title: Vec<u16> = "Lens: start in Safe Mode?".encode_utf16().chain(std::iter::once(0)).collect();
     match unsafe { MessageBoxW(0, text.as_ptr(), title.as_ptr(), FLAGS) } {
-        IDYES => Choice::Normal,
+        IDYES => yes,
         IDNO => Choice::Safe,
         _ => Choice::Quit,
     }
 }
 
 #[cfg(not(windows))]
-pub fn ask(_reason: &str) -> Choice {
+pub fn ask(_reason: &str, _previous: Option<&str>) -> Choice {
     choice_from_env(std::env::var("LENS_SAFE_MODE_CHOICE").ok().as_deref()).unwrap_or(Choice::Safe)
 }
 
@@ -227,6 +246,16 @@ mod tests {
         let now = 10 * 60 * 1000;
         let r = rec(&[(now - 60_000, false), (now - 20_000, false)]);
         assert!(matches!(decide(&r, now), BootMode::Safe { .. }));
+    }
+
+    #[test]
+    fn after_an_update_that_never_came_up_the_version_before_it_is_offered() {
+        let (text, yes) = question("Lens did not start.", Some("0.7.6"));
+        assert_eq!(yes, Choice::Back);
+        assert!(text.contains("go back to Lens 0.7.6") && text.contains("Safe Mode") && !text.contains("start Lens normally"));
+        let (text, yes) = question("Lens did not start.", None);
+        assert_eq!(yes, Choice::Normal);
+        assert!(text.contains("start Lens normally") && !text.contains("go back"));
     }
 
     #[test]

@@ -348,7 +348,7 @@ pub fn sync() {
     if RUNNING.swap(true, Ordering::SeqCst) {
         return;
     }
-    std::thread::spawn(|| {
+    crate::failsafe::thread::spawn_marked(&RUNNING, || {
         run();
         RUNNING.store(false, Ordering::SeqCst);
         if wanted(&super::config()) {

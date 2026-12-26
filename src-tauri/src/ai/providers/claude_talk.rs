@@ -218,7 +218,7 @@ impl Starter for ProcessStarter {
         };
         // Each end has its own thread, so a full pipe never holds up the talk or Stop.
         let (to, said) = mpsc::channel::<String>();
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             for line in said {
                 if sin.write_all(line.as_bytes()).and_then(|_| sin.write_all(b"\n")).and_then(|_| sin.flush()).is_err() {
                     return;
@@ -226,7 +226,7 @@ impl Starter for ProcessStarter {
             }
         });
         let (tx, lines) = mpsc::channel::<String>();
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             for line in BufReader::new(out).lines() {
                 let Ok(line) = line else { return };
                 if tx.send(line).is_err() {
@@ -234,12 +234,12 @@ impl Starter for ProcessStarter {
                 }
             }
         });
-        let err = std::thread::spawn(move || {
+        let err = crate::failsafe::thread::start(move || {
             let mut s = Vec::new();
             let _ = serr.read_to_end(&mut s);
             String::from_utf8_lossy(&s).lines().take(6).collect::<Vec<_>>().join("\n")
         });
-        Ok(Box::new(ProcessPipe { child, to, lines, err: Some(err) }))
+        Ok(Box::new(ProcessPipe { child, to, lines, err }))
     }
 }
 
@@ -364,7 +364,7 @@ impl Kept {
         drop(before);
         if watch {
             let kept = self.clone();
-            std::thread::spawn(move || kept.watch());
+            crate::failsafe::thread::spawn(move || kept.watch());
         }
     }
 

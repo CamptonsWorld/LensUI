@@ -89,7 +89,7 @@ pub(crate) fn begin(app: &AppHandle, running_as_shell: bool) -> bool {
     crate::tester::log("info", "startup", "asking \"Start Lens?\"");
     // A page that never draws the card must not leave Lens waiting for an answer nobody can give.
     let late = app.clone();
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         std::thread::sleep(PAGE_DEADLINE);
         // Decided under the answer lock, as `start_ask_ready` does: the card either came up in
         // time or is given up on, never both.
@@ -171,7 +171,7 @@ pub(crate) fn start_ask_answer(app: AppHandle, start: bool, stop_asking: bool) {
         // Nothing was shown or changed yet, but quit the same way as Quit does, so the hooks and
         // services setup started are stopped cleanly.
         let h = app.clone();
-        let _ = app.run_on_main_thread(move || {
+        let _ = crate::app::mainwatch::on_main(&app, "Not now on the start question", move || {
             crate::commands::power::quit_lens(h);
         });
     }
@@ -180,7 +180,7 @@ pub(crate) fn start_ask_answer(app: AppHandle, start: bool, stop_asking: bool) {
 fn close_card(app: &AppHandle) {
     let Some(win) = app.get_webview_window(LABEL) else { return };
     // The card fades out on its own page first (the press already started it).
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(160));
         #[cfg(windows)]
         {

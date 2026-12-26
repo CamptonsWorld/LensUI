@@ -19,6 +19,7 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::Storage::Xps::{PrintWindow, PRINT_WINDOW_FLAGS};
 use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, RegisterClipboardFormatW, SetClipboardData};
+use windows::Win32::Foundation::GlobalFree;
 use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
 use windows::Win32::System::Registry::{RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_DWORD, RRF_RT_REG_DWORD};
 use windows::Win32::System::SystemInformation::GetLocalTime;
@@ -158,15 +159,18 @@ unsafe fn blit(screen: HDC, r: &Rect, draw: impl FnOnce(HDC) -> Result<(), Strin
     };
     let old = SelectObject(mem, bmp);
     let res = draw(mem);
-    let out = res.map(|_| {
+    let out = res.and_then(|_| {
         let n = (r.w as usize) * (r.h as usize) * 4;
         let src = std::slice::from_raw_parts(bits as *const u8, n);
-        let mut px = src.to_vec();
+        // Asked for first: a picture there is no memory for fails this snip, not all of Lens.
+        let mut px: Vec<u8> = Vec::new();
+        px.try_reserve_exact(n).map_err(|_| "Your PC is too low on memory for a snip this size. Close an app, or snip a smaller area.".to_string())?;
+        px.extend_from_slice(src);
         for p in px.chunks_exact_mut(4) {
             p.swap(0, 2);
             p[3] = 255;
         }
-        Img { w: r.w as u32, h: r.h as u32, px }
+        Ok(Img { w: r.w as u32, h: r.h as u32, px })
     });
     SelectObject(mem, old);
     let _ = DeleteObject(bmp);
@@ -408,13 +412,16 @@ unsafe fn put(format: u32, data: &[u8]) -> Result<(), String> {
     let mem: HGLOBAL = GlobalAlloc(GMEM_MOVEABLE, data.len()).map_err(|e| e.to_string())?;
     let p = GlobalLock(mem);
     if p.is_null() {
+        let _ = GlobalFree(mem);
         return Err("GlobalLock failed".into());
     }
     std::ptr::copy_nonoverlapping(data.as_ptr(), p as *mut u8, data.len());
     let _ = GlobalUnlock(mem);
-    // On success the clipboard owns the memory.
-    SetClipboardData(format, HANDLE(mem.0)).map_err(|e| e.to_string())?;
-    Ok(())
+    // On success the clipboard owns the memory; otherwise it is still Lens's to free.
+    SetClipboardData(format, HANDLE(mem.0)).map(|_| ()).map_err(|e| {
+        let _ = GlobalFree(mem);
+        e.to_string()
+    })
 }
 
 // ------------------------------------------------------------------------------------ misc
