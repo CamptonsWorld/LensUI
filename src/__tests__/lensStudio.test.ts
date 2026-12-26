@@ -5,7 +5,7 @@ import { describe, expect, test } from "bun:test";
 import { LOOK_SETTINGS, cleanValue, lookSetting, partOf } from "../studio/editor/catalogue";
 import { CHAT_CONTROLS, CHAT_GROUPS } from "../studio/editor/chatLook";
 import { batches } from "../studio/editor/apply";
-import { changesBetween, fromAI, packChanges, packDockOffer, withChanges, withTheme } from "../studio/editor/model";
+import { changesBetween, fromAI, packChanges, packDockOffer, putBack, withChanges, withTheme } from "../studio/editor/model";
 import { PARTS, SIMPLE } from "../studio/editor/parts";
 import { QUICK_ASKS, fromRecipes } from "../studio/editor/recipes";
 import { magicPrompt, parseAnswer, settingsBrief } from "../studio/editor/magic";
@@ -108,9 +108,33 @@ describe("the draft", () => {
       expect(paths.map((path) => at(apply({ "theme.preset": pack.id }), path)), pack.id).toEqual(paths.map((path) => at(whole, path)));
       const pink = apply({ "theme.preset": pack.id, "theme.accentMode": "custom", "theme.customAccent": "#F472B6" });
       expect([pink.theme.customAccent, pink.theme.borderRadius, pink.folderStyle?.theme], pack.id).toEqual(["#F472B6", whole.theme.borderRadius, whole.folderStyle?.theme]);
+      // A colour given with it is used, also with a theme that follows Windows' accent.
+      const { accentMode, customAccent } = apply({ "theme.preset": pack.id, "theme.customAccent": "#F472B6" }).theme;
+      expect([accentMode, customAccent], pack.id).toEqual(["custom", "#F472B6"]);
     }
+    // The AI hears that a theme brings all of that, so it can give what should stay.
+    expect(magicPrompt("dracula, but keep my accent colour", {})).toContain("A theme brings its own accent colour");
     // Any other change is left as it is.
     expect(withTheme({ "theme.preset": "obsidian" }, { "theme.preset": "obsidian", "dock.iconSize": 40 })).toEqual({ "theme.preset": "obsidian", "dock.iconSize": 40 });
+  });
+
+  test("putting a theme back takes back all it set, and nothing picked by hand", () => {
+    const first = { ...packChanges("obsidian", {}), "theme.customAccent": "#34D399" };
+    for (const from of THEME_PACKS) {
+      const base = { ...first, ...packChanges(from.id, {}) };
+      for (const pack of THEME_PACKS.filter((p) => p.id !== from.id)) {
+        const whole = withTheme(base, { "theme.preset": pack.id });
+        const after = (picked: Record<string, unknown>) => {
+          const draft = { ...base, ...whole, ...picked };
+          return changesBetween(base, { ...draft, ...putBack(base, draft, "theme.preset") });
+        };
+        expect(after({}), `${from.id} to ${pack.id}`).toEqual([]);
+        const mine = { "theme.borderRadius": 19, "windowControls.frameStyle": "windows" };
+        expect(Object.fromEntries(after(mine).map((c) => [c.path, c.to])), `${from.id} to ${pack.id}`).toEqual(mine);
+      }
+    }
+    // Any other setting goes back alone.
+    expect(putBack({ "dock.iconSize": 40 }, { "dock.iconSize": 60, "theme.preset": "nord-frost" }, "dock.iconSize")).toEqual({ "dock.iconSize": 40 });
   });
 
   // Studio was open, and then Windows' own frames were picked in Settings (docs/SAFETY_STANDARDS.md S4).

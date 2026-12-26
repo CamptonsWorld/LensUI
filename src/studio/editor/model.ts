@@ -111,11 +111,22 @@ export function packChanges(packId: string, values: Values): Record<string, unkn
 
 /**
  * Changes for a draft, with all that a new theme in them sets. An AI suggests a theme by its name alone. What was
- * given together with it wins.
+ * given together with it wins: a colour also over a theme that follows Windows' accent.
  */
 export function withTheme(values: Values, changes: Record<string, unknown>): Record<string, unknown> {
   const id = changes["theme.preset"];
-  return typeof id === "string" && id !== values["theme.preset"] ? { ...packChanges(id, values), ...changes } : changes;
+  if (typeof id !== "string" || id === values["theme.preset"]) return changes;
+  const own = changes["theme.customAccent"] && !("theme.accentMode" in changes) ? { "theme.accentMode": "custom" } : {};
+  return { ...packChanges(id, values), ...own, ...changes };
+}
+
+/** Changes that put one setting back as it was. A theme takes along all that is still as it set it. */
+export function putBack(base: Values, present: Values, path: string): Record<string, unknown> {
+  const out: Record<string, unknown> = { [path]: base[path] };
+  if (path !== "theme.preset") return out;
+  // On an empty draft a theme gives its own frame, so Windows' own frames picked by hand stay.
+  for (const [k, v] of Object.entries(packChanges(String(present[path]), {}))) if (same(present[k], v)) out[k] = base[k];
+  return out;
 }
 
 /** The Dock a look was drawn with, offered as a button next to the look (never applied by it). */

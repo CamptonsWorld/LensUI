@@ -5577,7 +5577,7 @@
     },
     {
       "capability": "change_look",
-      "description": "Suggests changes for the user's Lens Studio draft, e.g. {\"changes\": {\"theme.customAccent\": \"#F97316\", \"dock.finish\": \"grove\", \"chat.bubbles\": \"soft\"}, \"note\": \"A warm autumn desk\"}. Takes look settings (see lens_list_settings) and Lens Chat look keys as chat.<key>; custom CSS is never taken. Studio shows them on a card: they go on the preview when the user presses Show me, and on the desktop only when they press Apply.",
+      "description": "Suggests changes for the user's Lens Studio draft, e.g. {\"changes\": {\"theme.customAccent\": \"#F97316\", \"dock.finish\": \"grove\", \"chat.bubbles\": \"soft\"}, \"note\": \"A warm autumn desk\"}. Takes look settings (see lens_list_settings) and Lens Chat look keys as chat.<key>; custom CSS is never taken. A theme (theme.preset) brings its own accent colour, corners, icons, folders and window buttons: give with it only those the user wants to keep or change. Studio shows them on a card: they go on the preview when the user presses Show me, and on the desktop only when they press Apply.",
       "name": "lens_studio_propose"
     }
   ]

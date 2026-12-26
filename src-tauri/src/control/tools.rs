@@ -97,7 +97,7 @@ pub const TOOLS: &[ToolSpec] = &[
     ToolSpec { name: "lens_studio_draft", capability: Capability::ReadSettings, read_only: true,
         description: "Reads what the user has open in Lens Studio: the part, Simple or Advanced, and their draft (each change against their desktop, and every look value). A draft is not on the desktop until the user presses Apply." },
     ToolSpec { name: "lens_studio_propose", capability: Capability::ChangeLook, read_only: false,
-        description: "Suggests changes for the user's Lens Studio draft, e.g. {\"changes\": {\"theme.customAccent\": \"#F97316\", \"dock.finish\": \"grove\", \"chat.bubbles\": \"soft\"}, \"note\": \"A warm autumn desk\"}. Takes look settings (see lens_list_settings) and Lens Chat look keys as chat.<key>; custom CSS is never taken. Studio shows them on a card: they go on the preview when the user presses Show me, and on the desktop only when they press Apply." },
+        description: "Suggests changes for the user's Lens Studio draft, e.g. {\"changes\": {\"theme.customAccent\": \"#F97316\", \"dock.finish\": \"grove\", \"chat.bubbles\": \"soft\"}, \"note\": \"A warm autumn desk\"}. Takes look settings (see lens_list_settings) and Lens Chat look keys as chat.<key>; custom CSS is never taken. A theme (theme.preset) brings its own accent colour, corners, icons, folders and window buttons: give with it only those the user wants to keep or change. Studio shows them on a card: they go on the preview when the user presses Show me, and on the desktop only when they press Apply." },
 ];
 
 /// The parts of Lens Studio, as `lens_studio_open` takes them (src/studio/editor/parts.ts).

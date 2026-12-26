@@ -11,7 +11,7 @@ import { toast } from "../../ui/Toast";
 import { canRedo, canUndo, edit, open, redo, undo, type Draft } from "../v2/draft";
 import { partOf, type PartId } from "./catalogue";
 import { PARTS, partById } from "./parts";
-import { changesBetween, fromAI, pathWords, valueWords, withChanges, withTheme, type Values } from "./model";
+import { changesBetween, fromAI, pathWords, putBack, valueWords, withChanges, withTheme, type Values } from "./model";
 import { applyDraft, readLiveValues, undoApply } from "./apply";
 import { Preview } from "./Preview";
 import { PartPane } from "./panes";
@@ -77,7 +77,7 @@ export function StudioEditor({ windowControls, onOpenTool, initialValues }: Stud
     });
   }, []);
   const set = useCallback((path: string, value: unknown) => change({ [path]: value }), [change]);
-  const reset = useCallback((path: string) => change({ [path]: base[path] }, true), [change, base]);
+  const reset = useCallback((path: string) => change(putBack(base, values, path), true), [change, base, values]);
 
   // Ctrl+Z / Ctrl+Y, except while typing in a field (its own undo wins there).
   useEffect(() => {

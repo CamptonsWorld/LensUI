@@ -56,6 +56,7 @@ export function magicPrompt(ask: string, values: Values): string {
     "You help someone design their Windows desktop in Lens Studio. Suggest changes to Lens look settings only.",
     "Answer with one JSON object and nothing else: {\"say\": \"one or two plain sentences about the look\", \"changes\": {\"setting.path\": value}}.",
     "Use only the paths and values listed. At most 25 changes. Keep text readable (contrast). A theme never moves the Dock unless the person asked about the Dock.",
+    "A theme brings its own accent colour, corners, icons, folders and window buttons. Give with it only those the person wants to keep or change, for example theme.accentMode and theme.customAccent as they are now.",
     ...(frameOf(values) === "windows" ? ["Other apps' windows have Windows' own frames: leave windowControls.frameStyle out unless the person asked about window frames or borders."] : []),
     `Theme pack ids: ${packList()}.`,
     "Settings:",
