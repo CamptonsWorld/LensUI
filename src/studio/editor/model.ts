@@ -125,7 +125,11 @@ export function putBack(base: Values, present: Values, path: string): Record<str
   const out: Record<string, unknown> = { [path]: base[path] };
   if (path !== "theme.preset") return out;
   // On an empty draft a theme gives its own frame, so Windows' own frames picked by hand stay.
-  for (const [k, v] of Object.entries(packChanges(String(present[path]), {}))) if (same(present[k], v)) out[k] = base[k];
+  const theirs = packChanges(String(present[path]), {});
+  for (const [k, v] of Object.entries(theirs)) if (same(present[k], v)) out[k] = base[k];
+  // An accent colour picked by hand stays in use, also on a desktop that follows Windows' accent.
+  const accent = present["theme.customAccent"];
+  if (!same(accent, theirs["theme.customAccent"]) && !same(accent, base["theme.customAccent"])) delete out["theme.accentMode"];
   return out;
 }
 

@@ -131,6 +131,9 @@ describe("the draft", () => {
         expect(after({}), `${from.id} to ${pack.id}`).toEqual([]);
         const mine = { "theme.borderRadius": 19, "windowControls.frameStyle": "windows" };
         expect(Object.fromEntries(after(mine).map((c) => [c.path, c.to])), `${from.id} to ${pack.id}`).toEqual(mine);
+        const rose = { "theme.accentMode": "custom", "theme.customAccent": "#F472B7" };
+        const { "theme.accentMode": mode = base["theme.accentMode"], "theme.customAccent": colour } = Object.fromEntries(after(rose).map((c) => [c.path, c.to]));
+        expect([mode, colour], `${from.id} to ${pack.id}`).toEqual(["custom", "#F472B7"]);
       }
     }
     // Any other setting goes back alone.
