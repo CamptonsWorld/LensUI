@@ -1,13 +1,16 @@
-# Rebuild lensdesktop.com when a release is published.
+# Rebuild lensdesktop.com when a release is published, taken back or deleted.
 #  The site reads the newest release (version, installer, SHA-256) when it is built
 #  (tools/site/build.mjs), and release.yml only makes a draft that a person publishes later. Without
-#  this, the download page kept offering the previous version until the next push to main.
+#  this, the download page kept offering the previous version until the next push to main, and went on
+#  offering a bad one after it was pulled (docs/RELEASING.md, Rollback).
 #  It starts the normal Pages workflow on main, so the build, checks and deploy are the same ones.
 name: site-on-release
 
 on:
   release:
-    types: [published, released] # "released" also covers a pre-release that becomes the release
+    # "released" also covers a pre-release that becomes the release, "edited" a release that is marked as
+    # a pre-release again.
+    types: [published, released, edited, deleted]
 
 permissions:
   actions: write
@@ -18,7 +21,6 @@ concurrency:
 
 jobs:
   rebuild-site:
-    if: ${{ !github.event.release.prerelease }} # the site never offers one
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

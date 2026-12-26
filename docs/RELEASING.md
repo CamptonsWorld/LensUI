@@ -96,8 +96,8 @@ table of what was tried by hand (below). Every release meets
 
 5. Merge `main` into the branch, open its pull request into `main` and give it the `ready` label: that
    runs the full Windows check. `release.yml` refuses a tag whose files never passed it
-   (`tools/release/windows-check.mjs`), so nothing goes in between the check and the merge, on the
-   branch or on `main`. A word changed on a page counts too.
+   (`tools/release/windows-check.mjs`), so change nothing on the branch or on `main` between the check
+   and the merge, not even one word in a doc.
 6. Try it by hand. The installer for that is in the pull request's `installer` run, which starts because
    the version changed. Write the results in the pull request for now.
 
@@ -106,11 +106,12 @@ table of what was tried by hand (below). Every release meets
 7. Merge, then tag what was merged. On Campton's PC:
    `git fetch origin main && git tag v0.7.7 origin/main && git push origin v0.7.7`.
 
-   A cloud session can't push a tag, and on GitHub a tag comes only with a release that is out at once.
-   So it goes out as a pre-release, which neither the updater nor the website offers. Campton opens
+   A cloud session can't push a tag, and GitHub's website makes one only when a release is published. So
+   publish it as a pre-release, which neither the updater nor the website offers. Campton opens
    [a new release](https://github.com/CamptonsWorld/LensUI/releases/new), types `v0.7.7` under Choose a
    tag and picks Create new tag on publish, with `main` as the target. Then Campton pastes the CHANGELOG
-   section, ticks **Set as a pre-release** and publishes.
+   section and, under it, the text of `.github/release-notes-install.md` with the version filled in, ticks
+   **Set as a pre-release** and publishes.
 8. `release.yml` first checks that the list for testers is this version's and that the full Windows check
    passed. Then, on `windows-latest`, it:
    - rebuilds `lens_dwm_hook.dll` from source,
@@ -118,8 +119,8 @@ table of what was tried by hand (below). Every release meets
      injected, signing with `TAURI_SIGNING_PRIVATE_KEY`,
    - collects the `.exe`, `.msi`, their `.sig` files, a `latest.json` pointing at the NSIS
      installer, and `SHA256SUMS.txt`,
-   - creates a **draft** release with those files, or adds them to the release that is there already
-     (the pre-release of step 7, or a run done again).
+   - creates a **draft** release with those files, or adds them to the release if there is one already
+     (the pre-release from step 7, or one from an earlier run).
 9. `release-check.yml` starts by itself and tries that release's own signed installers on two clean
    Windows machines. Wait until it is green, then run the same check in the Windows 11 VM
    (`tools/vm/README.md`).
@@ -132,14 +133,15 @@ table of what was tried by hand (below). Every release meets
     "unrecognized app" note until downloads build reputation, so keep the More info › Run anyway
     steps in the install help.
 
-**What was tried by hand.** This table is in the release's page. The first six lines are the release
-checklist in [SAFETY_STANDARDS.md](SAFETY_STANDARDS.md). A release goes out when every line has a result,
-or says why it was left out. Copy the results from the pull request to the page on `main` once the tag is
-there: before it, one changed page would mean the whole Windows check again.
+**What was tried by hand.** Each release's plan page holds a copy of this table (for 0.7.7,
+[release-0.7.7.md](plans/release-0.7.7.md), Try the installer). The first six lines are the release checklist
+in [SAFETY_STANDARDS.md](SAFETY_STANDARDS.md). A release goes out when every line has a result, or says why it
+was left out. Keep the results in the pull request until the tag is there, because any change on `main` before
+then means running the whole Windows check again. Then copy them into the plan page on `main`.
 
 | Check | On | Who, when | Result |
 |---|---|---|---|
-| A new Windows 11 PC or VM, standard account: install, setup with **Skip**. Windows looks as before | | | |
+| A new Windows 11 PC or VM, standard account: install, setup with **Skip**. Windows looks as before, other apps' windows too | | | |
 | The same with **Finish** | | | |
 | A PC without WebView2: Lens says so, or the installer adds it | | | |
 | 8 GB of memory, built-in graphics: the PC stays quick through the first start | | | |
@@ -147,9 +149,6 @@ there: before it, one changed page would mean the whole Windows check again.
 | Uninstall: every change Lens made is gone | | | |
 | Update from the version before: settings, Dock and look are as they were | | | |
 | A day of normal use, with one sleep: Dock and Top Bar are there, memory in the log is within its limit | | | |
-
-`build.yml` still builds an unsigned installer artifact on tags for CI history; the release
-workflow is the one that publishes.
 
 ## Updates inside the app
 
@@ -172,7 +171,7 @@ The Updates card shows the release notes (the `notes` in `latest.json`, from the
 section pasted into the release) under "What's new". Every window gets the same state from
 `win_update` through `lens://update-state` (`src/update/useLensUpdate.ts`).
 
-### The main channel (every push to main)
+### The main channel (main, once a night)
 
 Settings › Help & Feedback › Updates has two channels:
 
@@ -183,8 +182,8 @@ Settings › Help & Feedback › Updates has two channels:
   here, because `main-channel.yml` compiles it with `LENS_DEFAULT_CHANNEL=main`. Copies whose
   `updates.json` was saved before 0.7 without a channel keep following main.
 
-`.github/workflows/main-channel.yml` runs on every push to main. It builds the NSIS installer at
-version `<next patch>-main.<run number>` (above the last release, below the next one), signs it
+`.github/workflows/main-channel.yml` runs once a night, after the nightly check has passed on main, or by
+hand. It builds the NSIS installer at version `<next patch>-main.<run number>` (above the last release, below the next one), signs it
 with the updater key and replaces `Lens-main-setup.exe` and `latest.json` on the rolling
 `main-build` pre-release, installer first. The pre-release never becomes "Latest", so the README's
 download link stays on the newest published release. Without the signing key the workflow skips,
@@ -247,7 +246,9 @@ If any step fails, Lens stays as it was and says why in plain words (the build's
    settings-format change.
 
 To pull a bad release: mark it as pre-release or delete it on GitHub. `latest/download` then points at
-the previous published release, and clients on "Tell me" stop being offered the bad one.
+the previous published release, and clients on "Tell me" stop being offered the bad one. Give the
+website a few minutes to rebuild, then open its download page. If it still offers the bad one, run
+Actions › Pages › Run workflow.
 
 ## Code signing (Authenticode)
 
@@ -294,8 +295,9 @@ written from the signed files.
 `v0.7.2`. The signing script comes from the workflow's commit, so tags made before signing existed
 are signed too. The release already exists, so the rebuilt, signed files replace its assets
 (`--clobber`), along with fresh `.sig`, `latest.json`, checksums and winget manifests. The files of
-v0.7.2 and v0.7.3 never passed the full Windows check, so those two also need the box "Build it
-although the full Windows check never passed on these files".
+v0.7.2 and v0.7.3 never passed the full Windows check, so for those two, also tick "Build it although
+the full Windows check never passed on these files". Then start `release-check` by hand with the same tag:
+the one that starts by itself looks for a release called `main` and fails.
 
 **If signing fails:** `AADSTS70021` (no matching federated identity record) means the subject
 doesn't match. Check that the job still says `environment: release` and the credential's subject

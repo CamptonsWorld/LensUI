@@ -32,7 +32,7 @@ docs and issues. Lens Mobile, Music, Mission Control and the shell stay in LensU
 
 ## 3. How a sync runs
 
-1. A human publishes the draft release that `release.yml` made (pre-releases are skipped).
+1. A human publishes the draft release that `release.yml` made. A pre-release waits until it becomes the release.
 2. `family-sync.yml` (Linux, a few minutes) checks out the tag and runs `node tools/family/sync.mjs`.
 3. For each entry in `family/repos.json` that isn't on `hold`: clone, `git filter-repo` down to its paths
    (history kept), copy `family/<Name>/` and `LICENSE` on top, commit as CamptonsWorld, force-push `main`

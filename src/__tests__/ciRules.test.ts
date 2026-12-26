@@ -84,6 +84,17 @@ describe("DESIGN.md §9.6: CI budget", () => {
     }
   }
 
+  // docs/RELEASING.md: a version can go out as a pre-release first, and a bad one is taken back.
+  test("what follows a release also runs when a pre-release becomes the release", () => {
+    const types = (f: string) => (load(f).on.release as { types: string[] }).types;
+    const after = files.filter((f) => "release" in load(f).on);
+    expect(after).toEqual(["family-sync.yml", "site-on-release.yml"]);
+    for (const f of after) expect(types(f), f).toContain("released");
+    // The website stops offering one that is made a pre-release again, or deleted.
+    expect(types("site-on-release.yml")).toEqual(expect.arrayContaining(["edited", "deleted"]));
+    expect(load("site-on-release.yml").jobs["rebuild-site"].if).toBeUndefined();
+  });
+
   test("the test tools install has a time limit and one retry wherever a job downloads a browser", () => {
     const script = readFileSync(join(DIR, "../../tools/test/install-test-tools.sh"), "utf8");
     expect(script).toMatch(/timeout --kill-after=\d+ "\$LIMIT" npx playwright install/);
