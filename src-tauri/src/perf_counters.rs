@@ -24,8 +24,8 @@ pub(crate) enum Counter {
     /// The watcher's stall supervisor (app/watcher.rs): one per check.
     StallSupervisor,
     /// The other workers that sleep until there is work (`wake::park`: the key and input
-    /// watchers, Lens Magic's ticker, the styling refresh, hot corners, pets), together: one per
-    /// wake. The window list and the tiler count their own.
+    /// watchers, Lens Magic's ticker, the styling refresh, hot corners, pets) and the desktop row
+    /// and widgets, together: one per wake. The window list and the tiler count their own.
     IdleWorkers,
     /// Lens's own safety checks, together: the load guard, the hang cloak, the main-thread and
     /// compositor watches and the wallpaper watch. One per look.

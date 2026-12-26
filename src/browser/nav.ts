@@ -48,6 +48,12 @@ export function navFromStatus(s: PageStatus | null | undefined): NavState {
   };
 }
 
+/** How long to wait before asking a page for its status again, `sinceChange` ms after it last said
+ *  something new or was still loading: often at first, and less for a page that is only being read. */
+export function statusEvery(sinceChange: number): number {
+  return sinceChange < 10_000 ? 600 : 1500;
+}
+
 /** Whether an address or search opens a new tab instead of replacing the open page: asked for
  *  (Alt/Ctrl+Enter), started from "Search anything", typed on the new tab page over an open tab,
  *  or there is no tab yet (the first thing you go to becomes a tab). */

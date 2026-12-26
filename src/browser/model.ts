@@ -1,5 +1,5 @@
 // Pure helpers for the Lens Browser sidebar and address bar (unit-tested in src/__tests__/browser.test.ts).
-import type { Bookmark, BrowserState, BrowserView, Folder, Tab } from "./api";
+import type { Bookmark, BrowserState, BrowserView, Folder, Tab, TabChange } from "./api";
 
 /** Spaces whose tabs nobody sees: locked, and not opened since. */
 export const hiddenSpaces = (s: BrowserState, unlocked: string[] = []) => new Set(s.spaces.filter((sp) => sp.locked && !unlocked.includes(sp.id)).map((sp) => sp.id));
@@ -42,6 +42,20 @@ export interface SidebarModel {
   loose: Tab[];
   count: number;
   awaiting: number;
+}
+
+/** The view with one tab's news in it (EVT_BROWSER_TAB); the same object when it says nothing new. */
+export function withTab(view: BrowserView, news: TabChange): BrowserView {
+  const { tab } = news;
+  const at = view.state.tabs.findIndex((t) => t.id === tab.id);
+  if (at < 0) return view;
+  const old = view.state.tabs[at];
+  const same = (Object.keys(tab) as (keyof Tab)[]).every((k) => old[k] === tab[k]);
+  const front = view.state.activeTab === tab.id && news.bookmarked !== null;
+  const bookmarked = front ? news.bookmarked === true : view.bookmarked;
+  if (same && bookmarked === view.bookmarked) return view;
+  const tabs = same ? view.state.tabs : view.state.tabs.map((t, i) => (i === at ? tab : t));
+  return { ...view, bookmarked, state: { ...view.state, tabs } };
 }
 
 /** Tabs of the active space, grouped the way the sidebar draws them. */

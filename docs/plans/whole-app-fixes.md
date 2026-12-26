@@ -85,6 +85,23 @@ Still to try on a real PC: Night light on two screens and after sleep, files dra
 an HTML wallpaper with Calm on and on battery, window buttons beside an administrator app, Alt+Tab in Overview, Quit with the taskbar hidden, and
 a switch to headphones while music plays.
 
+## Batch 4, for the version after batch 3
+
+What Lens does while you do nothing. None of it changes what you see; the table is in
+[performance.md](performance.md) ("Lighter at rest").
+
+- **The screen watcher** rests while a Lens app is open or minimised, and when the pointer has been
+  left near an edge (`app/watcher.rs`, `surface_state::moving_or_up`).
+- **The desktop row and widgets** look at the pointer often only when it is near one of them, and hardly
+  at all while a window or a game covers them.
+- **Lens Browser** sends the rest of Lens the tab that changed instead of everything, and asks a resting
+  page less often ([browser-performance.md](browser-performance.md)).
+- **The orb** draws its stars in the same pass as its nebula, and nothing while a page covers it.
+
+Still to try on a real PC: the wake-up line before and after with Lens Music open, a hover on the desktop
+row right after a game closes, the Dock and Top Bar coming out at an edge where the pointer has rested,
+and a site that blinks its title while Lens Browser's pin is on the Dock.
+
 ## What the check rested on
 
 - Seven areas read closely, every finding checked a second time against the code, and the worst ones

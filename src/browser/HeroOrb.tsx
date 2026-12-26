@@ -1,27 +1,31 @@
 import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import { reducedMotion } from "../ui/motion/tokens";
-import { HERO_NEBULA_URL, HERO_URL, heroOverlay } from "./heroLogo";
+import { HERO_NEBULA_URL, HERO_TWINKLES, HERO_URL, heroOverlay } from "./heroLogo";
 import "./heroOrb.css";
 
 // The Lens orb at hero size, alive the way the website's hero logo is (docs/site/js/logo.js, 2026-12-09
 // ORION: "give browser orb our same effect as hero image on site including mouse over effects"):
 //   - the nebula slowly turns (one turn in ~80 s), flows (a warp that eases in and out over ~15 s) and drifts
 //     ±15° in hue over ~20 s, drawn by a tiny WebGL shader inside the glass;
-//   - a few stars twinkle; the bezel, vignette and the rest of the stars stay still on top;
+//   - a few stars twinkle, drawn in the same pass; the bezel, vignette and the rest of the stars stay still
+//     on top and are painted once (twinkling them there repainted the whole layer 60 times a second);
 //   - pointing at it speeds the nebula up to 1.6×, the glass glare leans towards the pointer, and the orb
 //     tips back a little (scale 1.03, −4°) with the site's soft lilac glow behind it.
 // It costs nothing when it can't be seen: it starts after the page is idle, runs only while on screen in a
-// visible window, draws at 30 fps at rest (full rate only while pointed at), and never starts with reduced
-// motion (Windows animation effects off, or Lens set to reduce). Without WebGL the still art stays.
+// visible window, draws at 15 fps at rest and sleeps in between (full rate only while pointed at), and never
+// starts with reduced motion (Windows animation effects off, or Lens set to reduce). Without WebGL the still
+// art stays.
 
 const VERT = "attribute vec2 p; varying vec2 v; void main(){ v = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }";
-// The site's shader, unchanged, so the two move alike.
+// The site's shader, so the two move alike, plus the twinkling stars.
 const FRAG = `precision mediump float;
 varying vec2 v;
 uniform sampler2D tex;
 uniform float t;
 uniform float warp;
 uniform float hue;
+uniform float px;
+uniform vec4 stars[${HERO_TWINKLES.length}];
 const float GLASS = 400.0 / 512.0;
 vec3 hueRotate(vec3 c, float a) {
   const mat3 toYIQ = mat3(0.299, 0.596, 0.211, 0.587, -0.274, -0.523, 0.114, -0.322, 0.312);
@@ -38,8 +42,29 @@ void main() {
                 cos(q.x * 8.0 - t * 0.31) + 0.6 * cos(q.y * 12.0 + t * 0.41 + 0.9));
   q += w * mix(0.018, 0.034, warp);
   vec3 c = texture2D(tex, q + 0.5).rgb;
-  gl_FragColor = vec4(hueRotate(c, hue), 1.0);
+  c = hueRotate(c, hue);
+  for (int i = 0; i < ${HERO_TWINKLES.length}; i++) {
+    // A disc with a soft edge; smaller than a pixel, a dot as bright as the part of it the star covers.
+    float r = stars[i].z * px, d = distance(v, stars[i].xy) * px;
+    float cover = r < 0.5 ? 3.0 * r * r * clamp(1.0 - d, 0.0, 1.0) : clamp(r + 0.5 - d, 0.0, 1.0);
+    c = mix(c, vec3(1.0), cover * stars[i].w);
+  }
+  gl_FragColor = vec4(c, 1.0);
 }`;
+
+/** Where the glass starts in the art, and how wide it is: the canvas covers exactly that. */
+const GLASS_AT = 56, GLASS_W = 400;
+
+/** The twinkling stars for the shader (x, y from the bottom left, radius, opacity) after `s` seconds: each
+ *  dims to almost nothing and back, at its own pace. */
+export function twinkles(s: number): Float32Array {
+  return new Float32Array(HERO_TWINKLES.flatMap((k) => [
+    (k.x - GLASS_AT) / GLASS_W,
+    1 - (k.y - GLASS_AT) / GLASS_W,
+    k.r / GLASS_W,
+    k.o + (0.08 - k.o) * (0.5 - 0.5 * Math.cos((s * Math.PI) / k.d)),
+  ]));
+}
 
 /** The nebula drawn once to a 384 px canvas (the site's nebula.webp size), shared by every orb. */
 let nebula: Promise<HTMLCanvasElement> | null = null;
@@ -61,7 +86,13 @@ function nebulaTexture(): Promise<HTMLCanvasElement> {
   return nebula;
 }
 
-const IDLE_FPS_MS = 1000 / 30;
+/** At rest the nebula moves less than a pixel in this long. */
+const REST_MS = 1000 / 15;
+/** Woken this much early, so the frame asked for then is the one wanted. */
+const WAKE_EARLY_MS = 10;
+/** On a page that is laid out but hidden (Lens Browser keeps its chat page behind the open tab), how often it
+ *  looks whether it can be seen again. An IntersectionObserver counts such a page as on screen. */
+const HIDDEN_LOOK_MS = 1000;
 
 /** Brings one orb to life. Returns the clean-up. */
 function liven(host: HTMLElement, overlayHtml: string, prefix: string, speedBase: number): () => void {
@@ -91,48 +122,58 @@ function liven(host: HTMLElement, overlayHtml: string, prefix: string, speedBase
     for (const [k, val] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, val);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, src);
-    const U = { t: gl.getUniformLocation(prog, "t"), warp: gl.getUniformLocation(prog, "warp"), hue: gl.getUniformLocation(prog, "hue") };
+    const U = { t: gl.getUniformLocation(prog, "t"), warp: gl.getUniformLocation(prog, "warp"), hue: gl.getUniformLocation(prog, "hue"), px: gl.getUniformLocation(prog, "px"), stars: gl.getUniformLocation(prog, "stars") };
 
     host.insertAdjacentHTML("beforeend", overlayHtml);
     host.prepend(canvas);
     const overlay = host.querySelector(".lb-orb-overlay");
     const glare = host.querySelector(`#${prefix}glare`);
-    off.push(() => { canvas.remove(); overlay?.remove(); host.classList.remove("is-live", "is-running"); gl.getExtension("WEBGL_lose_context")?.loseContext(); });
+    off.push(() => { canvas.remove(); overlay?.remove(); host.classList.remove("is-live"); gl.getExtension("WEBGL_lose_context")?.loseContext(); });
 
     const size = () => {
       const px = Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio || 1));
       if (px > 0 && canvas.width !== px) { canvas.width = canvas.height = px; gl.viewport(0, 0, px, px); paint(); }
     };
-    let t = 0, speed = speedBase, target = speedBase, last = 0, lastPaint = 0, raf = 0, onScreen = true, hovered = false, cost = 0, frames = 0;
+    let t = 0, sky = 0, speed = speedBase, target = speedBase, last = 0, raf = 0, nap = 0, onScreen = true, hovered = false, cost = 0, frames = 0;
     const ease = (x: number) => 0.5 - 0.5 * Math.cos(x);
     const paint = () => {
       gl.uniform1f(U.t, t);
       gl.uniform1f(U.warp, ease((t * 6.2831853) / 15));
       gl.uniform1f(U.hue, Math.sin((t * 6.2831853) / 20) * 0.2618);
+      gl.uniform1f(U.px, canvas.width);
+      gl.uniform4fv(U.stars, twinkles(sky));
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     };
+    const seen = () => host.checkVisibility?.({ visibilityProperty: true }) ?? true;
+    // Pointed at, every frame; at rest it sleeps until the next one worth drawing, and while hidden it
+    // only looks now and then.
+    const next = () => {
+      nap = 0;
+      if (!seen()) { last = 0; nap = window.setTimeout(next, HIDDEN_LOOK_MS); }
+      else if (hovered) raf = requestAnimationFrame(draw);
+      else nap = window.setTimeout(() => { nap = 0; raf = requestAnimationFrame(draw); }, REST_MS - WAKE_EARLY_MS);
+    };
     const draw = (now: number) => {
-      raf = requestAnimationFrame(draw);
-      // At rest, every other frame is plenty for an 80-second turn; pointed at, every frame.
-      if (!hovered && lastPaint && now - lastPaint < IDLE_FPS_MS - 2) return;
+      raf = 0;
       const t0 = performance.now();
-      const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
-      last = lastPaint = now;
+      const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
+      last = now;
       speed += (target - speed) * Math.min(1, dt * 3);
       t += dt * speed;
+      sky += dt;
       paint();
       cost += performance.now() - t0;
       frames++;
+      next();
     };
-    const running = () => raf !== 0;
+    const running = () => raf !== 0 || nap !== 0;
     const start = () => {
       // A page that asks for the still art (the website's desk, which already runs its own live logo) keeps it.
       if (running() || !onScreen || document.hidden || reducedMotion() || document.documentElement.dataset.heroOrb === "still") return;
-      last = lastPaint = 0;
-      host.classList.add("is-running");
+      last = 0;
       raf = requestAnimationFrame(draw);
     };
-    const stop = () => { cancelAnimationFrame(raf); raf = 0; host.classList.remove("is-running"); };
+    const stop = () => { cancelAnimationFrame(raf); clearTimeout(nap); raf = nap = 0; };
     off.push(stop);
 
     const ro = new ResizeObserver(size);
@@ -154,7 +195,11 @@ function liven(host: HTMLElement, overlayHtml: string, prefix: string, speedBase
     off.push(() => mo.disconnect());
 
     const lean = (cx: number, cy: number) => { glare?.setAttribute("cx", cx.toFixed(3)); glare?.setAttribute("cy", cy.toFixed(3)); };
-    const enter = () => { hovered = true; target = speedBase * 1.6; };
+    const enter = () => {
+      hovered = true;
+      target = speedBase * 1.6;
+      if (nap) { clearTimeout(nap); nap = 0; raf = requestAnimationFrame(draw); }
+    };
     const leave = () => { hovered = false; target = speedBase; lean(0.3, 0.22); };
     const move = (e: PointerEvent) => {
       if (!glare || reducedMotion()) return;

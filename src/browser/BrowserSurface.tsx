@@ -17,10 +17,10 @@ import { isPageMenuEvent, runPageMenu } from "./pageMenu";
 import { applyDither } from "../style/dither";
 import "../style/dither.css";
 import {
-  archived as listArchived, bookmarkToggle, browserState, DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI, DEFAULT_SIDEBAR, SIDEBAR_WIDTH, EVT_BROWSER_DOWNLOADS, EVT_BROWSER_STATE, folderAdd, printPage,
+  archived as listArchived, bookmarkToggle, browserState, DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI, DEFAULT_SIDEBAR, SIDEBAR_WIDTH, EVT_BROWSER_DOWNLOADS, EVT_BROWSER_STATE, EVT_BROWSER_TAB, folderAdd, printPage,
   folderToggle, glance, historyNav, historySearch, navigate, notesGet, notesSet, openBackground, pageEvents, pageRead, pageStill, passwordsFill, passwordsFor, passwordsImport, passwordsRemoveFile, passwordsRemove, pip, reopenClosed, setOverlay,
   browserAccount, pref, settingsPatch, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSet, spaceSwitch, spaceUnlockForever, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tabSleep, folderRemove, tidy, unarchive,
-  type Appearance, type ArchivedTab, type BrowserAi, type BrowserView, type Download as Dl, type HistoryEntry, type ImportSource, type MenuEvent,
+  type Appearance, type ArchivedTab, type BrowserAi, type BrowserView, type Download as Dl, type HistoryEntry, type ImportSource, type MenuEvent, type TabChange,
   EVT_BROWSER_INSECURE, insecureAnswer, insecureWaiting, type InsecureOffer,
   EVT_BROWSER_PERMISSION, EVT_BROWSER_PERMISSION_DONE, EVT_BROWSER_KEY, permissionAnswer, permissionForget, permissionsList, permissionsWaiting,
   type PermissionAnswer, type PermissionAsk, type PermissionKind, type SitePermissions,
@@ -54,9 +54,9 @@ import { BookmarksPanel } from "./BookmarksPanel";
 import { CustomisePanel } from "./CustomisePanel";
 import { ImportPanel, type ImportSeed } from "./ImportPanel";
 import { DownloadsPanel, HistoryPanel } from "./Lists";
-import { breadcrumb, classifyAddress, dropIndex, hostOf, openTabFor, shownView, tabLabel } from "./model";
+import { breadcrumb, classifyAddress, dropIndex, hostOf, openTabFor, shownView, tabLabel, withTab } from "./model";
 import { NewTabLook } from "./NewTabLook";
-import { cycleTab, goesToNewTab, IDLE_NAV, navFromStatus, tabAt, zoomStep, type NavState, type PageStatus } from "./nav";
+import { cycleTab, goesToNewTab, IDLE_NAV, navFromStatus, statusEvery, tabAt, zoomStep, type NavState, type PageStatus } from "./nav";
 import { CommandPalette, performOutcome, ShortcutsList, TabCycler } from "./CommandPalette";
 import { commandCtx } from "./commands";
 import { cyclePick, cycleStart, cycleStep, reconcile, recentTabs, touch, type Cycle } from "./tabOrder";
@@ -960,6 +960,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     if (!live) return;
     browserState().then(setView).catch(quiet);
     const un1 = listen<BrowserView>(EVT_BROWSER_STATE, (e) => setView(e.payload));
+    const un7 = listen<TabChange>(EVT_BROWSER_TAB, (e) => setView((old) => (old ? withTab(old, e.payload) : old)));
     const un2 = listen<Dl[]>(EVT_BROWSER_DOWNLOADS, (e) => {
       const fresh = e.payload.some((d) => d.state === "downloading" && !dlKnown.current.has(d.id));
       setDownloads(e.payload);
@@ -1000,6 +1001,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       un4.then((u) => u());
       un5.then((u) => u());
       un6.then((u) => u());
+      un7.then((u) => u());
     };
   }, [live]);
 
@@ -1157,36 +1159,52 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
 
   // Toolbar truth: ask the active page whether it can go back or forward, whether it is still
   // loading, and whether it is the engine's error page.
+  // Often while something is happening on it, less once it has been the same for a while.
   const tabId = tab?.id;
+  const askStatus = useRef(nothing);
   useEffect(() => {
     if (!live) return;
     setNav(IDLE_NAV);
     if (!tabId || !tabLive) return;
     let gone = false;
+    let timer = 0;
+    let was = "";
+    let changed = Date.now();
     const read = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(read, statusEvery(Date.now() - changed));
       if (document.visibilityState !== "visible") return;
       pageRead<PageStatus>("status", tabId)
         .then((st) => {
           if (gone) return;
           const next = navFromStatus(st);
-          setNav((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next));
+          const now = JSON.stringify(next);
+          if (now !== was || next.loading) changed = Date.now();
+          was = now;
+          setNav((cur) => (JSON.stringify(cur) === now ? cur : next));
         })
         .catch(quiet);
     };
+    askStatus.current = () => {
+      changed = Date.now();
+      read();
+    };
     read();
-    const id = window.setInterval(read, 600);
     return () => {
       gone = true;
-      window.clearInterval(id);
+      askStatus.current = nothing;
+      window.clearTimeout(timer);
     };
   }, [live, tabId, tabLive]);
+  // Another address or title on the same tab: something happened, so ask at once and often again.
+  useEffect(() => askStatus.current(), [tab?.url, tab?.title]);
 
   const zoomTo = useCallback((z: number) => {
     if (live) void setZoom(z).catch((e) => flash(String(e)));
   }, [live]);
   const reload = useCallback(() => {
     setNav((n) => ({ ...n, loading: true, error: "" }));
-    void historyNav("reload").catch(oops("reload the page"));
+    void historyNav("reload").then(() => askStatus.current()).catch(oops("reload the page"));
   }, []);
 
   // Reader view opens on the text the page agent already extracts; it closes when the tab or the
@@ -1753,6 +1771,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       asking.current = true;
       pageEvents()
         .then((evs) => {
+          if (!evs) return;
           evs.forEach((e) => void onMenuRef.current(e));
           if (!on) return;
           failures.current = 0;

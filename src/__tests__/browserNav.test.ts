@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { BrowserState, Tab } from "../browser/api";
-import { cycleTab, errorInfo, fileName, groupByDay, matchScore, mostUsed, navFromStatus, shortHost, suggestions, tabAt, topSites, zoomStep } from "../browser/nav";
+import { cycleTab, errorInfo, fileName, groupByDay, matchScore, mostUsed, navFromStatus, shortHost, statusEvery, suggestions, tabAt, topSites, zoomStep } from "../browser/nav";
 
 const tab = (id: string, url: string, title: string, o: Partial<Tab> = {}): Tab => ({
   id, spaceId: "s1", url, title, pinned: false, muted: false, audible: false, life: "live", lastActiveMs: 0, order: 0, zoom: 1, scrollY: 0, ...o,
@@ -167,4 +167,10 @@ describe("zoom, history, downloads", () => {
     expect(fileName("C:\\Users\\me\\Downloads\\report final.pdf")).toBe("report final.pdf");
     expect(fileName("https://a.test/files/My%20File.zip?token=1")).toBe("My File.zip");
   });
+});
+
+test("a page that only sits there is asked for its status less often", () => {
+  expect(statusEvery(0)).toBe(600);
+  expect(statusEvery(9_999)).toBe(600);
+  expect(statusEvery(10_000)).toBe(1500);
 });

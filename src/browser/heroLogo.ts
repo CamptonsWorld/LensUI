@@ -24,8 +24,19 @@ const BLACK = '<rect width="512" height="512" fill="#050507"/>';
 /** The nebula on black, unclipped (the warp may reach a little past the glass), as the texture's source. */
 export const HERO_NEBULA_URL = svgUrl(`${DEFS}${BLACK}${HERO_SVG.slice(NEB_AT, NEB_END)}</svg>`);
 
-/** The still layer as inline SVG markup. Ids get `prefix` so several orbs can share a page, and every ninth
- *  small star twinkles (class "tw", as on the site). */
+/** One small star: `o` is its opacity in the art, `d` the seconds it takes to dim. */
+export interface Twinkle { x: number; y: number; r: number; o: number; d: number }
+
+const SMALL_STAR = /<circle cx="(\d+)" cy="(\d+)" r="(1\.4|1|0\.7)" fill="#fff" opacity="([\d.]+)"\/>/g;
+
+/** Every ninth small star twinkles, the same ones as on the site. The orb draws these with the nebula, so
+ *  the layer on top never has to be painted again for them. */
+export const HERO_TWINKLES: Twinkle[] = [...HERO_SVG.matchAll(SMALL_STAR)]
+  .map((m, i) => ({ x: +m[1], y: +m[2], r: +m[3], o: +m[4], d: 2.6 + ((i + 1) % 5) * 0.7 }))
+  .filter((_, i) => (i + 1) % 9 === 0);
+
+/** The still layer as inline SVG markup, without the stars that twinkle. Ids get `prefix` so several orbs
+ *  can share a page. */
 export function heroOverlay(prefix: string): string {
   let n = 0;
   return (HERO_SVG.slice(0, NEB_AT) + HERO_SVG.slice(NEB_END))
@@ -33,7 +44,6 @@ export function heroOverlay(prefix: string): string {
     .replace(/<filter id="f"[\s\S]*?<\/filter>/, "")
     .replace(/id="([\w-]+)"/g, `id="${prefix}$1"`)
     .replace(/url\(#([\w-]+)\)/g, `url(#${prefix}$1)`)
-    .replace(/<circle cx="(\d+)" cy="(\d+)" r="(1\.4|1|0\.7)" fill="#fff" opacity="([\d.]+)"\/>/g, (m, x, y, r, o) =>
-      ++n % 9 === 0 ? `<circle class="tw" style="--o:${o};--d:${(2.6 + (n % 5) * 0.7).toFixed(1)}s" cx="${x}" cy="${y}" r="${r}" fill="#fff" opacity="${o}"/>` : m)
+    .replace(SMALL_STAR, (star) => (++n % 9 === 0 ? "" : star))
     .replace("<svg ", '<svg class="lb-orb-overlay" aria-hidden="true" focusable="false" ');
 }
