@@ -1053,8 +1053,8 @@ impl For {
         // What went without stopping anything: old half files that somebody cleared away, and those that began
         // after they asked.
         let mut old = 0;
-        // One that began later says nothing while the one they asked about is still coming in, or a pause in
-        // that one would end the wait.
+        // One that began later doesn't count as done while the one they asked about is still coming in. If it
+        // did, a pause in that one would end the wait.
         let asked_for = files.iter().any(|f| !f.late && f.grew);
         files.retain_mut(|f| {
             let Some(c) = coming.iter().find(|c| f.was.is(c)) else {

@@ -682,8 +682,8 @@ pub fn latest_auto_backup(dir: &Path) -> Option<PathBuf> {
 }
 
 /// Whether `dir` holds settings somebody has made: Lens writes its defaults on the very first start, and
-/// going back to those would undo the setup they did a minute later. Settings that can't be read are none
-/// either: a backup without them would be the newest one.
+/// going back to those would undo the setup they did a minute later. Settings that can't be read don't count
+/// either: a backup without them would become the newest one.
 fn set_up(dir: &Path) -> bool {
     read_json(&dir.join("config.json")).is_some_and(|c| c["onboardingCompleted"] != Value::Bool(false))
 }
