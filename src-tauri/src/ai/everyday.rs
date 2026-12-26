@@ -857,12 +857,13 @@ const HALVES: &[&str] = &["morning", "afternoon", "evening", "night"];
 pub(super) fn take_days(t: &str) -> Option<(String, u8, &'static str)> {
     const NAMED: [(&str, u8); 8] =
         [(" at weekends", 0x60), (" at the weekend", 0x60), (" every morning", 0x7F), (" every afternoon", 0x7F), (" every evening", 0x7F), (" every night", 0x7F), (" every day", 0x7F), (" daily", 0x7F)];
-    // "Each morning" is every morning. In "an outfit for each day of the trip" it says nothing of when.
+    // "Each morning" is every morning. In "an outfit for each day" and "each day of the trip" it says nothing of when.
     let words: Vec<&str> = t.split(' ').collect();
     let every = |i: usize| {
         let day = words.get(i + 1).map_or("", |d| d.trim_end_matches(['s', ',']));
-        let asked = i == 0 || ["me", "up", "alarm"].contains(&words[i - 1]);
-        words[i] == "each" && DAYS.iter().chain(HALVES).chain(&["day", "weekday", "weekend"]).any(|d| *d == day) && (asked || words.get(i + 2) != Some(&"of"))
+        let last = if i == 0 { "me" } else { words[i - 1] };
+        let asked = ["me", "up", "alarm"].contains(&last) || last == "for" && i > 1 && words[i - 2] == "alarm";
+        words[i] == "each" && DAYS.iter().chain(HALVES).chain(&["day", "weekday", "weekend"]).any(|d| *d == day) && (asked || last != "for" && words.get(i + 2) != Some(&"of"))
     };
     let spaced = format!(" {} ", (0..words.len()).map(|i| if every(i) { "every" } else { words[i] }).collect::<Vec<_>>().join(" "));
     let listed = [" every ", " on "].iter().flat_map(|lead| spaced.match_indices(lead).filter_map(|(i, w)| week_days(&spaced[i + w.len()..], *lead == " on ").map(|(to, days)| (i, i + w.len() + to, days))));
@@ -879,7 +880,7 @@ pub(super) fn take_days(t: &str) -> Option<(String, u8, &'static str)> {
     // "Every monday" goes on in "evening at 9".
     let next = spaced[to..].split([' ', ',']).nth(1).filter(|w| HALVES.contains(&w.trim_end_matches('s'))).unwrap_or("");
     let to = if next.is_empty() { to } else { to + 1 + next.len() };
-    let to = to + spaced[to..].strip_prefix(" of the week").map_or(0, |_| 12);
+    let to = to + spaced[to..].strip_prefix(" of the week").map_or(0, |after| if after.starts_with([' ', ',']) { 12 } else { 0 });
     let rest = format!("{} {}", &spaced[..from], spaced[to..].trim_start_matches(','));
     Some((rest.split_whitespace().collect::<Vec<_>>().join(" "), days, said(&spaced[from..to]).unwrap_or("")))
 }
@@ -977,17 +978,19 @@ fn far_words(words: &str) -> usize {
         if named && stop < 5 && day(stop + 1) {
             return stop + 2;
         }
-        (1..stop).find(|i| named && is(*i, &["on", "at", "for", "after"])).map_or(0, |i| i + 1)
+        // "After christmas" and "after mother's day" are days. "After a long day" is this evening.
+        let after = !w(0).ends_with("day") || is(0, &["birthday"]) || w(1).ends_with("'s") || is(1, &["christmas", "easter", "boxing"]);
+        (1..stop).find(|i| named && (is(*i, &["on", "at", "for"]) || after && is(*i, &["after"]))).map_or(0, |i| i + 1)
     };
     let Some(n) = [date(), from_now(), feast()].into_iter().find(|n| *n > 0) else { return 0 };
     let the_tasks = match w(n) {
         "about" | "by" | "plan" => true,
-        // "The plan for next week", but not "for every other week".
-        "for" => !is(n - 1, &["every", "each"]),
-        // "The photos of the 28th", but not "the morning of the 28th".
-        "of" => !is(n + 1, HALVES),
-        // "Pay the rent before the 28th", but not "a week before the 28th" or "the night before friday".
-        "before" => !long(n + 1) && !is(n + 1, HALVES) && !is(n + 1, &["weekend"]),
+        // "The plan for next week" and "a budget for each month", but not "for every other week".
+        "for" => n == 2 || !is(n - 1, &["every", "each"]),
+        // "The photos of the 28th" and "the plan for the morning of the 28th", but not "the morning of the 28th".
+        "of" => !is(n + 1, HALVES) || is(n + 3, &["for", "about"]),
+        // "Pay the rent before the 28th", but not "a week before the 28th" or "the friday before christmas".
+        "before" => !long(n + 1) && !day(n + 1) && !is(n + 1, HALVES) && !is(n + 1, &["hour", "hours", "weekend"]),
         // "The notes from monday" or "from this week", but not "to start my diet from monday" or "to take my pills
         // from the 28th".
         "from" => !begins && (n == 1 && day(0) || long(0) && is(n - 1, &["this"])),
@@ -1085,12 +1088,14 @@ pub(super) fn reminding(t: &str) -> String {
         let past = |d: &str| match hour % 12 {
             _ if d.starts_with("every") || d.starts_with("each") => false,
             _ if d.contains("morning") => !either && hour > 11,
-            h if d.contains("afternoon") => either && h > 7,
-            h => d == "tonight" && either && (1..5).contains(&h),
+            h if d.contains("afternoon") => if either { h > 7 } else { !(12..19).contains(&hour) },
+            h if d.contains("evening") || d.contains("night") => if either { (1..5).contains(&h) } else { (4..16).contains(&hour) },
+            _ => false,
         };
-        // "Set a reminder to pay the rent for december 28 at 9" is for a day Lens can't set. "The plan for next
-        // week" is what it is about.
-        let far = || far_words(d) == d.split(' ').count() && !["week", "month", "year", "weekend"].iter().any(|w| d.ends_with(w));
+        // "Set a reminder to pay the rent for december 28 at 9" and "for every month" are for days Lens can't set.
+        // "The plan for next week" is what it is about.
+        let each = d.starts_with("every ") || d.starts_with("each ");
+        let far = || far_words(d) == d.split(' ').count() && (each || !["week", "month", "year", "weekend"].iter().any(|w| d.ends_with(w)));
         let d = match day(d).filter(|d| only_a_day(d)) {
             Some(d) => Some(d).filter(|d| !past(d))?,
             None => far().then(|| format!("on {d}"))?,
@@ -1189,20 +1194,42 @@ pub(super) fn alarm(t: &str) -> Option<RawIntent> {
     let (about, time) = rest.rmatch_indices(" at ").map(|(i, w)| (&rest[..i], &rest[i + w.len()..])).find(|(_, time)| time_of(time).is_some())?;
     let ends = PARTS.iter().find_map(|p| about.trim_end_matches(',').strip_suffix(p)?.strip_suffix(' ').map(|a| (a, *p))).filter(|(a, p)| part.is_empty() && ![" for", " about", " of", if *p == "tonight" { " of" } else { " from" }].iter().any(|w| a.ends_with(w)));
     let (about, part) = ends.unwrap_or((about, part));
+    // "The email from this afternoon at 7" is in the evening too.
+    let part = if day.is_none() && [" from this afternoon", " from this evening"].iter().any(|w| about.ends_with(w)) { "this evening" } else { part };
     // "To call the bank on december 28 at 5", "december 28 to call the bank at 5".
     let when = if about.starts_with("to ") { about } else { about.split(" to ").next().unwrap_or("") };
     // "Every evening to plan the next day" and "tomorrow to buy a gift for the party on saturday" say when, so the
     // next day and Saturday are part of what to do. "To put the bins out every other week on fridays" doesn't.
     let word = |t: &str| t.split(' ').nth(2).map(str::to_string);
     let repeats = days != 0 && (word(&asked) != word(&t) || [" every week", " each week", " weekly", " the next day"].iter().any(|w| about.ends_with(w)));
-    // "On weekdays from january 4" doesn't begin with the next one.
-    let later = days != 0 && [" from ", " starting ", " beginning "].iter().flat_map(|w| asked.match_indices(w)).any(|(i, _)| asked[..i].rsplit(' ').next().is_some_and(|w| DAYS.iter().chain(HALVES).chain(&["day", "daily", "weekday", "weekend"]).any(|d| w.trim_end_matches('s') == *d)));
-    // "To move the meeting to friday on monday": the Friday is the meeting's.
-    let the_tasks = day.is_some() && DAYS.iter().any(|d| [" to ", " from "].iter().any(|w| about.ends_with(&format!("{w}{d}"))));
+    // "On weekdays from january 4" doesn't begin with the next one. "Every tuesday from ballet" does.
+    let begins_on = |from: &str| {
+        let words: Vec<&str> = from.split([' ', ',']).filter(|w| !w.is_empty()).skip(1).filter(|w| *w != "from" && *w != "in").collect();
+        let ends = |n: usize| words.get(n).is_none_or(|w| ["at", "to", "on", "onwards", "until", "till"].contains(w));
+        (1..=words.len().min(4)).any(|n| ends(n) && ["from", "on", "in"].iter().any(|w| far_day(&format!("{w} {}", words[..n].join(" ")))))
+    };
+    let later = days != 0 && [" from ", " starting ", " beginning "].iter().flat_map(|w| asked.match_indices(w)).any(|(i, _)| {
+        let day = asked[..i].rsplit(' ').next().unwrap_or("").trim_end_matches('s');
+        DAYS.iter().chain(HALVES).chain(&["day", "daily", "weekday", "weekend"]).any(|d| *d == day) && begins_on(&asked[i + 1..])
+    });
+    // "To move the meeting to friday on monday" and "to check in for the flight on monday on sunday": the first
+    // day is the meeting's, and the flight's.
+    let the_tasks = day.is_some_and(|(own, _)| DAYS.iter().any(|d| [" to ", " from "].iter().any(|w| about.ends_with(&format!("{w}{d}"))) || about.ends_with(&format!(" on {d}")) && asked.contains(&format!(" on {d} on {own}"))));
     let its_own = repeats || the_tasks || today(part) || day.is_some_and(|(d, _)| first || d == "today" || d == "tomorrow");
-    if later || !its_own && far_day(about) || when != about && far_day(when) {
+    // "To ring the vet tomorrow at 9 about the appointment on friday at 3" is at 9, and the 3 is the appointment's.
+    let hour = |t: &str| t.split(' ').next().filter(|w| time_of(w).is_some()).map(str::to_string);
+    let left: Vec<String> = about.split(" at ").skip(1).filter_map(hour).collect();
+    let own = day.and_then(|(d, _)| {
+        let after = asked.split_once(d)?.1.trim_start_matches(',');
+        hour(HALVES.iter().find_map(|h| after.strip_prefix(' ')?.strip_prefix(h)).unwrap_or(after).strip_prefix(" at ")?)
+    });
+    let the_appointments = own.is_some_and(|h| left.contains(&h)) || !left.is_empty() && far_day(about);
+    // "Just before the 5th to call the caterer" says when, so no part of it is the task's.
+    let far_off = when != about && (far_day(when) || when.match_indices(' ').any(|(i, _)| far_day(&when[i + 1..])));
+    if later || the_appointments || !its_own && far_day(about) || far_off {
         return None;
     }
+    let about = if days == 0 { about } else { about.trim_end_matches(" starting").trim_end_matches(" beginning") };
     make(time, part, about.strip_prefix("to ").or_else(|| about.strip_prefix("for ")).unwrap_or(about))
 }
 
@@ -2419,10 +2446,13 @@ mod tests {
         assert_eq!(day("set a reminder for friday to prepare for monday at 9"), is(9, "friday", "prepare for monday"));
         assert_eq!(day("set a reminder to call mum for tomorrow, at 5pm"), is(17, "tomorrow", "call mum"));
         // Not where the time can't be in it. The bag is for tomorrow morning.
-        for (said, h) in [("pack my bag for tomorrow morning at 10pm", 22), ("buy snacks for tonight at 4", 4), ("print the agenda for this afternoon at 11", 11), ("print the slides for monday morning at 4pm", 16)] {
+        for (said, h) in [
+            ("pack my bag for tomorrow morning at 10pm", 22), ("buy snacks for tonight at 4", 4), ("print the agenda for this afternoon at 11", 11), ("print the slides for monday morning at 4pm", 16),
+            ("order pizza for this afternoon at 11am", 11), ("defrost the chicken for tonight at noon", 12), ("book a table for friday night at 10am", 10),
+        ] {
             assert_eq!(day(&format!("set a reminder to {said}")), is(h, "", said.rsplit_once(" at ").unwrap().0), "{said}");
         }
-        for said in ["call mum for december 28", "call mum for next friday", "call mum for next monday morning", "call mum for every other week on fridays"] {
+        for said in ["call mum for december 28", "call mum for next friday", "call mum for next monday morning", "call mum for every other week on fridays", "call mum for every month"] {
             assert_eq!(alarm(&format!("set a reminder to {said} at 9")), None, "{said}");
         }
         for said in ["look at the plan for next week", "print the slides for this meeting", "walk the dog for a week", "book flights for march", "buy a card for mother's day"] {
@@ -2445,7 +2475,7 @@ mod tests {
         for what in [
             "read chapter 5", "send the 2024 report", "march", "call may", "read the second chapter", "go on holiday", "buy milk, eggs and bread", "write to 45 people", "read the book of the month", "finish the report by the end of the month", "look at flights for christmas", "turn on the lights for halloween",
             "look at the photos from yesterday", "read the notes from monday", "wish tom a happy new year", "give each child a gift", "pack an outfit for each day of the trip", "pay the rent before the 28th", "answer the email from last friday",
-            "look at the photos from this morning", "look at the emails from this week",
+            "look at the photos from this morning", "look at the emails from this week", "relax after a long day", "set a budget for each month", "write a list for each day", "go over the plan for the morning of the 28th",
         ] {
             assert_eq!(day(&format!("remind me to {what} at 5pm")), is(17, "", what), "{what}");
         }
@@ -2457,14 +2487,32 @@ mod tests {
         assert_eq!(day("remind me on friday to plan each day of the trip at 9"), is(9, "friday", "plan each day of the trip"));
         assert_eq!(day("remind me to move the meeting to friday on monday at 9"), is(9, "monday", "move the meeting to friday"));
         assert_eq!(day("remind me to log the hours from monday to friday on saturday at 9"), is(9, "saturday", "log the hours from monday to friday"));
+        assert_eq!(day("remind me to check in for the flight on monday on sunday at 9"), is(9, "sunday", "check in for the flight on monday"));
+        assert_eq!(day("remind me to pack clothes for each day tomorrow at 8pm"), is(20, "tomorrow", "pack clothes for each day"));
+        assert_eq!(day("remind me to reply to the email from this afternoon at 7"), is(19, "", "reply to the email from this afternoon"));
+        // Two times, and the reminder's is the one said with its day.
+        for said in ["ring the vet tomorrow at 9 about the appointment on friday at 3", "call mum tomorrow at 9 and dad on friday at 10", "leave on monday at 8 for the interview at 9"] {
+            assert_eq!(alarm(&format!("remind me to {said}")), None, "{said}");
+        }
+        assert_eq!(day("remind me to set off at 7 tomorrow at 6am"), is(6, "tomorrow", "set off at 7"));
         for said in ["remind me every evening to plan the next day at 9", "remind me to plan the next day every evening at 9"] {
             assert_eq!((each(said), alarm(said).unwrap().arg_str("label")), (Some((21, 0x7F, false)), Some("plan the next day")), "{said}");
         }
         assert_eq!(each("remind me to put the bins out every week on tuesdays at 8pm"), Some((20, 2, false)));
+        // From a place, or from now on. A day further off is in the list below.
+        for (said, h, days, label) in [
+            ("to pick up the kids every day from school at 3pm", 15, 0x7F, "pick up the kids from school"), ("to pick emma up every tuesday from ballet at 6", 18, 2, "pick emma up from ballet"),
+            ("to take my vitamins every day from now on at 9", 9, 0x7F, "take my vitamins from now on"), ("about football practice every tuesday starting at 6", 18, 2, "about football practice"),
+        ] {
+            let said = format!("remind me {said}");
+            assert_eq!((each(&said), alarm(&said).unwrap().arg_str("label")), (Some((h, days, false)), Some(label)), "{said}");
+        }
         // From then on, where the task is to start.
         assert_eq!(day("remind me to start my diet from monday at 8am"), is(8, "monday", "start my diet"));
         assert_eq!(day("remind me to take my pills from tomorrow at 9"), is(9, "tomorrow", "take my pills"));
-        assert_eq!(alarm("remind me starting monday at 9 to take my pills"), None);
+        for said in ["starting monday at 9 to take my pills", "just before the 5th to call the caterer at 10"] {
+            assert_eq!(alarm(&format!("remind me {said}")), None, "{said}");
+        }
         // Typed with a comma after the day.
         for said in ["remind me to call mum tomorrow, at 9", "remind me tomorrow, to call mum at 9"] {
             assert_eq!(day(said), is(9, "tomorrow", "call mum"), "{said}");
@@ -2484,7 +2532,8 @@ mod tests {
             "the day after tomorrow", "in 3 days", "in a couple of days", "in a week", "every week", "every other day", "every other monday", "once a month", "weekly", "on friday and saturday", "on christmas day", "on her birthday", "at easter",
             "on the first of the month", "on the 1st of every month", "at the end of the month", "each month", "every fortnight", "in 45 days", "in 2 weeks time", "a week from now", "2 weeks from friday", "in the new year",
             "a week before march 3", "the night before the 28th", "on the morning of the 28th", "next monday morning", "on the last friday of the month", "every second friday", "every third day", "today and tomorrow", "monday to friday", "after christmas",
-            "from next week", "from the 1st of january", "every other week on tuesdays", "every weekday next week", "every evening until the 5th", "every monday or friday", "on weekdays from january 4", "every day from monday", "every day starting tomorrow",
+            "from next week", "from the 1st of january", "every other week on tuesdays", "every weekday next week", "every evening until the 5th", "every monday or friday", "on weekdays from january 4", "every day from monday", "every day starting tomorrow", "every day from christmas", "every weekday starting in march",
+            "on the friday before the 28th", "a day after christmas",
         ] {
             for said in [format!("remind me to call mum {when} at 9"), format!("remind me {when} to call mum at 9"), format!("remind me {when} at 9 to call mum")] {
                 assert_eq!(alarm(&said), None, "{said}");
