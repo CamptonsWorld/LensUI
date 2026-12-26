@@ -248,7 +248,7 @@ pub(crate) fn tellme_front(hwnd: i64) -> Result<(), String> {
     if !crate::win_windows::list_running_windows().iter().any(|w| w.hwnd as i64 == hwnd) {
         return Err("That window has closed.".into());
     }
-    crate::win_windows::bring_forward(hwnd as isize);
+    crate::win_windows::focus_window(hwnd as isize);
     Ok(())
 }
 

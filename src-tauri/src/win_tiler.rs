@@ -51,16 +51,17 @@ fn classify_window(process_name: &str, title: &str) -> &'static str {
 fn place_window(hwnd_raw: isize, x: i32, y: i32, w: i32, h: i32) {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{
-        IsHungAppWindow, SetWindowPos, ShowWindow, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOZORDER, SW_RESTORE,
+        IsHungAppWindow, SetWindowPos, ShowWindowAsync, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOZORDER, SW_RESTORE,
     };
     let hwnd = HWND(hwnd_raw as *mut _);
     unsafe {
-        // Restoring a window waits on the app that owns it: one that has stopped answering is
-        // skipped, and the move itself is queued to the app (docs/SAFETY_STANDARDS.md S3).
+        // An app that has stopped answering is skipped. For the rest the restore and the move are
+        // both queued to the app, in that order: one that freezes this very moment can't take
+        // Lens with it (docs/SAFETY_STANDARDS.md S3).
         if IsHungAppWindow(hwnd).as_bool() {
             return;
         }
-        let _ = ShowWindow(hwnd, SW_RESTORE);
+        let _ = ShowWindowAsync(hwnd, SW_RESTORE);
         let _ = SetWindowPos(
             hwnd,
             HWND::default(),
@@ -552,7 +553,7 @@ pub fn run_tiling_action(
     match action {
         "workspace" => {
             let target = arg.to_string();
-            std::thread::spawn(move || {
+            crate::failsafe::thread::spawn(move || {
                 let _ = crate::win_workspaces::switch_workspace(&target);
             });
             Ok(format!("Switching to workspace {}.", arg))
@@ -1882,7 +1883,7 @@ pub fn ensure_event_thread() {
             }
         });
         // Sleeps until a re-tile is asked, then waits 50 ms so a burst is one re-tile.
-        std::thread::spawn(|| {
+        crate::failsafe::thread::spawn(|| {
             TILE_WAKE.register();
             loop {
                 while !TILE_DIRTY.load(Ordering::SeqCst) {

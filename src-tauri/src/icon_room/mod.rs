@@ -332,12 +332,12 @@ pub struct IconRoomProbe {
 }
 
 fn on_own_com_thread<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
-    std::thread::spawn(move || {
+    crate::failsafe::thread::start(move || {
         win::com_thread_init();
         f()
     })
-    .join()
-    .map_err(|_| "The desktop could not be read.".to_string())
+    .and_then(|h| h.join().ok())
+    .ok_or_else(|| "The desktop could not be read.".to_string())
 }
 
 #[tauri::command]

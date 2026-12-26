@@ -250,6 +250,9 @@ pub async fn browser_navigate(app: AppHandle, input: String, new_tab: bool) -> R
             }
             Some(Address::Url(u)) | Some(Address::Search(u)) => u,
         };
+        if !new_tab && host::revive(&app, None, Some(&url))? {
+            return Ok(NavigateResult { view: Some(host::view_of(&rt())), ask: None });
+        }
         let current = host::active_view();
         match current.filter(|_| !new_tab) {
             Some((id, view)) => {
@@ -354,10 +357,18 @@ pub async fn browser_tab_rename(app: AppHandle, id: String, name: Option<String>
 
 /// Reloads one tab (the tab menu's Reload, and Reload every…). A sleeping tab is left asleep.
 #[tauri::command]
-pub async fn browser_tab_reload(id: String) -> Result<bool, String> {
-    blocking(move || match host::view_for(Some(&id)) {
-        Ok((_, view)) => view.reload().map(|_| true).map_err(|e| e.to_string()),
-        Err(_) => Ok(false),
+pub async fn browser_tab_reload(app: AppHandle, id: String) -> Result<bool, String> {
+    blocking(move || {
+        let crashed = rt().crashed.contains(&id);
+        if host::revive(&app, Some(&id), None)? {
+            return Ok(true);
+        }
+        let Ok((_, view)) = host::view_for(Some(&id)) else { return Ok(false) };
+        view.reload().map_err(|e| e.to_string())?;
+        if crashed {
+            host::emit_state(&app);
+        }
+        Ok(true)
     })
     .await
 }
@@ -453,11 +464,14 @@ pub async fn browser_read_aloud(op: String, tab: Option<String>, block: Option<u
     .await
 }
 
-/// back | forward | reload | stop
+/// back | forward | reload | stop, in the active tab unless `tab` names one.
 #[tauri::command]
-pub async fn browser_history_nav(app: AppHandle, action: String) -> Result<(), String> {
+pub async fn browser_history_nav(app: AppHandle, action: String, tab: Option<String>) -> Result<(), String> {
     blocking(move || {
-        let (_, view) = host::view_for(None)?;
+        if matches!(action.as_str(), "reload" | "hardReload") && host::revive(&app, tab.as_deref(), None)? {
+            return Ok(());
+        }
+        let (_, view) = host::view_for(tab.as_deref())?;
         match action.as_str() {
             "reload" => view.reload().map_err(|e| e.to_string())?,
             // Ctrl+F5 and Ctrl+Shift+R: load again without the cache, as in Chrome.
@@ -1103,7 +1117,7 @@ pub async fn browser_events(app: AppHandle) -> Result<Value, String> {
         // the active tab, and its own events (a shortcut pressed there) count from then on.
         let mates: Vec<(String, _)> = {
             let r = rt();
-            active.as_ref().map(|(id, _)| r.state.split_mates(id)).unwrap_or_default().into_iter().filter_map(|p| r.views.get(&p).cloned().map(|v| (p, v))).collect()
+            active.as_ref().map(|(id, _)| r.state.split_mates(id)).unwrap_or_default().into_iter().filter(|p| !r.crashed.contains(p)).filter_map(|p| r.views.get(&p).cloned().map(|v| (p, v))).collect()
         };
         for (pid, pview) in mates {
             if let Ok(Value::Array(evs)) = host::eval_op(&pview, json!({ "op": "events", "key": crate::browser::learn::page_key() }), Duration::from_millis(500)) {
@@ -1118,8 +1132,12 @@ pub async fn browser_events(app: AppHandle) -> Result<Value, String> {
             }
         }
         match active {
-            Some((_, view)) => {
+            Some((id, view)) => {
                 let v = host::eval_op(&view, json!({ "op": "events", "key": crate::browser::learn::page_key() }), Duration::from_millis(800))?;
+                // It answers, so it is back, whatever brought it.
+                if rt().crashed.remove(&id) {
+                    host::emit_state(&app);
+                }
                 Ok(match v {
                     Value::Array(evs) => Value::Array(evs.into_iter().filter(|e| e.get("action").and_then(Value::as_str) != Some("focus")).collect()),
                     other => other,
@@ -2025,7 +2043,7 @@ pub fn browser_permission_answer(app: AppHandle, id: u64, answer: String) -> Res
     let _ = &app;
     #[cfg(windows)]
     {
-        let _ = app.run_on_main_thread(move || {
+        let _ = crate::app::mainwatch::on_main(&app, "a site permission", move || {
             permissions::win::settle(id, allow);
         });
     }

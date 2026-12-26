@@ -10,7 +10,8 @@ use super::pause::Origin;
 use super::{Actor, Step, StepKind};
 
 thread_local! {
-    static CURRENT: RefCell<Option<Actor>> = const { RefCell::new(None) };
+    /// The actor, and the name the undo record is kept under.
+    static CURRENT: RefCell<Option<(Actor, String)>> = const { RefCell::new(None) };
     static ORIGIN: std::cell::Cell<Origin> = const { std::cell::Cell::new(Origin::Agent) };
     static REQUEST: RefCell<Option<String>> = const { RefCell::new(None) };
 }
@@ -53,15 +54,35 @@ pub fn current_origin() -> Origin {
 
 /// Runs `f` with `actor` as the presence actor for tool calls made on this thread.
 pub fn with_actor<R>(actor: Actor, f: impl FnOnce() -> R) -> R {
-    let prev = CURRENT.with(|c| c.replace(Some(actor)));
-    let out = f();
-    CURRENT.with(|c| *c.borrow_mut() = prev);
-    out
+    let name = actor.kind.clone();
+    acting((actor, name), f)
+}
+
+/// Runs `f` as a connected app, by the name it goes by in Lens: the banner says who it is, and
+/// "undo that" from the same app finds the step again.
+pub fn with_client<R>(client: &str, f: impl FnOnce() -> R) -> R {
+    acting((Actor::from_client(client), client.to_string()), f)
+}
+
+fn acting<R>(who: (Actor, String), f: impl FnOnce() -> R) -> R {
+    struct Back(Option<(Actor, String)>);
+    impl Drop for Back {
+        fn drop(&mut self) {
+            CURRENT.with(|c| *c.borrow_mut() = self.0.take());
+        }
+    }
+    let _back = Back(CURRENT.with(|c| c.replace(Some(who))));
+    f()
 }
 
 /// The actor for this thread (Lens itself unless a caller said otherwise).
 pub fn current_actor() -> Actor {
-    CURRENT.with(|c| c.borrow().clone()).unwrap_or_else(Actor::lens)
+    CURRENT.with(|c| c.borrow().as_ref().map(|w| w.0.clone())).unwrap_or_else(Actor::lens)
+}
+
+/// The name this thread's steps are recorded under.
+pub fn current_client() -> String {
+    CURRENT.with(|c| c.borrow().as_ref().map(|w| w.1.clone())).unwrap_or_else(|| Actor::lens().kind)
 }
 
 /// Short "Theme → Nord" style label for settings-like tools; None means use the tool summary.

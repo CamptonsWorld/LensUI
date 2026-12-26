@@ -197,6 +197,12 @@ export interface AiRequest {
    * asks and may use Lens's tools (`providers::claude_talk`). Every other AI ignores it.
    */
   talk?: TalkPart | null;
+  /**
+   * The person just asked for this, and it acts outside this request: the first turn of a Lens
+   * Browser task. A Stop they pressed just before doesn't hold it back. Never set on the later
+   * turns of a task: those must stay stopped.
+   */
+  new_task?: boolean;
 }
 
 /** Rust: `ai::AiStatus` */
@@ -1005,6 +1011,8 @@ export interface BrowserView {
   glance: string | null;
   /** The tab playing in the mini player, if Lens popped one out. */
   pip: string | null;
+  /** Tabs on screen whose page has gone and waits for Reload. */
+  crashed: string[];
   /** The Lens Browser window is open (its Dock pin shows the running mark; DESIGN.md §3.8). */
   open: boolean;
 }
@@ -3153,7 +3161,15 @@ export interface MagicMouseStatus {
   pointerApplied: boolean;
   gesturesOn: boolean;
   hookLive: boolean;
+  /**
+   * Presses are left alone now: something is in front that Magic Mouse steps aside for, or was
+   * at the watcher's last look.
+   */
   steppedAside: boolean;
+  /** Presses the mouse hook brought to Magic Mouse since Lens started. */
+  presses: number;
+  /** Why the last press that was left alone was: "stepping aside", "a key was held", "a Lens window", "busy" ("" = none yet). */
+  leftAlone: string;
   holds: number;
   grabs: number;
   last: string;
@@ -7560,7 +7576,7 @@ export interface LensCommands {
   browser_folder_toggle: { args: { id: string }; returns: BrowserView };
   browser_glance: { args: { action: string; url: string | null }; returns: string | null };
   browser_history_clear: { args: { sinceMs: number }; returns: null };
-  browser_history_nav: { args: { action: string }; returns: null };
+  browser_history_nav: { args: { action: string; tab: string | null }; returns: null };
   browser_history_remove: { args: { url: string }; returns: null };
   browser_history_search: { args: { query: string; limit: number | null }; returns: HistoryEntry[] };
   browser_import_detect: { args: Record<string, never>; returns: Source[] };

@@ -34,6 +34,8 @@ pub(crate) mod mainwatch;
 pub(crate) mod fastwin;
 pub(crate) mod boot;
 pub(crate) mod start_ask;
+pub(crate) mod start_watch;
+pub(crate) mod go_back;
 pub(crate) mod first_setup;
 pub(crate) mod open_place;
 pub(crate) mod game_guard;

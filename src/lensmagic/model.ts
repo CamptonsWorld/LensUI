@@ -186,3 +186,11 @@ export function askText(raw: string): string | null {
   if (!t) return null;
   return t.length > 4000 ? t.slice(0, 4000) : t;
 }
+
+/** How long the flyout still shows a finished run when it is opened again. */
+export const KEEP_RUN_MS = 10 * 60_000;
+
+/** Whether a run that ended at `endedAt` still shows. One with no end yet does. */
+export function stillFresh(endedAt: number | null | undefined, now: number): boolean {
+  return endedAt == null || now - endedAt < KEEP_RUN_MS;
+}

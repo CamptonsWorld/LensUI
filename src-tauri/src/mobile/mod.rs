@@ -318,7 +318,7 @@ pub fn stop() {
     let Some(addr) = addr else { return };
     // Wakes the listener out of its blocking accept; it then ends by itself. Off this thread: when
     // the address is gone the attempt takes its whole second, and Settings calls this directly.
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         if TcpStream::connect_timeout(&addr, Duration::from_millis(1_000)).is_err() {
             // The PC no longer has that address (the Wi-Fi changed, it slept), so nothing can
             // reach the listener to wake it. Lens Mobile used to stay "on" and refuse to start
@@ -881,7 +881,7 @@ fn run(serial: u64, cmd: &Cmd, held: &mut input::Held, tx: &mpsc::Sender<String>
                 }
             }
             let tx = tx.clone();
-            std::thread::spawn(move || {
+            crate::failsafe::thread::spawn(move || {
                 // Give the window a moment to go, then refresh the phone's lists.
                 std::thread::sleep(Duration::from_millis(400));
                 let _ = tx.send(windows_json());
@@ -896,7 +896,7 @@ fn run(serial: u64, cmd: &Cmd, held: &mut input::Held, tx: &mpsc::Sender<String>
             if let Some(app) = app {
                 let (app, k, v, tx) = (app.clone(), *k, v.clone(), tx.clone());
                 // Applying a theme writes settings, so not on the phone's connection thread.
-                std::thread::spawn(move || {
+                crate::failsafe::thread::spawn(move || {
                     let note = match look_apply(&app, k, &v) {
                         Ok(Some(undo)) => serde_json::json!({ "t": "note", "text": look_done(k), "undo": undo }),
                         Ok(None) => serde_json::json!({ "t": "note", "text": if k == "undo" { "Put back" } else { "Already that way" } }),
@@ -930,7 +930,7 @@ fn run(serial: u64, cmd: &Cmd, held: &mut input::Held, tx: &mpsc::Sender<String>
                 MusicAsk::Lyrics => {
                     let tx = tx.clone();
                     // A lookup can reach LRCLIB, so it gets its own thread.
-                    std::thread::spawn(move || {
+                    crate::failsafe::thread::spawn(move || {
                         let _ = tx.send(lyrics_now());
                     });
                 }
@@ -941,7 +941,7 @@ fn run(serial: u64, cmd: &Cmd, held: &mut input::Held, tx: &mpsc::Sender<String>
                 MusicAsk::Open => {
                     if let Some(app) = app {
                         let (h, tx) = (app.clone(), tx.clone());
-                        let _ = app.run_on_main_thread(move || {
+                        let _ = crate::app::mainwatch::on_main(app, "opening Lens Music from the phone", move || {
                             if let Err(e) = crate::commands::music::music_immersive_open(h, Some("command".into())) {
                                 let _ = tx.send(serde_json::json!({ "t": "note", "text": e }).to_string());
                             }
@@ -978,7 +978,7 @@ fn run(serial: u64, cmd: &Cmd, held: &mut input::Held, tx: &mpsc::Sender<String>
         Cmd::Frame { w } => {
             if screen::claim(serial) {
                 let (tx, w) = (tx.clone(), *w);
-                std::thread::spawn(move || {
+                crate::failsafe::thread::spawn(move || {
                     let msg = screen::grab(w).unwrap_or_else(|e| serde_json::json!({ "t": "frame", "error": e }).to_string());
                     let _ = tx.send(msg);
                     screen::release(serial);
@@ -1019,7 +1019,7 @@ fn run(serial: u64, cmd: &Cmd, held: &mut input::Held, tx: &mpsc::Sender<String>
             if let Some(app) = app {
                 let (app, id, ok, token, tx) = (app.clone(), id.clone(), *ok, token.clone(), tx.clone());
                 // Approving can run the step, so not on the phone's connection thread.
-                std::thread::spawn(move || {
+                crate::failsafe::thread::spawn(move || {
                     let host = crate::commands::mcp::mcp_host(&app);
                     let r = if ok { crate::win_mcp::approve_action(&id, token.as_deref(), &host) } else { crate::win_mcp::decline_action(&id, &host) };
                     if let Err(e) = r {
@@ -1063,7 +1063,7 @@ pub fn ask_prompt(s: &str, ctx: &str) -> String {
 
 #[cfg(not(test))]
 fn ask(app: &AppHandle, serial: u64, a: &str, s: &str, ctx: &str, tx: &mpsc::Sender<String>) {
-    let req = crate::ai::AiRequest { prompt: ask_prompt(s, ctx), context: Default::default(), provider: None, allow_tools: true, handoff: false, cloud_preset: None, model: None, claude_via: None, max_tokens: None, talk: None };
+    let req = crate::ai::AiRequest { prompt: ask_prompt(s, ctx), context: Default::default(), provider: None, allow_tools: true, handoff: false, cloud_preset: None, model: None, claude_via: None, max_tokens: None, talk: None, new_task: false };
     // Held while asking, so the first words of the answer can't arrive before Lens knows whose it is.
     let mut asks = ASKS.lock().unwrap_or_else(|e| e.into_inner());
     match crate::commands::ai::ai_ask(app.clone(), req) {
@@ -1161,7 +1161,7 @@ pub fn lens_action(app: &AppHandle, a: &str) {
         "show_desktop" => crate::commands::shell::run_corner_action(app, "show-desktop"),
         "desktop_next" | "desktop_prev" => {
             let dir = if a == "desktop_next" { "next" } else { "prev" };
-            std::thread::spawn(move || {
+            crate::failsafe::thread::spawn(move || {
                 if crate::win_workspaces::switch_workspace(dir).is_err() {
                     crate::win_sessions::switch_virtual_desktop(dir);
                 }
@@ -1170,12 +1170,12 @@ pub fn lens_action(app: &AppHandle, a: &str) {
         // Lens Command has its own open (its page confirms each open), like its hotkey held.
         "command" => {
             let h = app.clone();
-            let _ = app.run_on_main_thread(move || crate::app::integration::show_command(&h, serde_json::json!({ "layout": "full" })));
+            let _ = crate::app::mainwatch::on_main(app, "opening Command from the phone", move || crate::app::integration::show_command(&h, serde_json::json!({ "layout": "full" })));
         }
         "launcher" | "search" => {
             let label = if a == "launcher" { "launcher" } else { "palette" };
             let h = app.clone();
-            let _ = app.run_on_main_thread(move || crate::commands::surfaces::toggle_surface(h, label.into()));
+            let _ = crate::app::mainwatch::on_main(app, "opening a window from the phone", move || crate::commands::surfaces::toggle_surface(h, label.into()));
         }
         "snip" => {
             let _ = crate::commands::snip::snip_start(app.clone(), None, None);
@@ -1546,7 +1546,7 @@ fn push_claude() {
 #[cfg_attr(test, allow(dead_code))]
 fn claude_refresh(tx: &mpsc::Sender<String>, after_ms: u64) {
     let tx = tx.clone();
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(after_ms));
         if let Some(v) = claude_view() {
             let _ = tx.send(v.clone());

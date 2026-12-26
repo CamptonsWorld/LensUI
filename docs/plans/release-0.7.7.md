@@ -28,7 +28,7 @@ passed on it and Campton has said yes, because every merge restarts Campton's Le
    lines it fixes off the [known issues](../tester/known-issues.json). What each one brings is in
    [whole-app-fixes.md](whole-app-fixes.md).
    - Safe and private: what you save stays saved, and what you lock stays locked. **In.**
-   - Never stuck
+   - Never stuck. **In.**
    - Everyday glitches
    - Lighter at rest
 3. **What the tries below turn up.**
@@ -118,6 +118,10 @@ you talk.
 | Start a talk with Lens, then press `Win+L` | The talk is over when you come back | |
 | Lock a space in Lens Browser, and restart Lens | It is still locked, and shows no tab until you unlock it | |
 | Make a backup, change your theme and a window rule, then restore it | Both are back as they were | |
+| Ask Lens Magic something, close it while it answers, and open it a few minutes later | The answer is there, with its steps and its Undo | |
+| Ask something long, and press Stop before the answer starts | It stops at once | |
+| End the browser engine in Task Manager with Lens Browser open, then press Reload | The page comes back | |
+| Tile your windows while one program has stopped answering | The others go to their places | |
 
 **Left over from 0.7.6**
 

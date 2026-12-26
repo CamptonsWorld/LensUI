@@ -582,7 +582,7 @@ $out.Left = 10; $out.Top = $y; $out.Width = 300; $f.Controls.Add($out)
         );
         let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = server.local_addr().unwrap().port();
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             for s in server.incoming() {
                 let Ok(mut s) = s else { continue };
                 let _ = s.set_read_timeout(Some(Duration::from_millis(500)));

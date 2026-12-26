@@ -110,6 +110,9 @@ export interface AiRequest {
   /** Override the configured provider for this request ("script" | "local" | "claude"). */
   provider?: string;
   allow_tools: boolean;
+  /** The first turn of something the person just asked for that acts outside this request (a Lens
+   *  Browser task): a Stop they pressed just before doesn't hold it back. Never on later turns. */
+  new_task?: boolean;
   /** The person typed this ask and may answer it in their Claude app. Only then does Claude
    *  through the Claude app ("claude_via" app/code) hand off; anything that needs the answer back
    *  in Lens (translations, digests, quick answers) leaves it false and gets a clear error. */

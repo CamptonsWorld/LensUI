@@ -14,16 +14,14 @@ pub(crate) fn power_action_cmd(action: String) -> Result<(), String> {
         let action = parse_power_action(&action)?;
         #[cfg(windows)]
         {
-            if action.leaves_session() {
-                // Leaving the session: put the native taskbar / desktop icons back first.
-                win_dwm_engine::revert_dwm_theme();
-                restore_taskbar_if_hidden();
-            }
+            // Nothing is put back here: any app may still stop a restart or a shut down (unsaved
+            // work, Cancel), and Lens then carries on as it was. When the session really ends,
+            // Windows says so and `restore_for_session_end` hands everything back.
             win_power::run(action)
         }
         #[cfg(not(windows))]
         {
-            let _ = action.leaves_session();
+            let _ = action;
             Ok(())
         }
     })
@@ -36,12 +34,6 @@ pub(crate) enum PowerAction {
     SignOut,
     Restart,
     ShutDown,
-}
-
-impl PowerAction {
-    pub(crate) fn leaves_session(self) -> bool {
-        matches!(self, PowerAction::SignOut | PowerAction::Restart | PowerAction::ShutDown)
-    }
 }
 
 pub(crate) fn parse_power_action(action: &str) -> Result<PowerAction, String> {
@@ -179,7 +171,7 @@ mod win_power {
         };
         // SetSuspendState returns only after the PC wakes up, so it runs off the command thread.
         // Sleep (not hibernate), not forced, wake timers left alone.
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             if unsafe { f(0, 0, 0) } == 0 {
                 eprintln!("[Lens] {}", last_error("SetSuspendState"));
             }
@@ -225,12 +217,16 @@ mod power_action_tests {
     }
 
     #[test]
-    fn only_session_ending_actions_restore_the_taskbar() {
-        assert!(!PowerAction::Lock.leaves_session());
-        assert!(!PowerAction::Sleep.leaves_session());
-        assert!(PowerAction::SignOut.leaves_session());
-        assert!(PowerAction::Restart.leaves_session());
-        assert!(PowerAction::ShutDown.leaves_session());
+    fn asking_for_a_restart_puts_nothing_back_yet() {
+        // An app with unsaved work can stop it, and Lens carries on: the restore belongs to the
+        // session really ending (guardian::session).
+        let me = include_str!("power.rs").replace("\r\n", "\n");
+        let cmd = &me[me.find("fn power_action_cmd").unwrap()..];
+        let cmd = &cmd[..cmd.find("\n}\n").unwrap()];
+        for step in ["revert_dwm_theme", "restore_taskbar", "detach_wallpaper"] {
+            assert!(!cmd.contains(step), "{step} waits for the end of the session");
+        }
+        assert!(me.contains("fn session_ended() {\n    restore_for_session_end("));
     }
 }
 
@@ -278,6 +274,12 @@ pub(crate) fn quit_in_background(app: &AppHandle) {
 /// so nothing comes back on screen while Lens leaves.
 pub(crate) fn quitting() -> bool {
     QUITTING.load(Ordering::SeqCst)
+}
+
+/// Lens is about to hand over to an update's installer: like Quit, nothing may start a fresh Lens or
+/// show, place or style a window from here on.
+pub(crate) fn leaving_for_an_update() {
+    QUITTING.store(true, Ordering::SeqCst);
 }
 
 /// Every Lens page fades out on this (`src/ui/motion/leaving.ts`), except the wallpaper, which
@@ -435,7 +437,9 @@ impl Together {
                 move || {
                     let f = job.lock().unwrap_or_else(|e| e.into_inner()).take();
                     if let Some(f) = f {
-                        timed_step(name, f);
+                        // A step that panics counts as done: the panic is reported (it is caught
+                        // here, so the panic hook only writes it down) and the others go on.
+                        let _ = crate::failsafe::guard::guard(name, || timed_step(name, f));
                     }
                     let _ = tx.send(name);
                 }
@@ -546,10 +550,62 @@ pub(crate) fn restore_before_exit(app: &AppHandle) {
     }
 }
 
+/// The restore steps of an exit with little time: a crash, or the end of the Windows session.
+/// They all start at once, the taskbar first, and whoever asked waits for them only so long: one
+/// step stuck on another app (or on a lock the thread that crashed still holds) keeps none of the
+/// others from finishing.
+fn short_restore_steps() -> Vec<TogetherStep> {
+    vec![
+        // Its auto-hide is the one change that outlasts the session.
+        (IN_TURN_STEPS[1], Box::new(|| {
+            crate::icon_room::start_put_back_for_exit(); // beside it, never before it
+            crate::win_taskbar::restore_taskbar_for_exit();
+        })),
+        (TOGETHER_STEPS[1], Box::new(crate::app::integration::panic_shutdown)),
+        (TOGETHER_STEPS[6], Box::new(win_workspaces::restore_all_windows)),
+        // Not taken out of the desktop first: that waits for the main thread.
+        (IN_TURN_STEPS[2], Box::new(win_wallpaper::release_wallpaper_now)),
+        // Other apps' windows Lens made see-through or recoloured (no messages sent: cannot hang).
+        (IN_TURN_STEPS[0], Box::new(win_dwm_engine::release_tracked_now)),
+        ("dimming and pinned windows", Box::new(win_focus_dim::shutdown)),
+    ]
+}
+
+/// The longest a crash waits for its restore steps before the process ends anyway. The guardian
+/// sees it go and puts back whatever is left.
+pub(crate) const CRASH_LIMIT: Duration = Duration::from_millis(4000);
+/// The same at the end of the session: Windows ends a program that answers later than about 5 s.
+pub(crate) const SESSION_END_LIMIT: Duration = Duration::from_millis(3500);
+
+/// The panic hook: everything back, within [`CRASH_LIMIT`]. A second thread that crashes
+/// meanwhile waits for the first one's restore instead of ending the process under it.
+pub(crate) fn restore_for_crash() {
+    static ONCE: AtomicBool = AtomicBool::new(false);
+    static DONE: AtomicBool = AtomicBool::new(false);
+    let deadline = std::time::Instant::now() + CRASH_LIMIT;
+    if ONCE.swap(true, Ordering::SeqCst) {
+        while !DONE.load(Ordering::SeqCst) && std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        return;
+    }
+    let mut steps = short_restore_steps();
+    steps.push((TOGETHER_STEPS[2], Box::new(crate::voice::shutdown)));
+    steps.push((TOGETHER_STEPS[3], Box::new(win_mcp::stop_server)));
+    steps.push((IN_TURN_STEPS[3], Box::new(|| {
+        win_shell::emergency_restore_explorer("Lens crashed while it was the Windows shell.")
+    })));
+    let stuck = Together::start(steps).wait_until(deadline);
+    if !stuck.is_empty() {
+        eprintln!("[Lens] Crash: gave up waiting on {}; the guardian finishes it.", stuck.join(", "));
+    }
+    let _ = crate::icon_room::finish_put_back_for_exit(deadline);
+    DONE.store(true, Ordering::SeqCst);
+}
+
 /// Windows is signing out, shutting down or restarting (`guardian::session`), or the console of
 /// a development build was closed: Lens has a few seconds, on a thread that is not the main
-/// thread, and no exit path of its own will run. The taskbar comes first (its auto-hide is the
-/// one change that outlasts the session), then the same non-blocking steps as the panic hook.
+/// thread, and no exit path of its own will run.
 pub(crate) fn restore_for_session_end(why: &str) {
     static ONCE: AtomicBool = AtomicBool::new(false);
     if ONCE.swap(true, Ordering::SeqCst) || restored_before_exit() {
@@ -559,21 +615,29 @@ pub(crate) fn restore_for_session_end(why: &str) {
     crate::app::safe_start::mark_started(); // the person ending the session is not a failed start
     // With Explorer already gone there is no taskbar to take out of auto-hide: the journal then
     // stays as it is, and the sign-in restore entry repairs it at the next sign-in.
-    let taskbar_back = !crate::win_taskbar::taskbar_hidden_by_lens() || win_tray::real_shell_tray_hwnd() != 0;
-    crate::win_taskbar::restore_taskbar_for_exit();
+    let taskbar_there = !crate::win_taskbar::taskbar_hidden_by_lens() || win_tray::real_shell_tray_hwnd() != 0;
+    let mut steps = short_restore_steps();
     // A settings change still queued for the disk (config_store): a short wait, it takes ms.
-    crate::config::flush_saves(Duration::from_millis(800));
-    crate::app::integration::panic_shutdown();
-    win_workspaces::restore_all_windows();
-    win_wallpaper::detach_wallpaper_window();
-    win_focus_dim::shutdown();
-    // Other apps' windows Lens made see-through or recoloured (no messages sent: cannot hang).
-    win_dwm_engine::release_tracked_now();
+    steps.push((TOGETHER_STEPS[0], Box::new(|| {
+        crate::config::flush_saves(Duration::from_millis(800));
+    })));
+    let deadline = started + SESSION_END_LIMIT;
+    let stuck = Together::start(steps).wait_until(deadline);
+    let _ = crate::icon_room::finish_put_back_for_exit(deadline);
+    // `mark_clean` itself leaves the journal alone when Explorer never confirmed the taskbar.
+    let taskbar_back = taskbar_there && !stuck.contains(&IN_TURN_STEPS[1]);
     if taskbar_back {
         RESTORED.store(true, Ordering::SeqCst);
-        crate::guardian::mark_clean();
+        if stuck.is_empty() {
+            crate::guardian::mark_clean();
+        }
     }
-    let note = if taskbar_back { "" } else { " (the taskbar was already gone; the next sign-in shows it)" };
+    if !stuck.is_empty() {
+        // Closing a console doesn't end the session: the guardian puts back what is left.
+        LEFT_SOMETHING.store(true, Ordering::SeqCst);
+        eprintln!("[Lens] {why}: gave up waiting on {}.", stuck.join(", "));
+    }
+    let note = if taskbar_back { "" } else { " (the taskbar is not confirmed back; the next sign-in shows it)" };
     eprintln!("[Lens] {why}: put things back in {}ms{note}.", started.elapsed().as_millis());
 }
 
@@ -747,6 +811,45 @@ mod quit_tests {
         assert!(started.elapsed() < Duration::from_millis(120), "bounded by the limit");
         // Asked again later, the step that finished in the meantime counts as done.
         assert!(t.wait_until(std::time::Instant::now() + Duration::from_secs(5)).is_empty());
+    }
+
+    #[test]
+    fn a_step_that_panics_holds_up_nothing() {
+        let steps: Vec<TogetherStep> = vec![
+            ("breaks", Box::new(|| panic!("boom"))),
+            ("fine", Box::new(|| {})),
+        ];
+        let started = std::time::Instant::now();
+        assert!(Together::start(steps).wait_until(started + Duration::from_secs(5)).is_empty());
+        assert!(started.elapsed() < Duration::from_secs(4));
+    }
+
+    #[test]
+    fn a_crash_and_a_sign_out_have_a_time_limit() {
+        // The taskbar starts first, everything runs together, and Windows' own 5 s are never used up.
+        let names: Vec<&str> = short_restore_steps().iter().map(|(n, _)| *n).collect();
+        assert_eq!(names[0], "the taskbar");
+        for step in ["the wallpaper", "window styling", "workspace windows", "hooks and overlays off"] {
+            assert!(names.contains(&step), "{step}");
+        }
+        // The wallpaper's windows belong to the main thread, which may be the one that crashed.
+        let me = include_str!("power.rs").replace("\r\n", "\n");
+        let steps = &me[me.find("fn short_restore_steps").unwrap()..];
+        assert!(steps[..steps.find("\n}\n").unwrap()].contains("win_wallpaper::release_wallpaper_now"));
+        let wp = include_str!("../win_wallpaper.rs").replace("\r\n", "\n");
+        let now = &wp[wp.find("pub fn release_wallpaper_now").unwrap()..];
+        assert!(!now[..now.find("\n}\n").unwrap()].contains("unparent"));
+        assert!(SESSION_END_LIMIT < Duration::from_millis(4500) && CRASH_LIMIT <= Duration::from_secs(4));
+        let lib = include_str!("../lib.rs").replace("\r\n", "\n");
+        let hook = &lib[lib.find("std::panic::set_hook").unwrap()..];
+        let hook = &hook[..hook.find("std::process::abort()").unwrap()];
+        assert!(hook.contains("restore_for_crash()"));
+        assert!(!hook.contains("detach_wallpaper_window"), "no step runs outside the limit");
+        for f in ["fn restore_for_crash", "fn restore_for_session_end"] {
+            let body = &me[me.find(f).unwrap()..];
+            let body = &body[..body.find("\n}\n").unwrap()];
+            assert!(body.contains("short_restore_steps()") && body.contains(".wait_until(deadline)"), "{f}");
+        }
     }
 
     #[test]

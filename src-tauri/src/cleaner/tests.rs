@@ -321,6 +321,9 @@ fn hard_links_count_once() {
     std::fs::hard_link(&a, t.0.join("b").join("same.bin")).unwrap();
     write(&t.0.join("b").join("small.txt"), 10);
     let tree = tree::scan(&t.0, 4, &no_cancel(), &|_| {});
+    // Windows short of memory and no thread to be had: the same tree, from the calling thread.
+    let alone = tree::scan_with(&t.0, 0, &no_cancel(), &|_| {});
+    assert_eq!((alone.nodes.len(), alone.nodes[0].size, alone.nodes[0].files), (tree.nodes.len(), tree.nodes[0].size, tree.nodes[0].files));
     assert_eq!(tree.nodes[0].size, 2_000_010);
 }
 

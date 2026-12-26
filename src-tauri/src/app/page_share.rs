@@ -133,6 +133,7 @@ pub(crate) fn build_desktop_windows<R: tauri::Runtime>(app: &tauri::AppHandle<R>
         return Ok(());
     }
     for w in app.config().app.windows.iter().filter(|w| engine_of(&w.label) == Engine::Desktop) {
+        super::start_watch::step(&format!("building the {} window", w.label));
         tauri::WebviewWindowBuilder::from_config(app, w)?.lens_engine(&w.label).build()?;
     }
     Ok(())

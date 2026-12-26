@@ -154,6 +154,11 @@ pub fn is_external_kind(kind: &str) -> bool {
     matches!(kind, "claude-desktop" | "claude-code" | "other" | crate::control::grants::UNVERIFIED)
 }
 
+/// The client name for what the person presses in Lens itself (Undo, Lens Studio's Apply). It isn't
+/// an agent: Pause and Stop don't hold it, and nothing announces it. No connection gets this name
+/// (`win_mcp::Session::wire_name`).
+pub const PERSON: &str = "you";
+
 // ------------------------------------------------------------------------------------------ step
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -455,7 +460,10 @@ pub fn announce(app: &tauri::AppHandle, actor: &Actor, step: Step) -> Announce {
         (slot, run, seq, index)
     };
     // A run is active from here: Esc anywhere stops it (the check ends with the run).
-    esc::arm(app);
+    let running = !crate::ai::runtime().live().is_empty() || BATCHES.load(std::sync::atomic::Ordering::SeqCst) > 0;
+    if esc_watch(tool::current_origin(), actor.is_external(), running) {
+        esc::arm(app);
+    }
     #[cfg(windows)]
     {
         let env = win::env();
@@ -475,6 +483,34 @@ pub fn announce(app: &tauri::AppHandle, actor: &Actor, step: Step) -> Announce {
         }
         Announce::Go { wait_ms: 0 }
     }
+}
+
+/// Whether a step makes Esc a stop key. One step the person asked for is over before they could
+/// stop it, and the next Esc is theirs (to close a menu, say); a run of steps can be stopped.
+fn esc_watch(origin: pause::Origin, external: bool, running: bool) -> bool {
+    external || running || origin == pause::Origin::Agent
+}
+
+/// Several steps in another app from one spoken command, while they run: Esc stops those too.
+pub struct Batch(());
+
+static BATCHES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+pub fn a_batch() -> Batch {
+    BATCHES.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    Batch(())
+}
+
+impl Drop for Batch {
+    fn drop(&mut self) {
+        BATCHES.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// The person asked for something new: a Stop they pressed just before doesn't hold it back. Only
+/// for what they just said, typed or pressed, never for a later step of something under way.
+pub fn person_starts() {
+    state().lock().unwrap_or_else(|e| e.into_inner()).clear_own_stops();
 }
 
 /// Announces and sleeps the lead. Returns Err when the user stopped this actor.
@@ -603,6 +639,9 @@ pub fn step_for_control(call: &crate::control::tools::Call, summary: &str, windo
 
 /// One-line hook for `control::lens::run`: announce, wait the lead, or refuse when stopped.
 pub fn before_control(app: &tauri::AppHandle, client: &str, call: &crate::control::tools::Call, summary: &str, window_rect: impl Fn(i64) -> Option<[i32; 4]>) -> Result<(), String> {
+    if client == PERSON {
+        return Ok(());
+    }
     #[cfg(windows)]
     let monitors = win::monitors();
     #[cfg(not(windows))]

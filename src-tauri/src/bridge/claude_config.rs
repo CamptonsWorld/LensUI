@@ -523,8 +523,8 @@ pub fn without_token(printed: &str, app_token: Option<&str>) -> String {
 }
 
 /// Reads a pipe to its end on its own thread, keeping the first 64 KB.
-fn drain<R: std::io::Read + Send + 'static>(pipe: Option<R>) -> std::thread::JoinHandle<Vec<u8>> {
-    std::thread::spawn(move || {
+fn drain<R: std::io::Read + Send + 'static>(pipe: Option<R>) -> Option<std::thread::JoinHandle<Vec<u8>>> {
+    crate::failsafe::thread::start(move || {
         let mut kept = Vec::new();
         let Some(mut pipe) = pipe else { return kept };
         let mut buf = [0u8; 4096];
@@ -560,7 +560,8 @@ pub fn run_capped(mut cmd: std::process::Command, limit: std::time::Duration) ->
             }
         }
     };
-    let text = format!("{}{}", String::from_utf8_lossy(&out.join().unwrap_or_default()), String::from_utf8_lossy(&err.join().unwrap_or_default()));
+    let said = |pipe: Option<std::thread::JoinHandle<Vec<u8>>>| pipe.and_then(|h| h.join().ok()).unwrap_or_default();
+    let text = format!("{}{}", String::from_utf8_lossy(&said(out)), String::from_utf8_lossy(&said(err)));
     Ok((status.success(), text))
 }
 

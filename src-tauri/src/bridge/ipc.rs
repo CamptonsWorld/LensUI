@@ -610,7 +610,7 @@ pub fn start_server() -> Result<u16, String> {
     let gen = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
     RUNNING.store(true, Ordering::SeqCst);
     PORT.store(port as u64, Ordering::SeqCst);
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         while RUNNING.load(Ordering::SeqCst) && GENERATION.load(Ordering::SeqCst) == gen {
             match listener.accept() {
                 Ok((stream, addr)) => {
@@ -618,7 +618,7 @@ pub fn start_server() -> Result<u16, String> {
                         continue;
                     }
                     let token = token.clone();
-                    std::thread::spawn(move || {
+                    crate::failsafe::thread::spawn(move || {
                         let _ = serve(stream, &token);
                     });
                 }

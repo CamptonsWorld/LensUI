@@ -65,8 +65,6 @@ fn stop_cancels_active_runs_and_holds() {
     assert!(q.is_stopped("claude-code", 1_100 + STOP_HOLD_MS - 1));
     assert!(!q.is_stopped("claude-code", 1_100 + STOP_HOLD_MS));
     assert!(!q.is_stopped("voice", 1_200));
-    q.clear_stop("internal");
-    assert!(!q.is_stopped("internal", 1_200));
 }
 
 // ------------------------------------------------------------------------- the visibility rule
@@ -221,6 +219,40 @@ fn actor_context_is_scoped_and_restored() {
     assert_eq!(inner.0.kind, "voice");
     assert_eq!(inner.1.kind, "claude-code");
     assert_eq!(tool::current_actor(), Actor::lens());
+    assert_eq!(tool::current_client(), "internal");
+    // A connected app keeps its own name for its undo records, and its own banner.
+    let (who, name) = tool::with_client("claude-ai", || (tool::current_actor(), tool::current_client()));
+    assert_eq!((who.kind.as_str(), who.label.as_str(), name.as_str()), ("claude-desktop", "Claude Desktop", "claude-ai"));
+    assert_eq!(tool::current_client(), "internal");
+}
+
+#[test]
+fn starting_something_new_lifts_your_own_stop_only() {
+    let mut q = Queue::default();
+    q.begin_step("claude-code", 1_000, None);
+    q.begin_step("internal", 1_000, None);
+    q.begin_step("voice", 1_000, None);
+    q.stop_all(1_100);
+    q.clear_own_stops();
+    assert!(!q.is_stopped("internal", 1_200) && !q.is_stopped("voice", 1_200));
+    assert!(q.is_stopped("claude-code", 1_200), "an outside app still hears it was stopped");
+}
+
+#[test]
+fn what_you_press_yourself_is_never_an_agents_step() {
+    // Undo and Apply pressed by the person: not held by Pause or Stop, no banner, no ring.
+    let me = include_str!("mod.rs");
+    let gate = &me[me.find("pub fn before_control(").unwrap()..];
+    let own = gate.find("client == PERSON").expect("the person is let through");
+    assert!(own < gate.find("may_act(").unwrap() && own < gate.find("announce").unwrap());
+    // No connection can take the name.
+    for claimed in [PERSON, " you ", "You"] {
+        assert_eq!(crate::win_mcp::wire_client_name(claimed), "Other app");
+    }
+    assert!(!esc_watch(pause::Origin::Person, false, false), "Esc after your own step stays yours");
+    assert!(esc_watch(pause::Origin::Person, false, true), "a routine you started can be stopped");
+    assert!(esc_watch(pause::Origin::Agent, false, false));
+    assert!(esc_watch(pause::Origin::Person, true, false), "an outside app always");
 }
 
 #[test]

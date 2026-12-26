@@ -201,7 +201,7 @@ pub fn read_facts(policy: &SelectionPolicy, excluded: &[String], trigger: Trigge
         _ => Some(job),
     };
     if let Some(j) = job {
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
             let created: windows::core::Result<IUIAutomation> = unsafe { CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER) };
             let r = created
@@ -963,7 +963,7 @@ pub fn start_bubble(get_policy: impl Fn() -> (SelectionPolicy, Vec<String>) + Se
     if let Ok(mut w) = WORK.get_or_init(Default::default).lock() {
         *w = Some(tx);
     }
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn_marked(&RUNNING, move || {
         // The last selection read, to tell a new one from an old one that is still there.
         let mut last: Option<LastRead> = None;
         while let Ok((g, token)) = rx.recv() {
@@ -1018,7 +1018,7 @@ pub fn start_bubble(get_policy: impl Fn() -> (SelectionPolicy, Vec<String>) + Se
     if let Ok(mut h) = MSGS.get_or_init(Default::default).lock() {
         *h = Some(mtx);
     }
-    std::thread::spawn(move || loop {
+    crate::failsafe::thread::spawn(move || loop {
         let hide = match mrx.recv_timeout(Duration::from_millis(200)) {
             Ok(Msg::Hide(h, seq)) => Some((h, seq)),
             Ok(Msg::Pointer { over, near }) => {

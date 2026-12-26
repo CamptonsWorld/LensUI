@@ -7,7 +7,7 @@
 use crate::app::page_share::LensArgs;
 use crate::app::fastwin::FastWin as _;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
@@ -139,7 +139,7 @@ pub(crate) fn sync_snip(app: &AppHandle, s: &SnipSettings) {
         let res = app.global_shortcut().on_shortcut(sc, move |_a, _s, ev| {
             if ev.state == ShortcutState::Pressed {
                 let a = handle.clone();
-                std::thread::spawn(move || hotkey_pressed(&a));
+                crate::failsafe::thread::spawn(move || hotkey_pressed(&a));
             }
         });
         match res {
@@ -371,6 +371,7 @@ fn pending_studio() -> &'static Mutex<Option<SnipInfo>> {
 }
 
 fn open_studio(app: &AppHandle, info: &SnipInfo) {
+    service::set_open(Some(&info.id));
     *pending_studio().lock().unwrap_or_else(|e| e.into_inner()) = Some(info.clone());
     let _ = app.emit(EVT_STUDIO, info);
 }
@@ -449,7 +450,7 @@ fn start(app: &AppHandle, mode: &str, delay: u32) -> Result<(), String> {
             let img = capture(&geom::clamp(&r, &vb), s.include_cursor)?;
             let snip = Snip {
                 id: service::new_id("snip"),
-                img,
+                img: Arc::new(img),
                 screen_rect: r,
                 source_app: fg.as_ref().map(|w| w.app.clone()).unwrap_or_default(),
                 source_title: fg.as_ref().map(|w| w.title.clone()).unwrap_or_default(),
@@ -531,7 +532,7 @@ fn snip_fullscreen_app(app: &AppHandle, screen: Rect, title: &str, cursor: bool)
     eprintln!("Lens Snip: full-screen app in front ({title}); snipped its display {}×{} without an overlay", img.w, img.h);
     let snip = Snip {
         id: service::new_id("snip"),
-        img,
+        img: Arc::new(img),
         screen_rect: screen,
         source_app: String::new(),
         source_title: title.to_string(),
@@ -623,7 +624,7 @@ fn finish_pick(app: &AppHandle, pick: Pick, frame: &Img, origin: (i32, i32), win
     };
     let snip = Snip {
         id: service::new_id("snip"),
-        img,
+        img: Arc::new(img),
         screen_rect: rect,
         source_app: source.as_ref().map(|w| w.app.clone()).unwrap_or_default(),
         source_title: source.map(|w| w.title).unwrap_or_default(),
@@ -635,7 +636,7 @@ fn finish_pick(app: &AppHandle, pick: Pick, frame: &Img, origin: (i32, i32), win
 /// Like Snipping Tool: the snip goes on the clipboard straight away, then opens in the editor.
 fn deliver(app: &AppHandle, snip: Snip) -> Result<(), String> {
     let t = Instant::now();
-    let png = image::encode_png(&snip.img, true)?;
+    let png = Arc::new(image::encode_png(&snip.img, true)?);
     // The clipboard on a thread of its own: emptying it waits on whichever app owned it last, and
     // a slow or hung owner must never hold up the editor (Snipping Tool opens at once too).
     {
@@ -715,7 +716,7 @@ pub(crate) fn capture_region(r: Rect, source: Option<(String, String)>) -> Resul
     });
     let snip = Snip {
         id: service::new_id("snip"),
-        img,
+        img: Arc::new(img),
         screen_rect: region,
         source_app,
         source_title,
@@ -745,7 +746,7 @@ fn open_studio_window(app: &AppHandle, info: &SnipInfo) -> Result<(), String> {
     let _ = AsRef::<tauri::Webview<_>>::as_ref(&win).set_focus();
     // Moving to a display with a different DPI may make Windows resize the window; put it back
     // once the move has settled.
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(150));
         let _ = win.set_position(PhysicalPosition::new(place.x, place.y));
         let _ = win.set_size(PhysicalSize::new(place.w as u32, place.h as u32));
@@ -870,7 +871,7 @@ pub(crate) fn snip_elements(hwnd: i64, x: i32, y: i32) -> Vec<Rect> {
     #[cfg(windows)]
     {
         let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             let _ = tx.send(crate::snip::win::element_rects(hwnd, x, y));
         });
         rx.recv_timeout(Duration::from_millis(150))
@@ -944,7 +945,7 @@ pub(crate) fn snip_commit(req: CommitRequest) -> Result<SnipInfo, String> {
         service::end_session();
         let snip = Snip {
             id: service::new_id("snip"),
-            img,
+            img: Arc::new(img),
             screen_rect,
             source_app: app_name,
             source_title: title,
@@ -960,6 +961,8 @@ pub(crate) fn snip_commit(req: CommitRequest) -> Result<SnipInfo, String> {
 #[tauri::command]
 pub(crate) fn snip_close(app: AppHandle) {
     service::end_session();
+    service::set_open(None);
+    service::trim_snips();
     *pending_studio().lock().unwrap_or_else(|e| e.into_inner()) = None;
     if let Some(w) = app.get_webview_window(OVERLAY) {
         let _ = w.hide();
@@ -1324,7 +1327,7 @@ pub(crate) fn snip_share(app: AppHandle, id: String, png: String) -> Result<Expo
         snip.source_title.clone()
     };
     let (tx, rx) = std::sync::mpsc::channel();
-    app.run_on_main_thread(move || {
+    crate::app::mainwatch::on_main(&app, "the share sheet", move || {
         let _ = tx.send(crate::snip::share::show(hwnd, &path, &title));
     })
     .map_err(|e| e.to_string())?;
@@ -1442,7 +1445,7 @@ fn open_pin(app: &AppHandle, snip: &Snip, img: Img) -> Result<String, String> {
     };
     let label = format!("snip-pin-{n}");
     let mut pinned = snip.clone();
-    pinned.img = img;
+    pinned.img = Arc::new(img);
     let (w, h) = (pinned.img.w, pinned.img.h);
     let at = snip.screen_rect;
     service::put_pin(&label, pinned);
@@ -1460,7 +1463,11 @@ fn open_pin(app: &AppHandle, snip: &Snip, img: Img) -> Result<String, String> {
     .shadow(true)
     .visible(false)
     .build()
-    .map_err(|e| e.to_string())?;
+    .map_err(|e| {
+        // No window: its place and its picture go back at once.
+        service::drop_pin(&label);
+        e.to_string()
+    })?;
     let _ = win.set_size(PhysicalSize::new(w.max(48), h.max(32)));
     let _ = win.set_position(PhysicalPosition::new(at.x, at.y));
     let _ = win.show();
@@ -1478,19 +1485,31 @@ pub struct PinInfo {
     pub title: String,
 }
 
-#[tauri::command]
+/// Off the main thread, with the quick compression: packing a whole screen takes a moment, and the
+/// picture only travels to the pin's own page.
+#[tauri::command(async)]
 pub(crate) fn snip_pin_info(label: String) -> Result<PinInfo, String> {
-    let s = service::get_pin(&label).ok_or("This pin is closed.")?;
-    let settings = service::load_settings();
-    let png = image::encode_png(&s.img, false)?;
-    Ok(PinInfo {
-        png: image::data_url(&png),
-        w: s.img.w,
-        h: s.img.h,
-        opacity: settings.pin_opacity,
-        click_through: settings.pin_click_through,
-        title: s.source_title,
+    crate::blocking::block_here(|| {
+        let s = service::get_pin(&label).ok_or("This pin is closed.")?;
+        let settings = service::load_settings();
+        let png = image::encode_png(&s.img, true)?;
+        Ok(PinInfo {
+            png: image::data_url(&png),
+            w: s.img.w,
+            h: s.img.h,
+            opacity: settings.pin_opacity,
+            click_through: settings.pin_click_through,
+            title: s.source_title,
+        })
     })
+}
+
+/// A Lens window is gone, however it was closed (Alt+F4 never reaches [`snip_pin_close`]): a pin
+/// gives back its picture and its place.
+pub(crate) fn window_gone(label: &str) {
+    if label.starts_with("snip-pin-") {
+        service::drop_pin(label);
+    }
 }
 
 /// Click-through on/off for a pin (Ctrl+Alt+click on the pin's own toggle turns it back off from
@@ -1556,7 +1575,7 @@ pub(crate) fn snip_history_open(app: AppHandle, id: String) -> Result<SnipInfo, 
         let snip = Snip {
             id: entry.id.clone(),
             screen_rect: Rect::new(80, 80, img.w as i32, img.h as i32),
-            img,
+            img: Arc::new(img),
             source_app: entry.source_app.clone(),
             source_title: entry.window_title.clone(),
             created_ms: entry.created_ms,
@@ -1745,7 +1764,7 @@ pub(crate) fn snip_record_start(app: AppHandle, rect: Rect) -> Result<RecordStat
             let st = RecordState { needs_ffmpeg: true, message: "Recording needs ffmpeg".into(), ..RecordState::idle() };
             let bar_app = app.clone();
             let bar = rect;
-            if app.run_on_main_thread(move || open_record_bar_only(&bar_app, &bar)).is_err() {
+            if crate::app::mainwatch::on_main(&app, "opening the recording bar", move || open_record_bar_only(&bar_app, &bar)).is_err() {
                 open_record_bar_only(&app, &rect);
             }
             let _ = app.emit(EVT_RECORD, &st);
@@ -1813,7 +1832,7 @@ pub(crate) fn snip_record_start(app: AppHandle, rect: Rect) -> Result<RecordStat
         watch_recording(app.clone(), started_ms);
         snip_close(app.clone());
         let frame_app = app.clone();
-        if app.run_on_main_thread(move || open_record_frame(&frame_app, &rect)).is_err() {
+        if crate::app::mainwatch::on_main(&app, "opening the recording frame", move || open_record_frame(&frame_app, &rect)).is_err() {
             open_record_frame(&app, &rect);
         }
         let st = RecordState {
@@ -1993,7 +2012,7 @@ fn run_ffmpeg(ff: &str, args: &[String], limit: Duration) -> Option<(bool, Strin
     crate::failsafe::job::adopt(&child);
     // Read on a thread of its own: a full pipe would hold ffmpeg up.
     let stderr = child.stderr.take();
-    let reader = std::thread::spawn(move || {
+    let reader = crate::failsafe::thread::start(move || {
         let mut said = Vec::new();
         if let Some(mut e) = stderr {
             let _ = std::io::Read::read_to_end(&mut e, &mut said);
@@ -2012,7 +2031,7 @@ fn run_ffmpeg(ff: &str, args: &[String], limit: Duration) -> Option<(bool, Strin
             }
         }
     };
-    let said = reader.join().unwrap_or_default();
+    let said = reader.and_then(|h| h.join().ok()).unwrap_or_default();
     ended.map(|ok| (ok, said))
 }
 
@@ -2347,7 +2366,7 @@ fn scroll_capture(app: &AppHandle, w: &WindowInfo) -> Result<Snip, String> {
         Ok(Snip {
             id: service::new_id("snip"),
             screen_rect: Rect::new(w.rect.x, w.rect.y, img.w as i32, w.rect.h),
-            img,
+            img: Arc::new(img),
             source_app: w.app.clone(),
             source_title: w.title.clone(),
             created_ms: service::now_ms(),

@@ -537,7 +537,7 @@ fn finish_drag(app: &AppHandle, win: &WebviewWindow) -> Option<DesktopFolderLayo
     to_desktop_layer(win);
     let generation = SETTLE_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     let w = win.clone();
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         // Reduced motion: straight there.
         let steps = if STILL.load(Ordering::Relaxed) { 1 } else { 10 };
         for (x, y) in settle_path(from, to, steps) {
@@ -604,7 +604,7 @@ pub(crate) fn move_to(app: &AppHandle, to: &str) -> Option<DesktopFolderLayout> 
         let to = tab_origin(area, tab, next);
         let generation = SETTLE_GEN.fetch_add(1, Ordering::SeqCst) + 1;
         let w = win.clone();
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             let steps = if STILL.load(Ordering::Relaxed) { 1 } else { 10 };
             for (x, y) in settle_path(from, to, steps) {
                 if SETTLE_GEN.load(Ordering::SeqCst) != generation {
@@ -725,6 +725,10 @@ pub(crate) fn expect_new_desktop() {
 
 /// The person showed or hid the icons themselves. Showing them on a plain desktop ends its
 /// plainness (they asked for their icons back there).
+pub(crate) fn user_hidden() -> bool {
+    PLAIN.lock().unwrap_or_else(|e| e.into_inner()).user_hidden
+}
+
 pub(crate) fn set_user_hidden(hide: bool) {
     let mut s = PLAIN.lock().unwrap_or_else(|e| e.into_inner());
     s.user_hidden = hide;

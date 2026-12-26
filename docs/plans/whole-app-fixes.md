@@ -33,6 +33,28 @@ This page lists a batch's fixes once they are in.
 Still to try on a real PC: a long recording, a voice conversation with the PC locked, and the setup
 over an older Lens. The installer check in CI covers the setup and the full uninstall.
 
+## Batch 2
+
+- **Waiting on Windows:** icons, taskbar, tiling, layouts and the wallpaper skip a window that doesn't
+  answer. Quit, a crash and the end of the session run their restore steps side by side, each with a
+  limit ([FAILSAFE.md](../FAILSAFE.md) §11).
+- **Starting:** a stuck start ends itself and starts again, the guardian's limits cover an hour too,
+  an update that doesn't start can go back a version, and opening a frozen Lens offers to close it
+  (FAILSAFE §6 and §14).
+- **Memory:** snips share one copy and have a cap, Cleaner's map and older icons are given back,
+  resting browser tabs sleep sooner on a full PC, a large wallpaper waits for room, and a job
+  Windows can't start is skipped (FAILSAFE §3 and §14).
+- **The log names what held Lens:** every job on the main thread has a name (`app/mainwatch.rs`).
+- **AI:** Stop works while the AI is silent, only silence ends an answer, and at most 8 runs work at
+  once ([AI.md](../AI.md)). Undo and Apply are yours while agents are paused, and a connected app's
+  older tools show the banner and return an Undo ([PRESENCE.md](../PRESENCE.md)).
+- **Lens Magic:** a finished run stays for ten minutes, and Open in Command takes it along.
+- **Lens Browser:** only the engine says a page crashed, a busy page stays in view, and Reload builds
+  the page again when its engine is gone.
+
+Still to try on a real PC: a stuck start, going back a version, a full PC, a frozen Explorer, and
+a tab's engine ended from Task Manager.
+
 ## What the check rested on
 
 - Seven areas read closely, every finding checked a second time against the code, and the worst ones

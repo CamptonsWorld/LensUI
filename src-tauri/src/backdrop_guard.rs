@@ -99,6 +99,67 @@ pub(crate) fn is_backdrop_label(label: &str) -> bool {
     label == "wallpaper" || crate::commands::wallpaper::is_extra_wallpaper(label)
 }
 
+/// Commit (MB) Backdrop needs before its windows are built. Pure.
+///
+/// A page or a picture is read whole into Lens's own memory once per screen, and copied on its way
+/// to the page (`file_mb`: its size; a video is read in small parts and counts as 0). When such a
+/// read fails Windows ends Lens, so there must be room for it on top of the everyday mark.
+pub(crate) fn room_needed_mb(file_mb: u64, screens: usize) -> u64 {
+    DROP_BELOW_MB + file_mb.saturating_mul(3).saturating_mul(screens.max(1) as u64)
+}
+
+/// Before Backdrop is built, or shows another file: holds it for memory when there isn't room.
+/// The check in [`tick`] comes every few seconds and only after a first build.
+pub(crate) fn check_room(file_bytes: u64, screens: usize) {
+    let Some(free) = commit_free_mb() else { return };
+    let need = room_needed_mb(file_bytes.div_ceil(1024 * 1024), screens);
+    let mut s = state();
+    if free >= need || s.hold.is_some() {
+        return;
+    }
+    s.hold = Some(Hold::LowMemory);
+    s.plenty_since_ms = None;
+    drop(s);
+    eprintln!("[Lens Wallpaper] The PC has {free} MB of memory left and this Backdrop needs {need} MB; it waits until more is free.");
+    crate::tester::log("warn", "wallpaper", &format!("Backdrop not built: {free} MB of commit left, {need} MB needed"));
+    say_low_memory();
+}
+
+fn say_low_memory() {
+    crate::failsafe::notify_once(
+        "backdrop-low-memory",
+        "info",
+        "Your PC is low on memory, so Backdrop is resting and the Windows wallpaper is showing. It comes back by itself when memory frees up.",
+    );
+}
+
+/// Windows is short of memory right now (under [`DROP_BELOW_MB`], until [`BACK_ABOVE_MB`] is free).
+static SHORT: AtomicBool = AtomicBool::new(false);
+
+/// True while the PC is short of memory: Lens Browser rests its hidden tabs sooner.
+pub(crate) fn memory_short() -> bool {
+    SHORT.load(Ordering::SeqCst)
+}
+
+/// Pure: whether the PC counts as short of memory with `free_mb` left, given what it counted as
+/// (`short`): the gap between the two marks keeps it from flipping back and forth.
+pub(crate) fn still_short(short: bool, free_mb: u64) -> bool {
+    if short { free_mb < BACK_ABOVE_MB } else { free_mb < DROP_BELOW_MB }
+}
+
+/// Memory just ran short: what Lens keeps only to be quick goes back to Windows. Everything here is
+/// read or made again when it is needed. Off the monitor's thread: a big map takes a while to free.
+fn give_memory_back(free_mb: u64) {
+    let _ = std::thread::Builder::new().name("lens-memory-relief".into()).spawn(move || {
+        crate::snip::service::trim_snips();
+        crate::win_windows::forget_icons();
+        if !crate::commands::cleaner::window_open() {
+            crate::commands::cleaner::forget_maps();
+        }
+        eprintln!("[Lens UI] The PC has {free_mb} MB of memory left; Lens let go of older snips, icons and drive maps.");
+    });
+}
+
 struct State {
     hold: Option<Hold>,
     strikes: Vec<u64>,
@@ -180,8 +241,16 @@ pub(crate) fn tick(backdrop_on: bool) -> bool {
         }
     }
     s.ticks = s.ticks.wrapping_add(1);
-    if s.ticks.is_multiple_of(MEMORY_EVERY_TICKS) && (backdrop_on || s.hold == Some(Hold::LowMemory)) {
-        if let Some(free) = commit_free_mb() {
+    let free = if s.ticks.is_multiple_of(MEMORY_EVERY_TICKS) { commit_free_mb() } else { None };
+    if let Some(free) = free {
+        let short = memory_short();
+        SHORT.store(still_short(short, free), Ordering::SeqCst);
+        if !short && memory_short() {
+            give_memory_back(free);
+        }
+    }
+    if backdrop_on || s.hold == Some(Hold::LowMemory) {
+        if let Some(free) = free {
             let held_for_memory = s.hold == Some(Hold::LowMemory);
             if free >= BACK_ABOVE_MB {
                 s.plenty_since_ms.get_or_insert(now);
@@ -195,11 +264,7 @@ pub(crate) fn tick(backdrop_on: bool) -> bool {
                     CHANGED.store(true, Ordering::SeqCst);
                     eprintln!("[Lens Wallpaper] The PC has {free} MB of memory left; Backdrop is closed until more is free.");
                     crate::tester::log("warn", "wallpaper", &format!("Backdrop closed: {free} MB of commit left"));
-                    crate::failsafe::notify_once(
-                        "backdrop-low-memory",
-                        "info",
-                        "Your PC is low on memory, so Backdrop is resting and the Windows wallpaper is showing. It comes back by itself when memory frees up.",
-                    );
+                    say_low_memory();
                 }
                 MemoryStep::Back => {
                     // A crash hold that came meanwhile still waits for its own time.
@@ -276,6 +341,14 @@ mod tests {
     }
 
     #[test]
+    fn short_of_memory_lasts_until_there_is_plenty() {
+        assert!(!still_short(false, DROP_BELOW_MB));
+        assert!(still_short(false, DROP_BELOW_MB - 1));
+        assert!(still_short(true, DROP_BELOW_MB + 500), "a little more is not plenty");
+        assert!(!still_short(true, BACK_ABOVE_MB));
+    }
+
+    #[test]
     fn failures_far_apart_never_hold_it_off_for_good() {
         let mut s = Vec::new();
         for i in 0..6u64 {
@@ -295,6 +368,20 @@ mod tests {
         assert_eq!(memory_step(BACK_ABOVE_MB, true, Some(Duration::from_secs(10))), MemoryStep::Nothing, "plenty, but not for long");
         assert_eq!(memory_step(BACK_ABOVE_MB, true, Some(BACK_AFTER)), MemoryStep::Back);
         assert!(DROP_BELOW_MB < BACK_ABOVE_MB, "a gap, so it never flaps");
+    }
+
+    #[test]
+    fn a_big_wallpaper_needs_more_room_on_more_screens() {
+        assert_eq!(room_needed_mb(0, 3), DROP_BELOW_MB, "a scene or a video: the everyday mark");
+        // CAMPTOP: a 43 MB page on three screens.
+        assert_eq!(room_needed_mb(43, 3), DROP_BELOW_MB + 387);
+        assert!(room_needed_mb(43, 1) < room_needed_mb(43, 2));
+        assert_eq!(room_needed_mb(43, 0), room_needed_mb(43, 1));
+        // Asked before the start-up build and before every sync.
+        let sync = include_str!("commands/wallpaper.rs");
+        let body = &sync[sync.find("pub(crate) fn sync_wallpaper(app").unwrap()..];
+        assert!(body.find("has_room(app, &state)").unwrap() < body.find("build_main_wallpaper(app)").unwrap());
+        assert!(include_str!("app/setup.rs").contains("commands::wallpaper::has_room(&handle"));
     }
 
     #[test]

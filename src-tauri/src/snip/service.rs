@@ -4,7 +4,7 @@
 use std::collections::VecDeque;
 use std::fs;
 use std::path::PathBuf;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
@@ -100,10 +100,13 @@ pub struct WindowInfo {
 }
 
 /// A finished snip the studio is working on.
+///
+/// The picture is shared, never copied: a snip of three 4K screens is 100 MB, and the studio, a pin
+/// and the clipboard all hold the same one.
 #[derive(Clone)]
 pub struct Snip {
     pub id: String,
-    pub img: Img,
+    pub img: Arc<Img>,
     /// Where it came from on screen (for pinning in place).
     pub screen_rect: Rect,
     pub source_app: String,
@@ -117,11 +120,13 @@ struct State {
     last_region: Option<Rect>,
     pins: Vec<(String, Snip)>,
     counter: u32,
+    /// The snip the studio shows, with the marks drawn on it: never let go of.
+    open: Option<String>,
 }
 
 fn state() -> &'static Mutex<State> {
     static S: OnceLock<Mutex<State>> = OnceLock::new();
-    S.get_or_init(|| Mutex::new(State { session: None, snips: VecDeque::new(), last_region: None, pins: Vec::new(), counter: 0 }))
+    S.get_or_init(|| Mutex::new(State { session: None, snips: VecDeque::new(), last_region: None, pins: Vec::new(), counter: 0, open: None }))
 }
 
 fn lock() -> std::sync::MutexGuard<'static, State> {
@@ -154,12 +159,54 @@ pub fn set_last_region(r: Rect) {
     lock().last_region = Some(r);
 }
 
-/// Keeps the last eight snips in memory for the studio.
+/// The most snips kept in memory for the studio, and the most memory they may take together (the
+/// newest is always kept, whatever its size). Older ones are in the history on disk.
+const SNIPS_KEPT: usize = 8;
+const SNIPS_BYTES: usize = 128 * 1024 * 1024;
+
+/// Pure: how many of the snips (their sizes, newest first) stay in memory.
+fn snips_to_keep(sizes: impl IntoIterator<Item = usize>, bytes: usize) -> usize {
+    let mut total = 0usize;
+    sizes
+        .into_iter()
+        .take(SNIPS_KEPT)
+        .enumerate()
+        .take_while(|(i, size)| {
+            total = total.saturating_add(*size);
+            *i == 0 || total <= bytes
+        })
+        .count()
+}
+
+/// Keeps a snip in memory for the studio, and lets the oldest go when there are too many.
 pub fn put_snip(s: Snip) {
     let mut st = lock();
     st.snips.retain(|x| x.id != s.id);
     st.snips.push_front(s);
-    st.snips.truncate(8);
+    let keep = snips_to_keep(st.snips.iter().map(|x| x.img.px.len()), SNIPS_BYTES);
+    keep_newest(&mut st, keep);
+}
+
+/// Keeps the newest `n` snips and the one open in the studio.
+fn keep_newest(st: &mut State, n: usize) {
+    let open = st.open.take();
+    let mut at = 0;
+    st.snips.retain(|x| {
+        at += 1;
+        at <= n || Some(&x.id) == open.as_ref()
+    });
+    st.open = open;
+}
+
+/// The studio closed, or the PC is short of memory: only the newest snip stays, and the one open
+/// in the studio.
+pub fn trim_snips() {
+    keep_newest(&mut lock(), 1);
+}
+
+/// The studio opened with this snip, or closed (None).
+pub fn set_open(id: Option<&str>) {
+    lock().open = id.map(str::to_string);
 }
 
 pub fn get_snip(id: &str) -> Option<Snip> {
@@ -320,6 +367,57 @@ mod tests {
         history_delete("t-roundtrip").unwrap();
         assert!(history_bytes("t-roundtrip").is_err());
         assert!(!history_dir().join(&saved.file).exists());
+    }
+
+    #[test]
+    fn snips_in_memory_are_limited_by_size_and_the_newest_always_stays() {
+        let mb = 1024 * 1024;
+        assert_eq!(snips_to_keep([0; 0], SNIPS_BYTES), 0);
+        assert_eq!(snips_to_keep([mb; 20], SNIPS_BYTES), SNIPS_KEPT);
+        assert_eq!(snips_to_keep([33 * mb; 8], SNIPS_BYTES), 3);
+        assert_eq!(snips_to_keep([400 * mb, mb], SNIPS_BYTES), 1, "a huge one is still open in the studio");
+    }
+
+    #[test]
+    fn the_snip_open_in_the_studio_is_never_let_go_of() {
+        let snip = |id: &str| Snip {
+            id: id.into(),
+            img: Arc::new(Img::new(2, 2)),
+            screen_rect: Rect::default(),
+            source_app: String::new(),
+            source_title: String::new(),
+            created_ms: 0,
+        };
+        put_snip(snip("open-one"));
+        set_open(Some("open-one"));
+        for i in 0..SNIPS_KEPT + 2 {
+            put_snip(snip(&format!("later-{i}")));
+        }
+        trim_snips();
+        assert!(get_snip("open-one").is_some() && get_snip("later-8").is_none() && get_snip("later-9").is_some());
+        set_open(None);
+        trim_snips();
+        assert!(get_snip("open-one").is_none() && get_snip("later-9").is_some());
+    }
+
+    #[test]
+    fn a_pin_that_goes_any_way_gives_its_place_back() {
+        let snip = Snip {
+            id: "p".into(),
+            img: Arc::new(Img::new(2, 2)),
+            screen_rect: Rect::default(),
+            source_app: String::new(),
+            source_title: String::new(),
+            created_ms: 0,
+        };
+        put_pin("snip-pin-test", snip.clone());
+        assert!(Arc::ptr_eq(&get_pin("snip-pin-test").unwrap().img, &snip.img), "the picture is shared, not copied");
+        drop_pin("snip-pin-test");
+        assert!(get_pin("snip-pin-test").is_none());
+        // Closed by its own button, by Alt+F4 or by Windows: every way ends in Destroyed.
+        let lib = include_str!("../lib.rs");
+        let destroyed = &lib[lib.find("tauri::WindowEvent::Destroyed").unwrap()..];
+        assert!(destroyed[..destroyed.find("// One renderer watchdog").unwrap()].contains("snip::window_gone("));
     }
 
     #[test]

@@ -19,6 +19,7 @@ import {
 } from "./parse";
 import { aboutChips, buildRequest, resolveProvider, textChip } from "./request";
 import { useCommandSettings } from "./settings";
+import { handedCards, type HandedOver } from "./handover";
 import { EarlyEvents, newKey, threadReducer, type BridgeRequest, type ContextChip, type ThreadItem } from "./thread";
 import { ThreadCard, type CardHandlers } from "./cards/Cards";
 import { SafetyFlagBanners } from "../agentsafe/SafetyFlags";
@@ -251,8 +252,9 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
   // through a ref, and each open carries a `seq` from the backend so a replay is applied only once.
   // `run` (Lens Magic's commands and Ask box): run `text` as if Enter were pressed, once the
   // context chips are offered, through the same path (AI client, safety check, approvals).
+  // `answered` (Lens Magic's Open in Command): show a run that already happened; nothing runs.
   // `about` (a spoken question, with the conversation view off): the words the person asked about.
-  type OpenPayload = { mode?: Mode; text?: string; layout?: "mini" | "full"; anchor?: string; seq?: number; run?: boolean; about?: AiContext } | null;
+  type OpenPayload = { mode?: Mode; text?: string; layout?: "mini" | "full"; anchor?: string; seq?: number; run?: boolean; answered?: HandedOver; about?: AiContext } | null;
   const [runRequest, setRunRequest] = useState(0);
   const onOpenRef = useRef<(p: OpenPayload) => void>(() => {});
   const lastOpenSeq = useRef<number | null>(null);
@@ -288,6 +290,13 @@ export function CommandSurface({ initial }: { initial?: CommandInitial } = {}) {
     // Lens Magic may have been turned on or off since the last open.
     aiStatus().then(setAi).catch(() => setAi(null));
     if (!settings.keepThread) dispatch({ type: "clear" });
+    if (payload?.answered) {
+      const cards = handedCards(payload.answered, Date.now());
+      for (const item of cards) {
+        if (item.kind === "answer") lastAsk.current[item.key] = { text: payload.answered.goal, chips: [] };
+        dispatch({ type: "push", item });
+      }
+    }
     const about = aboutChips(payload?.about);
     if (about.length) setChips(about);
     const offered = about.length ? Promise.resolve() : offerContext();

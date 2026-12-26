@@ -114,7 +114,7 @@ pub(crate) fn open_settings_at(app: &AppHandle, target: &str, then: Option<&str>
     let _ = app.emit("lens://settings-tab", target.to_string());
     if let Some(ev) = then.map(str::to_string) {
         let app2 = app.clone();
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             let started = std::time::Instant::now();
             while started.elapsed() < std::time::Duration::from_secs(15)
                 && !crate::commands::surfaces::surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).contains("settings")

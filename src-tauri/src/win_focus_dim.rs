@@ -368,7 +368,7 @@ mod win {
         KillTimer, PostMessageW, RegisterClassW, SendMessageTimeoutW, SetLayeredWindowAttributes,
         SetTimer, SetWindowPos, ShowWindow, TranslateMessage, UpdateLayeredWindow, GWL_EXSTYLE,
         GWL_STYLE, GW_HWNDPREV, HWND_MESSAGE, HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, LWA_ALPHA,
-        MSG, OBJID_WINDOW, SMTO_ABORTIFHUNG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER,
+        MSG, OBJID_WINDOW, SMTO_ABORTIFHUNG, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER,
         SWP_NOSIZE, SWP_SHOWWINDOW, SW_HIDE, ULW_ALPHA, WINDOW_EX_STYLE, WINEVENT_OUTOFCONTEXT,
         WM_APP, WM_TIMER, WNDCLASSW, WS_CAPTION, WS_EX_LAYERED, WS_EX_NOACTIVATE,
         WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
@@ -850,7 +850,9 @@ mod win {
                         0,
                         0,
                         0,
-                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+                        // Queued, never waited for: this runs on the way out, and the app may be
+                        // the one that is stuck.
+                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS,
                     );
                 }
             }
@@ -904,7 +906,7 @@ mod win {
         if THREAD_STARTED.swap(true, Ordering::SeqCst) {
             return;
         }
-        thread::spawn(|| unsafe { run_thread() });
+        crate::failsafe::thread::spawn_marked(&THREAD_STARTED, || unsafe { run_thread() });
         // Give the thread a moment to create its message window so the first post lands.
         for _ in 0..20 {
             if MGR_HWND.load(Ordering::SeqCst) != 0 {

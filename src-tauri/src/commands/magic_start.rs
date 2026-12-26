@@ -148,7 +148,7 @@ pub(crate) fn on_win_tap(app: &AppHandle, seq: u64) {
         return;
     }
     let a = app.clone();
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         if let Err(e) = show(&a, seq) {
             eprintln!("[Lens UI] magic start: open failed ({e})");
         }
@@ -174,7 +174,7 @@ pub(crate) fn toggle_magic_start(app: AppHandle) -> Result<bool, String> {
         return Ok(false);
     }
     let a = app.clone();
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         if let Err(e) = show(&a, 0) {
             eprintln!("[Lens UI] magic start: open failed ({e})");
         }
@@ -220,7 +220,7 @@ fn watch_focus(app: AppHandle, win: tauri::WebviewWindow) {
     use std::time::{Duration, Instant};
     let seq = OPEN_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
     let Ok(ours) = win.fast_hwnd().map(|h| h.0 as isize) else { return };
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         let opened = Instant::now();
         let mut held = false;
         let mut away_since: Option<Instant> = None;

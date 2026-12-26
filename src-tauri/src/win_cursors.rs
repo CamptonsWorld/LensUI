@@ -2352,12 +2352,18 @@ pub fn read_pointer_settings() -> PointerSettings {
     platform::RealPointer.read()
 }
 
+/// One pointer change at a time: the first one keeps the person's own settings, and a second one
+/// running beside it could keep Lens's instead.
+static POINTER_TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 pub fn set_pointer_settings(want: &PointerSettings) -> Result<PointerSettings, String> {
+    let _turn = POINTER_TURN.lock().unwrap_or_else(|e| e.into_inner());
     let mut sys = platform::RealPointer;
     set_pointer_with(&cursors_dir(), &mut sys, want)
 }
 
 pub fn reset_pointer_settings() -> Result<bool, String> {
+    let _turn = POINTER_TURN.lock().unwrap_or_else(|e| e.into_inner());
     let mut sys = platform::RealPointer;
     reset_pointer_with(&cursors_dir(), &mut sys)
 }

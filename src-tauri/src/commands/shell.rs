@@ -118,7 +118,7 @@ pub(crate) fn sync_app_summon(app: &AppHandle, cfg: &win_summon::AppSummonConfig
         let res = app.global_shortcut().on_shortcut(shortcut, move |_app, _s, ev| {
             if ev.state == ShortcutState::Pressed {
                 let p = path.clone();
-                std::thread::spawn(move || {
+                crate::failsafe::thread::spawn(move || {
                     if let Err(e) = win_summon::summon(&p) {
                         eprintln!("[Lens Summon] {}", e);
                     }

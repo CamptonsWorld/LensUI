@@ -255,7 +255,7 @@ pub fn focused_target() -> TargetInfo {
         let mut pid = 0u32;
         unsafe { ffi::GetWindowThreadProcessId(hwnd, &mut pid) };
         let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
             unsafe {
                 let init = CoInitializeEx(None, COINIT_MULTITHREADED);

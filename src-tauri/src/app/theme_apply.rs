@@ -48,6 +48,48 @@ pub(crate) fn cancel_accent_writes() -> std::sync::MutexGuard<'static, ()> {
     io
 }
 
+/// "Also use this accent in Windows" was turned off: Windows' own accent comes back on a thread of
+/// its own. The restore tells every open window about it and waits up to 200 ms for each one that
+/// is slow, which the settings save (on the main thread) must never do. A write still queued is
+/// cancelled here and now, so nothing of Lens's lands after this.
+pub(crate) fn restore_accent_soon() {
+    let mine = ACCENT_EPOCH.fetch_add(1, Ordering::SeqCst) + 1;
+    if let Some(p) = slot().lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+        p.write_accent = false;
+    }
+    let restore = move || {
+        // Waits for a write already in progress.
+        let _io = ACCENT_IO.lock().unwrap_or_else(|e| e.into_inner());
+        if turned_on_again_since(mine) {
+            return; // the accent on screen, or about to be, is the wanted one
+        }
+        let _ = crate::win_theme::restore_windows_accent();
+        forget_written_accent();
+    };
+    if std::thread::Builder::new().name("lens-accent-back".into()).spawn(restore).is_err() {
+        restore();
+    }
+}
+
+/// The epoch of the last accent write that landed.
+static WRITTEN_FOR: AtomicU64 = AtomicU64::new(0);
+
+/// An accent write queued at `epoch` landed (called under [`ACCENT_IO`]).
+pub(crate) fn note_accent_written(epoch: u64) {
+    WRITTEN_FOR.store(epoch, Ordering::SeqCst);
+}
+
+/// True when "Also use this accent in Windows" was turned on again after the restore of `epoch`
+/// was asked for: a write queued since then is waiting, or has landed.
+fn turned_on_again_since(epoch: u64) -> bool {
+    WRITTEN_FOR.load(Ordering::SeqCst) >= epoch
+        || slot()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .is_some_and(|p| p.epoch >= epoch && p.write_accent && p.cfg.theme.write_windows_accent)
+}
+
 /// After Windows' accent was put back: forget the last value Lens wrote, so turning the
 /// setting on again writes the accent even if it's the same colour as before.
 pub(crate) fn forget_written_accent() {
@@ -126,6 +168,17 @@ mod tests {
         assert!(changed("windhawk-test", "a"));
         assert!(!changed("windhawk-test", "a"));
         assert!(changed("windhawk-test", "b"));
+    }
+
+    #[test]
+    fn a_restore_gives_way_to_an_accent_turned_on_after_it() {
+        // Epochs no other test or worker uses, so only this test's own write counts.
+        let far = u64::MAX - 10;
+        assert!(!turned_on_again_since(far));
+        let before = WRITTEN_FOR.load(Ordering::SeqCst);
+        note_accent_written(far);
+        assert!(turned_on_again_since(far) && !turned_on_again_since(far + 1));
+        WRITTEN_FOR.store(before, Ordering::SeqCst);
     }
 
     #[test]

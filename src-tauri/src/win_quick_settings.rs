@@ -424,7 +424,7 @@ fn apply_schedule_now(s: &NightLightSchedule) {
 
 /// Starts the once-a-minute schedule check. Safe to call once at startup.
 pub fn start_night_light_schedule() {
-    std::thread::spawn(|| loop {
+    crate::failsafe::thread::spawn(|| loop {
         apply_schedule_now(&get_night_light_schedule());
         std::thread::sleep(std::time::Duration::from_secs(60));
     });

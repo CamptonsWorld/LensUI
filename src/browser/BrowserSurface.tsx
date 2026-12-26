@@ -22,7 +22,7 @@ import {
   browserAccount, pref, settingsPatch, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSet, spaceSwitch, spaceUnlockForever, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tabSleep, folderRemove, tidy, unarchive,
   type Appearance, type ArchivedTab, type BrowserAi, type BrowserView, type Download as Dl, type HistoryEntry, type ImportSource, type MenuEvent,
   EVT_BROWSER_INSECURE, insecureAnswer, insecureWaiting, type InsecureOffer,
-  EVT_BROWSER_PERMISSION, EVT_BROWSER_PERMISSION_DONE, EVT_BROWSER_TAB_CRASHED, EVT_BROWSER_KEY, permissionAnswer, permissionForget, permissionsList, permissionsWaiting,
+  EVT_BROWSER_PERMISSION, EVT_BROWSER_PERMISSION_DONE, EVT_BROWSER_KEY, permissionAnswer, permissionForget, permissionsList, permissionsWaiting,
   type PermissionAnswer, type PermissionAsk, type PermissionKind, type SitePermissions,
   split as splitCmd, shield as shieldCmd, shieldAllow, type Shield, importRun, learnSend, type BrowserSettings,
   bookmarkRemove, folderReopen, readAloudPage, tabRename, tabReload, tabsBookmark, tabsSaveFolder, tabsToSpace, tabVolume,
@@ -44,6 +44,7 @@ import { GRACE_MS, LAUNCH_W, launcherAt, launcherItems, LENS_LAUNCH_APPS, nearLa
 import { GOOGLE_RECENT, googlePrefs, googleRecents, googleTiles, RECENT_QUERIES, type GoogleFile } from "./googleApps";
 import { coreApp, iconUrl as coreIconUrl } from "../coreapps/registry";
 import { PaneGrip } from "../ui/PaneGrip";
+import { BesideGoneBar, QUIET_ASKS, QuietPageBar } from "./PageStateBars";
 import { askFor, InsecureBar, lateFor, PermissionBar, PermissionTimedOut, SiteStrip } from "./SitePermissions";
 import { AgentPanel, type AgentSeed, type QuickAsk } from "./AgentPanel";
 import { AiPanel } from "./AiPanel";
@@ -376,7 +377,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const [nav, setNav] = useState<NavState>({ ...IDLE_NAV, ...(initial?.nav ?? {}) });
   const [startOpen, setStartOpen] = useState(!!initial?.start);
   const [arch, setArch] = useState<ArchivedTab[]>([]);
-  const [crashed, setCrashed] = useState(false);
+  // The page hasn't answered for a while: said in a bar, never over the page.
+  const [quietTab, setQuietTab] = useState<{ id: string; said: boolean } | null>(null);
   // Reader view: the active page's own text, set by Lens (local; nothing is loaded).
   const [reader, setReader] = useState<ReaderSeed | null>(initial?.reader ?? null);
   // Site permissions: requests waiting for an answer, remembered answers, and the site strip.
@@ -422,6 +424,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
 
   const s = view?.state;
   const tab = s?.tabs.find((t) => t.id === s.activeTab) ?? null;
+  // The engine said the page has gone (host.rs engine_failed). Nothing else counts as a crash.
+  const crashed = !!tab && !!view?.crashed?.includes(tab.id);
+  const besideGone = s?.tabs.find((t) => t.id !== tab?.id && view?.crashed?.includes(t.id));
   const onSettings = initial?.onSettings;
   const shownSettings = s?.settings;
   useEffect(() => { if (shownSettings) onSettings?.(shownSettings); }, [shownSettings]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -978,11 +983,6 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       setPanel("ask");
       setQuick({ prompt: e.payload.action ? `${e.payload.action.replace(/_/g, " ")} this` : "Search for this and give a short, cited answer.", selection: q, page: false });
     });
-    // The engine says a page on screen has gone: the crashed-tab page shows now, not after the
-    // polls below have failed eight times (docs/plans/browser-performance.md, P3).
-    const un7 = listen<{ tab: string }>(EVT_BROWSER_TAB_CRASHED, (e) => {
-      if (e.payload.tab && e.payload.tab === viewRef.current?.state.activeTab) setCrashed(true);
-    });
     // Shortcuts pressed while a page (or a frame inside it) has focus, caught before the page
     // sees them (src-tauri/src/browser/keys.rs). The page agent's poll below stays as the fallback.
     const un8 = listen<{ tab: string; key: string }>(EVT_BROWSER_KEY, (e) => comboRef.current(e.payload.key));
@@ -994,7 +994,6 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
       un4.then((u) => u());
       un5.then((u) => u());
       un6.then((u) => u());
-      un7.then((u) => u());
     };
   }, [live]);
 
@@ -1704,27 +1703,42 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     [combo, openGlance, aiOn, ai.transcripts, runMagic, s, tab, apply]
   );
 
-  // Collect Lens right-click choices and shortcuts from the active page. Repeated failures from a
-  // live page mean the renderer died: show the crashed-tab page.
+  // Collect Lens right-click choices and shortcuts from the active page. One ask at a time: a page
+  // that is busy, or has a question open, can't answer, and is asked again until it can.
+  const asking = useRef(false);
+  const onMenuRef = useRef(onMenu);
+  onMenuRef.current = onMenu;
+  const activeId = tab?.id;
+  const activeLive = !!activeId && !!view?.live.includes(activeId) && !crashed;
   useEffect(() => {
+    failures.current = 0;
+    setQuietTab(null);
     if (!live) return;
+    let on = true;
     const id = window.setInterval(() => {
-      if (document.visibilityState !== "visible") return;
+      if (document.visibilityState !== "visible" || asking.current) return;
+      asking.current = true;
       pageEvents()
         .then((evs) => {
+          evs.forEach((e) => void onMenuRef.current(e));
+          if (!on) return;
           failures.current = 0;
-          if (crashed) setCrashed(false);
-          evs.forEach((e) => void onMenu(e));
+          setQuietTab(null);
         })
         .catch((e) => {
-          if (/didn't answer/.test(String(e)) && tab && view?.live.includes(tab.id)) {
-            failures.current += 1;
-            if (failures.current >= 8) setCrashed(true);
-          }
+          if (!on || !activeId || !activeLive || !/didn't answer/.test(String(e))) return;
+          failures.current += 1;
+          if (failures.current >= QUIET_ASKS) setQuietTab((q) => q ?? { id: activeId, said: false });
+        })
+        .finally(() => {
+          asking.current = false;
         });
     }, 300);
-    return () => window.clearInterval(id);
-  }, [live, onMenu, crashed, tab, view?.live]);
+    return () => {
+      on = false;
+      window.clearInterval(id);
+    };
+  }, [live, activeId, activeLive]);
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -2714,6 +2728,13 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           <div onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); setLate((l) => l.filter((x) => x.id !== lateAsk.id)); } }}>
             <PermissionTimedOut ask={lateAsk} onClose={() => setLate((l) => l.filter((x) => x.id !== lateAsk.id))} />
           </div>
+        ) : quietTab && !quietTab.said ? (
+          <QuietPageBar url={url} onReload={() => { setQuietTab(null); failures.current = 0; reload(); }} onClose={() => setQuietTab((q) => (q ? { ...q, said: true } : q))} />
+        ) : besideGone ? (
+          <BesideGoneBar
+            title={tabLabel(besideGone)}
+            onReload={() => void historyNav("reload", besideGone.id).catch(oops("reload the page"))}
+          />
         ) : siteOpen && origin ? (
           <SiteStrip
             origin={origin}
@@ -2854,9 +2875,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
             </div>
           ) : crashed ? (
             <div className="lb-start lens-dither lens-dither-vignette">
-              <h1>This tab stopped responding</h1>
-              <p className="lb-dim">{hostOf(url)} crashed or froze. Your other tabs are fine.</p>
-              <button data-weight="heavy" className="lb-btn lb-btn-primary" onClick={() => { setCrashed(false); failures.current = 0; void historyNav("reload").catch(oops("reload the page")); }}>
+              <h1>This page crashed</h1>
+              <p className="lb-dim">{hostOf(url)} stopped working. Reload opens it again.</p>
+              <button data-weight="heavy" className="lb-btn lb-btn-primary" onClick={() => { void historyNav("reload").catch(oops("reload the page")); }}>
                 <RotateCw size={14} /> Reload <Key k="⏎" />
               </button>
             </div>

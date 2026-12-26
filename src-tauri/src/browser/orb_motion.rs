@@ -148,7 +148,7 @@ mod imp {
         let raw = h.0 as isize;
         let animate = animations_on();
         let rad = radius(&win);
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             let h = HWND(raw as *mut _);
             if animate {
                 if let Some(r) = rect(h) {
@@ -194,7 +194,7 @@ mod imp {
         let raw = h.0 as isize;
         let animate = animations_on();
         let rad = radius(&win);
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             let h = HWND(raw as *mut _);
             if animate {
                 if let Some(r) = rect(h) {

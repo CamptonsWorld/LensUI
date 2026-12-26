@@ -132,6 +132,12 @@ the taskbar and everything else Lens changed, and aborts. A panic inside a guard
 report for the first three per run, is counted by place (Settings › Help & Feedback › Safety net
 shows the counts), and tears nothing down.
 
+**Starting a job on its own thread.** `std::thread::spawn` panics when Windows can't start a thread,
+which is what happens on a PC with no memory left, and a panic outside a guard ends Lens. Every such
+job starts through `failsafe::thread` instead: `spawn(f)` skips the job and logs it once,
+`start(f)` gives the handle back when there is one to wait for. A unit test
+(`no_job_is_started_in_a_way_that_can_end_lens`) keeps the plain call out of `src-tauri/src`.
+
 `win_dwm_engine.rs` and the hook DLL are owned by the agent-safety work and are not wrapped here.
 
 ## 4. Timeouts and retries
@@ -186,7 +192,8 @@ Unknown names are ignored. The file is read once, at launch.
 **Safe Mode** switches every feature in that table off for one run and installs no low-level hook
 at all (`input::claim` refuses). The Dock, Top Bar, Settings and themes stay. Start it with
 `lens-ui.exe --safe-mode`, from Settings › Help & Feedback › Safety net ("Start in Safe Mode next
-time"), or through the crash-loop guard (§6).
+time"), or through the crash-loop guard (§6). The start that follows an update ignores the
+argument, so the new version is tried in full.
 
 Both work by holding config values off **in memory only**. `config.json` keeps what the person
 chose: every save puts the stored value back for a switch that is still held off, and a switch the
@@ -203,20 +210,39 @@ others keep their own switch.
 
 Every start is written to `%APPDATA%\LensUI\boot-guard.json` before the config is loaded or
 anything is switched on. A start is marked good when a surface page has reported ready and Lens
-has been up for 20 s, when Lens quits cleanly, or when its console is closed.
+has been up for 20 s, when Lens quits cleanly, or when its console is closed. The 20 s start with
+Lens's hooks and services, so a sign-in start waiting on "Start Lens?" isn't marked yet.
 
-Two starts inside five minutes that never got that mark mean Lens is failing on launch. The next
-start then, before anything else:
+**A start that gets stuck.** Setup builds the first windows one after the other on the main thread,
+and a build that never comes back used to leave a Lens with no Dock and no message, which still
+counted as running. `app/start_watch.rs` times the start from before the first window. After 90 s
+(240 s once Windows has been short of memory in that start; time the PC slept doesn't count) it logs
+the step the start is stuck on and leaves word for the guardian, which starts Lens again (§14). Then
+a second process of the same exe (`--lens-guardian-end`) keeps a snapshot in the crashes folder and
+ends the stuck one: a process that takes a snapshot of itself can stop on its own locks.
+
+Two starts inside five minutes that never got the good mark, stuck ones included, mean Lens is
+failing on launch. The next start then, before anything else:
 
 1. brings the Windows taskbar back;
 2. asks once, in a native message box (not a Lens window: the WebView may be what is failing):
    **Yes** starts normally, **No** starts in Safe Mode, **Cancel** does not start Lens and opens
    the crash reports folder so a report can be sent.
 
+**Right after an update**, Yes goes back to the version before it instead (`app/go_back.rs`).
+Restart to update keeps a copy of the exe it replaces in `%LOCALAPPDATA%\LensUI\previous`, and
+deletes it once the new version has come up outside Safe Mode. Going back puts that exe where Lens is installed and
+starts it; settings stay. The version that didn't start isn't downloaded or announced by itself
+again, and **Check now** still offers it.
+
 Answering forgets the earlier failures; the start in progress still has to prove itself, so a
 Lens that keeps failing keeps asking. Development runs (`tauri dev`), which are killed on every
-code change, are not counted. `LENS_SAFE_MODE_CHOICE=normal|safe|quit` answers the question for
-unattended runs (CI sets `normal`).
+code change, are not counted. `LENS_SAFE_MODE_CHOICE=normal|safe|quit|back` answers the question for
+unattended runs (CI sets `normal`; `back` with nothing to go back to starts normally).
+
+**Opening Lens while it is frozen.** A second launch hands over to the running Lens and exits. When
+that Lens has stopped answering, checked twice, the second launch offers to close it and start
+again (`app/single_shell.rs`). Yes closes it the way the guardian's own question does (§11).
 
 The taskbar restore also runs from the panic hook, from the console control handler, on a clean
 exit, when the load guard gives up, and from `Restore-Windows-Taskbar.bat` with Lens not running.
@@ -420,9 +446,10 @@ while the taskbar was hidden is not trusted: auto-hide goes off once.
 **Sign-out, shut down, restart.** Windows runs none of Lens's exit paths then: it tells every
 top-level window the session is ending and ends the process. Lens keeps one hidden window on its
 own thread to hear that (`guardian/session.rs`). It always agrees to the shut down, and when the
-session really ends it shows the taskbar first, then lets go of hooks, the wallpaper and other
-apps' windows with calls that cannot hang (`commands::power::restore_for_session_end`), and marks
-the journal `clean`. If Explorer is already gone the journal stays as it is and the sign-in entry
+session really ends it starts every restore step at once, the taskbar first, and waits at most 3.5 s for
+them (`commands::power::restore_for_session_end`), so one step stuck on another program holds up
+none of the others. It marks the journal `clean` once they are done. When another program stops the
+shut down, Lens has changed nothing and carries on. If Explorer is already gone the journal stays as it is and the sign-in entry
 below repairs the taskbar. Closing the console of a development build runs the same restore.
 Lens's own Quit runs off the main thread and logs every restore step that takes over 200 ms
 ("Putting things back on exit: … took N ms"). It fades every Lens window out together (150 ms,
@@ -445,6 +472,9 @@ Windows alone never calls it hung. 6 s into a freeze it brings the taskbar and d
 in, it asks once: "Lens has stopped responding … Close Lens now?" Yes ends Lens and everything is
 put back; No keeps waiting. When Lens answers again the marker goes, the question closes and Lens
 hides the taskbar again as usual.
+
+**A crash inside Lens** runs the same steps, all at once, for at most 4 s before the process ends.
+The guardian puts back what was left.
 
 **Next sign-in.** If the session ends or the PC loses power with Lens and its guardian gone,
 Explorer starts with the taskbar still in auto-hide. While a release build has changed anything outside itself (the taskbar, icons,
@@ -544,6 +574,10 @@ Two ways it took the visual desktop down on CAMPTOP, and what Lens does now
 |---|---|
 | A Backdrop page's renderer failed, and the renderer watchdog reloaded it at once, into the same crash, taking the Dock and Top Bar with it each time. The dead page stayed behind the icons as a blank layer. | A Backdrop page is never reloaded in place. Backdrop is *held*: taken off every screen and its windows closed (not hidden), so the Windows wallpaper shows at once. It is built again after 10 s, after 60 s on a second failure within 15 min, and the third holds it off until Lens starts again (one notice; the setting is not changed). |
 | 2026-12-15 12:06: the PC ran out of commit (`memory allocation of 4429408 bytes failed`) and Lens aborted (0xC0000409) with Backdrop on three screens. | Every 5 s the wallpaper monitor reads the commit Windows has left. Under 1.5 GB Backdrop is held (its windows closed, so their renderer and GPU memory go back) with one notice. It comes back after 3 GB have been free for a minute. |
+| 2026-12-22: Lens closed eight seconds into a start (`memory allocation of 45042732 bytes failed`). A wallpaper page is read whole into Lens, once per screen, and the 5 s check came after the first build. | Before Backdrop is built, or shows another file, Lens checks there is room for three times the file on every screen on top of the 1.5 GB, and holds Backdrop when there isn't. Videos are read in small parts and count as nothing. |
+
+Under the same 1.5 GB mark Lens gives back what it keeps only to be quick (Cleaner's map, icons,
+older snips), and Lens Browser rests hidden tabs sooner, until 3 GB is free again.
 
 After a crash the guardian puts Windows back as before (§11), then starts the same Lens exe again
 (`src-tauri/src/guardian/relaunch.rs`). Not for a normal end, Task Manager, taskkill, or a frozen
@@ -551,11 +585,20 @@ Lens the person chose to close (exit codes 0 and 1); not for PowerShell's `Stop-
 a program with -1 (0xFFFFFFFF); not for a Lens that had already finished a
 clean Quit when it ended, whatever its exit code; not while Windows is shutting down or signing
 out; not for a development build (an exe under a `target` or `*-target` folder: `cargo run` and
-Lens Live own it); not while another Lens runs; and at most twice in 10 minutes
-(`%LOCALAPPDATA%\LensUI\guardian\relaunches.txt`, written whole through a temporary file), so a
-Lens that crashes at once stays closed. If that count can't be read or saved, the guardian does not
-start Lens: an unknown count is treated as a full one. The started Lens has
-`LENS_RELAUNCHED_AFTER_CRASH=1`. The guardian log says which happened. With under 1 GB of memory
+Lens Live own it); not while another Lens runs; and at most twice in 10 minutes and four times in an
+hour (`%LOCALAPPDATA%\LensUI\guardian\relaunches.txt`, written whole through a temporary file), so a
+Lens that crashes at once stays closed. The guardian then says so and offers to start it. If that
+count can't be read or saved, the guardian does not start Lens: an unknown count is treated as a
+full one. A start the person asked for (**Restart Lens**, or Yes on that question) is never counted.
+
+The started Lens learns why from `LENS_RELAUNCHED_AFTER_CRASH` (`crash`, `fresh`, `stuck` or
+`hand`) and says it once, except after `hand`. It stays in Safe Mode if the last Lens was in it, for
+that one start. The guardian first gives the WebView2 processes Lens left up to 10 s to end and then
+ends them: a new Lens joins a browser process that is still up, so a stuck one would hold it too.
+They are the ones that name `lens-ui.exe` as their app and whose own Lens has gone, so an engine an
+earlier Lens started counts, and another app's never does. Nothing is ended while another Lens runs.
+A Lens started without a guardian does the same itself, and so does one that closed a frozen Lens
+to take its place (§6). The guardian log says which happened. With under 1 GB of memory
 left the guardian waits first (up to 3 minutes): a Lens started into a PC with none left aborted
 eight seconds in on 2026-12-22 (`memory allocation of 45042732 bytes failed`).
 
@@ -574,10 +617,11 @@ process: a tab failing never restarts Lens or reloads Lens's pages.
 Instead of the update swap, which starts a second Lens beside the first one and failed to come up
 in a PC out of memory that morning, Lens asks the guardian to start it again (`restart-<pid>` in the
 guardian folder) and quits the normal way. A Quit that hasn't finished after 15 s ends the process.
+With no guardian watching, Lens starts the new one itself, which waits up to 40 s for this one to go.
 The guardian puts back what is left and then starts the new Lens: one Lens at a time, under the
-same two-in-ten-minutes limit. A development build has no guardian restart: it writes `dev-restart`
-in the guardian folder and quits, and `tools/live/Lens-Live.bat` starts it again (three times at
-most per run).
+same two-in-ten-minutes limit. A development build has no guardian restart: it writes the reason to
+`dev-restart` in the guardian folder and quits, and `tools/live/Lens-Live.bat` starts it again (three
+times an hour at most; Restart Lens isn't counted).
 
 **When the disk is full** (`src-tauri/src/win_crash.rs`). Lens's stderr used to be lens.log
 itself, and Rust's `eprintln!` panics when a write to stderr fails, so on a full disk (CAMPTOP,

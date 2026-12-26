@@ -192,6 +192,8 @@ pub fn run(app: &AppHandle, call: &BrowserCall) -> Result<Value, String> {
         BrowserCall::Act { tab, element, act } => act_on(app, tab.as_deref(), *element, act),
         // The build loop (docs/plans/browser-build-loop-tools.md).
         BrowserCall::Reload { tab, hard } => {
+            // A page that crashed opens again where it was; it may have no view to reload.
+            host::revive(app, tab.as_deref(), None)?;
             let (id, view) = live_view(app, tab.as_deref())?;
             let before = host::eval_op(&view, json!({ "op": "loadInfo" }), Duration::from_secs(1)).ok().and_then(|v| v.get("doc").cloned());
             if *hard {

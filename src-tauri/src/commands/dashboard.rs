@@ -177,7 +177,7 @@ pub(crate) fn dashboard_available() -> bool {
 /// Windows.
 #[tauri::command]
 pub(crate) fn open_dashboard(app: AppHandle) -> Result<(), String> {
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         if let Err(e) = crate::commands::browser::show_new_tab_page(&app) {
             eprintln!("[Lens UI] home: opening Lens Browser's new tab failed ({e})");
         }
@@ -223,7 +223,7 @@ fn watch_focus(app: AppHandle, win: tauri::WebviewWindow) {
     use std::time::{Duration, Instant};
     let seq = OPEN_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
     let Ok(ours) = win.fast_hwnd().map(|h| h.0 as isize) else { return };
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         let opened = Instant::now();
         let mut held = false;
         let mut away_since: Option<Instant> = None;
@@ -339,7 +339,7 @@ pub(crate) fn on_flag_changed(app: &AppHandle, was: bool, now: bool) {
     }
     if now && !was {
         let a = app.clone();
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             if a.get_webview_window(LABEL).is_none() {
                 eprintln!("[Lens UI] dashboard: building the window ahead of the first open");
                 if let Err(e) = ensure_window(&a) {
@@ -441,7 +441,7 @@ mod flyout {
             let Some(hw) = hwnd(&win) else { return };
             let raw = hw.0 as isize;
             let animate = animations_on();
-            std::thread::spawn(move || {
+            crate::failsafe::thread::spawn(move || {
                 let hw = HWND(raw as *mut _);
                 if animate {
                     for i in 1..=FRAMES {

@@ -216,6 +216,12 @@ pub fn alive(pid: u32, created: u64) -> bool {
     }
 }
 
+/// The process `pid` has ended, though Windows may still list it while it takes it down. False when
+/// it can't be asked.
+pub fn ended(pid: u32) -> bool {
+    Watched::open(pid, 0).is_some_and(|w| w.exit_code().is_some() || w.ended_within(0))
+}
+
 pub fn current_process_created() -> u64 {
     unsafe {
         let (mut created, mut exited, mut k, mut u) = (0u64, 0u64, 0u64, 0u64);
@@ -579,6 +585,17 @@ pub fn ask_close_lens() -> bool {
         guardian_MessageBoxW(0, text.as_ptr(), title.as_ptr(), MB_YESNO | MB_ICONWARNING | MB_SYSTEMMODAL | MB_TOPMOST | MB_SETFOREGROUND)
     };
     answer == IDYES
+}
+
+/// Lens keeps ending and stays closed: says so, and offers to start it. Blocks until answered. Not
+/// on top of everything: nothing is broken on screen any more, and the person may be in a game.
+pub fn ask_start_lens() -> bool {
+    let text = wide(
+        "Lens stopped several times in a row, so it stays closed for now. Your taskbar and windows are back to normal.\n\n\
+         Start Lens now? If it stops again while starting, it offers Safe Mode.",
+    );
+    let title = wide("Lens is closed");
+    unsafe { guardian_MessageBoxW(0, text.as_ptr(), title.as_ptr(), MB_YESNO | MB_ICONWARNING) == IDYES }
 }
 
 struct OwnDialogCtx {

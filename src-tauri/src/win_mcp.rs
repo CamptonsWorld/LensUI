@@ -170,9 +170,15 @@ pub trait McpHost: Send + Sync {
     fn available(&self) -> bool {
         true
     }
-    /// Runs a Lens Magic registry tool (`crate::ai::tools`), already validated.
-    fn run_ai_tool(&self, _tool: &str, _args: &Value) -> Result<String, String> {
+    /// Runs a Lens Magic registry tool (`crate::ai::tools`), already validated, for `client`.
+    fn run_ai_tool(&self, _client: &str, _tool: &str, _args: &Value) -> Result<String, String> {
         Err(OFFLINE.into())
+    }
+    /// Does `act` for `client` the way every other step is done: shown on screen under the app's
+    /// name, refused after Stop, and kept so it can be undone. `tool` and `args` say what it is,
+    /// in the registry's words.
+    fn step(&self, _client: &str, _tool: &str, _args: Value, _summary: &str, act: &dyn Fn() -> Result<String, String>) -> Result<String, String> {
+        act()
     }
 }
 
@@ -605,27 +611,28 @@ fn text_result(text: &str, structured: Option<Value>, is_error: bool) -> Value {
     r
 }
 
-/// Runs a validated call against the host right now (no approval step).
-pub fn run_direct(call: &ToolCall, host: &dyn McpHost) -> Result<(String, Option<Value>), String> {
+/// Runs a validated call from `client` against the host right now (no approval step).
+pub fn run_direct(call: &ToolCall, client: &str, host: &dyn McpHost) -> Result<(String, Option<Value>), String> {
+    let step = |tool: &str, args: Value, act: &dyn Fn() -> Result<String, String>| host.step(client, tool, args, &call.describe(), act).map(|m| (m, None));
     match call {
         ToolCall::ListWindows => {
             let v = host.list_windows()?;
             let n = v.as_array().map(|a| a.len()).unwrap_or(0);
             Ok((format!("{} open window(s):\n{}", n, v), Some(json!({ "windows": v }))))
         }
-        ToolCall::FocusWindow(h) => host.focus_window(*h).map(|m| (m, None)),
-        ToolCall::Tile(l) => host.tile_windows(l).map(|m| (m, None)),
-        ToolCall::ThemePack(id) => host.apply_theme_pack(id).map(|m| (m, None)),
-        ToolCall::Volume(v) => host.set_volume(*v).map(|m| (m, None)),
-        ToolCall::Brightness(v) => host.set_brightness(*v).map(|m| (m, None)),
-        ToolCall::NightLight(e) => host.set_night_light(*e).map(|m| (m, None)),
-        ToolCall::Workspace(t) => host.switch_workspace(t).map(|m| (m, None)),
+        ToolCall::FocusWindow(h) => step("focus_window", json!({}), &|| host.focus_window(*h)),
+        ToolCall::Tile(l) => step("arrange_windows", json!({ "layout": l }), &|| host.tile_windows(l)),
+        ToolCall::ThemePack(id) => step("set_theme_pack", json!({ "id": id }), &|| host.apply_theme_pack(id)),
+        ToolCall::Volume(v) => step("set_volume", json!({ "level": v }), &|| host.set_volume(*v)),
+        ToolCall::Brightness(v) => step("set_brightness", json!({ "level": v }), &|| host.set_brightness(*v)),
+        ToolCall::NightLight(e) => step("set_night_light", e.map(|on| json!({ "enabled": on })).unwrap_or_else(|| json!({})), &|| host.set_night_light(*e)),
+        ToolCall::Workspace(t) => step("switch_workspace", json!({ "target": t }), &|| host.switch_workspace(t)),
         ToolCall::Search { query, kind, limit } => {
             let v = host.search(query, kind, *limit)?;
             Ok((v.to_string(), Some(v)))
         }
         ToolCall::RunAction(_) => Err("run_action always needs the user's approval".into()),
-        ToolCall::Ai { tool, args } => host.run_ai_tool(tool, args).map(|m| (m, None)),
+        ToolCall::Ai { tool, args } => host.run_ai_tool(client, tool, args).map(|m| (m, None)),
         ToolCall::Control { tool, args, client } => host.run_control(client, tool, args),
         // Only requests an AI app queued: what Lens's own assistant, the bridge inbox or a Lens App
         // is waiting on is not an outside app's to read.
@@ -946,7 +953,7 @@ pub fn approve_action(id: &str, token: Option<&str>, host: &dyn McpHost) -> Resu
             if let ToolCall::Control { client, .. } = &mut call {
                 *client = a.client.clone();
             }
-            run_direct(&call, host)
+            run_direct(&call, &a.client, host)
         }
         Err(_) => Err("The request is no longer valid.".into()),
     };
@@ -1257,7 +1264,7 @@ pub fn handle_message(msg: &Value, sess: &mut Session, host: &dyn McpHost) -> Op
                     Err(e) => text_result(&e, None, true),
                 }
             } else {
-                let out = run_direct(&call, host);
+                let out = run_direct(&call, &client, host);
                 let ms = started.elapsed().as_millis() as u64;
                 append_audit(&audit_line(&client, call.name(), "ran", out.is_ok(), &call.audit_args(), ms));
                 match out {
@@ -1583,7 +1590,7 @@ pub fn start_server(host: Arc<dyn McpHost>) -> Result<McpStatus, String> {
     let gen = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
     RUNNING.store(true, Ordering::SeqCst);
     PORT.store(port as u64, Ordering::SeqCst);
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         while RUNNING.load(Ordering::SeqCst) && GENERATION.load(Ordering::SeqCst) == gen {
             match listener.accept() {
                 Ok((stream, addr)) => {
@@ -1597,7 +1604,7 @@ pub fn start_server(host: Arc<dyn McpHost>) -> Result<McpStatus, String> {
                     let host = host.clone();
                     let token = token.clone();
                     CONNECTIONS.fetch_add(1, Ordering::SeqCst);
-                    std::thread::spawn(move || {
+                    crate::failsafe::thread::spawn(move || {
                         // Counted down on the way out even if a tool panics, or four panics would
                         // fill the limit and no app could connect until Lens restarts.
                         struct Slot;
@@ -1864,6 +1871,13 @@ pub mod lens_host {
         pub app: AppHandle,
     }
 
+    fn with_undo_id((text, undo): (String, Option<String>)) -> String {
+        match undo {
+            Some(id) => format!("{} Undo id: {}.", text, id),
+            None => text,
+        }
+    }
+
     impl LensMcpHost {
         fn cfg(&self) -> crate::config::LensConfig {
             self.app
@@ -1985,14 +1999,20 @@ pub mod lens_host {
             self.cfg().mcp.confirm_all
         }
 
-        fn run_ai_tool(&self, tool: &str, args: &Value) -> Result<String, String> {
+        fn run_ai_tool(&self, client: &str, tool: &str, args: &Value) -> Result<String, String> {
             use crate::ai::tools::ToolHost;
             // An outside AI app is driving: presence shows it (and its "is controlling Lens" banner).
-            let actor = crate::presence::Actor { kind: "other".into(), label: "An AI app".into() };
-            crate::presence::tool::with_actor(actor, || crate::ai::tools::lens::LensToolHost { app: self.app.clone() }.run_undoable(tool, args)).map(|(text, undo)| match undo {
-                Some(id) => format!("{} Undo id: {}.", text, id),
-                None => text,
+            crate::presence::tool::with_client(client, || crate::ai::tools::lens::LensToolHost { app: self.app.clone() }.run_undoable(tool, args)).map(with_undo_id)
+        }
+
+        fn step(&self, client: &str, tool: &str, args: Value, summary: &str, act: &dyn Fn() -> Result<String, String>) -> Result<String, String> {
+            crate::presence::tool::with_client(client, || {
+                crate::control::lens::run_undoable(&self.app, tool, &args, || {
+                    crate::presence::before_tool(&self.app, tool, &args, summary)?;
+                    act()
+                })
             })
+            .map(with_undo_id)
         }
 
         fn grant_decision(&self, client: &str, tool: &str) -> Option<crate::control::grants::Decision> {

@@ -203,7 +203,7 @@ pub(crate) fn sync(app: &AppHandle, cfg: &LensConfig) {
         // save) both found no window yet and both built it; the second failed on the label.
         let Some(building) = Building::start(&label) else { continue };
         let app = app.clone();
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             let _building = building;
             let Some(mut wc) = app.config().app.windows.iter().find(|w| w.label == "dock").cloned() else {
                 return;

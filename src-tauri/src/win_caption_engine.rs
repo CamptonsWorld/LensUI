@@ -2887,7 +2887,7 @@ pub fn start_caption_engine() {
         return;
     }
 
-    thread::spawn(|| unsafe {
+    crate::failsafe::thread::spawn_marked(&ENGINE_RUNNING, || unsafe {
         let hinst = GetModuleHandleW(None).unwrap_or_default();
 
         let mgr_class: Vec<u16> = "LensCaptionManager\0".encode_utf16().collect();

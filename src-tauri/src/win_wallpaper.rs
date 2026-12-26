@@ -662,6 +662,8 @@ mod ffi {
         ) -> i32;
         pub fn GetWindowRect(hwnd: HWND, rect: *mut RECT) -> i32;
         pub fn ShowWindow(hwnd: HWND, cmd: i32) -> i32;
+        pub fn ShowWindowAsync(hwnd: HWND, cmd: i32) -> i32;
+        pub fn IsHungAppWindow(hwnd: HWND) -> i32;
         pub fn IsWindow(hwnd: HWND) -> i32;
         pub fn IsWindowVisible(hwnd: HWND) -> i32;
         pub fn IsIconic(hwnd: HWND) -> i32;
@@ -687,6 +689,8 @@ mod ffi {
     }
 
     pub const SMTO_NORMAL: u32 = 0x0000;
+    pub const SMTO_ABORTIFHUNG: u32 = 0x0002;
+    pub const WM_NULL: u32 = 0x0000;
     pub const SW_HIDE: i32 = 0;
     pub const SW_SHOWNOACTIVATE: i32 = 4;
     pub const SWP_NOACTIVATE: u32 = 0x0010;
@@ -813,6 +817,109 @@ fn current_host() -> Option<(isize, &'static str)> {
     }
 }
 
+/// How long the Windows desktop may take to answer before Backdrop lets go of it.
+#[cfg_attr(not(windows), allow(dead_code))]
+const DESKTOP_ANSWER_MS: u32 = 2000;
+
+/// Backdrop let go of the desktop because it stopped answering, or was refused a place in it for
+/// that reason. It goes back once the desktop answers ([`DesktopWatch`]).
+static DESKTOP_SILENT: AtomicBool = AtomicBool::new(false);
+
+/// What the once-a-second check does about the Windows desktop.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DesktopStep {
+    Nothing,
+    /// It stopped answering: take Backdrop out of it.
+    LetGo,
+    /// It answers again: put Backdrop back.
+    TakeBack,
+}
+
+/// Pure. Backdrop's windows live inside Explorer's desktop, and Windows then ties the input of the
+/// two programs together: an Explorer that freezes can freeze the Dock and every other Lens window
+/// with it (CAMPTOP, freezes when a game changed the resolution). `answers`: the desktop answered
+/// just now (None: not asked); `silent`: Backdrop has let go of it.
+pub fn desktop_step(answers: Option<bool>, attached: bool, silent: bool, wanted: bool) -> DesktopStep {
+    match answers {
+        // Also when a sync was refused first and marked it silent: Backdrop is in there still.
+        Some(false) if attached => DesktopStep::LetGo,
+        Some(true) if silent && wanted => DesktopStep::TakeBack,
+        _ => DesktopStep::Nothing,
+    }
+}
+
+/// Whether Explorer's desktop answers within `wait_ms`. `gone`: what a desktop that is not there
+/// counts as. That is an Explorer that restarts, which has its own path ([`forget_lost_windows`])
+/// for windows still in it.
+#[cfg(windows)]
+fn desktop_answers(wait_ms: u32, gone: bool) -> bool {
+    unsafe {
+        let progman = ffi::FindWindowW(wide("Progman").as_ptr(), std::ptr::null());
+        if progman == 0 {
+            return gone;
+        }
+        if ffi::IsHungAppWindow(progman) != 0 {
+            return false;
+        }
+        let mut res = 0usize;
+        ffi::SendMessageTimeoutW(progman, ffi::WM_NULL, 0, 0, ffi::SMTO_ABORTIFHUNG, wait_ms, &mut res) != 0
+            || ffi::IsWindow(progman) == 0
+    }
+}
+
+/// The desktop's part of the once-a-second check. True when Backdrop should be synced (put back).
+/// The question is a message to Explorer, so it is asked only while someone uses the PC: that is
+/// when a tied input queue can be felt, and an idle PC is left alone.
+#[cfg(windows)]
+fn watch_desktop(wanted: bool) -> bool {
+    let silent = DESKTOP_SILENT.load(Ordering::SeqCst);
+    let attached = is_attached();
+    let ask = silent || (attached && crate::input::keyboard_mouse_idle_ms() < 10_000);
+    // Out of it already: an Explorer that restarts has no desktop to go back to yet.
+    let answers = ask.then(|| desktop_answers(DESKTOP_ANSWER_MS, !silent));
+    match desktop_step(answers, attached, silent, wanted) {
+        DesktopStep::Nothing => {
+            if silent && !wanted {
+                DESKTOP_SILENT.store(false, Ordering::SeqCst); // off: turning it on syncs by itself
+            }
+            false
+        }
+        DesktopStep::LetGo => {
+            DESKTOP_SILENT.store(true, Ordering::SeqCst);
+            let line = "the Windows desktop has not answered for 2 s; Backdrop lets go of it until it does";
+            eprintln!("[Lens Wallpaper] {line}");
+            crate::tester::log("warn", "wallpaper", line);
+            // Taking a window out of a frozen program's window can wait on that program.
+            let _ = crate::failsafe::call::with_timeout("Backdrop", std::time::Duration::from_secs(2), || let_go(false).into_iter().for_each(unparent));
+            false
+        }
+        DesktopStep::TakeBack => {
+            DESKTOP_SILENT.store(false, Ordering::SeqCst);
+            eprintln!("[Lens Wallpaper] the Windows desktop answers again; Backdrop goes back.");
+            true
+        }
+    }
+}
+
+/// Backdrop's page failed: its window goes at once, before WebView2 draws its error page in it.
+/// It is a window inside Explorer's desktop, so it can't be cloaked like Lens's others; the hide
+/// is posted, never waited for. `inner`: the window WebView2 fills, Backdrop's own or one in it.
+#[cfg(windows)]
+pub fn hide_failed_window(inner: isize) {
+    let placed: Vec<isize> = PLACED.lock().unwrap_or_else(|e| e.into_inner()).iter().map(|(h, _)| *h).collect();
+    let mut h = inner;
+    for _ in 0..4 {
+        if h == 0 {
+            return;
+        }
+        if placed.contains(&h) {
+            unsafe { ffi::ShowWindowAsync(h, ffi::SW_HIDE) };
+            return;
+        }
+        h = unsafe { ffi::GetParent(h) };
+    }
+}
+
 /// The window the wallpaper must be parented to, and how it was found. Asks Explorer to make the
 /// WorkerW first (two messages, up to a second each), so it is for attaching, not for checks.
 #[cfg(windows)]
@@ -912,6 +1019,7 @@ pub fn detach_extra_window(hwnd: isize) {
     };
     forget_placed(hwnd);
     if had {
+        hide_windows(&[hwnd]);
         unparent(hwnd);
         repaint_windows_wallpaper();
     }
@@ -927,6 +1035,15 @@ fn attach_raw(hwnd: isize, monitor: Rect) -> AttachResult {
                 detail: "Wallpaper window not found.".into(),
             };
         }
+    }
+    // Never tied to a desktop that is frozen: the once-a-second check puts it in when it answers.
+    if !desktop_answers(DESKTOP_ANSWER_MS / 2, true) {
+        DESKTOP_SILENT.store(true, Ordering::SeqCst);
+        return AttachResult {
+            attached: false,
+            method: "none".into(),
+            detail: "The Windows desktop isn't answering; trying again when it does.".into(),
+        };
     }
     // Already in place in a drawn host: nothing to do. Every sync used to ask Explorer for its
     // WorkerW again (two messages per screen) and move each window onto itself with a frame
@@ -1024,12 +1141,39 @@ fn repaint_windows_wallpaper() {
     }
 }
 
-/// Hides one wallpaper window and gives it back its own top-level style.
+/// Hides wallpaper windows, and waits only a moment for it: their thread may be the one that
+/// crashed, and it is then waiting for this.
+#[cfg(windows)]
+fn hide_windows(list: &[isize]) {
+    let mut asked = Vec::new();
+    for h in list.iter().copied().filter(|h| *h != 0) {
+        unsafe {
+            if ffi::IsWindow(h) == 0 {
+                continue;
+            }
+            if ffi::GetWindowThreadProcessId(h, std::ptr::null_mut()) == windows::Win32::System::Threading::GetCurrentThreadId() {
+                ffi::ShowWindow(h, ffi::SW_HIDE);
+            } else {
+                ffi::ShowWindowAsync(h, ffi::SW_HIDE);
+                asked.push(h);
+            }
+        }
+    }
+    let until = std::time::Instant::now() + std::time::Duration::from_millis(200);
+    while asked.iter().any(|h| unsafe { ffi::IsWindowVisible(*h) } != 0) && std::time::Instant::now() < until {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
+#[cfg(not(windows))]
+fn hide_windows(_list: &[isize]) {}
+
+/// Takes one hidden wallpaper window out of the desktop and gives it back its own top-level style.
+/// It waits for the window's thread.
 #[cfg(windows)]
 fn unparent(hwnd: isize) {
     unsafe {
         if hwnd != 0 && ffi::IsWindow(hwnd) != 0 {
-            ffi::ShowWindow(hwnd, ffi::SW_HIDE);
             ffi::SetParent(hwnd, 0);
             let style = ffi::GetWindowLongPtrW(hwnd, ffi::GWL_STYLE) as u32;
             let popup_style = (style & !ffi::WS_CHILD) | ffi::WS_POPUP;
@@ -1047,10 +1191,32 @@ fn repaint_windows_wallpaper() {}
 /// Un-parents and hides the Lens wallpaper on every screen and restores the normal desktop.
 /// Idempotent; safe from the panic hook and the quit paths.
 pub fn detach_wallpaper_window() {
+    for h in let_go(true) {
+        unparent(h);
+    }
+}
+
+/// The same for an exit with little time (a crash, the end of the Windows session): the windows
+/// are hidden and Windows' own wallpaper is painted, but they stay where they are. Taking one out
+/// of the desktop waits for the main thread, which may be the one that crashed, and they go with
+/// the process anyway.
+pub fn release_wallpaper_now() {
+    let_go(true);
+}
+
+/// Hides the wallpaper's windows and forgets them, without waiting for their thread. Hands them
+/// back, for [`unparent`] to take them out of the desktop. `repaint`: ask Explorer to draw the
+/// Windows wallpaper again (not when it is Explorer that doesn't answer).
+fn let_go(repaint: bool) -> Vec<isize> {
     let extras: Vec<isize> = std::mem::take(&mut *EXTRA_HWNDS.lock().unwrap_or_else(|e| e.into_inner()));
-    let main = ATTACHED.swap(false, Ordering::SeqCst);
+    let main = is_attached();
     if !main && extras.is_empty() {
-        return;
+        return extras;
+    }
+    let hwnd = ATTACHED_HWND.load(Ordering::SeqCst);
+    let mut all = extras;
+    if main {
+        all.push(hwnd);
     }
     // try_lock: this runs from the panic hook too, and must never wait on a lock.
     match PLACED.try_lock() {
@@ -1058,13 +1224,17 @@ pub fn detach_wallpaper_window() {
         Err(std::sync::TryLockError::Poisoned(p)) => p.into_inner().clear(),
         Err(std::sync::TryLockError::WouldBlock) => {}
     }
-    if main {
-        unparent(ATTACHED_HWND.swap(0, Ordering::SeqCst));
+    hide_windows(&all);
+    // Painted before the mark goes, and before anything here can wait: the guardian paints it when
+    // Lens ends with the mark still on (guardian::journal).
+    if repaint {
+        repaint_windows_wallpaper();
     }
-    for h in extras {
-        unparent(h);
+    // Only if it is still the one hidden: a sync may have attached a new window meanwhile.
+    if main && ATTACHED_HWND.compare_exchange(hwnd, 0, Ordering::SeqCst, Ordering::SeqCst).is_ok() {
+        ATTACHED.store(false, Ordering::SeqCst);
     }
-    repaint_windows_wallpaper();
+    all
 }
 
 pub fn is_attached() -> bool {
@@ -1420,7 +1590,7 @@ where
     if MONITOR_STARTED.swap(true, Ordering::SeqCst) {
         return;
     }
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn_marked(&MONITOR_STARTED, move || {
         let mut last: Option<&'static str> = None;
         let mut last_screens: std::collections::HashMap<String, Option<&'static str>> = Default::default();
         let mut first = true;
@@ -1443,7 +1613,12 @@ where
                 // Backdrop held off (its page failed, or the PC is short of memory):
                 // backdrop_guard.rs. A change closes or builds it again through the same sync.
                 let held = crate::backdrop_guard::held();
-                if reattach.tick(lost, is_attached(), s.enabled && !held) {
+                #[cfg(windows)]
+                let back = watch_desktop(s.enabled && !held);
+                #[cfg(not(windows))]
+                let back = false;
+                // Back after a silence, the desktop's layers may not be up yet: the same tries.
+                if reattach.tick(lost || back, is_attached(), s.enabled && !held) {
                     on_lost();
                 }
                 if crate::backdrop_guard::tick(s.enabled) {
@@ -1653,6 +1828,23 @@ mod tests;
 #[cfg(test)]
 mod reattach_tests {
     use super::*;
+
+    #[test]
+    fn backdrop_lets_go_of_a_frozen_desktop_and_goes_back() {
+        use DesktopStep::*;
+        assert_eq!(desktop_step(Some(true), true, false, true), Nothing);
+        assert_eq!(desktop_step(None, true, false, true), Nothing, "nobody at the PC: not asked");
+        assert_eq!(desktop_step(Some(false), true, false, true), LetGo);
+        assert_eq!(desktop_step(Some(false), true, true, true), LetGo, "a sync was refused before the check saw it");
+        assert_eq!(desktop_step(Some(false), false, true, true), Nothing, "still frozen, already let go");
+        assert_eq!(desktop_step(Some(true), false, true, true), TakeBack);
+        assert_eq!(desktop_step(Some(true), false, true, false), Nothing, "turned off meanwhile");
+        assert_eq!(desktop_step(Some(false), false, false, true), Nothing, "nothing of Lens's is in it");
+        // Every way into the desktop asks first whether it answers.
+        let me = include_str!("win_wallpaper.rs").replace("\r\n", "\n");
+        let attach = &me[me.find("#[cfg(windows)]\nfn attach_raw(").unwrap()..];
+        assert!(attach.find("desktop_answers(").unwrap() < attach.find("find_wallpaper_host()").unwrap());
+    }
 
     #[test]
     fn a_lost_wallpaper_is_put_back_and_retried_until_it_is() {

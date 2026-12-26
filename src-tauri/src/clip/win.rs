@@ -358,7 +358,7 @@ pub fn ensure_started() {
     // The saved history is read and unsealed ahead of time on a thread of its own, so the first
     // window that lists it (a command on Lens's main thread) finds it in memory.
     let _ = std::thread::Builder::new().name("lens-clip-load".into()).spawn(service::warm);
-    std::thread::spawn(|| unsafe {
+    crate::failsafe::thread::spawn_marked(&STARTED, || unsafe {
         let class_name = wide("LensUIClipHistoryV2");
         let instance = GetModuleHandleW(std::ptr::null());
         let class = WndClassW {

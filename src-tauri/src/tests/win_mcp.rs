@@ -49,7 +49,7 @@ impl McpHost for Fake {
     fn search(&self, q: &str, k: &str, n: usize) -> Result<Value, String> { Ok(json!({"apps": [{"name": "Notepad", "path": "C:\\x.lnk"}], "files": [], "q": q, "k": k, "n": n as u64})) }
     fn confirm_all(&self) -> bool { self.confirm }
     fn pending_changed(&self, a: &PendingAction) { self.log.lock().unwrap().push(format!("pending {} {}", a.id, a.status)); }
-    fn run_ai_tool(&self, t: &str, a: &Value) -> Result<String, String> { self.log.lock().unwrap().push(format!("ai {} {}", t, a)); Ok(format!("ran {}", t)) }
+    fn run_ai_tool(&self, _: &str, t: &str, a: &Value) -> Result<String, String> { self.log.lock().unwrap().push(format!("ai {} {}", t, a)); Ok(format!("ran {}", t)) }
     fn resolve_local(&self, a: &PendingAction, approve: bool, _token: Option<&str>) -> Result<(), String> {
         self.log.lock().unwrap().push(format!("resolve {} {} {}", a.kind, a.reference, approve));
         if a.reference.ends_with("-gone") { Err("Nothing is waiting for that approval (it may have timed out).".into()) } else { Ok(()) }

@@ -1493,7 +1493,9 @@ const SCENARIOS = [
         }
         // Hold-then-drag: press, hold past the hold time, drag 200×120, release.
         const under = ps(`${W} [W.M]::SetCursorPos($cx-100,$cy-60) | Out-Null; $o = 0; [W.M]::GetWindowThreadProcessId([W.M]::WindowFromPoint(([long]($cy-60) -shl 32) -bor ($cx-100)), [ref]$o) | Out-Null; (Get-Process -Id $o).ProcessName; Start-Sleep -Milliseconds 150; [W.M]::mouse_event(2,0,0,0,$z); Start-Sleep -Milliseconds 700; for($i=0;$i -lt 10;$i++){ [W.M]::mouse_event(1,20,12,0,$z); Start-Sleep -Milliseconds 25 }; Start-Sleep -Milliseconds 150; [W.M]::mouse_event(4,0,0,0,$z)`).trim();
-        const grabbed = await until(`the grab (the press landed on ${under || "nothing"})`, (st) => st.grabs >= 1);
+        const grabbed = await until(`the grab (the press landed on ${under || "nothing"})`, (st) => st.grabs >= 1).catch(async (e) => {
+          throw new Error(`${e.message}; input: ${JSON.stringify(await invoke(dock, "input_status_cmd").catch(String))}`);
+        });
         if (!/^grab /.test(grabbed.last)) throw new Error(`last action was "${grabbed.last}", expected a grab`);
         const studio = await waitForSurface(s, "snip", 15000).catch(async (e) => {
           throw new Error(`${e.message}; Magic Mouse status ${JSON.stringify(await status())}`);

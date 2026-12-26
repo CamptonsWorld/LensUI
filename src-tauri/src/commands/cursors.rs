@@ -39,21 +39,23 @@ pub(crate) async fn cursor_restore_cmd() -> Result<bool, String> {
         .map_err(|e| e.to_string())?
 }
 
+// Off the main thread: files, and for the pointer settings a message to every open window, which
+// waits on the slow ones.
 #[tauri::command]
-pub(crate) fn cursor_follow_theme_cmd(follow: bool) -> Result<win_cursors::CursorState, String> {
-    win_cursors::set_follow_theme(follow)
+pub(crate) async fn cursor_follow_theme_cmd(follow: bool) -> Result<win_cursors::CursorState, String> {
+    crate::blocking::run_blocking_res(move || win_cursors::set_follow_theme(follow)).await
 }
 
 #[tauri::command]
-pub(crate) fn pointer_set_cmd(
+pub(crate) async fn pointer_set_cmd(
     settings: win_cursors::PointerSettings,
 ) -> Result<win_cursors::PointerSettings, String> {
-    win_cursors::set_pointer_settings(&settings)
+    crate::blocking::run_blocking_res(move || win_cursors::set_pointer_settings(&settings)).await
 }
 
 #[tauri::command]
-pub(crate) fn pointer_reset_cmd() -> Result<bool, String> {
-    win_cursors::reset_pointer_settings()
+pub(crate) async fn pointer_reset_cmd() -> Result<bool, String> {
+    crate::blocking::run_blocking_res(win_cursors::reset_pointer_settings).await
 }
 
 #[derive(serde::Serialize)]

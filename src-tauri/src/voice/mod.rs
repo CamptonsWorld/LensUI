@@ -223,7 +223,7 @@ thread_local! {
 
 /// Carries out a command on a thread of its own.
 fn work(generation: u64, job: impl FnOnce() + Send + 'static) {
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         WORK.set(Some(generation));
         job();
     });
@@ -380,7 +380,7 @@ fn result(mut ev: ResultEvent) {
     let (sum, answer) = (ev.command.as_deref() == Some("calculate"), ev.answer);
     if speak && (matches!(ev.status, "confirm" | "suggest" | "refused") || sum || answer) {
         let text = if ev.status == "confirm" { format!("{} Say yes or no.", ev.label) } else { ev.message.clone() };
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             // An answer can be long, so there is a key that stops it. "Read that back" is for sums and
             // answers: a question or a refusal doesn't take their place.
             let said = if answer { read_out(&text) } else { say_line(&text, &AskedManner::default(), sum) };
@@ -456,7 +456,7 @@ pub fn apply(cfg: VoiceConfig, save: bool) -> Result<(), String> {
     }
     // The recogniser's lock is held while a model loads (up to 20 s) and while an utterance is
     // recognised, and Settings calls this directly: everything that takes it runs on its own thread.
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         if enabled_now {
             if engine_stale {
                 // Another program, model, language or thread count: the one that is running was
@@ -618,7 +618,7 @@ pub fn feed(input: Input) {
         if pressed && fx.contains(&Effect::StartCapture) && converse::is_speaking() {
             // The key was pressed to talk: Lens stops, whatever it was reading out. Off this
             // thread, because ending the voice takes a moment and the microphone opens now.
-            std::thread::spawn(stop_speaking);
+            crate::failsafe::thread::spawn(stop_speaking);
         }
         let changed = v.machine.phase != v.last_phase;
         // Something else took the microphone or closed it: the window gets back what was heard.
@@ -688,7 +688,7 @@ fn perform(fx: Effect) {
                     feed(Input::Transcript(text));
                 }
                 None => {
-                    std::thread::spawn(move || recognise(samples, generation));
+                    crate::failsafe::thread::spawn(move || recognise(samples, generation));
                 }
             }
         }
@@ -1185,6 +1185,7 @@ fn steps_of(i: &crate::ai::Intent) -> Vec<&str> {
 /// Runs one of those. A step that needs the person's OK goes to the approval card, which shows
 /// exactly what will happen: a "yes" heard in the room is not enough to send or delete something.
 fn use_app(intent: crate::ai::Intent, heard: String) {
+    crate::presence::person_starts();
     let Some(app) = app() else {
         feed(Input::ActionFailed);
         return;
@@ -1257,6 +1258,8 @@ fn use_app(intent: crate::ai::Intent, heard: String) {
         feed(Input::ActionDone);
         return;
     }
+    let several = direct.args["steps"].as_array().is_some_and(|s| s.len() > 1);
+    let _batch = several.then(crate::presence::a_batch);
     let ran = as_voice(|| host.run_undoable("lens_pc_do", &direct.args)).and_then(|(text, undo)| crate::pc::instant::outcome(&text, &direct.did).map(|line| (line, undo)));
     match ran {
         Ok((message, undo)) => {
@@ -1521,6 +1524,7 @@ fn failed(heard: String, cmd: &VoiceCommand, message: String) {
 }
 
 fn execute(cmd: VoiceCommand, heard: String, confidence: f32) {
+    crate::presence::person_starts();
     match &cmd {
         VoiceCommand::Confirm(_) => {}
         VoiceCommand::Undo => match run_undo() {
@@ -1876,7 +1880,7 @@ pub fn run_typed(text: &str) -> Result<(), String> {
         i.woke = true;
         if let Some(cmd) = i.command.clone() {
             if i.confidence >= grammar::MIN_CONFIDENCE {
-                std::thread::spawn(move || execute(cmd, i.heard.clone(), i.confidence));
+                crate::failsafe::thread::spawn(move || execute(cmd, i.heard.clone(), i.confidence));
                 return Ok(());
             }
         }
@@ -1962,7 +1966,7 @@ pub fn tell_aloud(text: &str) {
         return;
     }
     let text = text.to_string();
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         if let Err(e) = say_line(&text, &AskedManner::default(), true) {
             crate::tester::log("warn", "voice", &format!("Not read aloud: {e}"));
         }
@@ -2028,7 +2032,7 @@ pub fn read_out(text: &str) -> Result<u64, String> {
     } else if let Some(app) = app() {
         crate::app::setup::when_page_ready(&app, crate::app::notices::VOICE, emit_state);
     }
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         if crate::presence::esc::pressed_while(|| converse::speaking() == Some(id)) {
             stop_speaking();
         }
@@ -2073,7 +2077,7 @@ pub fn dictate(window: &str, turn: u32, step: dictate::Step) -> Result<(), Strin
                 dictate::may_start(v.cfg.enabled, v.machine.is_muted(), v.machine.expects_answer(), mic_allowed_now())?;
                 if let Some(e) = v.engine_error.clone() {
                     // Said now, not after a whole sentence. The next press finds out if it is fixed.
-                    std::thread::spawn(|| {
+                    crate::failsafe::thread::spawn(|| {
                         let _ = ensure_engine();
                     });
                     return Err(e);
@@ -2345,7 +2349,7 @@ fn tick_loop() {
             }
         };
         if let Some((samples, covered, generation, for_window)) = partial {
-            std::thread::spawn(move || partial_transcript(samples, covered, generation, for_window));
+            crate::failsafe::thread::spawn(move || partial_transcript(samples, covered, generation, for_window));
         }
 
         // Re-sync the microphone (retries after an error back-off).

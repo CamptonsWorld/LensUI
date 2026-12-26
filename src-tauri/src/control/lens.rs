@@ -816,7 +816,7 @@ fn settle_pack(d: &LensDesktop, id: &str, before: super::undo::Seen) {
 /// and the undo id, when the step changed something Lens can put back.
 pub fn run_undoable(app: &AppHandle, tool: &str, args: &Value, act: impl FnOnce() -> Result<String, String>) -> Result<(String, Option<String>), String> {
     let Some(watch) = super::undo::watch(tool) else { return Ok((act()?, None)) };
-    let client = crate::presence::tool::current_actor().kind;
+    let client = crate::presence::tool::current_client();
     let d = LensDesktop::new(app, &client);
     let only = match watch.windows {
         super::undo::Windows::Named => {

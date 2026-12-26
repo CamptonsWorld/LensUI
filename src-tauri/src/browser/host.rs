@@ -28,9 +28,6 @@ const LOCKED_SPACE: &str = "This space is locked. Unlock it first.";
 const GLANCE_ID: &str = "glance";
 pub const EVT_STATE: &str = "lens://browser/state";
 pub const EVT_DOWNLOADS: &str = "lens://browser/downloads";
-/// The engine says the page in a tab on screen has gone (its renderer or the browser process
-/// ended): the frame shows its crashed-tab page at once instead of guessing from failed polls.
-pub const EVT_TAB_CRASHED: &str = "lens://browser/tab-crashed";
 pub const PAGE_AGENT: &str = include_str!("page_agent.js");
 /// The pure Magic snip logic the page agent draws from (gesture, what an area is, its actions).
 pub const MAGIC_SNIP_LOGIC: &str = include_str!("magic_snip.js");
@@ -169,6 +166,9 @@ pub struct Runtime {
     /// the window was already full screen before (`page_fullscreen`).
     pub full_tab: Option<String>,
     pub full_was_fullscreen: bool,
+    /// Tabs on screen whose page has gone (`engine_failed`). The frame shows its crashed-tab page
+    /// for them, and nothing opens them again until the person does (`revive`) or leaves the tab.
+    pub crashed: std::collections::HashSet<String>,
     next_nonce: u64,
     next_download: u64,
 }
@@ -199,6 +199,7 @@ pub fn rt() -> MutexGuard<'static, Runtime> {
             pip_tab: None,
             full_tab: None,
             full_was_fullscreen: false,
+            crashed: Default::default(),
             next_nonce: 1,
             // Ids keep counting past the downloads restored from disk.
             next_download: store::load_downloads_from(&store::downloads_path()).iter().map(|d| d.id).max().unwrap_or(0) + 1,
@@ -226,6 +227,8 @@ pub struct BrowserView {
     pub glance: Option<String>,
     /// The tab playing in the mini player, if Lens popped one out.
     pub pip: Option<String>,
+    /// Tabs on screen whose page has gone and waits for Reload.
+    pub crashed: Vec<String>,
     /// The Lens Browser window is open (its Dock pin shows the running mark; DESIGN.md §3.8).
     pub open: bool,
 }
@@ -239,6 +242,7 @@ pub fn view_of(r: &Runtime) -> BrowserView {
         unlocked: r.unlocked.iter().cloned().collect(),
         glance: r.glance.as_ref().map(|(u, _)| u.clone()),
         pip: r.pip_tab.clone(),
+        crashed: r.crashed.iter().cloned().collect(),
         open: r.window.is_some(),
         state: r.state.clone(),
     }
@@ -496,6 +500,7 @@ fn forget_window(r: &mut Runtime) -> Vec<String> {
     }
     r.placed.clear();
     r.pip_tab = None;
+    r.crashed.clear();
     for t in r.state.tabs.iter_mut() {
         t.life = TabLife::Sleeping;
         // A page that is closed plays nothing.
@@ -547,19 +552,56 @@ pub(super) fn adopt<V>(views: &mut HashMap<String, V>, state: &mut BrowserState,
     }
 }
 
-/// A page's process ended. On screen (None): the tab stays, for the crashed-tab page. Out of
-/// sight: the tab is marked asleep and its dead webview handed back, for the caller to close
-/// once the runtime lock is released (closing waits for the main thread, and the main thread's
-/// page callbacks and sync commands wait for this lock).
-pub(super) fn failed_out_of_sight<V>(views: &mut HashMap<String, V>, state: &mut BrowserState, tab_id: &str) -> Option<Option<V>> {
-    if on_screen(state, tab_id) {
-        return None;
+/// A page's process ended. Returns whether the tab is on screen, for the crashed-tab page, and
+/// the webview to close once the runtime lock is released (closing waits for the main thread, and
+/// the main thread's page callbacks and sync commands wait for this lock).
+///
+/// The webview of a page on screen is kept when only the page's own process ended: Reload works
+/// on it, and it still knows the pages before this one. When the engine's main process ended the
+/// webview can never load anything again, so it goes and a new one is made. Out of sight it goes
+/// either way, and the tab is marked asleep.
+pub(super) fn page_ended<V>(views: &mut HashMap<String, V>, state: &mut BrowserState, tab_id: &str, engine_gone: bool) -> (bool, Option<V>) {
+    let shown = on_screen(state, tab_id);
+    if shown && !engine_gone {
+        return (true, None);
     }
     let dead = views.remove(tab_id);
     if dead.is_some() {
         state.mark_sleeping(tab_id, None);
     }
-    Some(dead)
+    (shown, dead)
+}
+
+/// Opens a page again after it crashed: at `url` when given, otherwise where it was. False when
+/// the tab still has a webview that can do it itself, or hadn't crashed.
+pub fn revive(app: &AppHandle, tab: Option<&str>, url: Option<&str>) -> Result<bool, String> {
+    let (id, before) = {
+        let mut r = rt();
+        let Some(id) = tab.map(str::to_string).or_else(|| r.state.active_tab.clone()) else { return Ok(false) };
+        if !r.crashed.remove(&id) || r.views.contains_key(&id) {
+            return Ok(false);
+        }
+        let before = url.zip(r.state.tab_mut(&id)).map(|(url, t)| std::mem::replace(&mut t.url, url.to_string()));
+        (id, before)
+    };
+    let made = layout(app);
+    let failed = {
+        let mut r = rt();
+        let r = &mut *r;
+        // Still no page on screen for it (the PC is short of memory, say): as it was, so the next
+        // Reload tries again.
+        let failed = made.is_err() && !r.views.contains_key(&id) && on_screen(&r.state, &id);
+        if failed {
+            r.crashed.insert(id.clone());
+            if let (Some(before), Some(t)) = (before, r.state.tab_mut(&id)) {
+                t.url = before;
+            }
+        }
+        failed
+    };
+    save(&rt());
+    emit_state(app);
+    made.map(|_| true).or_else(|e| if failed { Err(e) } else { Ok(true) })
 }
 
 /// WebView2's switches for pages in a space's folder: what wry passes when nothing is set, except
@@ -669,7 +711,7 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
                     super::secure::Step::Upgrade(secure) => {
                         let app = app_nav.clone();
                         let label = label_nav.clone();
-                        std::thread::spawn(move || {
+                        crate::failsafe::thread::spawn(move || {
                             if let (Some(view), Ok(to)) = (app.get_webview(&label), secure.parse::<tauri::Url>()) {
                                 let _ = view.navigate(to);
                             }
@@ -689,7 +731,7 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
             // A new document (WebView2 ContentLoading): hide ad boxes before the page paints much.
             PageLoadEvent::Started => {
                 let url = payload.url().to_string();
-                std::thread::spawn(move || {
+                crate::failsafe::thread::spawn(move || {
                     if let Some(css) = super::blocklist::cosmetic_for(&url) {
                         let _ = eval_op(&view, json!({ "op": "cosmetic", "css": css }), Duration::from_secs(2));
                     }
@@ -706,7 +748,7 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
                 }
                 let app = app_load.clone();
                 let tab = tab_load.clone();
-                std::thread::spawn(move || after_load(&app, &tab, &url, view));
+                crate::failsafe::thread::spawn(move || after_load(&app, &tab, &url, view));
             }
         })
         .on_download(move |_view, mut event| {
@@ -990,6 +1032,26 @@ pub fn layout(app: &AppHandle) -> Result<(), String> {
     if let Some((false, Some(w))) = ended {
         let _ = w.set_fullscreen(false);
     }
+    // A crashed tab that left the screen opens fresh when it is picked again.
+    let (left, dead): (Vec<String>, Vec<Webview>) = {
+        let mut r = rt();
+        let r = &mut *r;
+        let left: Vec<String> = r.crashed.iter().filter(|id| !on_screen(&r.state, id)).cloned().collect();
+        let dead = left
+            .iter()
+            .filter_map(|id| {
+                r.crashed.remove(id);
+                page_ended(&mut r.views, &mut r.state, id, true).1
+            })
+            .collect();
+        (left, dead)
+    };
+    for view in dead {
+        let _ = view.close();
+    }
+    for id in &left {
+        forget_tab(id);
+    }
     let Some(first) = plan() else { return Ok(()) };
     // 1. Create the webviews the placement needs. Creating one waits for WebView2 (tens to
     //    hundreds of ms), so the frame UI may change the overlay or the area meanwhile.
@@ -998,7 +1060,7 @@ pub fn layout(app: &AppHandle) -> Result<(), String> {
         first
             .place
             .iter()
-            .filter(|(id, _)| !r.views.contains_key(id))
+            .filter(|(id, _)| !r.views.contains_key(id) && !r.crashed.contains(id))
             .filter_map(|(id, _)| r.state.tab(id).cloned())
             .map(|t| {
                 let profile = r.state.spaces.iter().find(|s| s.id == t.space_id).map(|s| s.profile.clone()).unwrap_or_else(|| "default".into());
@@ -1135,39 +1197,46 @@ pub fn sleep_tabs(app: &AppHandle, ids: &[String]) {
 /// The engine reported that a tab's page has gone (WebView2 `ProcessFailed`: its renderer or the
 /// whole browser process exited). Runs off the engine's thread.
 ///
-/// * On screen: the frame shows its crashed-tab page now (it used to wait for eight failed
-///   300 ms polls, 2.4 s or more, and a busy page could look dead).
+/// * On screen: the frame shows its crashed-tab page now. This is the only thing that counts as a
+///   crash; a page that is busy, or waiting in a box of its own, is left alone.
 /// * Out of sight: the dead webview is closed and the tab marked asleep, keeping its address and
 ///   title, so picking it later opens the page fresh, like Chrome's reload of a crashed
 ///   background tab. Nothing shows.
-pub fn engine_failed(app: &AppHandle, tab_id: &str) {
+pub fn engine_failed(app: &AppHandle, tab_id: &str, engine_gone: bool) {
     let app = app.clone();
     let id = tab_id.to_string();
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
+        if id == GLANCE_ID {
+            // A link preview has nothing to lose: it closes, and the page under it is back.
+            close_glance();
+            let _ = layout(&app);
+            emit_state(&app);
+            return;
+        }
         let shown = {
             let _one = LAYOUT.lock().unwrap_or_else(|e| e.into_inner());
-            let dead = {
+            let (shown, dead) = {
                 let mut r = rt();
                 if r.window.is_none() {
                     return;
                 }
                 let r = &mut *r;
-                failed_out_of_sight(&mut r.views, &mut r.state, &id)
+                let ended = page_ended(&mut r.views, &mut r.state, &id, engine_gone);
+                if ended.0 {
+                    r.crashed.insert(id.clone());
+                }
+                ended
             };
             // The runtime lock is released here (the locking rule at the top of this file).
-            match dead {
-                None => true,
-                Some(view) => {
-                    if let Some(view) = view {
-                        let _ = view.close();
-                    }
-                    false
-                }
+            if let Some(view) = dead {
+                let _ = view.close();
+                forget_tab(&id);
             }
+            shown
         };
         if shown {
             crate::tester::log("warn", "browser", &format!("tab {id}: the page's process ended (shown)"));
-            let _ = app.emit(EVT_TAB_CRASHED, json!({ "tab": id }));
+            emit_state(&app);
             return;
         }
         crate::tester::log("info", "browser", &format!("tab {id}: the page's process ended out of sight; it opens fresh when picked"));
@@ -1240,7 +1309,7 @@ pub fn start_maintenance(app: AppHandle) {
                         archived = true;
                     }
                     let live: Vec<String> = r.views.keys().cloned().collect();
-                    let mut ids: Vec<String> = r.state.sleep_candidates(now()).into_iter().filter(|i| live.contains(i)).collect();
+                    let mut ids: Vec<String> = r.state.sleep_candidates(now(), crate::backdrop_guard::memory_short()).into_iter().filter(|i| live.contains(i)).collect();
                     ids.extend(archive.into_iter().filter(|i| live.contains(i)));
                     let h = if r.history_dirty {
                         r.history_dirty = false;
@@ -1418,7 +1487,11 @@ fn clear_through_blank(window: &Window, profile: &str, kinds: super::prefs::Clea
 }
 
 pub fn close_view(tab_id: &str) {
-    let view = rt().views.remove(tab_id);
+    let view = {
+        let mut r = rt();
+        r.crashed.remove(tab_id);
+        r.views.remove(tab_id)
+    };
     if let Some(v) = view {
         let _ = v.close();
     }
@@ -1440,7 +1513,7 @@ pub fn refilter_open_tabs() {
 /// Reads the title of every open tab once, off the calling thread (Messages settings changed).
 pub fn report_space_titles(app: &AppHandle) {
     let app = app.clone();
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         let views: Vec<(String, Webview)> = rt().views.iter().map(|(id, v)| (id.clone(), v.clone())).collect();
         for (id, view) in views {
             super::titles::report(&app, &view, id);
@@ -1715,6 +1788,7 @@ mod tests {
             pip_tab: None,
             full_tab: None,
             full_was_fullscreen: false,
+            crashed: Default::default(),
             next_nonce: 1,
             next_download: 1,
         }
@@ -1765,14 +1839,31 @@ mod tests {
         st.tab_mut(&a).unwrap().life = TabLife::Live;
         st.tab_mut(&b).unwrap().life = TabLife::Live;
         // On screen: nothing closes; the frame shows its crashed-tab page.
-        assert_eq!(failed_out_of_sight(&mut views, &mut st, &a), None);
+        assert_eq!(page_ended(&mut views, &mut st, &a, false), (true, None));
         assert!(views.contains_key(&a) && st.tab(&a).unwrap().life == TabLife::Live);
         // Out of sight: asleep (address and title kept), and the dead webview comes back.
-        assert_eq!(failed_out_of_sight(&mut views, &mut st, &b), Some(Some(2)));
+        assert_eq!(page_ended(&mut views, &mut st, &b, false), (false, Some(2)));
         assert!(!views.contains_key(&b) && st.tab(&b).unwrap().life == TabLife::Sleeping);
         assert!(st.tab(&b).unwrap().url.starts_with("https://b.test"));
         // Already gone (it went to sleep meanwhile): nothing to close.
-        assert_eq!(failed_out_of_sight(&mut views, &mut st, &b), Some(None));
+        assert_eq!(page_ended(&mut views, &mut st, &b, false), (false, None));
+        // The whole engine ended: the webview on screen can't load anything again, so it goes too.
+        assert_eq!(page_ended(&mut views, &mut st, &a, true), (true, Some(1)));
+        assert!(!views.contains_key(&a) && st.tab(&a).unwrap().url.starts_with("https://a.test"));
+    }
+
+    #[test]
+    fn a_crashed_tab_waits_for_the_person() {
+        let me = include_str!("host.rs");
+        let layout = &me[me.find("\npub fn layout(").unwrap()..me.find("\npub fn on_screen(").unwrap()];
+        assert!(layout.contains("!r.crashed.contains(id)"), "a page that ends its engine every time can't loop");
+        let nav = include_str!("../commands/browser.rs");
+        let first = |of: &str, a: &str, b: &str| {
+            let body = &nav[nav.find(of).unwrap()..];
+            body.find(a).unwrap_or(usize::MAX) < body.find(b).unwrap()
+        };
+        assert!(first("fn browser_history_nav(", "host::revive(&app, tab.as_deref(), None)", "view.reload()"), "Reload makes a new page when the old one can't load");
+        assert!(first("fn browser_navigate(", "host::revive(&app, None, Some(&url))", "view.navigate(parsed)"), "so does a new address");
     }
 
     #[test]

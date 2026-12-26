@@ -150,6 +150,9 @@ pub(crate) fn page_closed(label: &str) {
     if !REAPABLE.contains(&label) || crate::commands::power::quitting() {
         return;
     }
+    if label == "cleaner" {
+        crate::commands::cleaner::forget_maps();
+    }
     surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
     reaped().lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string());
 }
@@ -167,7 +170,7 @@ const REBUILD_READY_LIMIT: Duration = Duration::from_millis(1500);
 /// Closes windows that have been hidden for their [`reap_after`] time. Never a visible window, one
 /// still opening or closing, or one being built.
 pub(crate) fn spawn_window_reaper(app: AppHandle) {
-    thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         use crate::app::fastwin::FastWin as _;
         let mut hidden_since: std::collections::HashMap<&'static str, std::time::Instant> = Default::default();
         for minutes in 1u64.. {
@@ -219,6 +222,17 @@ pub(crate) fn lazy_building() -> &'static Mutex<std::collections::HashSet<String
     SET.get_or_init(|| Mutex::new(std::collections::HashSet::new()))
 }
 
+fn being_built() -> &'static Mutex<Vec<String>> {
+    static LIST: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    &LIST
+}
+
+/// The windows whose WebView2 page is being made right now: what the main thread is most likely
+/// busy with when it stops answering (app::mainwatch).
+pub(crate) fn windows_being_built() -> Vec<String> {
+    being_built().lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
 /// Builds a window from its tauri.conf.json entry. Safe during `setup`; anywhere else it must run
 /// on a thread that is NOT the main thread (WebView2 creation deadlocks inside sync commands).
 pub(crate) fn build_window_from_config(app: &AppHandle, label: &str) -> Option<tauri::WebviewWindow> {
@@ -239,7 +253,10 @@ pub(crate) fn build_window_from_config(app: &AppHandle, label: &str) -> Option<t
     if rebuilding {
         surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
     }
-    match tauri::WebviewWindowBuilder::from_config(app, &entry).and_then(|b| b.lens_engine(label).build()) {
+    being_built().lock().unwrap_or_else(|e| e.into_inner()).push(label.to_string());
+    let built = tauri::WebviewWindowBuilder::from_config(app, &entry).and_then(|b| b.lens_engine(label).build());
+    being_built().lock().unwrap_or_else(|e| e.into_inner()).retain(|l| l != label);
+    match built {
         Ok(win) => {
             crate::tester::log("info", "surface", &format!("built the {label} window"));
             if rebuilding && !on_main_thread() {
@@ -454,7 +471,7 @@ where
             queued.insert(label.to_string(), Box::new(retry));
             drop(queued);
             let (app2, label2) = (app.clone(), label.to_string());
-            thread::spawn(move || {
+            let started = crate::failsafe::thread::spawn(move || {
                 let started = std::time::Instant::now();
                 if step == FirstUse::WaitForClose {
                     // Closed by the reaper a moment ago: let it go, then the press builds it again.
@@ -482,6 +499,9 @@ where
                 }
                 run_queued_press(&app2, &label2);
             });
+            if !started {
+                queued_presses().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+            }
             return None;
         }
         FirstUse::Build => {}
@@ -491,7 +511,7 @@ where
     drop(queued);
     let app2 = app.clone();
     let label2 = label.to_string();
-    thread::spawn(move || {
+    let started = crate::failsafe::thread::spawn(move || {
         surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).remove(&label2);
         let built = build_window_from_config(&app2, &label2);
         if let Some(win) = &built {
@@ -518,6 +538,12 @@ where
             _ => {}
         }
     });
+    if !started {
+        // This press is lost; the next one builds the window.
+        let mut queued = queued_presses().lock().unwrap_or_else(|e| e.into_inner());
+        lazy_building().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+        queued.remove(label);
+    }
     None
 }
 
@@ -638,7 +664,7 @@ const LAZY_BUILD_LIMIT: Duration = Duration::from_secs(20);
 /// The setup is due (first launch or a new version): its full-screen window opens by itself.
 fn show_setup_on_launch(handle: &AppHandle) {
     let h = handle.clone();
-    let _ = handle.run_on_main_thread(move || {
+    let _ = crate::app::mainwatch::on_main(handle, "opening the setup", move || {
         let st = h.state::<crate::app::AppState>();
         crate::commands::surfaces::open_surface(h.clone(), st, "setup".into());
     });
@@ -679,17 +705,21 @@ fn build_lazy_windows(handle: &AppHandle, labels: &[&'static str]) {
         }
         let (tx, rx) = std::sync::mpsc::channel();
         let h = handle.clone();
-        thread::spawn(move || {
+        // Both marks come off together; a press waiting for this build runs once the page
+        // listens (ensure_window, FirstUse::WaitForBuild).
+        let done = move || {
+            let _presses = queued_presses().lock().unwrap_or_else(|e| e.into_inner());
+            lazy_building().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+            setup_building().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
+        };
+        let started = crate::failsafe::thread::spawn(move || {
             let _ = build_window_from_config(&h, label);
-            // Both marks come off together; a press waiting for this build runs once the page
-            // listens (ensure_window, FirstUse::WaitForBuild).
-            {
-                let _presses = queued_presses().lock().unwrap_or_else(|e| e.into_inner());
-                lazy_building().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
-                setup_building().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
-            }
+            done();
             let _ = tx.send(());
         });
+        if !started {
+            done();
+        }
         let built = rx.recv_timeout(LAZY_BUILD_LIMIT).is_ok();
         // A breath between builds, so clicks, hides and the Dock's own work get the main thread.
         thread::sleep(BETWEEN_BUILDS);
@@ -784,7 +814,8 @@ pub(crate) fn run_setup(
     if !initial_config.func.hide_native_taskbar {
         set_native_taskbar_hidden(false);
     }
-    set_desktop_icons_hidden(false);
+    // On its own thread: an Explorer that is slow at sign-in must not hold up the start.
+    let _ = crate::win_taskbar::show_desktop_icons_beside();
 
     // Window styling (borders, title bars, roundness, the window buttons) starts when Lens takes over
     // the desktop, so other apps' windows change once, in the same moment as everything else, and
@@ -799,36 +830,34 @@ pub(crate) fn run_setup(
 
     // Dock, top bar and desktop tab stay hidden until their pages report ready (B-21); the load
     // guard watching them was started at the top of setup.
+    crate::app::start_watch::step("placing the Dock and Top Bar");
     position_dock_and_bars(&handle, &initial_config);
 
     // Shell mode: start the user's startup apps, then mark the boot good after ~20 s.
     if running_as_shell {
-        thread::spawn(|| {
+        crate::failsafe::thread::spawn(|| {
             thread::sleep(Duration::from_secs(3));
             let n = win_shell::run_startup_apps();
             eprintln!("[Lens Shell] Started {} startup item(s).", n);
         });
     }
-    thread::spawn(|| {
+    crate::failsafe::thread::spawn(|| {
         thread::sleep(Duration::from_secs(win_shell::BOOT_OK_AFTER_SECS));
         win_shell::mark_shell_boot_ok();
     });
-    // Crash-loop guard: this start counts as good once the UI has been up for a while.
-    crate::app::safe_start::mark_started_when_up();
-
     // A sign-in start asking "Start Lens?" (app::start_ask) starts nothing else until the person
     // says Start: no hooks, hotkeys, tray icon, wallpaper, services or extra windows, only the
     // hidden Dock, Top Bar and desktop tab pages loading behind the card. Not now quits with
     // nothing to undo. Every other start goes on at once (docs/plans/clean-startup.md).
     if crate::app::start_ask::asked() {
         let h = handle.clone();
-        thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             if !crate::app::start_ask::wait() {
                 eprintln!("[Lens UI] \"Start Lens?\" -> not now: nothing else was started.");
                 return;
             }
             let main = h.clone();
-            let _ = h.run_on_main_thread(move || {
+            let _ = crate::app::mainwatch::on_main(&h, "starting Lens after the start question", move || {
                 if let Err(e) = start_live(&main, initial_config, running_as_shell, bg_dock_pill_width, bg_dock_menu_open, bg_topbar_visible, bg_topbar_search_open) {
                     eprintln!("[Lens UI] Starting Lens after \"Start Lens?\" failed: {e}");
                 }
@@ -853,6 +882,10 @@ pub(crate) fn start_live(
     bg_topbar_search_open: Arc<AtomicBool>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.clone();
+    crate::app::start_watch::step("starting hooks, hotkeys, the tray icon and services");
+    // Crash-loop guard: this start counts as good once all of Lens has been up for a while. Behind
+    // the "Start Lens?" card only its pages are, so the count starts here.
+    crate::app::safe_start::mark_started_when_up();
     // A page of Settings asked for while Settings is still being built is shown once it listens.
     crate::commands::surfaces::watch_settings_asks(&handle);
     // Started before setup ran in older builds (lib.rs); none of it is needed for the hidden pages.
@@ -888,19 +921,22 @@ pub(crate) fn start_live(
     let lazy: Vec<&'static str> = if crate::app::first_setup::holding() {
         let h = handle.clone();
         lazy_building().lock().unwrap_or_else(|e| e.into_inner()).insert("setup".to_string());
-        thread::spawn(move || {
+        let started = crate::failsafe::thread::spawn(move || {
             let built = build_window_from_config(&h, "setup").is_some();
             lazy_building().lock().unwrap_or_else(|e| e.into_inner()).remove("setup");
             if built {
                 show_setup_on_launch(&h);
             }
         });
+        if !started {
+            lazy_building().lock().unwrap_or_else(|e| e.into_inner()).remove("setup");
+        }
         lazy.into_iter().filter(|&l| l != "setup").collect()
     } else {
         lazy
     };
     let lazy_handle = handle.clone();
-    thread::spawn(move || build_lazy_windows(&lazy_handle, &lazy));
+    crate::failsafe::thread::spawn(move || build_lazy_windows(&lazy_handle, &lazy));
 
     // Event-driven window tracking: pushes the window list to the pages listening the moment it
     // changes, and styles new windows from outside their process. Icons go by key (`iconKey`);
@@ -965,7 +1001,7 @@ pub(crate) fn start_live(
     // Lens Mobile and camera gestures (both off by default): serve / watch only if left on.
     {
         let h = handle.clone();
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_secs(6));
             crate::mobile::start_if_enabled(&h);
             crate::commands::mobile::watch_gestures(&h);
@@ -1004,7 +1040,7 @@ pub(crate) fn start_live(
     // Wallpaper (default off) + its pause monitor. Its window is built only while a Lens wallpaper
     // is on: here, in setup, as Tauri used to build it, so a start with it on looks the same.
     if handle.get_webview_window("wallpaper").is_none()
-        && win_wallpaper::should_attach(&win_wallpaper::current_state())
+        && crate::commands::wallpaper::has_room(&handle, &win_wallpaper::current_state())
         && !crate::backdrop_guard::held()
     {
         let _ = build_window_from_config(&handle, "wallpaper");
@@ -1142,7 +1178,7 @@ pub(crate) fn start_live(
                 Shortcut::new(Some(mods), code),
                 move |_app, _s, ev| {
                     if ev.state == ShortcutState::Pressed {
-                        let _ = run_tiling(&h, action, arg);
+                        run_tiling_from_key(&h, action, arg);
                     }
                 },
             );
@@ -1171,7 +1207,7 @@ pub(crate) fn start_live(
                 Shortcut::new(Some(mods), code),
                 move |_app, _s, ev| {
                     if ev.state == ShortcutState::Pressed {
-                        let _ = run_tiling(&h, action, arg);
+                        run_tiling_from_key(&h, action, arg);
                     }
                 },
             );
@@ -1200,10 +1236,10 @@ pub(crate) fn start_live(
     // the windows are up.
     if crate::desktop_shortcut::take_open_apps_at_start() {
         let h = handle.clone();
-        std::thread::spawn(move || {
+        crate::failsafe::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_millis(2500));
             let h2 = h.clone();
-            let _ = h.run_on_main_thread(move || {
+            let _ = crate::app::mainwatch::on_main(&h, "opening Lens Apps", move || {
                 let st = h2.state::<crate::app::AppState>();
                 crate::commands::surfaces::open_surface(h2.clone(), st, "apps".into());
             });
@@ -1237,10 +1273,13 @@ mod tests {
         ] {
             assert!(!before_ask.contains(held), "{held} must wait for Start on the \"Start Lens?\" card");
         }
+        // Nor is the start called good, or the version before it let go, on the card's hidden pages alone.
+        assert!(!run.contains("mark_started_when_up"));
         // The window styling is still kept for the reveal, never applied before it.
         assert!(before_ask.contains("loadguard::on_reveal"));
         // The wallpaper and the desktop row change the desktop in the same moment as the Dock.
         let live = &me[me.find("pub(crate) fn start_live(").unwrap()..];
+        assert!(live.contains("mark_started_when_up()"));
         assert!(live.contains("on_reveal(&handle, sync_wallpaper)"));
         assert!(live.contains("on_reveal(&handle, |h| crate::commands::desktop_widgets::start(h.clone()))"));
         let lib = include_str!("../lib.rs");

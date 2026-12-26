@@ -385,6 +385,15 @@ pub(crate) fn end_allowed(history: &mut Vec<std::time::Instant>, now: std::time:
     true
 }
 
+/// An end this fresh covers whoever asks again: WebView2's report about each page is on its way,
+/// and a plain reload beside it loaded the Dock and the desktop tab twice (CAMPTOP, 2026-12-22).
+const JUST_ENDED: std::time::Duration = std::time::Duration::from_secs(15);
+
+/// Pure: the engine was ended (or is being ended by another thread) moments before `now`.
+pub(crate) fn just_ended(history: &[std::time::Instant], now: std::time::Instant) -> bool {
+    history.last().is_some_and(|t| now.saturating_duration_since(*t) < JUST_ENDED)
+}
+
 /// Earlier ends, per engine: Backdrop's trouble never uses up the Dock's budget.
 fn end_history(engine: Engine) -> &'static Mutex<Vec<std::time::Instant>> {
     static DESKTOP: Mutex<Vec<std::time::Instant>> = Mutex::new(Vec::new());
@@ -459,22 +468,37 @@ fn end_when_hung(label: String) {
 /// Ends the renderer process behind one engine's pages, so each page loads again in a fresh one.
 /// Only the renderers of Lens's own WebView2 environment, as WebView2 itself lists them: never its
 /// browser process, and never Lens Browser's tabs (they live in environments of their own). Kept
-/// to [`MAX_ENDS`] in [`END_WINDOW`], [`END_GAP`] apart. True when a renderer was ended.
+/// to [`MAX_ENDS`] in [`END_WINDOW`], [`END_GAP`] apart. True when a renderer was ended, now or
+/// moments ago ([`JUST_ENDED`]): its pages reload by themselves, and the caller only waits.
 pub(crate) fn end_shared_renderer(app: &tauri::AppHandle, engine: Engine, why: &str) -> bool {
     if !shared() {
         return false;
     }
-    if !end_allowed(&mut end_history(engine).lock().unwrap_or_else(|e| e.into_inner()), std::time::Instant::now()) {
+    let now = std::time::Instant::now();
+    let (moments_ago, allowed) = {
+        let mut history = end_history(engine).lock().unwrap_or_else(|e| e.into_inner());
+        (just_ended(&history, now), end_allowed(&mut history, now))
+    };
+    if moments_ago {
+        return true;
+    }
+    if !allowed {
         eprintln!("[Lens UI] The shared renderer {why}, but it was ended moments ago or too often; leaving it to the load guard.");
         return false;
     }
+    // Nothing was ended after all: the other pages must not wait for a reload that isn't coming.
+    let not_ended = || {
+        end_history(engine).lock().unwrap_or_else(|e| e.into_inner()).retain(|t| *t != now);
+    };
     let pids = crate::app::page_share::renderers_of(engine, &renderers(app));
     if pids.is_empty() {
+        not_ended();
         eprintln!("[Lens UI] The shared renderer {why}, but WebView2 named no renderer to end.");
         return false;
     }
     let ended: Vec<u32> = pids.into_iter().filter(|pid| end_process(*pid)).collect();
     if ended.is_empty() {
+        not_ended();
         eprintln!("[Lens UI] The shared renderer {why}, but it could not be ended.");
         return false;
     }
@@ -706,7 +730,7 @@ fn register<W: HostsWebview>(webview: &W, label: String, attempt: u32) {
                 // event, so try again shortly instead of waiting for one.
                 if attempt < 20 {
                     let label = label.clone();
-                    std::thread::spawn(move || {
+                    crate::failsafe::thread::spawn(move || {
                         std::thread::sleep(std::time::Duration::from_millis(250));
                         register(&again, label, attempt + 1);
                     });
@@ -719,6 +743,7 @@ fn register<W: HostsWebview>(webview: &W, label: String, attempt: u32) {
             let for_handler = label.clone();
             // The top-level window this page fills, kept as a number (never a COM reference), so
             // the handler can take it off screen without asking the main thread anything.
+            let mut fills = 0isize;
             let top = {
                 #[link(name = "user32")]
                 extern "system" {
@@ -729,6 +754,7 @@ fn register<W: HostsWebview>(webview: &W, label: String, attempt: u32) {
                 // WebView2's own HWND type (its `windows` crate), read as a number.
                 let mut parent = Default::default();
                 if controller.ParentWindow(&mut parent).is_ok() && !parent.0.is_null() {
+                    fills = parent.0 as isize;
                     rr_GetAncestor(parent.0 as isize, GA_ROOT)
                 } else {
                     0
@@ -739,6 +765,9 @@ fn register<W: HostsWebview>(webview: &W, label: String, attempt: u32) {
                     let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND(0);
                     if let Some(args) = args.as_ref() {
                         let _ = args.ProcessFailedKind(&mut kind);
+                    }
+                    if crate::backdrop_guard::is_backdrop_label(&for_handler) && classify(kind.0) != Failure::Ignore {
+                        crate::win_wallpaper::hide_failed_window(fills);
                     }
                     let response = on_failure(&for_handler, kind.0, shared());
                     if response.hide {
@@ -956,6 +985,12 @@ mod tests {
         assert!(end_allowed(&mut h, t0 + s(130)));
         assert!(!end_allowed(&mut h, t0 + s(400)), "a fourth end in half an hour is a PC that can't keep Lens up");
         assert!(end_allowed(&mut h, t0 + END_WINDOW + s(1)), "the budget comes back");
+        // The Dock's, the Top Bar's and the desktop tab's guards all notice at once: the first one
+        // ends it, the others wait for the reload that is coming.
+        assert!(!just_ended(&[], t0));
+        assert!(just_ended(&[t0], t0) && just_ended(&[t0], t0 + s(3)));
+        assert!(!just_ended(&[t0], t0 + JUST_ENDED), "still stuck after that: the plain path");
+        assert!(JUST_ENDED < END_GAP);
     }
 
     #[test]

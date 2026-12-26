@@ -235,13 +235,13 @@ fn there_is_one_at_a_time() {
     assert!(say(WatchWord::Back) && told(None) && told(Some("open paint")));
     assert_eq!(heard.try_iter().map(|(say, _)| say).collect::<Vec<_>>(), [Say::Word(WatchWord::Back), Say::Asks, Say::Told("open paint".into())]);
     // Whoever asks hears what came of it.
-    let answers = std::thread::spawn(move || {
+    let answers = crate::failsafe::thread::start(move || {
         let (say, back) = heard.recv().unwrap();
         back.unwrap().send(WatchNews { line: "Left out: click \"Go\"".into(), ..later }).unwrap();
         (say, heard)
     });
     assert_eq!(ask(WatchWord::Back).map(|n| n.line), Some("Left out: click \"Go\"".to_string()));
-    let (say_, _heard) = answers.join().unwrap();
+    let (say_, _heard) = answers.unwrap().join().unwrap();
     assert_eq!(say_, Say::Word(WatchWord::Back));
     finish(0);
     assert!(watching().is_some(), "another one's end is none of its business");

@@ -524,7 +524,7 @@ without that switch, and sign-ins stay blocked.
 | Sidebar | Done (parity harness; not yet run on a real PC): tabs first, grouped Today / Earlier, by site or not at all; pinned tabs and favourite bookmarks as tiles; folders one quiet line each at the bottom; chats collapsed; Find a tab (Ctrl+Shift+A); full or icon stack, left or right, 200–380 px. |
 | Lens row | Done (parity harness): Tidy, Close duplicates and Group by site show a plan and wait for Apply; Summarise sends tab titles and hosts (never page text) to Ask. Group by task is not built. |
 | Bookmarks editing | Done: Bookmarks panel with nested folders ("A / B"), rename, move, remove. |
-| Background opens, crashed tab | Done: Ctrl/middle-click on bookmarks and pinned sites opens asleep in the background; a tab that stops answering shows "This tab stopped responding · Reload". |
+| Background opens, crashed tab | Done: Ctrl/middle-click on bookmarks and pinned sites opens asleep in the background; a crashed tab says "This page crashed" with Reload, and a page that is only busy stays in view with a small bar above it (see `src/browser/PageStateBars.tsx`). |
 | Downloads | Partial: rules by file type (`downloadRules`: ext → existing folder). "Ask where to save" needs a native save dialog in the download callback; not done. |
 | Shortcuts while a page has focus | Done via an injected key bridge for Lens's own combos only (Ctrl+L/T/W/F/J/D, Ctrl+Shift+T/K); the page agent queues them and the UI polls every 300 ms. The native `AcceleratorKeyPressed` handler remains the better fix (native extras). |
 | AI off means off | Done (see above). |

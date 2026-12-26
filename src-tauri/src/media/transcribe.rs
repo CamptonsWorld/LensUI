@@ -331,7 +331,7 @@ fn spawn(source: Source, opts: TranscribeOptions, settings: TranscribeSettings, 
     };
     let (id, ctl) = register(&label);
     let id2 = id.clone();
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         let result = run_job(&id2, &ctl, source, &opts, &settings, &emit);
         let cancelled = ctl.cancel.load(Ordering::SeqCst);
         let st = update(&id2, |s| match &result {
@@ -390,7 +390,7 @@ fn run_child(ctl: &JobCtl, mut cmd: std::process::Command, on_stderr: &mut dyn F
             }
         }
     }
-    let out_handle = std::thread::spawn(move || {
+    let out_handle = crate::failsafe::thread::start(move || {
         let mut s = String::new();
         if let Some(o) = stdout {
             use std::io::Read;
@@ -425,7 +425,7 @@ fn run_child(ctl: &JobCtl, mut cmd: std::process::Command, on_stderr: &mut dyn F
         let child = slot.as_mut().ok_or("The tool exited unexpectedly.")?;
         child.wait().map_err(|e| e.to_string())?
     };
-    let stdout_text = out_handle.join().unwrap_or_default();
+    let stdout_text = out_handle.and_then(|h| h.join().ok()).unwrap_or_default();
     if let Ok(mut slot) = ctl.child.lock() {
         *slot = None;
     }

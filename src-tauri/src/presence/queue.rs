@@ -158,10 +158,9 @@ impl Queue {
         self.runs.values().any(|r| now.saturating_sub(r.stepped_ms) <= within)
     }
 
-    /// Lets an actor run again before the hold expires (the user started something new).
-    #[allow(dead_code)] // lets a new user-started run skip the stop hold
-    pub fn clear_stop(&mut self, kind: &str) {
-        self.stopped_until.remove(kind);
-        self.untold.remove(kind);
+    /// The person started something new: Lens's own assistant and voice may act again before the
+    /// hold runs out. Outside apps stay stopped until they have been told.
+    pub fn clear_own_stops(&mut self) {
+        self.stopped_until.retain(|k, _| super::is_external_kind(k));
     }
 }

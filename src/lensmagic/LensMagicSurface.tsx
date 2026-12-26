@@ -28,7 +28,7 @@ import { PAUSED_NOTE, PAUSED_TITLE, setAgentsPaused, useAgentsPaused } from "../
 import { logFail, quiet, retryOnce } from "../failsafe/calls";
 import {
   askText, commandsFor, commandText, contextLine, friendlyAppName, hasApp, NO_CONTEXT, QUICK_ACTIONS, startersFor,
-  windowActionsFor, WINDOWS_KEYS, type LensMagicContext, type QuickId,
+  stillFresh, windowActionsFor, WINDOWS_KEYS, type LensMagicContext, type QuickId,
 } from "./model";
 import { USED_EVENT, USED_ID } from "./LensMagicButton";
 import { Hint } from "../ui/Hint";
@@ -39,7 +39,8 @@ import "../ui/ui.css";
 import "./lensMagic.css";
 import { useRoutineRun } from "./useRoutineRun";
 import { AgentSpace } from "./agent/AgentSpace";
-import { fromSurface } from "./agent/harness";
+import { fromSurface, type AgentRun } from "./agent/harness";
+import { handOver } from "../command/handover";
 import { useRunUndo } from "./agent/useRunUndo";
 import { useWorkroomPet } from "./agent/workroomPet";
 import { PETS_ON, SAVE_RUN_ON } from "../features";
@@ -59,6 +60,12 @@ const hide = (reason: string) => retryOnce(() => invoke("lens_magic_hide", { rea
 async function runInCommand(text: string): Promise<void> {
   await hide("asked Lens");
   await invoke("show_command_cmd", { payload: { layout: "full", mode: "ask", text, run: true } });
+}
+
+/** Opens a finished run in Lens Command as it is: the question, the steps, the answer. */
+async function openInCommand(run: AgentRun): Promise<void> {
+  await hide("open Command");
+  await invoke("show_command_cmd", { payload: { layout: "full", mode: "ask", text: "", answered: handOver(run) } });
 }
 
 const QUICK_ICON: Record<QuickId, LucideIcon> = {
@@ -150,12 +157,24 @@ export const LensMagicSurface: React.FC = () => {
   const keepLine = asked && askRun.state.phase === "done" && config?.ai?.living_context ? noteFrom(asked.goal) : null;
   const askPrivacy = config?.ai?.provider === "script" || config?.ai?.provider === "local" ? "Stayed on this PC" : undefined;
 
+  // The run in view is from an earlier open: Esc closes the flyout then, and only Clear, a new ask
+  // or its age takes it away.
+  const keptRef = useRef(false);
   const askLiveRef = useRef(false);
   askLiveRef.current = askLive;
+  const routineLiveRef = useRef(false);
+  routineLiveRef.current = routineRun.state.phase === "streaming";
+  // When the routine's run ended, for how long it stays in view.
+  const routineEndedAt = useRef<number | null>(null);
+  useEffect(() => {
+    routineEndedAt.current = routineRun.state.phase === "streaming" ? null : Date.now();
+  }, [routineRun.state.phase]);
   const onOpen = useCallback((c: LensMagicContext | null) => {
     setCtx(c ?? NO_CONTEXT);
-    // A finished ask clears on the next open; one still running stays in view.
-    if (!askLiveRef.current) setAsked(null);
+    // The flyout closes itself when a step brings an app forward, so what it did, with its answer
+    // and Undo, is still there on the next open for a while, or until Clear.
+    keptRef.current = true;
+    setAsked((a) => (askLiveRef.current || stillFresh(a?.endedAt, Date.now()) ? a : null));
     setQuery("");
     setSheet(false);
     setStatus("");
@@ -177,9 +196,11 @@ export const LensMagicSurface: React.FC = () => {
       .then((m) => setRoutines(runnable(m)))
       .catch(quiet);
     setSaving(false);
-    setRunningRoutine(null);
-    setRoutineOnTop(false);
-    routineRun.reset();
+    if (!routineLiveRef.current && !stillFresh(routineEndedAt.current, Date.now())) {
+      setRunningRoutine(null);
+      setRoutineOnTop(false);
+      routineRun.reset();
+    }
     window.setTimeout(() => inputRef.current?.focus(), 30);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -207,7 +228,7 @@ export const LensMagicSurface: React.FC = () => {
         if (sheet) setSheet(false);
         else if (saving) setSaving(false);
         else if (query) setQuery("");
-        else if (asked && !askLiveRef.current) setAsked(null);
+        else if (asked && !askLiveRef.current && !keptRef.current) setAsked(null);
         else void hide("Esc");
       }
     };
@@ -252,6 +273,7 @@ export const LensMagicSurface: React.FC = () => {
     setQuery("");
     setSaving(false);
     setRoutineOnTop(false);
+    keptRef.current = false;
     setAsked({ goal: t, startedAt: Date.now() });
     const context = hasApp(ctx) ? { window_title: ctx.title, app_name: ctx.appName } : {};
     void askRun.ask({ prompt: t, context, allow_tools: !!config.ai.allow_tools, handoff: true });
@@ -322,6 +344,12 @@ export const LensMagicSurface: React.FC = () => {
     setAgentsPaused(false).catch((e) => setStatus(String(e)));
   };
 
+  const clearRoutine = () => {
+    setRunningRoutine(null);
+    setRoutineOnTop(false);
+    routineRun.reset();
+  };
+
   const routineSpace =
     runningRoutine && routineRun.state.phase !== "idle" ? (
       <div className="lmg-agent">
@@ -339,6 +367,11 @@ export const LensMagicSurface: React.FC = () => {
           onApprove={(id) => void routineRun.decide(id, true)}
           onDeny={(id) => void routineRun.decide(id, false)}
           onStop={() => void routineRun.cancel()}
+          actions={
+            <Button size="sm" variant="ghost" onClick={clearRoutine}>
+              Clear
+            </Button>
+          }
         />
       </div>
     ) : null;
@@ -452,7 +485,7 @@ export const LensMagicSurface: React.FC = () => {
                         Save as routine
                       </Button>
                     ) : null}
-                    <Button size="sm" variant="ghost" onClick={() => runInCommand(asked.goal).catch(fail("open Command"))}>
+                    <Button size="sm" variant="ghost" onClick={() => openInCommand(askUndo.run).catch(fail("open Command"))}>
                       Open in Command
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => setAsked(null)}>

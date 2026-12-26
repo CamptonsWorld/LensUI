@@ -34,7 +34,8 @@ off mid-click, no helper program left running, and no Lens window left on screen
 * **Recovery.** A WebView2 renderer that dies is reloaded; Lens keeps running. A frozen main thread:
   after 6 s (12 s while starting) every Lens window is cloaked (`app/hang_cloak.rs`) so it cannot cover the person's
   work, and uncloaked when the thread answers again. `LENS_TEST_FREEZE_UI_SECS=N` freezes the
-  main thread once, 30 s after start, to test it.
+  main thread once, 30 s after start, to test it. A start that is still building its first windows
+  after 90 s ends itself and starts again (`app/start_watch.rs`, FAILSAFE §6).
 * **Guardian.** Nothing to do: Lens windows end with the Lens process.
 * **Kill switch.** None (the Dock and Top Bar are Lens). `windowButtons` switches off Lens frames on
   other apps' windows.
@@ -51,7 +52,9 @@ off mid-click, no helper program left running, and no Lens window left on screen
   (`guardian::watching`); window styling starts on the reveal. Until setup is finished or skipped,
   styling waits even if the reveal went ahead (`app/first_setup.rs`), and hiding the taskbar is
   off until the person picks it (docs/SAFETY_STANDARDS.md S4). Calls into Explorer's taskbar wait
-  at most 1.5 s and use the async forms, so a frozen Explorer never holds Lens.
+  at most 1.5 s and use the async forms, so a frozen Explorer never holds Lens. The desktop icons,
+  the wallpaper behind them, tiling and window layouts follow the same rule: a window that isn't
+  answering is skipped, and one that stops halfway costs a set time, never the whole step.
 * **Unload.** Window styling is reverted alongside segments 3 and 5; then the taskbar and wallpaper
   come back together; then Explorer if Lens was the shell; then the journal is marked `clean`.
 * **Health check.** While a release Lens has changed anything outside itself, the sign-in restore
@@ -61,6 +64,8 @@ off mid-click, no helper program left running, and no Lens window left on screen
   person's own setting.
 * **Recovery.** The guardian's plan (FAILSAFE §11): taskbar shown and out of auto-hide (unless the
   person had it on before Lens), icons, window styling, pins, minimised windows, wallpaper.
+* **When time is short** (a crash, the end of the session) every restore step starts at once, the
+  taskbar first, and Lens waits at most 4 s or 3.5 s for them.
 * **Kill switches.** `taskbar`, `windowHook`, `windowButtons`, `tray`, `workspaces`.
 * **Tests.** `guardian::journal`, `guardian::autohide` and `win_taskbar` unit tests;
   `tests/e2e/failsafe.mjs` (`guardian-killed`, `guardian-frozen`, `guardian-quit`).
@@ -109,7 +114,8 @@ off mid-click, no helper program left running, and no Lens window left on screen
 * **Unload.** In parallel with segment 3 (`Together`), each step capped so Quit never waits more
   than 2.5 s.
 * **Health check.** The breaker pauses a service after three faults a minute.
-* **Recovery.** The job object; a service the breaker paused has **Turn back on** in Safety net.
+* **Recovery.** The job object; a service the breaker paused has **Turn back on** in Safety net. A job
+  Windows can't start a thread for is skipped and logged (`failsafe/thread.rs`); it never ends Lens.
 * **Guardian.** Nothing to do: the job object already ended the helpers.
 * **Kill switches.** `mcp`, `ai`, `command`, `tray`.
 * **Tests.** `failsafe::job` unit tests (every helper joins; the guardian and launched apps don't).
@@ -122,7 +128,9 @@ off mid-click, no helper program left running, and no Lens window left on screen
 * **Unload.** Last: the journal is marked `clean` only after everything else is back.
 * **Health check.** The keeper restarts a guardian that ends while Lens runs, waiting 2, 5, 15,
   then 60 s, and never gives up; it logs how each guardian ended.
-* **Recovery.** See FAILSAFE §11, plus **Give Windows back** in the Start menu
+* **Recovery.** After a crash, a stuck start or a fresh start the guardian starts Lens again, at most
+  twice in 10 minutes and four times in an hour, then asks (FAILSAFE §14). An update that doesn't
+  start offers the version before it (FAILSAFE §6). See FAILSAFE §11, plus **Give Windows back** in the Start menu
   (`lens-ui.exe --give-windows-back`) for the person, and `lens-ui.exe --quit` for scripts.
 * **Kill switch.** `LENS_NO_GUARDIAN=1`, debugging only; never in `features.json`.
 * **Tests.** `guardian::*` unit tests; `tests/e2e/failsafe.mjs`.
@@ -161,7 +169,8 @@ that has stopped working; they are already invisible while the slower steps run.
 | WebView2 renderer crash | That page reloads | Unchanged | Unchanged | That page's sound stops | Unchanged | Nothing: Lens is still running |
 | WebView2 browser process ends | Every page is gone; Lens switches to a fresh Lens (or quits) | Handed to the fresh Lens, or put back by Quit | Released | Gone with the pages | Stopped | `handover` or `clean` |
 | Killed (Task Manager, `taskkill /F`, End process tree) | End with the process | Not put back by Lens | Windows removes them | Windows closes streams | Helpers end (job) | Puts back everything; logs "ended from outside" |
-| Frozen | Cloaked after 6 s (12 s while starting) | Taskbar and icons back after 6 s | Windows drops a stuck hook | Streams stay until it ends | Running | Asks at 20 s; on Yes writes a dump, ends Lens, puts back everything |
+| Stuck while starting | None yet, or hidden | Put back, if anything was changed | Windows removes them | Nothing plays yet | Helpers end (job) | Puts back what is left, starts Lens again |
+| Frozen | Cloaked after 6 s (12 s while starting) | Taskbar and icons back after 6 s | Windows drops a stuck hook | Streams stay until it ends | Running | Asks at 20 s; on Yes writes a dump, ends Lens, puts back everything. Opening Lens again asks the same |
 | Sign-out, shut down, restart | Ended by Windows | Put back by the session-end restore | Released | Stopped | Stopped | Sees `clean` |
 | Power loss | Gone | Not put back | Gone | Gone | Gone | Gone too: the sign-in entry puts everything back at the next sign-in |
 

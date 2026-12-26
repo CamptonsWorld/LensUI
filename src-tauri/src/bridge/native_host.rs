@@ -112,7 +112,7 @@ pub fn run(caller: Caller) -> i32 {
             if let Some(id) = id {
                 let out2 = out.clone();
                 let cid = client_id.clone();
-                std::thread::spawn(move || stream_status(&id, &out2, &cid));
+                crate::failsafe::thread::spawn(move || stream_status(&id, &out2, &cid));
             }
         }
     }

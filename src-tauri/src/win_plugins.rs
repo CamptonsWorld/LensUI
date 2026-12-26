@@ -1318,7 +1318,7 @@ mod dialog {
         let suggested = suggested.to_string();
         let filter_label = filter_label.to_string();
         let ext = ext.to_string();
-        std::thread::spawn(move || unsafe {
+        crate::failsafe::thread::start(move || unsafe {
             let co = CoInitializeEx(std::ptr::null_mut(), COINIT_APARTMENTTHREADED);
             // Filter is "Label\0*.ext\0All files\0*.*\0\0"
             let filter: Vec<u16> = format!(
@@ -1371,8 +1371,7 @@ mod dialog {
                 .unwrap_or(file_buf.len());
             Some(String::from_utf16_lossy(&file_buf[..len]))
         })
-        .join()
-        .ok()
+        .and_then(|h| h.join().ok())
         .flatten()
     }
 }

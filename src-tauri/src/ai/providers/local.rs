@@ -12,6 +12,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
+/// How long the server may say nothing. A model on this PC is loaded first, which on a slow disk
+/// takes minutes without a word.
+const QUIET: Duration = Duration::from_secs(600);
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Detected {
     /// "Ollama", "LM Studio", "llama.cpp server" or "Custom endpoint".
@@ -215,7 +219,7 @@ impl LocalProvider {
             }
             true
         };
-        self.transport.post_stream(&url, &headers, &body, Duration::from_secs(600), &mut |line| {
+        self.transport.post_stream(&url, &headers, &body, QUIET, cancel, &mut |line| {
             if cancel.load(Ordering::Relaxed) {
                 return false;
             }

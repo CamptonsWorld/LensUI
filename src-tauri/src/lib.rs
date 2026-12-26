@@ -150,7 +150,7 @@ use win_quick_settings::{
 };
 use win_sessions::switch_virtual_desktop;
 use win_taskbar::{
-    install_exit_restore_handler, is_desktop_icons_hidden, restore_taskbar_if_hidden,
+    install_exit_restore_handler, is_desktop_icons_hidden,
     set_desktop_icons_hidden, set_native_taskbar_hidden, set_run_on_startup,
 };
 use win_theme::{
@@ -260,6 +260,14 @@ pub fn run() {
 
     win_crash::install_log_capture();
     install_exit_restore_handler();
+    // Started again after a crash or a stuck start: say so once, when the Dock is up.
+    let started_again = guardian::relaunch::take_why();
+    if let Some(why) = started_again {
+        eprintln!("[Lens UI] This Lens was started again by itself or by Restart Lens ({}).", why.word());
+        if let Some(text) = why.notice() {
+            failsafe::notify_once("started-again", "info", text);
+        }
+    }
     // Before anything is hidden: put back what a Lens that is gone left behind, then start the
     // journal and the guardian that hands Windows back however this Lens ends (FAILSAFE.md §11).
     guardian::start();
@@ -275,17 +283,9 @@ pub fn run() {
         }
         win_crash::write_crash_report(info);
         crate::tester::log("error", "panic", &info.to_string());
-        crate::app::integration::panic_shutdown();
-        voice::shutdown();
-        win_mcp::stop_server();
-        win_altdrag::stop_alt_drag();
-        win_workspaces::restore_all_windows();
-        win_wallpaper::detach_wallpaper_window();
-        win_focus_dim::shutdown();
-        // Other apps' windows Lens made see-through or recoloured (no messages sent: cannot hang).
-        win_dwm_engine::release_tracked_now();
-        win_taskbar::restore_taskbar_for_exit();
-        win_shell::emergency_restore_explorer("Lens crashed while it was the Windows shell.");
+        // The taskbar first, everything at once, and never longer than a few seconds: this thread
+        // may hold a lock a step needs, or a step may wait on a frozen app.
+        commands::power::restore_for_crash();
         default_panic(info);
         // Release builds unwind (so guards can catch), but a panic outside a guard is still the
         // end of the process, exactly as before: everything was just handed back to Windows, and
@@ -296,14 +296,14 @@ pub fn run() {
 
     // Crash-loop guard: two starts that never reached "the UI is up" within five minutes lead to
     // the Safe Mode question, before the config is loaded or anything is switched on.
-    if let Some(code) = app::safe_start::begin() {
+    let mut context = tauri::generate_context!();
+    if let Some(code) = app::safe_start::begin(&context.package_info().version.to_string(), started_again.is_some()) {
         std::process::exit(code);
     }
 
     let initial_config = config::load_config_for_run();
     // Lens's pages share renderer processes unless turned off (app/page_share.rs). Decided here,
     // before the first window: every Lens webview must be built with the same arguments.
-    let mut context = tauri::generate_context!();
     app::page_share::apply(
         &mut context,
         app::page_share::wanted(
@@ -335,6 +335,9 @@ pub fn run() {
     let bg_topbar_visible = topbar_visible_state.clone();
     let bg_topbar_search_open = topbar_search_open_state.clone();
 
+    // Everything below runs on this thread, with no time limit of its own: a start that gets stuck
+    // is ended and started again (app/start_watch.rs).
+    app::start_watch::arm();
     tauri::Builder::default()
         // A destroyed window's remembered handle goes with it (app::fastwin).
         .on_window_event(|w, e| {
@@ -342,6 +345,7 @@ pub fn run() {
                 crate::app::fastwin::forget(w.label());
                 crate::app::setup::page_closed(w.label());
                 crate::app::renderer::forget(w.label());
+                commands::snip::window_gone(w.label());
             }
         })
         // One renderer watchdog for every webview, including windows created later (B-31).
@@ -374,6 +378,7 @@ pub fn run() {
             crate::app::page_share::build_desktop_windows(app.handle())?;
             // The centred loading bar before anything else in setup, so it is up while the rest
             // of setup runs (app::boot; it shows only once painted, and never on a fast start).
+            crate::app::start_watch::step("opening the loading bar");
             // A sign-in start asks "Start Lens?" first, in place of the bar (app::start_ask);
             // the reveal waits for the answer while every page loads hidden behind the card.
             if !crate::app::start_ask::begin(app.handle(), running_as_shell) {
@@ -389,7 +394,8 @@ pub fn run() {
             }
             // Services, hooks, hotkeys and the tray icon start in `start_live` (app::setup): at once,
             // or after Start when this start asks first.
-            crate::app::setup::run_setup(
+            crate::app::start_watch::step("setting up");
+            let done = crate::app::setup::run_setup(
                 app,
                 initial_config,
                 running_as_shell,
@@ -397,7 +403,9 @@ pub fn run() {
                 bg_dock_menu_open,
                 bg_topbar_visible,
                 bg_topbar_search_open,
-            )
+            );
+            crate::app::start_watch::finished();
+            done
         })
         .invoke_handler({
         let lens_handler = ipc_handler(tauri::generate_handler![

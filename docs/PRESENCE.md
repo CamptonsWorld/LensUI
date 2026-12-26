@@ -31,27 +31,32 @@ more than 150 ms.
 - **Outside apps always show.** "Always show when an outside app is in control" is locked on: an
   external actor is never below Subtle, even with Off, and gets the banner
   "*Claude Desktop* is controlling Lens", with **Pause** and **Stop**, at the top of the work area.
+  This holds for every step a connected app takes, with its older tools too.
 - **Suppression.** Nothing is drawn over fullscreen apps or games, the lock screen, or the secure
   desktop (UAC) — the step still runs (or is denied by its own rules); only the visuals are skipped.
   Lens never injects into another process.
 - **Reduced motion.** When Windows animations are off (`SPI_GETCLIENTAREAANIMATION`) or
   `prefers-reduced-motion` is set, the orb fades in place instead of travelling.
 - **Stopping.** Click the orb, press **Stop** on the banner, or press **Esc** anywhere. Stop cancels the running actor(s) and, for Lens's
-  own assistant, the requests behind the run; further steps from them are refused for 10 s.
+  own assistant, the requests behind the run; further steps from them are refused for 10 s. Your own next
+  command, routine or task lifts it for Lens's assistant, so asking again right after Stop works. A task
+  that was stopped stays stopped: its later turns, and requests in the background, never lift it.
   An outside app that called Lens in the last 10 minutes but is quiet now (thinking) is stopped too: its
   next call is refused, and its 10 s start then. Stop everything on the phone reaches the same apps.
   *How Esc works (`presence/esc.rs`):* while a run is active, and only then, the module holds a
   keyboard claim on the input service (`input.rs`, `Feature::AgentStop`). It observes Esc and
   never swallows it (the app in front still gets the key), keeps observing while a fullscreen app
   is in front, and releases the claim when the run ends. An Esc that was already down when the run
-  began is ignored until it is released.
+  began is ignored until it is released. A single step you took yourself, such as Undo, never makes
+  Esc a stop key. Several steps from one spoken command do, while they run.
 - **Pausing agents.** One switch that lasts until the person lifts it: *Pause agents* in the Lens menu,
   **Pause** on the banner, the phone's Agents tab, "Lens, pause agents", or `Ctrl+Alt+Pause`
   (configurable, checked against Lens's own shortcuts and against registration failure; pressed again it
   resumes). While paused:
   - Held: steps a model planned, outside apps (reads as well as changes) and Lens Browser tasks. An
     outside app is answered at once: "Paused in Lens by the person. Don't retry until they say so."
-  - Still works: what the person does, including typed and spoken commands and a routine they start.
+  - Still works: what the person does, including typed and spoken commands, a routine they start, Undo
+    and Apply in Lens Studio. None of it shows the banner.
   - A step under way finishes. Lens's own run waits and carries on after Resume. Cards that need an OK
     stay, with **Resume agents** where Allow was, and their clocks stop.
   - It can't hold what an app does outside Lens, such as Claude Code editing files. The words on screen

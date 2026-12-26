@@ -7,9 +7,13 @@
 //!   (`claude_via` plan) answers in Lens through the person's own signed-in Claude Code (`claude_plan`,
 //!   and `claude_talk` for a talk that stays open).
 //!
-//! HTTP goes through [`Transport`] so tests can script responses. The real transport uses a
-//! blocking client and must only be called from a plain `std::thread` (never from inside the
-//! async runtime); `ai::service` and the commands take care of that.
+//! HTTP goes through [`Transport`] so tests can script responses. The real transport blocks its
+//! caller and must only be called from a plain thread (never from inside the async runtime);
+//! `ai::service` and the commands take care of that.
+//!
+//! An answer has no time limit of its own, however long it is. What's limited is silence: a
+//! service that says nothing for a while is given up on, and Stop works at once either way
+//! ([`Pieces`]).
 
 pub mod claude;
 pub mod claude_app;
@@ -22,8 +26,9 @@ pub mod script;
 
 use super::Usage;
 use serde_json::Value;
-use std::sync::atomic::AtomicBool;
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
@@ -107,16 +112,58 @@ pub trait Transport: Send + Sync {
     /// GET; returns (status, body).
     fn get(&self, url: &str, headers: &[(String, String)], timeout: Duration) -> Result<(u16, String), String>;
     /// POST and stream the response line by line. Non-2xx statuses become `Err` with a
-    /// readable message. `on_line` returns false to stop early.
+    /// readable message. `on_line` returns false to stop early. `quiet` is how long the service
+    /// may say nothing before it's given up on; `cancel` ends the request at once.
     fn post_stream(
         &self,
         url: &str,
         headers: &[(String, String)],
         body: &str,
-        timeout: Duration,
+        quiet: Duration,
+        cancel: &AtomicBool,
         on_line: &mut dyn FnMut(&str) -> bool,
     ) -> Result<(), String>;
 }
+
+/// An answer read on a side thread or task, taken here piece by piece. The wait between two pieces
+/// looks at `cancel`, so Stop works while the AI is thinking, and ends after `quiet`.
+pub(crate) struct Pieces<'a> {
+    from: Receiver<Result<Vec<u8>, String>>,
+    quiet: Duration,
+    cancel: &'a AtomicBool,
+    piece: std::io::Cursor<Vec<u8>>,
+}
+
+impl<'a> Pieces<'a> {
+    pub(crate) fn new(from: Receiver<Result<Vec<u8>, String>>, quiet: Duration, cancel: &'a AtomicBool) -> Self {
+        Pieces { from, quiet, cancel, piece: Default::default() }
+    }
+}
+
+impl std::io::Read for Pieces<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let since = Instant::now();
+        loop {
+            // Stopped reads as the end of the answer.
+            if self.cancel.load(Ordering::Relaxed) {
+                return Ok(0);
+            }
+            let n = self.piece.read(buf)?;
+            if n > 0 || buf.is_empty() {
+                return Ok(n);
+            }
+            match self.from.recv_timeout(Duration::from_millis(100)) {
+                Ok(Ok(piece)) => self.piece = std::io::Cursor::new(piece),
+                Ok(Err(why)) => return Err(std::io::Error::other(why)),
+                Err(RecvTimeoutError::Disconnected) => return Ok(0),
+                Err(RecvTimeoutError::Timeout) if since.elapsed() >= self.quiet => return Err(std::io::Error::other(TOO_QUIET)),
+                Err(RecvTimeoutError::Timeout) => {}
+            }
+        }
+    }
+}
+
+const TOO_QUIET: &str = "The AI you picked didn't answer in time. Try again, or pick another.";
 
 /// Turns an error response into a sentence. Never includes request headers (keys).
 pub fn http_error_message(status: u16, body: &str) -> String {
@@ -163,7 +210,7 @@ impl HttpTransport {
 
 fn net_error(e: reqwest::Error) -> String {
     if e.is_timeout() {
-        "The AI service didn't answer in time.".into()
+        TOO_QUIET.into()
     } else if e.is_connect() {
         "Couldn't connect to the AI service.".into()
     } else {
@@ -188,30 +235,63 @@ impl Transport for HttpTransport {
         url: &str,
         headers: &[(String, String)],
         body: &str,
-        timeout: Duration,
+        quiet: Duration,
+        cancel: &AtomicBool,
         on_line: &mut dyn FnMut(&str) -> bool,
     ) -> Result<(), String> {
-        let mut rb = Self::client(timeout)?.post(url).body(body.to_string());
+        let client = reqwest::Client::builder()
+            .connect_timeout(Duration::from_secs(8))
+            .redirect(reqwest::redirect::Policy::none())
+            .user_agent(concat!("LensUI/", env!("CARGO_PKG_VERSION")))
+            .build()
+            .map_err(|_| "Couldn't start the network client.".to_string())?;
+        let mut rb = client.post(url).body(body.to_string());
         for (k, v) in headers {
             rb = rb.header(k.as_str(), v.as_str());
         }
-        let resp = rb.send().map_err(net_error)?;
-        let status = resp.status().as_u16();
-        if !(200..300).contains(&status) {
-            let text = resp.text().unwrap_or_default();
-            return Err(http_error_message(status, &text));
-        }
-        read_stream_lines(std::io::BufReader::new(resp), on_line)
+        let (tx, rx) = std::sync::mpsc::channel();
+        let request = tauri::async_runtime::spawn(async move {
+            if let Err(why) = send_pieces(rb, &tx).await {
+                let _ = tx.send(Err(why));
+            }
+        });
+        // However this returns, the request ends with it: a service doesn't go on writing an
+        // answer nobody waits for.
+        let _ends = EndWithMe(request);
+        read_stream_lines(std::io::BufReader::new(Pieces::new(rx, quiet, cancel)), on_line)
     }
+}
+
+struct EndWithMe(tauri::async_runtime::JoinHandle<()>);
+
+impl Drop for EndWithMe {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+async fn send_pieces(request: reqwest::RequestBuilder, to: &std::sync::mpsc::Sender<Result<Vec<u8>, String>>) -> Result<(), String> {
+    let mut resp = request.send().await.map_err(net_error)?;
+    let status = resp.status().as_u16();
+    if !(200..300).contains(&status) {
+        let text = resp.text().await.unwrap_or_default();
+        return Err(http_error_message(status, &text));
+    }
+    while let Some(piece) = resp.chunk().await.map_err(|_| "The AI stream was interrupted.".to_string())? {
+        if to.send(Ok(piece.to_vec())).is_err() {
+            break;
+        }
+    }
+    Ok(())
 }
 
 /// Feeds a streamed body to `on_line`, one line at a time, until it ends or `on_line` returns
 /// false. A line is never held past `MAX_LINE` bytes (a server that sends no line breaks can't
 /// fill memory), and bytes that aren't UTF-8 are replaced, not treated as a dropped connection.
-fn read_stream_lines<R: std::io::BufRead>(mut reader: R, on_line: &mut dyn FnMut(&str) -> bool) -> Result<(), String> {
+pub(crate) fn read_stream_lines<R: std::io::BufRead>(mut reader: R, on_line: &mut dyn FnMut(&str) -> bool) -> Result<(), String> {
     let mut line: Vec<u8> = Vec::new();
     loop {
-        let buf = reader.fill_buf().map_err(|_| "The AI stream was interrupted.".to_string())?;
+        let buf = reader.fill_buf().map_err(|e| e.to_string())?;
         if buf.is_empty() {
             // The last line may come without a line break.
             if !line.is_empty() {
@@ -267,6 +347,7 @@ pub mod mock {
             headers: &[(String, String)],
             body: &str,
             _: Duration,
+            _: &AtomicBool,
             on_line: &mut dyn FnMut(&str) -> bool,
         ) -> Result<(), String> {
             self.posted.lock().unwrap().push((url.to_string(), headers.to_vec(), body.to_string()));
@@ -324,6 +405,63 @@ mod tests {
         let r = read_stream_lines(std::io::BufReader::new(&mut src), &mut |_| true);
         assert!(r.unwrap_err().contains("unexpectedly large"));
         assert!(src.0 <= MAX_LINE + 64 * 1024, "read {} bytes", src.0);
+    }
+
+    /// A service on this PC that answers with `head` and then says nothing more.
+    fn silent_service(head: &'static str) -> String {
+        let l = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let url = format!("http://{}/", l.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let (mut s, _) = l.accept().unwrap();
+            let mut got = [0u8; 4096];
+            let _ = std::io::Read::read(&mut s, &mut got);
+            let _ = std::io::Write::write_all(&mut s, head.as_bytes());
+            // Held open until the other side goes.
+            while std::io::Read::read(&mut s, &mut got).is_ok_and(|n| n > 0) {}
+        });
+        url
+    }
+
+    #[test]
+    fn stop_works_while_the_ai_is_silent() {
+        for head in ["", "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\none\n\r\n"] {
+            let url = silent_service(head);
+            let cancel = std::sync::Arc::new(AtomicBool::new(false));
+            let stop = cancel.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(300));
+                stop.store(true, Ordering::Relaxed);
+            });
+            let started = Instant::now();
+            let mut got = Vec::new();
+            let r = HttpTransport.post_stream(&url, &[], "{}", Duration::from_secs(60), &cancel, &mut |l| {
+                got.push(l.to_string());
+                true
+            });
+            assert_eq!(r, Ok(()));
+            assert!(started.elapsed() < Duration::from_secs(5), "took {:?}", started.elapsed());
+            assert_eq!(got.iter().filter(|l| !l.is_empty()).count(), usize::from(!head.is_empty()), "{got:?}");
+        }
+    }
+
+    #[test]
+    fn only_silence_runs_out_of_time() {
+        // Longer than `quiet` in all, but never silent for that long.
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            for n in 0..6 {
+                std::thread::sleep(Duration::from_millis(150));
+                let _ = tx.send(Ok(format!("{n}\n").into_bytes()));
+            }
+            std::thread::sleep(Duration::from_secs(3));
+        });
+        let cancel = AtomicBool::new(false);
+        let mut got = 0;
+        let r = read_stream_lines(std::io::BufReader::new(Pieces::new(rx, Duration::from_millis(700), &cancel)), &mut |_| {
+            got += 1;
+            true
+        });
+        assert_eq!((got, r), (6, Err(TOO_QUIET.to_string())));
     }
 
     #[test]

@@ -144,7 +144,7 @@ pub(crate) fn toggle_lens_magic(app: AppHandle, anchor_x: Option<i32>) -> Result
     let ctx = capture(&app);
     *LAST.lock().unwrap_or_else(|e| e.into_inner()) = Some(ctx.clone());
     // Building a webview on the IPC thread that waits for it can hang on Windows.
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         if let Err(e) = show(&app, anchor_x, ctx) {
             eprintln!("[Lens UI] lens magic: open failed ({e})");
         }
@@ -184,7 +184,7 @@ fn watch_focus(app: AppHandle, win: tauri::WebviewWindow) {
     use std::time::{Duration, Instant};
     let seq = OPEN_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
     let Ok(ours) = win.fast_hwnd().map(|h| h.0 as isize) else { return };
-    std::thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         let opened = Instant::now();
         let mut held = false;
         let mut away_since: Option<Instant> = None;

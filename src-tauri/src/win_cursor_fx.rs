@@ -703,6 +703,7 @@ mod platform {
             flags: u32,
         ) -> i32;
         fn ShowWindow(hwnd: Hwnd, cmd: i32) -> i32;
+        fn ShowWindowAsync(hwnd: Hwnd, cmd: i32) -> i32;
         fn IsWindow(hwnd: Hwnd) -> i32;
         fn GetDC(hwnd: Hwnd) -> isize;
         fn ReleaseDC(hwnd: Hwnd, dc: isize) -> i32;
@@ -977,7 +978,8 @@ mod platform {
                     );
                 }
                 None => {
-                    ShowWindow(hwnd, SW_HIDE);
+                    // Never waited for: its thread may be the one that crashed.
+                    ShowWindowAsync(hwnd, SW_HIDE);
                 }
             }
         }

@@ -521,7 +521,7 @@ pub(crate) fn spawn_watcher(
     bg_topbar_visible: Arc<AtomicBool>,
     bg_topbar_search_open: Arc<AtomicBool>,
 ) {
-    thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         use std::time::Instant;
         let mut last_theme = read_windows_theme();
         let mut tick: u64 = 0;
@@ -2094,19 +2094,31 @@ pub(crate) fn stall_should_open(now: u64, last_beat: u64, already_open: bool) ->
 }
 
 fn spawn_stall_supervisor(app: AppHandle) {
-    thread::spawn(move || {
+    crate::failsafe::thread::spawn(move || {
         let mut opened_for: u64 = 0;
         loop {
             thread::sleep(Duration::from_millis(500));
             crate::perf_counters::bump(crate::perf_counters::Counter::StallSupervisor);
             let beat = WATCHER_BEAT_MS.load(std::sync::atomic::Ordering::SeqCst);
             if stall_should_open(now_ms(), beat, opened_for == beat) {
-                opened_for = beat;
-                for label in ["dock", "topbar"] {
-                    if let Some(w) = app.get_webview_window(label) {
-                        crate::app::place::set_click_through(&w, true);
-                    }
+                // The change is a message to the windows' own thread. When that thread is what is
+                // stuck (hang_cloak.rs gets its windows out of the way then), asking would hang
+                // this one too: it waits, bounded, and tries again on the next check.
+                if crate::app::mainwatch::stalled_for().is_some() {
+                    continue;
                 }
+                let bars = app.clone();
+                let asked = crate::failsafe::call::with_timeout("The Dock and Top Bar", Duration::from_secs(1), move || {
+                    for label in ["dock", "topbar"] {
+                        if let Some(w) = bars.get_webview_window(label) {
+                            crate::app::place::set_click_through(&w, true);
+                        }
+                    }
+                });
+                if asked.is_err() {
+                    continue;
+                }
+                opened_for = beat;
                 STALL_OPENED.store(true, std::sync::atomic::Ordering::SeqCst);
                 crate::tester::log(
                     "warn",

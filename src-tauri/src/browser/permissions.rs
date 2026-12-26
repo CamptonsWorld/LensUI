@@ -304,11 +304,11 @@ pub mod win {
                 let _ = app.emit(EVT_PERMISSION, ask);
                 // No answer: deny.
                 let app2 = app.clone();
-                std::thread::spawn(move || {
+                crate::failsafe::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_secs(ANSWER_TIMEOUT_SECS));
                     if AnswerSink::take(id).is_some() {
                         let app3 = app2.clone();
-                        let _ = app2.run_on_main_thread(move || {
+                        let _ = crate::app::mainwatch::on_main(&app2, "a site permission", move || {
                             if settle(id, false) {
                                 // "timeout" lets the bar say so instead of just vanishing.
                                 let _ = app3.emit(EVT_PERMISSION_DONE, serde_json::json!({ "id": id, "reason": "timeout" }));

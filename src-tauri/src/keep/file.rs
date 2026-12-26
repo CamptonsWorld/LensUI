@@ -369,7 +369,7 @@ fn tell(path: &Path, rule: Rule, event: Event, why: &str) {
         let kind = if event == Event::Copy { "info" } else { "error" };
         crate::failsafe::notify_once(&format!("saved-file:{what}"), kind, &notice(event, what));
         // On a thread of its own: a store can load while its caller holds a lock.
-        std::thread::spawn(|| {
+        crate::failsafe::thread::spawn(|| {
             if let Some(app) = crate::app::loadguard::app() {
                 let _ = tauri::Emitter::emit(&app, crate::commands::failsafe::NOTICE_EVENT, ());
             }

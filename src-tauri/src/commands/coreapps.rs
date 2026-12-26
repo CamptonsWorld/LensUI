@@ -288,8 +288,8 @@ fn perf_rates() -> monitor::PerfRates {
     let mut st = perf_state().lock().unwrap_or_else(|e| e.into_inner());
     let stale = st.at.map(|t| t.elapsed() > Duration::from_secs(2)).unwrap_or(true);
     if stale && !st.running {
-        st.running = true;
-        std::thread::spawn(|| {
+        // Taken off again when Windows refuses the thread, or it would never be read again.
+        st.running = crate::failsafe::thread::spawn(|| {
             let rates = read_perf();
             let mut st = perf_state().lock().unwrap_or_else(|e| e.into_inner());
             st.rates = rates;
@@ -827,7 +827,7 @@ pub(crate) fn init_timers(app: &AppHandle) {
         st.started = true;
     }
     let app = app.clone();
-    std::thread::spawn(move || {
+    let started = crate::failsafe::thread::spawn(move || {
         let mut was_counting = false;
         loop {
             let (fired, wait) = {
@@ -860,6 +860,9 @@ pub(crate) fn init_timers(app: &AppHandle) {
             std::thread::sleep(Duration::from_millis(wait.max(50) as u64));
         }
     });
+    if !started {
+        timer_state().lock().unwrap_or_else(|e| e.into_inner()).started = false;
+    }
 }
 
 fn with_timers<T>(app: &AppHandle, f: impl FnOnce(&mut TimerState) -> Result<T, String>) -> Result<Vec<timers::TimerItem>, String> {

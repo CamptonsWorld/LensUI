@@ -918,7 +918,7 @@ pub mod lens {
                     if let (true, Some(mins)) = (on, n("minutes")) {
                         let app = self.app.clone();
                         let asked = crate::win_notifications::dnd_sets();
-                        std::thread::spawn(move || {
+                        crate::failsafe::thread::spawn(move || {
                             std::thread::sleep(std::time::Duration::from_secs(mins as u64 * 60));
                             // Set again since, for longer or by hand: that one decides.
                             if crate::win_notifications::is_dnd() && crate::win_notifications::dnd_sets() == asked {

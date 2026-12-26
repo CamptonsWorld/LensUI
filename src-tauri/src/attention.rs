@@ -325,7 +325,7 @@ mod sys {
     pub fn start(app: AppHandle) {
         let _ = APP.set(app);
         STARTED.get_or_init(|| {
-            std::thread::spawn(|| unsafe {
+            crate::failsafe::thread::spawn(|| unsafe {
                 let hinst = GetModuleHandleW(std::ptr::null());
                 let class_name = wide("LensAttentionHook");
                 let wc = WndClassW {
