@@ -109,6 +109,15 @@ export function packChanges(packId: string, values: Values): Record<string, unkn
   return out;
 }
 
+/**
+ * Changes for a draft, with all that a new theme in them sets. An AI suggests a theme by its name alone. What was
+ * given together with it wins.
+ */
+export function withTheme(values: Values, changes: Record<string, unknown>): Record<string, unknown> {
+  const id = changes["theme.preset"];
+  return typeof id === "string" && id !== values["theme.preset"] ? { ...packChanges(id, values), ...changes } : changes;
+}
+
 /** The Dock a look was drawn with, offered as a button next to the look (never applied by it). */
 export function packDockOffer(packId: string): Record<string, unknown> | null {
   const pack = packById(packId);

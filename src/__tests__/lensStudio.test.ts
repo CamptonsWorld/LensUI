@@ -5,13 +5,13 @@ import { describe, expect, test } from "bun:test";
 import { LOOK_SETTINGS, cleanValue, lookSetting, partOf } from "../studio/editor/catalogue";
 import { CHAT_CONTROLS, CHAT_GROUPS } from "../studio/editor/chatLook";
 import { batches } from "../studio/editor/apply";
-import { changesBetween, fromAI, packChanges, packDockOffer, withChanges } from "../studio/editor/model";
+import { changesBetween, fromAI, packChanges, packDockOffer, withChanges, withTheme } from "../studio/editor/model";
 import { PARTS, SIMPLE } from "../studio/editor/parts";
 import { QUICK_ASKS, fromRecipes } from "../studio/editor/recipes";
 import { magicPrompt, parseAnswer, settingsBrief } from "../studio/editor/magic";
 import { deskFile, deskValues } from "../studio/editor/desks";
 import { themeParts } from "../themes/lenstheme";
-import { THEME_PACKS, applyPackWith } from "../themes/packs";
+import { THEME_PACKS, applyPackWith, applyThemePack } from "../themes/packs";
 import { sampleConfig } from "./fixtures";
 import { LOOK_CONTROLS, MAKER_MORE, MAKER_SIMPLE } from "../chat/themes/chatThemes";
 
@@ -67,11 +67,12 @@ describe("the draft", () => {
     expect(changesBetween({ a: 1, b: [1] }, { a: 1, b: [1], c: true })).toEqual([{ path: "c", from: undefined, to: true }]);
   });
 
+  const at = (config: unknown, path: string) => path.split(".").reduce((v, key) => (v as Record<string, unknown>)[key] as unknown, config);
+
   // Apply writes all of it, and a moment later the Dock lays the theme on with the settings it drew last. The
   // theme's own accent and frames used to win over what was picked with it.
   test("what is picked together with a theme stays as it was picked", () => {
     const live = sampleConfig();
-    const at = (config: unknown, path: string) => path.split(".").reduce((v, key) => (v as Record<string, unknown>)[key] as unknown, config);
     for (const pack of THEME_PACKS.filter((p) => p.id !== live.theme.preset)) {
       const paths = Object.keys({ ...packChanges(pack.id, {}), "theme.customAccent": "" });
       const base = Object.fromEntries(paths.map((path) => [path, at(live, path)]));
@@ -89,6 +90,45 @@ describe("the draft", () => {
     }
     // With no theme in it, only what moved is sent.
     expect(batches({ a: 1, b: 2 }, { a: 1, b: 3, "chat.x": 1 })).toEqual([{ b: 3 }]);
+  });
+
+  // An AI suggests one that way, and so does Theme pack in Advanced. Its accent, corners and icons stayed behind.
+  test("a theme suggested by its name alone arrives whole", () => {
+    const live = sampleConfig();
+    for (const pack of THEME_PACKS.filter((p) => p.id !== live.theme.preset)) {
+      const paths = Object.keys({ ...packChanges(pack.id, {}), "theme.customAccent": "" });
+      const base = Object.fromEntries(paths.map((path) => [path, at(live, path)]));
+      const apply = (asked: Record<string, unknown>) => {
+        const m = withChanges(base, withTheme(base, asked));
+        expect(m.refused, pack.id).toEqual([]);
+        const { "theme.preset": id, ...rest } = batches(base, m.values)[0];
+        return applyPackWith(live, String(id), rest);
+      };
+      const whole = applyThemePack(live, pack.id);
+      expect(paths.map((path) => at(apply({ "theme.preset": pack.id }), path)), pack.id).toEqual(paths.map((path) => at(whole, path)));
+      const pink = apply({ "theme.preset": pack.id, "theme.accentMode": "custom", "theme.customAccent": "#F472B6" });
+      expect([pink.theme.customAccent, pink.theme.borderRadius, pink.folderStyle?.theme], pack.id).toEqual(["#F472B6", whole.theme.borderRadius, whole.folderStyle?.theme]);
+    }
+    // Any other change is left as it is.
+    expect(withTheme({ "theme.preset": "obsidian" }, { "theme.preset": "obsidian", "dock.iconSize": 40 })).toEqual({ "theme.preset": "obsidian", "dock.iconSize": 40 });
+  });
+
+  // Studio was open, and then Windows' own frames were picked in Settings (docs/SAFETY_STANDARDS.md S4).
+  test("a theme from a Studio that was open leaves Windows' own frames alone", () => {
+    const live = sampleConfig();
+    live.windowControls.frameStyle = "windows";
+    for (const seen of ["obsidian-hairline", "neon", "none"]) {
+      for (const pack of THEME_PACKS) {
+        const base = { "theme.preset": "no-such-theme", "windowControls.frameStyle": seen };
+        const [sent] = batches(base, { ...base, ...packChanges(pack.id, base) });
+        expect(sent["windowControls.frameStyle"], `${pack.id} over ${seen}`).toBeUndefined();
+        expect(applyPackWith(live, pack.id, sent).windowControls.frameStyle, pack.id).toBe("windows");
+        // One picked by hand is sent.
+        const other = pack.frameStyle === "neon" ? "accent-glow" : "neon";
+        const [mine] = batches(base, { ...base, ...packChanges(pack.id, base), "windowControls.frameStyle": other });
+        expect(mine["windowControls.frameStyle"], pack.id).toBe(other);
+      }
+    }
   });
 
   test("a look never moves the Dock; it only offers one", () => {

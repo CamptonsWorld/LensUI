@@ -26,14 +26,18 @@ export interface ApplyResult {
 
 const BATCH = 100;
 
+const FRAME = "windowControls.frameStyle";
+
 /**
  * The settings to send, in batches. A theme brings all it sets along, so with one in the draft every one of
- * those goes with it as the draft has it, also a value put back to what the desktop has now.
+ * those goes with it as the draft has it, also a value put back to what the desktop has now. The frame it gives
+ * other apps' windows doesn't: Studio read that when it opened, and Windows' own may have been picked since. The
+ * Dock lays the theme on and knows (`frameWithTheme`).
  */
 export function batches(base: Values, present: Values): Record<string, unknown>[] {
   const changed = changesBetween(base, present).map((c) => c.path).filter((path) => !path.startsWith("chat."));
-  const theme = changed.includes("theme.preset") ? Object.keys(packChanges(String(present["theme.preset"]), present)) : [];
-  const paths = [...new Set([...theme, ...changed])].filter((path) => path in present);
+  const theme = changed.includes("theme.preset") ? packChanges(String(present["theme.preset"]), base) : {};
+  const paths = [...new Set([...Object.keys(theme), ...changed])].filter((path) => path in present && !(path === FRAME && theme[path] === present[path]));
   const out: Record<string, unknown>[] = [];
   for (let i = 0; i < paths.length; i += BATCH) out.push(Object.fromEntries(paths.slice(i, i + BATCH).map((path) => [path, present[path]])));
   return out;
