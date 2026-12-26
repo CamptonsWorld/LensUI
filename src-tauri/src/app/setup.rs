@@ -789,13 +789,8 @@ pub(crate) fn run_setup(
     // Window styling (borders, title bars, roundness, the window buttons) starts when Lens takes over
     // the desktop, so other apps' windows change once, in the same moment as everything else, and
     // during an update switch they keep the old Lens's identical styling until then (DESIGN.md §9.4).
-    {
-        let styling = initial_config.clone();
-        crate::app::loadguard::on_reveal(&handle, move |_| {
-            // Until setup is finished or skipped this waits (app::first_setup, docs/SAFETY_STANDARDS.md S4).
-            crate::app::first_setup::start_styling_or_hold(&styling);
-        });
-    }
+    // Until setup is finished or skipped this waits (app::first_setup, docs/SAFETY_STANDARDS.md S4).
+    crate::app::loadguard::on_reveal(&handle, |_| crate::app::first_setup::start_styling_or_hold());
     // Auto-register startup in release builds when enabled
     #[cfg(not(debug_assertions))]
     if initial_config.func.run_on_startup {

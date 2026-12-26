@@ -191,8 +191,9 @@ time"), or through the crash-loop guard (§6).
 Both work by holding config values off **in memory only**. `config.json` keeps what the person
 chose: every save puts the stored value back for a switch that is still held off, and a switch the
 person turns on during the run keeps the new choice. "Remove all Lens changes" releases the hold
-first, so what it switches off is written as off. A first setup done in Safe Mode is written as it
-is for the window buttons: until then `config.json` only holds Lens's default, and Skip means none.
+first, so what it switches off is written as off. One exception: when a first setup ends in Safe Mode,
+the window buttons are saved as setup left them. Until then `config.json` held only Lens's default,
+and putting that back would undo a Skip.
 
 Limits: features with their own settings file (living wallpapers, the Magic menu, voice) are not
 in the table. In Safe Mode the ones that need a hook stay off because no hook is installed; the
@@ -250,7 +251,7 @@ Safety net until Lens restarts.
 | Every WebView2 renderer killed | `tests/e2e/failsafe.mjs`, `loadguard` unit tests | The Lens process survives; the Dock page is reloaded |
 | A page outside the Dock's renderer freezes, then crashes | `tests/e2e/failsafe.mjs` (`engine-split`), `app::page_share` unit tests | The Dock, Top Bar and desktop tab keep answering and are not reloaded; the other page comes back |
 | The HKCU Run key refuses writes | `tests/e2e/failsafe.mjs` | The command reports an error; Lens keeps running |
-| A first start with setup pending: the full-screen setup opens, settings are saved six times, then setup's hand-off opens the Lens Browser welcome | `tests/e2e/failsafe.mjs` (`first-run-windows`, with `LENS_E2E_FIRST_RUN_WINDOWS=1`) | Lens stays up and keeps answering through every save and after the welcome opens. The cause of the old failure here was a main-thread stack overflow on a settings save in the debug build (`0xC00000FD`); Windows builds now link an 8 MB main-thread stack (`src-tauri/build.rs`) |
+| A first start with setup pending: the full-screen setup opens, settings are saved six times, then setup's hand-off opens the Lens Browser welcome | `tests/e2e/failsafe.mjs` (`first-run-windows`, with `LENS_E2E_FIRST_RUN_WINDOWS=1`) | Lens stays up and keeps answering through every save and after the welcome opens. Notepad is as Windows draws it while setup is open and after Skip. The cause of the old failure here was a main-thread stack overflow on a settings save in the debug build (`0xC00000FD`); Windows builds now link an 8 MB main-thread stack (`src-tauri/build.rs`) |
 | A callback panics; an OS call hangs, crashes or keeps failing | `guard`, `call`, `breaker` unit tests | Caught and counted; typed error; the feature is paused after three faults; an honest error never pauses anything |
 | Any order of show, hide and late acknowledgements | `surface_state` unit tests (every sequence of six requests) | The machine stays consistent; only the current hide can hide the window |
 | Dev or asset server unreachable | `app/loadguard.rs`, `app/autostart_guard.rs` (B-21) | The window stays hidden and click-through, is retried with backoff; then the taskbar comes back |

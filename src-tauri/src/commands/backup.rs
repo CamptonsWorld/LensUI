@@ -49,10 +49,8 @@ pub(crate) fn import_backup_cmd(
         if report.restored.iter().any(|name| name == crate::buddy::keep::FILE) {
             crate::buddy::restored(&app);
         }
-        let cfg = config::replace(config::load_config_for_run());
-        apply_theme_to_system(&cfg, true);
-        position_dock_and_bars(&app, &cfg);
-        let _ = app.emit("lens://config-updated", &*cfg);
+        // As if each of them had just been changed in Settings: window buttons, tiling, shortcuts and all.
+        crate::commands::theme::apply_config(&app, config::load_config_for_run());
         Ok(report)
     })
 }
@@ -107,4 +105,17 @@ pub(crate) fn uninstall_lens_completely_cmd() -> Result<(), String> {
         .spawn()
         .map(|_| ())
         .map_err(|e| format!("Couldn't start Uninstall Lens completely: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    /// What a backup brings back goes the way of every change in Settings. It used to swap the settings by
+    /// itself, and the window buttons, tiling and shortcuts in them waited for the next start.
+    #[test]
+    fn a_restored_backup_is_applied_like_any_change() {
+        let src = include_str!("backup.rs");
+        let restore = src.split("fn import_backup_cmd(").nth(1).and_then(|s| s.split("fn remove_all_lens_changes_cmd(").next()).unwrap();
+        assert!(restore.contains("apply_config(&app, config::load_config_for_run())"));
+        assert!(!restore.contains("config::replace("));
+    }
 }

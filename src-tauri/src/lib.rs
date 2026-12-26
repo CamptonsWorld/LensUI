@@ -176,7 +176,7 @@ use win_windows::{
 use app::{setup::*, tray::*, watcher::*, AppState};
 // Only the areas whose items are called by bare name from elsewhere are imported here.
 use commands::{
-    mcp::*, notifications::*, surfaces::*, system::*, theme::*, wallpaper::*, workspaces::*,
+    mcp::*, notifications::*, surfaces::*, system::*, wallpaper::*, workspaces::*,
 };
 
 /// Gives a `generate_handler!` closure its type, so two handlers can be composed (Mission

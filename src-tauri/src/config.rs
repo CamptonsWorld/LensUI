@@ -334,7 +334,7 @@ fn default_popout_close_delay() -> String {
     "normal".into()
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WindowControlsConfig {
     pub enabled: bool,

@@ -19,7 +19,8 @@
 //   registry-denied  the HKCU Run key is made read-only, then "start with Windows" is switched
 //                    on: the command reports the failure, Lens keeps running.
 //   first-run-windows  a first start with the real first-run windows (setup, then the Lens
-//                    Browser welcome after setup's hand-off): settings saves keep Lens up.
+//                    Browser welcome after setup's hand-off): settings saves keep Lens up, and
+//                    Notepad is as Windows draws it while setup is open and after Skip.
 //   guardian-killed  Lens hides the taskbar and makes Notepad see-through, then is killed with
 //                    `taskkill /T /F` (End process tree): its guardian brings the taskbar back
 //                    and makes Notepad opaque again within seconds, then tidies up and exits.
@@ -266,6 +267,9 @@ const guardianCount = () => Number(ps("(Get-Process | Where-Object { $_.ProcessN
 const guardianLog = () => (existsSync(GUARDIAN_LOG) ? readFileSync(GUARDIAN_LOG, "utf8") : "");
 const journalOf = (pid) => join(GUARDIAN_DIR, `lens-${pid}.json`);
 
+const openNotepad = () => spawn("notepad.exe", [], { stdio: "ignore", detached: true }).unref();
+const notepadWindow = () => ps("(Get-Process notepad -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1).MainWindowHandle");
+
 /** Lens with the taskbar hidden and other apps' windows made see-through (glass opacity 60 %).
  *  The settings before are kept and put back by `restoreConfig` once the scenario is over. */
 let configBefore = null;
@@ -285,14 +289,14 @@ function restoreConfig() {
  *  the guardian runs and the journal says so. Returns { s, notepad } (notepad: hwnd or ""). */
 async function startGuarded(problems) {
   configForGuardian();
-  spawn("notepad.exe", [], { stdio: "ignore", detached: true }).unref();
+  openNotepad();
   const s = await startLens({ LENS_SAFE_MODE_CHOICE: "normal" });
   await waitForSurface(s, "dock");
   expect(problems, await waitFor(() => !taskbarVisible(), 20000), "Lens did not hide the taskbar (this scenario needs it hidden)");
   expect(problems, await waitFor(() => guardianCount() > 0, 20000), "no lens-guardian process is running next to Lens");
   const journal = journalOf(s.proc.pid);
   expect(problems, await waitFor(() => existsSync(journal) && readJson(journal).taskbarHidden === true, 10000), "the guardian's journal does not say the taskbar is hidden");
-  const notepad = ps("(Get-Process notepad -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1).MainWindowHandle");
+  const notepad = notepadWindow();
   const styled = !!notepad && (await waitFor(() => isLayered(notepad), 20000));
   if (!styled) console.log("      (Lens did not make Notepad see-through on this runner; the window part is not checked)");
   return { s, notepad: styled ? notepad : "" };
@@ -726,15 +730,21 @@ const SCENARIOS = [
   },
   {
     id: "first-run-windows",
-    title: "a first start opens setup and then the browser welcome, and settings saves keep Lens up",
+    title: "a first start opens setup and then the browser welcome, settings saves keep Lens up, and Skip leaves other apps alone",
     async run(problems) {
       // The windows Lens opens by itself on a first start (the full-screen setup, then Lens Browser
       // on its welcome) once took the process down in this suite: a settings save ran out of main
       // thread stack while they were up (fixed in build.rs). Automated runs normally keep those
       // windows shut; LENS_E2E_FIRST_RUN_WINDOWS=1 turns the real behaviour back on.
-      const cfg = readJson(CONFIG);
+      const before = readFileSync(CONFIG, "utf8");
+      const cfg = JSON.parse(before);
       cfg.onboardingCompleted = false;
+      // Lens's own frames, and see-through enough to tell from outside which windows wear them.
+      cfg.windowControls.enabled = true;
+      cfg.windowControls.frameStyle = "obsidian-hairline";
+      cfg.theme.glassOpacity = 0.7;
       writeFileSync(CONFIG, JSON.stringify(cfg));
+      openNotepad();
       const s = await startLens({ LENS_SAFE_MODE_CHOICE: "normal", LENS_E2E_FIRST_RUN_WINDOWS: "1" });
       try {
         const dock = await waitForSurface(s, "dock");
@@ -747,8 +757,15 @@ const SCENARIOS = [
           await invoke(dock, "save_config_cmd", { newConfig: live }).catch((e) => problems.push(`save ${i + 1} failed: ${e.message}`));
         }
         expect(problems, s.proc.exitCode === null, `Lens went down during settings saves with setup open (exit ${s.proc.exitCode})`);
-        // Finish setup the way the setup page does: mark it done and send its hand-off.
+        await sleep(2000);
+        const notepad = notepadWindow();
+        if (!notepad) console.log("      (no Notepad window on this runner; what Lens does to other apps is not checked)");
+        if (notepad) expect(problems, !isLayered(notepad), "Lens changed another app's window while setup was still open (docs/SAFETY_STANDARDS.md S4)");
+        // Leave setup the way its Skip does (src/setup/flow.ts): mark it done, leave other apps Windows' own
+        // frames and buttons, and send its hand-off.
         live.onboardingCompleted = true;
+        live.windowControls.enabled = false;
+        live.windowControls.frameStyle = "windows";
         await invoke(dock, "save_config_cmd", { newConfig: live }).catch((e) => problems.push(`finishing setup failed: ${e.message}`));
         await invoke(dock, "plugin:event|emit", { event: "lens://setup/first-run-done", payload: null }).catch((e) => problems.push(`the hand-off could not be sent: ${e.message}`));
         // The welcome opens once per PC: an earlier E2E step may already have set Lens Browser up,
@@ -760,11 +777,16 @@ const SCENARIOS = [
         await sleep(6000);
         expect(problems, s.proc.exitCode === null, `Lens went down after the browser welcome opened (exit ${s.proc.exitCode})`);
         expect(problems, !!(await invoke(dock, "get_config").catch(() => null)), "Lens stopped answering after the browser welcome opened");
+        // The take-over is over by now. It once went by the settings read at the start.
+        expect(problems, s.logs.join("").includes("taking over the desktop"), "Lens never took over the desktop after setup");
+        if (notepad) expect(problems, !isLayered(notepad), "after Skip, Lens put its frames on another app's window anyway (docs/SAFETY_STANDARDS.md S4)");
         live.theme.glassOpacity = 0.72;
         await invoke(dock, "save_config_cmd", { newConfig: live }).catch((e) => problems.push(`a save after the welcome failed: ${e.message}`));
         expect(problems, s.proc.exitCode === null, "Lens went down on a settings save with the browser welcome open");
       } finally {
         await quitLens(s);
+        closeNotepad();
+        writeFileSync(CONFIG, before);
       }
     },
   },

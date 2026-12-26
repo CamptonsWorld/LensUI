@@ -150,6 +150,12 @@ pub(crate) fn save_config_cmd(app: AppHandle, window: tauri::Window, new_config:
     Ok(())
 }
 
+/// Pure: whether the window buttons' engine has to hear of a save. It asks about the whole of
+/// `windowControls`, so a new switch there can't be left waiting for a restart.
+fn buttons_changed(prev: &LensConfig, new: &LensConfig) -> bool {
+    prev.window_controls != new.window_controls || prev.theme.border_radius != new.theme.border_radius
+}
+
 /// What a settings save changes: Lens follows the new values, the snapshot is published, the
 /// write is queued and every window hears `lens://config-updated`. Returns the saved settings.
 pub(crate) fn apply_config(app: &AppHandle, new_config: LensConfig) -> std::sync::Arc<LensConfig> {
@@ -225,13 +231,14 @@ pub(crate) fn apply_config(app: &AppHandle, new_config: LensConfig) -> std::sync
         let _ = crate::win_theme::restore_windows_accent();
         crate::app::theme_apply::forget_written_accent();
     }
-    // Not while a first run holds other apps' windows back until setup is done (app::first_setup).
-    if dwm_changed && !crate::app::first_setup::styling_held() {
+    // Other apps' windows wait until setup is done, also while it is still open (app::first_setup).
+    let wait = crate::app::first_setup::setup_pending(&new_config);
+    if dwm_changed && !wait {
         apply_theme_to_system(&new_config, accent_changed);
     }
     // The experimental in-app hook follows its switch at once, both ways: on installs it (when
     // the guard says it is safe), off removes it from every app without a restart.
-    if new_config.func.injected_hook && !prev_config.func.injected_hook {
+    if new_config.func.injected_hook && !prev_config.func.injected_hook && !wait {
         win_dwm_engine::start_dwm_hook_engine();
     } else if !new_config.func.injected_hook && prev_config.func.injected_hook {
         win_dwm_engine::stop_dwm_hook_engine();
@@ -275,21 +282,14 @@ pub(crate) fn apply_config(app: &AppHandle, new_config: LensConfig) -> std::sync
         crate::clip::service::set_session(false);
     }
 
-    #[cfg(windows)]
-    if prev_config.window_controls.enabled != new_config.window_controls.enabled
-        || prev_config.window_controls.order != new_config.window_controls.order
-        || prev_config.window_controls.style != new_config.window_controls.style
-        || prev_config.window_controls.position != new_config.window_controls.position
-        || prev_config.window_controls.excluded_processes != new_config.window_controls.excluded_processes
-        || prev_config.window_controls.frame_style != new_config.window_controls.frame_style
-        || prev_config.theme.border_radius != new_config.theme.border_radius
-    {
+    if buttons_changed(&prev_config, &new_config) {
+        #[cfg(windows)]
         win_caption_engine::set_caption_engine_config(&new_config.window_controls, new_config.theme.border_radius);
     }
 
-    crate::app::first_setup::on_config_saved(&prev_config, &new_config);
     crate::app::hotkeys::on_config_saved(&app, &prev_config, &new_config);
     let saved = config::replace(new_config);
+    crate::app::first_setup::on_config_saved(&prev_config, &saved);
     config::queue_config_save(saved.clone());
     let _ = app.emit("lens://config-updated", &*saved);
     saved
@@ -543,4 +543,34 @@ pub(crate) async fn save_lenstheme_dialog_cmd(
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{json, Value};
+
+    #[test]
+    fn every_switch_of_the_window_buttons_reaches_their_engine() {
+        let before = LensConfig::default();
+        assert!(!buttons_changed(&before, &before.clone()));
+        // Each of them in turn, so one that is added later is asked about too.
+        let controls = serde_json::to_value(&before.window_controls).unwrap();
+        for (key, value) in controls.as_object().unwrap() {
+            let other = match value {
+                Value::Bool(on) => json!(!on),
+                Value::String(s) => json!(format!("{s}-other")),
+                Value::Array(_) => json!(["notepad.exe"]),
+                v => panic!("{key} is {v}: say here what else it can be"),
+            };
+            let mut doc = controls.clone();
+            doc[key] = other;
+            let mut after = before.clone();
+            after.window_controls = serde_json::from_value(doc).unwrap();
+            assert!(buttons_changed(&before, &after), "{key}");
+        }
+        let mut after = before.clone();
+        after.theme.border_radius += 1;
+        assert!(buttons_changed(&before, &after));
+    }
 }

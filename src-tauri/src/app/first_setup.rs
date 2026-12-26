@@ -110,22 +110,23 @@ pub(crate) fn setup_pending(cfg: &crate::config::LensConfig) -> bool {
     !cfg.onboarding_completed
 }
 
-/// Starts window styling now, or holds it until setup is finished or skipped.
-pub(crate) fn start_styling_or_hold(cfg: &crate::config::LensConfig) {
+/// Starts window styling now, or holds it until setup is finished or skipped. It reads the settings as
+/// they are by then: on a first run Finish or Skip has just saved what the person chose, long after Lens
+/// read its settings at the start.
+pub(crate) fn start_styling_or_hold() {
+    // Held first and then looked at, so a Finish in between starts it once: here or in `on_config_saved`.
+    STYLING_HELD.store(true, Ordering::SeqCst);
     if setup_pending(&crate::config::snapshot()) {
-        STYLING_HELD.store(true, Ordering::SeqCst);
         crate::tester::log("info", "first-run", "other apps' windows are left alone until setup is done");
         return;
     }
-    start_styling(cfg);
+    if STYLING_HELD.swap(false, Ordering::SeqCst) {
+        start_styling(&crate::config::snapshot());
+    }
 }
 
-/// True while window styling waits for setup.
-pub(crate) fn styling_held() -> bool {
-    STYLING_HELD.load(Ordering::SeqCst)
-}
-
-/// Called on every settings save: setup just finished (or was skipped), so start what was held.
+/// Called on every settings save, once `new` is what `config::snapshot` gives: setup just finished (or was
+/// skipped), so start what was held.
 pub(crate) fn on_config_saved(prev: &crate::config::LensConfig, new: &crate::config::LensConfig) {
     if setup_pending(prev) && !setup_pending(new) && STYLING_HELD.swap(false, Ordering::SeqCst) {
         crate::tester::log("info", "first-run", "setup done: window styling starts");
@@ -175,6 +176,13 @@ mod tests {
         assert!(setup_pending(&cfg), "fresh config");
         cfg.onboarding_completed = true;
         assert!(!setup_pending(&cfg));
+    }
+
+    /// With the settings read at the start, Lens's frames and buttons went on every other app moments after Skip.
+    /// tests/e2e/failsafe.mjs looks at a real window (first-run-windows).
+    #[test]
+    fn the_take_over_goes_by_the_settings_of_that_moment() {
+        assert!(include_str!("setup.rs").contains("on_reveal(&handle, |_| crate::app::first_setup::start_styling_or_hold())"));
     }
 
     #[test]
