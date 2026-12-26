@@ -183,7 +183,7 @@ export default function AiApplyBridge({ config, update, openSettings, startTimer
 
 ## Script assistant: what it understands
 
-`ai_intent` actions are listed below, read strictly: a question is never a command, and a name nothing on this PC has comes back with a confidence of 0.6 and `_not_here: true`. The tables in `intent.rs`, `said.rs`, `everyday.rs` and `several.rs` test every phrasing they name.
+`ai_intent` actions are listed below, read strictly: a question is never a command, and a name nothing on this PC has comes back with a confidence of 0.6 and `_not_here: true`. The tables in `intent.rs`, `said.rs`, `everyday.rs`, `reminders.rs` and `several.rs` test every phrasing they name.
 
 | Action | Examples |
 |---|---|
@@ -213,7 +213,7 @@ These run only from the person's own sentence. No model and no MCP client is giv
 | `change_setting` | About 50 of Lens's own settings: "hide the dock", "bigger text", "make the dock wooden", "put the clock in the middle" |
 | `control_music` / `app_volume` / `switch_sound` | "pause the music", "next song on Spotify", "mute Chrome", "set Discord to 40%", "use my headphones" |
 | `set_radio` | "turn on Bluetooth", "wifi off" |
-| `set_alarm` / `change_timer` | "wake me at 7", "alarm at 6:30 on Friday", "remind me every Monday at 9 to take the bins out", "cancel the timer" |
+| `set_alarm` / `change_timer` | "wake me at 7", "alarm at 6:30 on Friday", "remind me every Monday at 9 to take the bins out", "cancel the timer" (`ai/reminders.rs`: a day before "to" is when, and a day after it is part of what to do unless it stands by the time. An alarm rings within a week or every week; an end like "until June" and a date like "on December 28" are refused, not guessed at) |
 | `tell_when` / `waiting` | "tell me when the download is done", "tell me when Blender closes", "let me know when the battery is at 80%", "remind me to stretch every hour", "stop reminding me", "stop waiting", "what are you waiting for" (`ai/tell.rs`, [the plan](plans/tell-me-when.md)) |
 | `when_do` / `when_ask` | "pause the music when Blender closes", "turn on dark mode at 8", "open Slack every weekday at 9", "open Slack when I'm back". `when_ask` is the same for what has a card of its own: "when the download is done, shut down the PC", "close Spotify in 10 minutes" asks first, and gives a minute's notice then (`ai/once.rs`, `tellme/then.rs`) |
 | `catch_up` | "what did I miss", "anything new while I was gone", "what's my day like", "what's on tomorrow": read from this PC's notifications, the Lens calendar and Lens Timer, and shown or said ([the plan](plans/what-did-i-miss.md)) |

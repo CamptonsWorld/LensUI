@@ -31,7 +31,10 @@ passed on it and Campton has said yes, because every merge restarts Campton's Le
    - Never stuck. **In.**
    - Everyday glitches. **In.**
    - Lighter at rest. **In.**
-3. **What the tries below turn up.**
+3. **Reminders, said more ways.** "Tomorrow at 9 remind me to call the bank", "wake me up at 6 for work"
+   and "remind me to buy dog food tomorrow after work at 5:30" ring on the day and at the time they say. For
+   "until June" or "next month", which Lens Timer can't keep, Lens sets nothing.
+4. **What the tries below turn up.**
 
 ## It can go out when
 
@@ -67,6 +70,7 @@ ones in "Then get on with something else". Write what happened in the last colum
 | "mute Spotify, hide the Dock and open Notepad" | All three, in that order | |
 | "what is focus mode", then "should I restart" | You only get an answer | |
 | "icon size" | Settings opens there, with a ring round it | |
+| "tomorrow at 9 remind me to call the bank", then "remind me every weekday at 5 to get up and stretch" | Lens Timer has both, on the days and at the times you said | |
 | "switch to Spotify", with Spotify in front | Spotify stays open | |
 | "close this window" | Lens asks first, then closes the app you were in | |
 

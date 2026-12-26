@@ -7,6 +7,7 @@
 
 use super::everyday::{self, time_of};
 use super::intent::{self, ArgV, RawIntent};
+use super::reminders;
 use super::several::{self, Kind};
 use super::{calc, tell, tools};
 use crate::tellme::then::{self, Call};
@@ -123,8 +124,11 @@ fn tidy(say: &str) -> &str {
 
 /// "Remind me to stretch every hour", "every 20 minutes tell me to look away from the screen".
 fn every_so_often(t: &str) -> Option<RawIntent> {
+    if !["every", "evry", "everry", "hourly"].iter().any(|w| t.contains(w)) {
+        return None;
+    }
     let hourly = ["set an hourly reminder ", "set hourly reminders ", "remind me hourly "].iter().find_map(|p| t.strip_prefix(p));
-    let t = hourly.map_or_else(|| everyday::reminding(t), |rest| format!("remind me every hour {rest}"));
+    let t = hourly.map_or_else(|| reminders::reminding(t), |rest| Some(format!("remind me every hour {rest}")))?;
     let t = t.strip_suffix(" hourly").map_or(t.clone(), |rest| format!("{rest} every hour"));
     let spaced = format!(" {t}");
     let i = spaced.find(" every ")?;
@@ -140,7 +144,10 @@ fn every_so_often(t: &str) -> Option<RawIntent> {
         (before, "" | "from now on" | "while i work" | "while i'm working" | "today") => asks(before)?,
         _ => return None,
     };
-    let own = ["to ", "that ", "about "].iter().any(|p| what.strip_prefix(p).is_some_and(|w| !w.trim().is_empty()));
+    // "Remind me every hour not to slouch".
+    let what = reminders::own_words(&what);
+    let what = what.strip_prefix("to not to ").map_or(what.clone(), |rest| format!("not to {rest}"));
+    let own = ["to ", "that ", "about ", "not to "].iter().any(|p| what.strip_prefix(p).is_some_and(|w| !w.trim().is_empty()));
     own.then(|| everyday::intent("tell_when", &[("what", ArgV::S("every".into())), ("secs", ArgV::N(secs as f64)), ("label", ArgV::S(what))], 0.93))
 }
 
@@ -162,27 +169,36 @@ fn span(s: &str) -> Option<i64> {
 
 /// "Turn on dark mode every day at 8", "every weekday at 9 open Slack".
 fn on_days(t: &str) -> Option<RawIntent> {
-    let (rest, days, half) = everyday::take_days(t)?;
-    // An alarm is Lens Timer's: "set an alarm every weekday at 7" doesn't open Timer at 7.
-    if let Some(alarm) = everyday::alarm(t) {
+    let t = &reminders::full_days(t);
+    // An alarm is Lens Timer's: "set an alarm every weekday at 7" doesn't open Timer at 7. Said the other way round,
+    // "every morning at 9 remind me to take my pills", everything after "remind me" is what to do.
+    if t.contains(" remind me ") {
+        return reminders::alarm(t);
+    }
+    let often = reminders::take_days(t)?;
+    let (rest, days, half) = (often.rest(), often.days, often.half);
+    if let Some(alarm) = reminders::alarm(t) {
         return Some(alarm);
     }
-    // So is one said the other way round: "every morning at 9 remind me to take my pills".
     let turned = |asking: &str| rest.strip_prefix("at ")?.split_once(asking).map(|(time, what)| (time.trim_end_matches(',').to_string(), format!("{}{what}", asking.trim_start())));
-    if let Some((time, asked)) = [" remind me ", " wake me up", " set an alarm"].iter().find_map(|a| turned(a)) {
+    if let Some((time, asked)) = [" wake me up", " set an alarm"].iter().find_map(|a| turned(a)) {
         let (h, m, either) = time_of(&time)?;
-        let h = if either && !half.is_empty() { everyday::in_half(h as i64, half) } else { h as i64 };
+        let h = if either && !half.is_empty() { reminders::in_half(h as i64, half) } else { h as i64 };
         let time = if either && half.is_empty() { time } else { format!("{h:02}:{m:02}") };
-        return everyday::alarm(&format!("{asked} at {time}{}", everyday::days_words(days as i64).to_lowercase()));
+        let days = reminders::after_midnight(days, half, h as u8);
+        return reminders::alarm(&format!("{asked} at {time}{}", everyday::days_words(days as i64).to_lowercase()));
+    }
+    if often.goes_on() {
+        return None;
     }
     let found = condition_first(&rest).or_else(|| command_first(&rest))?;
     let (_, mut args) = tools::tool_for_intent(&found)?;
     let when = args.get_mut("when").filter(|w| w["what"] == "at" && w.get("day").is_none())?;
     if when["either"] == json!(true) && !half.is_empty() {
-        when["hour"] = json!(everyday::in_half(when["hour"].as_i64()?, half));
+        when["hour"] = json!(reminders::in_half(when["hour"].as_i64()?, half));
         when["either"] = json!(false);
     }
-    when["days"] = json!(days);
+    when["days"] = json!(reminders::after_midnight(days, half, when["hour"].as_i64()? as u8));
     let (when, calls) = (when.clone(), args["do"].clone());
     let tool = if found.action == "when_ask" { "when_ask" } else { "when_do" };
     Some(everyday::intent(tool, &[("when", ArgV::J(when)), ("do", ArgV::J(calls))], 0.93))
@@ -250,7 +266,7 @@ fn clock(c: &str) -> Option<When> {
     let (time, day, half) = found.unwrap_or((c.to_string(), "", ""));
     let (mut h, m, mut either) = time_of(&time)?;
     if either && !half.is_empty() {
-        (h, either) = (everyday::in_half(h as i64, half) as u8, false);
+        (h, either) = (reminders::in_half(h as i64, half) as u8, false);
     }
     if either && day == "tomorrow" {
         // Tomorrow at 7 is the morning, tomorrow at 3 is not.
@@ -284,6 +300,10 @@ fn follows(when: When, say: &str) -> Option<RawIntent> {
         }
         args.push(("label", ArgV::S(words.trim().to_string())));
         return Some(everyday::intent("tell_when", &args, 0.93));
+    }
+    // "Open slack on friday at 5" isn't for the next 5 o'clock.
+    if what == "at" && (reminders::has_days(say) || say.contains(" remind me ")) {
+        return None;
     }
     let calls = steps(&when, &what, say)?;
     let tool = if then::asks(&calls) { "when_ask" } else { "when_do" };
@@ -483,6 +503,8 @@ mod tests {
             let i = intent::parse(said).unwrap();
             assert_eq!((i.arg_num("hour"), i.arg_num("days"), i.arg_str("day"), i.arg_str("label")), (Some(9.0), Some(days), None, Some(label)), "{said}");
         }
+        let i = intent::parse("every monday, every wednesday and every friday at 9 remind me to water the plants").unwrap();
+        assert_eq!((i.arg_num("hour"), i.arg_num("days"), i.arg_str("label")), (Some(9.0), Some(21.0), Some("water the plants")));
         assert_eq!(intent::parse("every day at 9 remind me to swim except on friday"), None);
         // It rings: opening Timer at 7 is not what they asked for.
         for said in [

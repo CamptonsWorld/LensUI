@@ -42,7 +42,7 @@ New intents in `ai/intent.rs` are used by voice, the palette's "Do it" and `ai_r
 - **low:** `window_action`, `move_window`, `open_overview`, `set_dock_style`, `next_wallpaper`, `set_wallpaper_scene`, `set_calm_mode`
 - **confirm:** `lock_screen`
 
-The sentences only a person can say (`ai/said.rs` for Lens's settings, `ai/everyday.rs` for music, sound, alarms, websites and the rest, `ai/several.rs` for several at once) are read here too, with their own risks; [AI.md](AI.md) lists them. Where this Lens can use other apps (`LENS_PC_CONTROL`), "click Save" and "read this window to me" work by voice as well, after the wake word or with the key held, and never while Lens waits for a yes or a no. A step in another app that needs an OK shows the approval card, and a spoken yes doesn't answer it.
+The sentences only a person can say (`ai/said.rs` for Lens's settings, `ai/everyday.rs` for music, sound, alarms, websites and the rest, `ai/reminders.rs` for the days and times of a reminder, `ai/several.rs` for several at once) are read here too, with their own risks; [AI.md](AI.md) lists them. Where this Lens can use other apps (`LENS_PC_CONTROL`), "click Save" and "read this window to me" work by voice as well, after the wake word or with the key held, and never while Lens waits for a yes or a no. A step in another app that needs an OK shows the approval card, and a spoken yes doesn't answer it.
 
 `close_app` and `create_note` stay **confirm**. Dictation and paste are **voice-only**. They are not AI tools, because the registry still blocks `type_text` and `press_keys` for AI, and every use goes through `safety::dictation_allowed`.
 
