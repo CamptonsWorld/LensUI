@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { editDesktopWidgets } from "../deskwidgets/api";
 import { invoke } from "@tauri-apps/api/core";
+import { emit } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   Bookmark, BookmarkPlus, Globe, Layers, Lightbulb, Maximize2, Minus, Monitor, PanelLeft, PanelRight, Palette, Pin,
@@ -210,8 +211,8 @@ export const MagicSurface: React.FC<{ initial?: MagicInitial }> = ({ initial }) 
           return err ? note(err, false) : undefined;
         }
         if (verb === "rule") {
-          await invoke("open_surface", { label: "settings" }).catch(logFail("Magic", "open Settings"));
-          return note("Opened Settings › Windows & Quick to style this app.");
+          await invoke("open_surface", { label: "settings" }).then(() => emit("lens://settings-tab", "keys#styling")).catch(logFail("Magic", "open Settings"));
+          return note("Opened Settings › Windows & Keys › Window styling. Style this app there.");
         }
         if (verb === "shelf") {
           await shelfMicroSave({ kind: "text", title: t.label, text: t.label, source_app: t.app });

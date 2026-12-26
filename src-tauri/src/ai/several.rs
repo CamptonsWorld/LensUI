@@ -58,7 +58,8 @@ pub fn kind(said: &str, i: &RawIntent, known: &dyn Fn(&str) -> bool) -> Option<K
 /// joke"), and one command was found in it.
 pub fn half_read(said: &str, i: &RawIntent, known: &dyn Fn(&str) -> bool) -> bool {
     let said = intent::bare(said);
-    pieces(said).len() > 1 && matches!(kind(said, i, known), Some(Kind::Whole | Kind::Named { known: false }))
+    // An alarm takes every word or isn't one: "remind me to buy milk and eggs at 5".
+    i.action != "set_alarm" && pieces(said).len() > 1 && matches!(kind(said, i, known), Some(Kind::Whole | Kind::Named { known: false }))
 }
 
 /// `Mute Spotify, then hide the Dock`, from what each part does.
@@ -334,7 +335,7 @@ mod tests {
     fn half_a_sentence_is_told_from_a_whole_one() {
         let half = |said: &str| half_read(said, &intent::parse(said).unwrap_or_else(|| panic!("not read: {said}")), &|n| APPS.contains(&n));
         assert!(half("open notepad and write a poem about the sea"));
-        for said in ["open Command and Conquer", "search the web for salt and pepper", "open Notepad", "Lens, open Paint", "remind me at 5pm to buy milk and eggs"] {
+        for said in ["open Command and Conquer", "search the web for salt and pepper", "open Notepad", "Lens, open Paint", "remind me at 5pm to buy milk and eggs", "remind me to buy milk and eggs at 5pm", "remind me to water the plants on mondays, wednesdays and fridays at 9"] {
             assert!(!half(said), "{said}");
         }
     }

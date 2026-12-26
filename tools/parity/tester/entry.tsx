@@ -7,7 +7,7 @@ import "../../../src/surfaces/ControlCenterSurface.css";
 import { useLensState } from "../../../src/hooks/useLensState";
 import { TesterHub, TesterBadge, type TesterTab } from "../../../src/tester/TesterHub";
 import type { BuildInfo } from "../../../src/tester/model";
-import example from "../../../docs/tester/LATEST.example.json";
+import { BUILD_INFO } from "../../../src/tester/buildInfo";
 
 const p = new URLSearchParams(location.search);
 const scene = p.get("scene") || "new";
@@ -31,8 +31,7 @@ const info: BuildInfo = {
   sha: "4f2c9e1b7a30",
   builtAt: "2026-11-23T12:20:00Z",
   commits: scene === "empty" ? [] : commits,
-  latest: scene === "empty" ? null : example,
-  latestSource: "example",
+  latest: scene === "empty" ? null : (BUILD_INFO as BuildInfo).latest,
 };
 
 function App() {

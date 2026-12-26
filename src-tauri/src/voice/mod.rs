@@ -126,6 +126,8 @@ pub struct ResultEvent {
     /// What the person asked for is shown and spoken by itself (an answer, a window read out), so a
     /// talk leaves this line out.
     pub unspoken: bool,
+    /// `message` is what the person asked to hear ("what did I miss"), not what Lens did.
+    pub answer: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -142,11 +144,12 @@ pub struct VoiceStatus {
     pub conversation: bool,
 }
 
+/// What waits for a yes. `answer`: it ends in something the person asked to hear ([`answers`]).
 enum Pending {
-    Tool { name: &'static str, args: Value, label: String },
+    Tool { name: &'static str, args: Value, label: String, answer: bool },
     Command(Box<VoiceCommand>),
     ShelfClear,
-    Chain(Vec<(&'static str, Value)>, String),
+    Chain { calls: Vec<(&'static str, Value)>, label: String, answer: bool },
 }
 
 struct Inner {
@@ -368,12 +371,14 @@ fn result(mut ev: ResultEvent) {
         }
     }
     // Read aloud only what the user needs to hear (questions, answers, refusals).
-    if speak && (matches!(ev.status, "confirm" | "suggest" | "refused") || ev.command.as_deref() == Some("calculate")) {
+    let (sum, answer) = (ev.command.as_deref() == Some("calculate"), ev.answer);
+    if speak && (matches!(ev.status, "confirm" | "suggest" | "refused") || sum || answer) {
         let text = if ev.status == "confirm" { format!("{} Say yes or no.", ev.label) } else { ev.message.clone() };
-        // "Read that back" is for answers: a question or a refusal doesn't take their place.
-        let answers = ev.command.as_deref() == Some("calculate");
         std::thread::spawn(move || {
-            if let Err(e) = say_line(&text, &AskedManner::default(), answers) {
+            // An answer can be long, so there is a key that stops it. "Read that back" is for sums and
+            // answers: a question or a refusal doesn't take their place.
+            let said = if answer { read_out(&text) } else { say_line(&text, &AskedManner::default(), sum) };
+            if let Err(e) = said {
                 crate::tester::log("warn", "voice", &format!("Not read aloud: {e}"));
             }
         });
@@ -1364,10 +1369,20 @@ fn help(open: bool) {
     apply_ui("help", json!({ "open": open }));
 }
 
+/// Pure: whether a command is a question Lens answers itself: "what did I miss", "what's on tomorrow",
+/// "what are you waiting for". (A sum is its own label: "12 × 7 = 84".)
+fn answers(cmd: &VoiceCommand) -> bool {
+    let asks = |i: &crate::ai::intent::RawIntent| i.action == "catch_up" || i.action == "waiting" && i.arg_str("do") == Some("list");
+    match cmd {
+        VoiceCommand::Intent(i) => asks(i),
+        VoiceCommand::Chain(all) => all.iter().any(asks),
+        _ => false,
+    }
+}
+
 fn done(heard: String, cmd: &VoiceCommand, confidence: f32, message: String, undo: Option<String>) {
     use VoiceCommand::*;
-    result(ResultEvent {
-        status: "done",
+    tell_done(ResultEvent {
         heard,
         command: Some(cmd.id().to_string()),
         label: cmd.label(),
@@ -1375,8 +1390,19 @@ fn done(heard: String, cmd: &VoiceCommand, confidence: f32, message: String, und
         confidence,
         undo,
         unspoken: matches!(cmd, Ask(_) | Summarize(_) | ReadBack | Converse(_)),
+        answer: answers(cmd),
         ..Default::default()
     });
+}
+
+/// Says that a command is done. The Dock has room for a few words of an answer, and the voice panel for a
+/// line or two, so all of it is in a notification, as when it is asked in search. A talk shows it in its
+/// own window.
+fn tell_done(r: ResultEvent) {
+    if let Some(app) = app().filter(|_| r.answer && !voice().machine.in_conversation()) {
+        crate::commands::notifications::push_with(&app, "Lens", &r.message, "Lens", crate::win_notifications::ANSWER, Vec::new());
+    }
+    result(ResultEvent { status: "done", ..r });
     feed(Input::ActionDone);
 }
 
@@ -1543,7 +1569,7 @@ fn execute(cmd: VoiceCommand, heard: String, confidence: f32) {
             }
             let label = cmd.label();
             if gate.is_ask() || calls.iter().any(|(t, _)| tools::risk_of(t) == Risk::Confirm) {
-                voice().pending = Some(Pending::Chain(calls, label.clone()));
+                voice().pending = Some(Pending::Chain { calls, label: label.clone(), answer: answers(&cmd) });
                 result(ResultEvent {
                     status: "confirm",
                     heard,
@@ -1587,7 +1613,7 @@ fn execute(cmd: VoiceCommand, heard: String, confidence: f32) {
                 Risk::Blocked => refused(heard, &cmd, "Lens doesn't allow that.".into()),
                 Risk::Confirm => {
                     let label = tools::describe(tool, &args);
-                    voice().pending = Some(Pending::Tool { name: tool, args, label: label.clone() });
+                    voice().pending = Some(Pending::Tool { name: tool, args, label: label.clone(), answer: answers(&cmd) });
                     result(ResultEvent {
                         status: "confirm",
                         heard,
@@ -1650,13 +1676,10 @@ pub(crate) fn confirm_line(label: &str, d: &crate::agentsafe::gate::GateDecision
 
 fn run_pending(p: Pending) {
     match p {
-        Pending::Tool { name, args, label } => {
+        Pending::Tool { name, args, label, answer } => {
             let cmd_id = name.to_string();
             match run_tool(name, &args) {
-                Ok((msg, undo)) => {
-                    result(ResultEvent { status: "done", command: Some(cmd_id), label, message: msg, undo, ..Default::default() });
-                    feed(Input::ActionDone);
-                }
+                Ok((msg, undo)) => tell_done(ResultEvent { command: Some(cmd_id), label, message: msg, undo, answer, ..Default::default() }),
                 Err(e) => {
                     result(ResultEvent { status: "failed", command: Some(cmd_id), label, message: e, ..Default::default() });
                     feed(Input::ActionFailed);
@@ -1665,11 +1688,8 @@ fn run_pending(p: Pending) {
         }
         Pending::ShelfClear => ended(String::new(), &VoiceCommand::ShelfClear, 1.0, with_app(elsewhere::clear_shelf)),
         Pending::Command(cmd) => execute(*cmd, String::new(), 1.0),
-        Pending::Chain(calls, label) => match run_chain(&calls) {
-            Ok((msg, undo)) => {
-                result(ResultEvent { status: "done", command: Some("chain".into()), label, message: msg, undo, ..Default::default() });
-                feed(Input::ActionDone);
-            }
+        Pending::Chain { calls, label, answer } => match run_chain(&calls) {
+            Ok((msg, undo)) => tell_done(ResultEvent { command: Some("chain".into()), label, message: msg, undo, answer, ..Default::default() }),
             Err(e) => {
                 result(ResultEvent { status: "failed", command: Some("chain".into()), label, message: e, ..Default::default() });
                 feed(Input::ActionFailed);
@@ -2419,6 +2439,22 @@ mod bench {
 #[cfg(test)]
 mod upkeep_tests {
     use super::*;
+
+    #[test]
+    fn a_question_lens_answers_gives_its_answer() {
+        let asks = |say: &str| grammar::interpret(say, &grammar::Options::default()).command.map(|c| answers(&c));
+        for say in ["What did I miss?", "What's my day like?", "What's on tomorrow?", "What are you waiting for?", "Open Notepad and tell me what I missed", "Close Notepad and tell me what I missed"] {
+            assert_eq!(asks(say), Some(true), "{say}");
+        }
+        // Closing an app needs a yes first. What runs after it ends the same way as what runs at once.
+        let me = include_str!("mod.rs");
+        let after_yes = &me[me.find("fn run_pending(").unwrap()..me.find("/// Runs `f` as the person's own voice").unwrap()];
+        assert_eq!(after_yes.matches("tell_done(").count(), 2);
+        assert!(!after_yes.contains("\"done\""), "each of them would leave the answer out again");
+        for say in ["Mute Spotify.", "Stop waiting.", "Tell me when the download is done.", "What's twelve times seven?", "Set an alarm for seven."] {
+            assert_eq!(asks(say), Some(false), "{say}");
+        }
+    }
 
     #[test]
     fn what_follows_hey_lens_on_its_own_needs_no_wake_phrase() {

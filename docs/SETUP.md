@@ -6,7 +6,7 @@ Windows or Its own setup, and every choice says where it lives later).
 
 The setup is a set of full-screen slides in its own window (`setup`, `src/setup/SetupSurface.tsx`,
 styles in `src/setup/setup.css`). Rust builds that window at start-up only when the setup is due and
-opens it by itself; Settings › Setup Wizard, About › Setup and Command "setup" open it any time.
+opens it by itself; Settings › Help & Feedback › Run setup again and Command "setup" open it any time.
 It opens:
 
 * on the **first launch** after installing or downloading Lens;
@@ -22,9 +22,15 @@ You can also open it from **Settings › Help & Feedback › Setup** or by typin
 Every choice is a draft. The previews draw from it, and only **Finish** writes, through the one
 settings writer. It writes only what you picked (`applyChoices` in `src/setup/flow.ts`):
 
-* **Skip setup** (or Esc) on any page writes only `onboardingCompleted` and `setupSeenVersion`, so
+* **Skip setup** (or Esc) on any page writes `onboardingCompleted` and `setupSeenVersion`, so
   the setup doesn't come back for this version. A new install keeps its defaults: the floating
-  Dock and the default theme.
+  Dock and the default theme. On a first setup it also leaves other apps' windows to Windows
+  (`skipped` in `src/setup/flow.ts`): their own title bars, borders and buttons. Settings ›
+  Appearance › Other apps' windows turns Lens's on, and a button style or frame you changed there
+  before you skipped stays. Skipping after an update changes nothing else.
+* **Finish** on a first setup gives other apps' windows Lens's colours, border and buttons unless
+  you picked Windows' own buttons, and the Done page says so. On Windows 10 it says dark or light
+  title bars, which is all Windows 10 can do.
 * **Skip this step** forgets what you picked on that page.
 * A colour look never changes the Dock. The Dock changes only if you picked one on the Make your desktop page.
 

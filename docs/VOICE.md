@@ -210,17 +210,17 @@ Say "Lens, …" (wake mode) or hold the key (push-to-talk). Fillers ("um", "plea
   - do not disturb (for N minutes, until five), focus mode, night light, night light sixty percent
   - turn on Bluetooth, Wi-Fi off
   - timer for N minutes, pomodoro, cancel the timer
-  - wake me at seven thirty, set an alarm for six on Friday
+  - wake me at seven thirty, set an alarm for six on Friday, remind me every Monday at nine to take the bins out
   - tell me when the download is done, tell me when Blender closes, let me know when the battery reaches eighty percent (told aloud too); what are you waiting for, stop waiting
   - remind me to stretch every hour, stop reminding me, turn on dark mode every day at eight
   - pause the music in twenty minutes, turn on dark mode at eight, open Slack when I'm back, remind me to upload it when Blender closes
-  - what did I miss, what's my day like, what's on tomorrow (read out)
+  - what did I miss, what's my day like, what's on tomorrow (shown in full, and read out when **Read answers aloud** is on; `Esc` stops it)
   - when the download is done shut down my PC, close Spotify when this song ends (each asks first, and gives a minute's notice: say "stop")
   - take a screenshot, record the screen
   - open *page* settings
   - lock the screen, put the PC to sleep, restart the PC, shut down, sign out (each asks first)
   - take a note … (asks first)
-  - what's 12 times 7, 5 km in miles
+  - what's twelve times seven, 5 km in miles
 - **Shelf and clipboard:**
   - add this to the shelf, open the shelf
   - clear the shelf (asks first)

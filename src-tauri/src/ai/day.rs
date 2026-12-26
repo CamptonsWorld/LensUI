@@ -45,6 +45,7 @@ const THIS: &[&str] = &[
 const MISSED: &[&str] = &[
     "what [did|have|all did|else did] i [miss|missed][ today| this morning| so far| while {gone}|]",
     "[did|have] i [miss|missed] [anything|something|much|anything important][ today| this morning| while {gone}|]",
+    "[tell me|show me] what i [missed|have missed][ today| this morning| so far| while {gone}|]",
     "[what|anything] [happened|happen|came in|come in|came up] while {gone}",
     "did anything [happen|come in|come up] while {gone}",
     "[anything|{is}] new while {gone}",
@@ -84,7 +85,7 @@ mod tests {
     #[test]
     fn people_ask_it_like_this() {
         for (what, says) in [
-            ("missed", &["What did I miss?", "what have I missed", "did I miss anything", "Did I miss anything important?", "what did I miss today", "what did I miss while I was away", "what happened while I was out", "did anything happen while I was at lunch", "anything new while I was gone", "catch me up", "fill me in please"][..]),
+            ("missed", &["What did I miss?", "what have I missed", "did I miss anything", "Did I miss anything important?", "what did I miss today", "what did I miss while I was away", "what happened while I was out", "did anything happen while I was at lunch", "anything new while I was gone", "catch me up", "fill me in please", "tell me what I missed", "show me what I missed while I was away"][..]),
             ("today", &["What's my day like?", "what is my day looking like", "how's my day looking", "how does my day look", "what does my day look like today", "what's on today", "What's on my calendar today?", "what's on my calendar", "what do I have today", "do I have anything on today", "do I have anything today", "is there anything planned today", "what's happening today", "what's my schedule for today", "what's today looking like", "tell me about my day", "read my calendar", "brief me", "give me my morning briefing", "daily brief"]),
             ("tomorrow", &["What's on tomorrow?", "what do I have tomorrow", "what's my day like tomorrow", "what does tomorrow look like", "how is tomorrow looking", "what's on my calendar for tomorrow", "do I have any plans tomorrow", "read me my schedule for tomorrow"]),
         ] {
@@ -99,6 +100,7 @@ mod tests {
         for s in [
             "what did I miss in the meeting",
             "what did I miss on the maths test",
+            "tell me what I missed in the meeting",
             "what day is it",
             "what is a day in the life of a pilot like",
             "what happened today in history",

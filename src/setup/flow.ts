@@ -5,8 +5,9 @@
 //   * It opens on the first launch and once for every new version (and when the launcher asks).
 //   * Nothing changes while you look around. Previews are drawn from a draft; Finish writes only
 //     the choices you made, through the one settings writer.
-//   * Skip (any page, any time) writes only the "seen" markers, so it doesn't come back for this
-//     version. Defaults stay: the floating Dock and the default theme.
+//   * Skip (any page, any time) writes the "seen" markers, so it doesn't come back for this
+//     version. Defaults stay: the floating Dock and the default theme. A first setup that is
+//     skipped also leaves other apps' windows to Windows (`skipped`).
 import type { LensConfig, PinnedApp } from "../types/lens";
 import { applyFeaturedLook, FEATURED_LOOKS } from "../themes/featured";
 import { packById } from "../themes/packs";
@@ -256,6 +257,33 @@ export function markSeen(config: LensConfig, version: string): LensConfig {
   return { ...config, onboardingCompleted: true, setupSeenVersion: version, settingsMode };
 }
 
+/** What the person picked for other apps' windows in Settings, which can be open before a first setup is
+ *  done. A theme brings a button style and a frame of its own; those aren't a pick. */
+function pickedWindows(config: LensConfig): { buttons: boolean; frame: boolean } {
+  const wc = config.windowControls;
+  const pack = packById(config.theme.preset);
+  return {
+    buttons: wc.order !== "yellow-green-red" || wc.position !== "top-right" || wc.style !== (pack?.controlStyle ?? "traffic-classic"),
+    frame: (wc.frameStyle ?? "obsidian-hairline") !== (pack?.frameStyle ?? "obsidian-hairline"),
+  };
+}
+
+/**
+ * The config Skip writes. Nobody picked anything on a first setup, so nothing outside Lens changes:
+ * other apps' windows keep Windows' own frames and buttons (docs/SAFETY_STANDARDS.md S4), and
+ * Settings › Appearance › Other apps' windows turns Lens's on. What was picked there already stays.
+ * After an update everything stays.
+ */
+export function skipped(config: LensConfig, version: string): LensConfig {
+  const seen = markSeen(config, version);
+  if (config.onboardingCompleted) return seen;
+  const picked = pickedWindows(config);
+  return {
+    ...seen,
+    windowControls: { ...seen.windowControls, ...(picked.buttons ? {} : { enabled: false }), ...(picked.frame ? {} : { frameStyle: "windows" }) },
+  };
+}
+
 /**
  * The config Finish writes: `base` with only the chosen parts changed, then marked seen.
  * The Dock choice wins over a look's own Dock style, and a look never changes the Dock unless
@@ -328,6 +356,17 @@ export function applyChoices(base: LensConfig, choices: SetupChoices, version: s
   if (choices.desktopRow !== undefined) next = { ...next, func: { ...next.func, desktopRow: choices.desktopRow } };
   if (choices.features) next = applyFeatures(next, choices.features);
   return markSeen(next, version);
+}
+
+/** What a first Finish starts on other apps' windows without a pick, for the Done page: Lens has its
+ *  frames and buttons on by default. `after`: the config Finish writes. `frameColours`: this Windows has
+ *  them (Windows 11); Windows 10 has only dark or light title bars. */
+export function describeWindows(after: LensConfig, choices: SetupChoices, frameColours = true): string[] {
+  const buttons = windowButtonsOf(after);
+  return [
+    ...(choices.windowButtons || buttons === "native" ? [] : [`Window buttons on your other apps: ${WINDOW_BUTTONS.find((b) => b.id === buttons)?.label}`]),
+    ...(after.windowControls?.frameStyle === "windows" ? [] : [frameColours ? "Window frames on your other apps: Lens's colours" : "Title bars on your other apps: dark or light, like your theme"]),
+  ];
 }
 
 /** One line per change Finish makes, for the Done page. */

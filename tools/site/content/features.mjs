@@ -48,6 +48,7 @@ export const FEATURES = [
     clips: ["themes"],
     bullets: [
       "Catppuccin, Tokyo Night, Nord, Dracula, Gruvbox, Solarized, Rosé Pine and more, using their real palettes.",
+      "Five looks redraw a whole desktop era: Bevel 95, Meadow Blue, Sky Glass, Gel Candy and Quiet Hills change the taskbar or Dock, the Start button, the Top Bar and the Launcher too.",
       "Every pack passes a 4.5:1 contrast check for body text. Day and night schedules switch packs for you.",
       "Export your look as a .lenstheme file and share it. Importing checks every value first.",
     ],
@@ -153,6 +154,7 @@ export const FEATURES = [
       "Your desktop, live. Turn the phone sideways and it fills the screen: tap to click, drag windows, pinch to zoom, type into anything.",
       "Message Lens from the sofa, and allow, turn down or stop what Lens, Claude or TribeCode wants to do.",
       "A remote too: trackpad with multi-finger gestures, keys, music and slides, and your apps and windows.",
+      "With your phone set to Everything, it shows the Claude chat while the Claude app is in front on your PC. Read it, reply, stop it and answer its questions.",
       "Paired once by QR code, home Wi-Fi only, and every message is encrypted with a key that never crosses the network.",
       "Camera gestures (preview): wake with an open palm, then swipe or pinch. Recognised on your PC; video frames are never saved or sent anywhere.",
     ],
@@ -235,11 +237,11 @@ export const FEATURES = [
   {
     id: "tester",
     title: "Tester Hub",
-    lede: "For people testing Lens builds: what changed, what to test today and a report you can send.",
+    lede: "For people testing Lens builds: what changed, what to try and a report you can send.",
     status: "built",
     clips: ["tester-hub"],
     bullets: [
-      "What's new in this build, grouped by area, and today's checklist with Pass, Fail and Skip.",
+      "What's new in this build, what doesn't work yet, and a checklist with Pass, Fail and Skip.",
       "A session log with personal details hidden, and Mark moment (Ctrl+Alt+M) while you test.",
       "Export one zip with results and PC details. API keys, paths and clipboard contents are stripped.",
     ],

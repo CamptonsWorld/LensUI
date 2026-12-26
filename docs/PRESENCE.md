@@ -26,7 +26,7 @@ more than 150 ms.
   (`SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`), so it never shows up in screenshots,
   recordings or what an AI sees. Only the orb is hit-testable (polled at 30 Hz while visible);
   clicking it stops the run. Hidden after 3.5 s idle.
-- **Modes** (Settings › AI & Command › *Lens at work*): **Full** (orb travels, rings, ripples, chips,
+- **Modes** (Settings › Lens Magic › *Lens at work*): **Full** (orb travels, rings, ripples, chips,
   captions), **Subtle** — default — (rings and captions only, no orb), **Off**.
 - **Outside apps always show.** "Always show when an outside app is in control" is locked on: an
   external actor is never below Subtle, even with Off, and gets the banner

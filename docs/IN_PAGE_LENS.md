@@ -3,7 +3,7 @@
 A tiny Lens orb appears beside things Lens can help with: a tweet's action row, YouTube's player controls, a video, an image, a 3D model, a code block, a download link. Clicking it opens a short command list. It's off until you choose where it appears.
 
 - **Extension:** Settings › "Lens buttons on pages" (one switch per placement), or the one-time chip in the popup ("Lens buttons next to tweets, YouTube, GitHub, videos and code?"). The browser asks for access to exactly the sites those placements need.
-- **Lens Browser:** Settings › Browser › "Lens buttons on pages". Applies to tabs opened after you turn it on.
+- **In Lens Browser:** Lens Browser › Settings › Lens on pages › "Lens buttons on pages". Applies to tabs opened after you turn it on.
 - **Page actions:** press <kbd>Alt</kbd>+<kbd>L</kbd> on a page where the buttons are on.
 
 The same two scripts run in both: `extensions/browser/src/content/marksLogic.js` (placements, actions, policy, positions; pure and unit-tested) and `extensions/browser/src/content/marks.js` (finding things on the page, the orb and the list). Lens Browser includes them at build time (`src-tauri/src/browser/host.rs`).

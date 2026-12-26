@@ -243,7 +243,7 @@ export const CLIPS = [
     size: [1280, 800], scenes: ["select", "studio", "studio-claude", "pin"].map((s) => `?scene=${s}&preset=obsidian`),
   },
   {
-    id: "tester-hub", title: "Tester Hub: what's new, today's checklist and a redacted report", gallery: "tester", kind: "frames",
+    id: "tester-hub", title: "Tester Hub: what's new, the checklist and a redacted report", gallery: "tester", kind: "frames",
     size: [760, 900], scenes: ["new", "checklist", "report"].map((s) => `?scene=${s}&preset=obsidian`),
   },
   {

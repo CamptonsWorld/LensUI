@@ -5,7 +5,7 @@ import { AppGlyph } from "../messages/Inbox";
 import { BeeperLink } from "../messages/BeeperLink";
 import { oops, quiet } from "../ui/oops";
 
-/** Settings › Messages. Messengers run as their own official web apps in sandboxed spaces; Lens
+/** Settings › Focus & Notifications › Messages. Messengers run as their own official web apps in sandboxed spaces; Lens
  *  reads only the unread badge. Matrix and the Beeper link are where Lens can read and send (with
  *  approval). */
 export function MessagesCard() {

@@ -1086,9 +1086,10 @@ pub const MAX_SHOWN: usize = 40;
 /// Lens Magic can explain any part of Lens by its real name. docs/plans/guide-and-tutorial.md.
 pub const FEATURE_MAP: &str = include_str!("feature_map.md");
 
-/// The feature map without its generated-file comment, and without Desktop pet, Lens Arcade
-/// or using other apps while they are hidden (`crate::pets::available`,
-/// `commands::mobile::arcade_available`, `crate::pc::available`), so Lens Magic never sends people looking for them.
+/// The feature map without its generated-file comment, and without Desktop pet, Lens Arcade, Lens
+/// Forum or using other apps while they are hidden (`crate::pets::available`,
+/// `commands::mobile::arcade_available`, `coreapps::community_available`, `crate::pc::available`), so
+/// Lens Magic never sends people looking for them.
 pub(crate) fn feature_map_text() -> String {
     let t = FEATURE_MAP.trim();
     let t = match t.strip_prefix("<!--").and_then(|r| r.split_once("-->")) {
@@ -1098,10 +1099,9 @@ pub(crate) fn feature_map_text() -> String {
     let pets = crate::pets::available();
     let arcade = crate::commands::mobile::arcade_available();
     let pc = crate::pc::available();
-    if pets && arcade && pc {
-        return t.to_string();
-    }
+    let forum = crate::coreapps::community_available();
     t.lines()
+        .filter(|l| forum || !l.starts_with("- Lens Forum:"))
         .filter(|l| pc || !l.starts_with("- Lens uses your apps:"))
         .filter(|l| pets || !l.starts_with("- Desktop pet:"))
         .filter(|l| arcade || !l.starts_with("- Lens Arcade:"))

@@ -4,7 +4,7 @@
  * weather fetch in ./weather.ts, which is off by default.
  *
  * Location, in order:
- *   1. a manual city or latitude/longitude typed in Theme & Look → Living themes;
+ *   1. a manual city or latitude/longitude typed in Appearance → Living themes;
  *   2. the Theme Schedule location (the same one the Sky Clock uses);
  *   3. an approximation from the time zone (a representative city for the zone, or the zone's
  *      UTC offset × 15° for longitude when the zone is unknown).

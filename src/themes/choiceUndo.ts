@@ -1,3 +1,4 @@
+import { undoEdit } from "../hooks/configPatch";
 import type { LensConfig } from "../types/lens";
 
 /**
@@ -127,6 +128,19 @@ export function chooseTheme(config: LensConfig, apply: (config: LensConfig) => L
   if (choiceOf(themeOwned(next)) === choiceOf(first)) next = restoreThemeOwned(next, first);
   state.run = { first, last: themeOwned(next) };
   return next;
+}
+
+/** One theme click, for the Undo beside it: the settings it was made from, and what it made of them. */
+export interface ThemeClick {
+  before: LensConfig;
+  after: LensConfig;
+}
+
+/** The settings on screen (`now`) without that click. Windows' own frames, picked since, stay: they are about
+ *  other apps, not about the theme (docs/SAFETY_STANDARDS.md S4). */
+export function withoutTheme(now: LensConfig, { before, after }: ThemeClick): LensConfig {
+  const back = undoEdit(now, before, after);
+  return now.windowControls.frameStyle === "windows" ? { ...back, windowControls: { ...back.windowControls, frameStyle: "windows" } } : back;
 }
 
 /** Forget the run (tests, and after something replaces the whole config such as an import). */

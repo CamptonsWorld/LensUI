@@ -40,4 +40,4 @@ root.style.setProperty("--lens-grain", String(Math.max(0, Math.min(100, cfg.them
 `src/types/lens.ts` (`ThemeConfig`): `dither?: number; grain?: number;`
 `src-tauri/src/config.rs` (`ThemeConfig`): `#[serde(default = "d40")] pub dither: u8, #[serde(default = "d20")] pub grain: u8`.
 `src/main.tsx`: `import { installDither } from "./style/dither"; import "./style/dither.css"; installDither();`
-Theme & Look › Customise: two sliders labelled Dither and Grain, 0–100.
+Appearance › Customise: two sliders labelled Dither and Grain, 0–100.

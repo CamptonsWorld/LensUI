@@ -72,8 +72,8 @@ pub struct Waiting {
     pub asked_at: i64,
 }
 
-fn rows(waits: &Waits) -> Vec<Waiting> {
-    waits.items.iter().map(row).collect()
+fn rows(items: &[Wait]) -> Vec<Waiting> {
+    items.iter().map(row).collect()
 }
 
 fn row(w: &Wait) -> Waiting {
@@ -97,11 +97,19 @@ fn row(w: &Wait) -> Waiting {
     Waiting { id: w.id, label, then, often: String::new(), soon, at, asked_at: w.asked_at }
 }
 
+/// Whether the list has to be written down and shown anew. One that comes again is written down with its next
+/// time too, or it could be done twice. "Every hour" begins anew at every look while nobody is at the PC, and
+/// again when Lens starts.
+fn differs(before: &[Wait], after: &[Wait]) -> bool {
+    let shown = |w: &[Wait]| rows(w).into_iter().map(|r| Waiting { at: r.at.filter(|_| r.often.is_empty()), ..r }).collect::<Vec<_>>();
+    shown(before) != shown(after)
+}
+
 /// The list has changed.
 fn publish(app: &AppHandle) {
     let (rows, over) = {
         let State { waits, notices, .. } = &mut *state();
-        (rows(waits), over(notices, waits))
+        (rows(&waits.items), over(notices, waits))
     };
     let _ = app.emit(EV_LIST, rows);
     crate::commands::notifications::take_back(app, &over);
@@ -207,7 +215,7 @@ pub fn stop_typed(t: &str) -> Option<crate::ai::intent::RawIntent> {
 
 #[tauri::command]
 pub(crate) fn tellme_list() -> Vec<Waiting> {
-    rows(&state().waits)
+    rows(&state().waits.items)
 }
 
 /// Takes one off the list (Lens Timer's key).
@@ -217,7 +225,7 @@ pub(crate) fn tellme_stop(app: AppHandle, id: u64) -> Vec<Waiting> {
         let mut st = state();
         st.waits.items.retain(|w| w.id != id);
         keep(&mut st.waits);
-        rows(&st.waits)
+        rows(&st.waits.items)
     };
     publish(&app);
     left
@@ -401,8 +409,7 @@ fn run(app: &AppHandle) {
         // Without the list held: reading a window or asking a player can take a moment.
         let news = look(&mut after, &mut pc, now, now - last);
         last = now;
-        // One that comes again is written down with its next time, or it could be done twice.
-        let changed = after.len() < before.len() || news.iter().any(|n| matches!(n, News::Notice(..) | News::Do(..)));
+        let changed = differs(&before, &after);
         let news = {
             let mut st = state();
             let news = still_wanted(&st.waits, news);
@@ -445,6 +452,17 @@ mod tests {
     }
 
     #[test]
+    fn a_list_is_written_down_when_there_is_something_new() {
+        let every = |next| Wait { remind: "to stretch".into(), ..Wait::new(For::Every { every: 3_600_000, next }, 0) };
+        let daily = |at| Wait::new(For::Time { at, shown: "at 23:00".into(), days: 0x7F, minute: 1380 }, 0);
+        // Nobody is at the PC, so the hour begins anew at every look.
+        assert!(!differs(&[every(1), daily(1)], &[every(2), daily(1)]));
+        // Done for today: written down at once, or it would be done twice.
+        assert!(differs(&[every(1), daily(1)], &[every(1), daily(2)]));
+        assert!(differs(&[every(1), daily(1)], &[every(1)]));
+    }
+
+    #[test]
     fn a_notice_goes_from_the_list_once_it_is_over() {
         let soon = |id| Wait { due: Some(Due { what: "It is 23:00".into(), at: Some(9) }), ..wait(id, 0) };
         let mut notices = vec![(1, "n-1".to_string()), (2, "n-2".to_string()), (3, "n-3".to_string())];
@@ -467,6 +485,8 @@ mod tests {
         assert!(!row(&w).soon, "a game is in front, so the minute hasn't begun");
         w.due = Some(Due { what: "blender.zip has finished downloading".into(), at: Some(9) });
         assert_eq!(said(&w), ("Shutting down in a minute".into(), "shut down the PC".into(), true));
+        // Another download has begun, so its notice goes: that changes the list, as all of these do.
+        assert_ne!(rows(&[w.clone()]), rows(&[Wait { due: None, ..w }]));
         let w = Wait { remind: "to call my mum".into(), ..wait(1, 0) };
         assert_eq!(said(&w), ("The internet to come back".into(), "remind you to call your mum".into(), false));
     }

@@ -334,7 +334,7 @@ fn default_popout_close_delay() -> String {
     "normal".into()
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WindowControlsConfig {
     pub enabled: bool,
@@ -344,7 +344,7 @@ pub struct WindowControlsConfig {
     #[serde(default = "default_true")]
     pub frame_border_enabled: bool,
     #[serde(default = "default_frame_style")]
-    pub frame_style: String, // "accent-glow" | "obsidian-hairline" | "neon" | "none"
+    pub frame_style: String, // "accent-glow" | "obsidian-hairline" | "neon" | "none" | "windows" (Windows' own frames)
     pub excluded_processes: Vec<String>,
     /// Hold (or right-click) the green dot for the size flyout (0.6, off until it has passed a
     /// real PC; docs/plans/window-size-flyout.md).

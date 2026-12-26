@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 
 /**
- * UI scale (Control Center > Theme & Look, 80–130 %).
+ * UI scale (Control Center > Appearance, 80–130 %).
  *
  * The backend multiplies every window size it sets by the same factor and this sets the matching
  * webview zoom, so each surface keeps exactly the CSS viewport it was designed for — it is just

@@ -34,8 +34,7 @@ pub struct CoreAppEntry {
 
 #[tauri::command]
 pub(crate) fn coreapp_list() -> Vec<CoreAppEntry> {
-    coreapps::APPS
-        .iter()
+    coreapps::shown()
         .map(|a| CoreAppEntry {
             id: a.id.into(),
             title: a.title.into(),

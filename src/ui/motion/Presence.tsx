@@ -104,11 +104,13 @@ export function PresenceList<T>({ items, getKey, children, enter, exit, classNam
         if (!r.leaving) changed = true;
         return r.leaving ? r : { ...r, leaving: true };
       });
-      for (const [key, item] of want) {
-        if (!prev.some((r) => r.key === key)) {
-          next.push({ key, item, leaving: false });
-          changed = true;
-        }
+      const keys = [...want.keys()];
+      for (const [i, key] of keys.entries()) {
+        if (prev.some((r) => r.key === key)) continue;
+        // In its place: before the next one that is on screen already, or at the end.
+        const below = keys.slice(i + 1).find((k) => prev.some((r) => r.key === k));
+        next.splice(below === undefined ? next.length : next.findIndex((r) => r.key === below), 0, { key, item: want.get(key) as T, leaving: false });
+        changed = true;
       }
       return changed ? next : prev;
     });

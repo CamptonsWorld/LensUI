@@ -146,7 +146,7 @@ describe("what Lens does with a click", () => {
     await run(ev("yt_transcript"), r);
     await run(ev("yt_video_setup"), r);
     expect(r.log).toEqual(["transcript", "video-settings"]);
-    const off = rig({ mediaDownload: async () => { throw "Video downloads are off. Turn them on in Settings › Transcription after reading the note about sites' terms."; } });
+    const off = rig({ mediaDownload: async () => { throw "Video downloads are off. Turn them on in Lens Settings › Lens Magic › Transcription after reading the note about sites' terms."; } });
     await run(ev("media_download"), off);
     expect(off.log).toEqual(["offer:Open Settings", "video-settings"]);
   });
@@ -190,7 +190,7 @@ describe("what Lens does with a click", () => {
     const none = rig({ mediaDownload: async () => { throw "Video downloads need yt-dlp, which isn't on this PC yet."; } });
     await run(ev("mark:save-video"), none);
     expect(none.log).toEqual(["offer:Set up video downloads", `open:${YTDLP_SETUP_URL}`]);
-    expect(needsYtdlp("Video downloads are off. Turn them on in Settings › Transcription.")).toBe(false);
+    expect(needsYtdlp("Video downloads are off. Turn them on in Lens Settings › Lens Magic › Transcription.")).toBe(false);
   });
 });
 

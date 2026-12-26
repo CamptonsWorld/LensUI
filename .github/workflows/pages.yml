@@ -49,8 +49,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Fetch the branches the site reads (tester notes, vision)
-        run: git fetch origin research/daily docs/vision-unified feature/pack-rosewood || true
+      - name: Fetch the branches the site reads (vision)
+        run: git fetch origin docs/vision-unified feature/pack-rosewood || true
       - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
         with:

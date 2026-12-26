@@ -334,7 +334,7 @@ APPS += [
        publisher="ggml-org", homepage="https://github.com/ggml-org/whisper.cpp", repo="https://github.com/ggml-org/whisper.cpp",
        install=SITE("https://github.com/ggml-org/whisper.cpp/releases"), media={"images": [], "video": None, "credit": "ggml-org/whisper.cpp"},
        integration={"fileTypes": [".wav", ".mp3", ".mp4"], "mcp": False, "cli": "whisper-cli", "voice": []},
-       notes="Lens Settings › AI & Command › Transcription sets it up with a pinned, checksum-verified download.", sources=["https://github.com/ggml-org/whisper.cpp"]),
+       notes="Lens Settings › Lens Magic › Transcription sets it up with a pinned, checksum-verified download.", sources=["https://github.com/ggml-org/whisper.cpp"]),
 ]
 
 # From the makers of Lens.

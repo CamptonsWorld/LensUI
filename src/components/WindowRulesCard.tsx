@@ -404,7 +404,7 @@ export const WindowStylingCard: React.FC = () => {
 
 const isHex = (v: string) => /^#[0-9a-fA-F]{6}$/.test(v);
 
-/** Focus & Borders, then the per-app rules. Mounted as one card group in Settings › Windows. */
+/** Focus & Borders, then the per-app rules. Mounted as one card group in Settings › Windows & Keys › Window styling. */
 export const WindowRulesCard: React.FC = () => (
   <>
     <WindowStylingCard />

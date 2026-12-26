@@ -14,8 +14,8 @@ Settings opens it any time. The pages:
    a second this PC gets.
 3. **Where you sit**: sit how you normally sit and hold up an open palm, still, for about a
    second. Lens saves the hand's size and place (`gestures.calibration`), and from then on answers
-   only a hand about there (see "Only your hand counts" below). Settings › **Recalibrate** opens
-   just this page.
+   only a hand about there (see "Only your hand counts" below). Settings › Hands-free ›
+   Camera gestures › **Recalibrate** opens just this page.
 4. **Wake Lens**, 5. **Swipes** (with the swipe direction choice), 6. **Pinch** (quick pinch, and
    pinch, hold and slide), 7. **Point and fist**: each move ticks when Lens sees it. Nothing runs
    on the PC while you try them, except pinch, hold and slide, which really changes the volume (it's

@@ -60,6 +60,32 @@ describe("theme packs", () => {
     expect(packs.applyThemePack(cfg, "does-not-exist")).toBe(cfg);
     expect(cfg.theme.preset).toBe("obsidian"); // input not mutated
   });
+  test("other apps' windows with Windows' own frames keep them, whatever theme is picked", async () => {
+    // Skipping setup leaves them that way (setup/flow.ts), and only picking a frame changes it.
+    const { applyFeaturedLook } = await import("../themes/featured");
+    const cfg = sampleConfig();
+    cfg.windowControls = { ...cfg.windowControls, enabled: false, frameStyle: "windows" };
+    for (const p of packs.allPacks()) {
+      expect(p.frameStyle, p.id).not.toBe("windows");
+      for (const next of [packs.applyThemePack(cfg, p.id), applyFeaturedLook(cfg, p.id)]) {
+        expect(next.windowControls, p.id).toMatchObject({ enabled: false, frameStyle: "windows" });
+        expect(next.theme.preset, p.id).toBe(p.id);
+      }
+    }
+    // A theme file is a theme too, with or without a pack of its own.
+    const neon = { ...sampleConfig(), windowControls: { ...sampleConfig().windowControls, frameStyle: "neon" } };
+    expect(importLensTheme(cfg, exportLensTheme(neon, "Neon")).windowControls.frameStyle).toBe("windows");
+    expect(importLensTheme(cfg, exportLensThemeAsCustomPack(neon, "Neon two", { base: "#101014" })).windowControls.frameStyle).toBe("windows");
+  });
+  test("no theme or theme file takes Lens's frames away either", () => {
+    const own = { ...sampleConfig(), windowControls: { ...sampleConfig().windowControls, frameStyle: "windows" } };
+    const lens = { ...sampleConfig(), windowControls: { ...sampleConfig().windowControls, frameStyle: "neon" } };
+    expect(importLensTheme(lens, exportLensTheme(own, "Mine")).windowControls.frameStyle).toBe("neon");
+    // A pack made while Windows' own frames were on has a frame for the people who use Lens's.
+    const file = exportLensThemeAsCustomPack(own, "Mine two", { base: "#101014" });
+    expect(file.pack?.frameStyle).toBe("obsidian-hairline");
+    expect(packs.validateCustomPack({ id: "x", base: "#101014", accent: "#7AA2F7", frameStyle: "windows" })?.frameStyle).toBe("obsidian-hairline");
+  });
   test("every built-in pack has a description, a known dock style and a distinct look", () => {
     const dockIds = ["floating", "slim", "taskbar", "studio", "minimal", "split", "islands"];
     const looks = new Set<string>();

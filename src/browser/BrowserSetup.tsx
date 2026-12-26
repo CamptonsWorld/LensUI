@@ -540,7 +540,7 @@ export function BrowserSetup({ settings, seed, live, buttons, onPreview, onFinis
               </span>
             </button>
             <p className="lb-setup-sub" data-reveal>
-              Change any of this in Settings › Lens Browser.
+              Change any of this later in Settings.
             </p>
           </div>
         ) : null}

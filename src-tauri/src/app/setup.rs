@@ -170,12 +170,13 @@ pub(crate) fn spawn_window_reaper(app: AppHandle) {
     thread::spawn(move || {
         use crate::app::fastwin::FastWin as _;
         let mut hidden_since: std::collections::HashMap<&'static str, std::time::Instant> = Default::default();
-        loop {
+        for minutes in 1u64.. {
             thread::sleep(Duration::from_secs(60));
             if crate::commands::power::quitting() {
                 return; // Quit closes every window itself
             }
             crate::catch_up::tick();
+            sys_telemetry::log_memory(minutes);
             for &label in REAPABLE.iter().chain(crate::app::suspend::SUSPENDABLE.iter()) {
                 let Some(win) = app.get_webview_window(label) else {
                     hidden_since.remove(label);
@@ -788,13 +789,8 @@ pub(crate) fn run_setup(
     // Window styling (borders, title bars, roundness, the window buttons) starts when Lens takes over
     // the desktop, so other apps' windows change once, in the same moment as everything else, and
     // during an update switch they keep the old Lens's identical styling until then (DESIGN.md §9.4).
-    {
-        let styling = initial_config.clone();
-        crate::app::loadguard::on_reveal(&handle, move |_| {
-            // Until setup is finished or skipped this waits (app::first_setup, docs/SAFETY_STANDARDS.md S4).
-            crate::app::first_setup::start_styling_or_hold(&styling);
-        });
-    }
+    // Until setup is finished or skipped this waits (app::first_setup, docs/SAFETY_STANDARDS.md S4).
+    crate::app::loadguard::on_reveal(&handle, |_| crate::app::first_setup::start_styling_or_hold());
     // Auto-register startup in release builds when enabled
     #[cfg(not(debug_assertions))]
     if initial_config.func.run_on_startup {
@@ -939,13 +935,16 @@ pub(crate) fn start_live(
     }
 
 
-    // Refresh the Windhawk mod only if the person installed it earlier (never installs it).
-    let _ = sync_lens_windhawk_mod(
-        "#0C0C0F",
-        "#27272C",
-        initial_config.theme.border_radius,
-        false,
-    );
+    // Refresh the Windhawk mod only if the person installed it earlier (never installs it), and not
+    // when their windows have Windows' own frames: the mod draws Lens's.
+    if crate::commands::theme::frames_of(&initial_config) == crate::win_dwm_engine::Frames::Lens {
+        let _ = sync_lens_windhawk_mod(
+            "#0C0C0F",
+            "#27272C",
+            initial_config.theme.border_radius,
+            false,
+        );
+    }
 
     // Desktop icons clear of the bars: its own thread, which waits for the Dock and Top Bar.
     crate::icon_room::start(&handle);

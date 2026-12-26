@@ -4,7 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { areaOf } from "../surfaces/noticeWindow";
-import { NOTICE_MS, noticeOf, noticeTitle } from "../surfaces/NotificationOverlaySurface";
+import { NOTICE_MS, noticeOf, noticeTitle, withNew } from "../surfaces/NotificationOverlaySurface";
 
 const root = join(import.meta.dir, "..", "..");
 const src = readFileSync(join(root, "src", "surfaces", "NotificationOverlaySurface.tsx"), "utf8");
@@ -38,6 +38,21 @@ describe("a minute's notice", () => {
     expect(src).toContain("noticeOf(n) !== null ? NOTICE_MS");
     // Stopped by voice or in Lens Timer: it isn't on the list any more.
     expect(src).toContain('listen<Waiting[]>("lens://tellme"');
+  });
+  test("nothing puts it away but Stop", () => {
+    const plain = (id: string) => ({ id });
+    const notice = { id: "n", actions: [stop] };
+    const ids = (all: { id: string }[]) => all.map((x) => x.id).join(" ");
+    // Newer ones push the oldest plain one out, and never the notice: it is lowest, and they come in above it.
+    expect(ids(withNew([notice, plain("a"), plain("b"), plain("c")], plain("d")))).toBe("b c d n");
+    expect(ids(withNew([plain("a"), notice, plain("b"), plain("c")], plain("d")))).toBe("b c d n");
+    expect(ids(withNew([plain("a"), plain("b"), plain("c"), plain("d")], plain("e")))).toBe("b c d e");
+    expect(ids(withNew([plain("a"), notice], plain("b")))).toBe("a b n");
+    // The same one again takes its own place.
+    expect(ids(withNew([plain("a"), notice, plain("b"), plain("c")], notice))).toBe("a b c n");
+    // No X on it, and a press beside Stop leaves it up.
+    expect(src).toMatch(/noticeOf\(n\) === null && \(\s*<button\s+type="button"\s+className="nt-close"/);
+    expect(src).toContain("if (noticeOf(n) === null) dismiss(n.id);");
   });
   test("its title says how long is left", () => {
     const at = (left: number) => noticeTitle("Shutting down in a minute", left);

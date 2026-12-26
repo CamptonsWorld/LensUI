@@ -135,6 +135,16 @@ describe("voice HUD", () => {
     expect(hudView(reduceHud({ ...read, result: null }, st("idle", { dock_ui: true }))).visible).toBe(false);
   });
 
+  test("an answer is in its notification, and here is only the key that stops it", () => {
+    const missed = res("done", { label: "Say what you missed", message: "You were away for 25 minutes. Blender has closed.", answer: true });
+    expect(hudView(run([st("idle"), missed])).visible).toBe(false);
+    expect(hudView(run([st("idle", { dock_ui: true }), missed])).visible).toBe(false);
+    expect(hudView(run([missed, st("idle", { dock_ui: true, reading: true })]))).toMatchObject({ visible: true, tone: "reading", buttons: ["stop"] });
+    // It can come with something that was done, which has to have its Undo.
+    const both = res("done", { label: "Dark mode, then say what you missed", message: "Switched to dark mode. You didn't miss anything.", answer: true, undo: "Dark mode" });
+    expect(hudView(run([st("idle"), both]))).toMatchObject({ visible: true, tone: "ok", title: "Dark mode, then say what you missed", detail: "", buttons: ["undo"] });
+  });
+
   test("a question nobody waits for any more goes", () => {
     const asked = run([st("thinking"), res("confirm", { label: "Lock the PC?" }), st("confirming")]);
     expect(hudView(asked).tone).toBe("ask");

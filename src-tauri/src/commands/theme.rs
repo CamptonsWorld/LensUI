@@ -92,13 +92,22 @@ pub(crate) fn frame_colors(cfg: &LensConfig) -> FrameColors {
     FrameColors { caption_hex, border_hex, is_light }
 }
 
+/// Whose frames other apps' windows wear: Lens's, or Windows' own ("windows", which is what
+/// skipping the first setup leaves).
+pub(crate) fn frames_of(cfg: &LensConfig) -> win_dwm_engine::Frames {
+    match cfg.window_controls.frame_style.as_str() {
+        "windows" => win_dwm_engine::Frames::Windows,
+        _ => win_dwm_engine::Frames::Lens,
+    }
+}
+
 /// Window frames only: DWM caption/border colours for every window (the restyle itself runs on the
 /// DWM engine's own debounced worker).
 pub(crate) fn apply_frames(cfg: &LensConfig) {
     let c = frame_colors(cfg);
     win_dwm_engine::set_dwm_scheme(c.is_light);
     win_dwm_engine::update_dwm_theme(
-        true,
+        frames_of(cfg),
         &c.caption_hex,
         &c.border_hex,
         cfg.theme.border_radius,
@@ -117,6 +126,9 @@ pub(crate) fn apply_system_wide(cfg: &LensConfig, write_win_accent: bool, epoch:
         {
             let _ = set_windows_accent_color(&cfg.theme.custom_accent);
         }
+    }
+    if frames_of(cfg) != win_dwm_engine::Frames::Lens {
+        return; // the mod draws Lens's frames
     }
     let c = frame_colors(cfg);
     // Windhawk's mod needs a real color; DWM accepts the borderless sentinel.
@@ -138,9 +150,30 @@ pub(crate) fn save_config_cmd(app: AppHandle, window: tauri::Window, new_config:
     Ok(())
 }
 
-/// What a settings save changes: Lens follows the new values, the snapshot is published, the
-/// write is queued and every window hears `lens://config-updated`. Returns the saved settings.
-pub(crate) fn apply_config(app: &AppHandle, new_config: LensConfig) -> std::sync::Arc<LensConfig> {
+/// Pure: whether the window buttons' engine has to hear of a save. It asks about the whole of
+/// `windowControls`, so a new switch there can't be left waiting for a restart.
+fn buttons_changed(prev: &LensConfig, new: &LensConfig) -> bool {
+    prev.window_controls != new.window_controls || prev.theme.border_radius != new.theme.border_radius
+}
+
+/// Pure: whether the Dock's pins are the same ones in another order. Somebody who does that in Lens chose
+/// their own: from then on Lens keeps it instead of following the Windows taskbar's (B-22).
+fn reordered(prev: &LensConfig, new: &LensConfig) -> bool {
+    let ids = |c: &LensConfig| c.dock.pinned_apps.iter().map(|a| a.id.clone()).collect::<Vec<_>>();
+    crate::win_pin_order::is_reorder(&ids(prev), &ids(new))
+}
+
+/// A change to the settings by a person, or by Lens or an AI for them: [`put_in_place`], and what a new order
+/// of the Dock's pins means.
+pub(crate) fn apply_config(app: &AppHandle, mut new_config: LensConfig) -> std::sync::Arc<LensConfig> {
+    new_config.dock.pins_user_ordered |= reordered(&config::snapshot(), &new_config);
+    put_in_place(app, new_config)
+}
+
+/// What new settings change: Lens follows them, the snapshot is published, the write is queued and every
+/// window hears `lens://config-updated`. Returns the saved settings. A backup, and Undo of a step that changed
+/// a theme, come here directly: they bring back all of what was, also who orders the Dock.
+pub(crate) fn put_in_place(app: &AppHandle, new_config: LensConfig) -> std::sync::Arc<LensConfig> {
     let app = app.clone();
     let mut new_config = new_config;
     let prev_config = config::snapshot();
@@ -152,16 +185,6 @@ pub(crate) fn apply_config(app: &AppHandle, new_config: LensConfig) -> std::sync
     };
     if startup_blocked.is_some() {
         new_config.func.run_on_startup = false;
-    }
-    // A reorder of the same pins in Lens is the person's choice: from now on Lens keeps its own
-    // order instead of following the Windows taskbar's (B-22).
-    if !new_config.dock.pins_user_ordered
-        && crate::win_pin_order::is_reorder(
-            &prev_config.dock.pinned_apps.iter().map(|a| a.id.clone()).collect::<Vec<_>>(),
-            &new_config.dock.pinned_apps.iter().map(|a| a.id.clone()).collect::<Vec<_>>(),
-        )
-    {
-        new_config.dock.pins_user_ordered = true;
     }
     crate::app::integration::on_config_saved(&app, &prev_config, &new_config);
     crate::commands::dashboard::on_flag_changed(&app, prev_config.magic_waves.dashboard, new_config.magic_waves.dashboard);
@@ -213,13 +236,14 @@ pub(crate) fn apply_config(app: &AppHandle, new_config: LensConfig) -> std::sync
         let _ = crate::win_theme::restore_windows_accent();
         crate::app::theme_apply::forget_written_accent();
     }
-    // Not while a first run holds other apps' windows back until setup is done (app::first_setup).
-    if dwm_changed && !crate::app::first_setup::styling_held() {
+    // Other apps' windows wait until setup is done, also while it is still open (app::first_setup).
+    let wait = crate::app::first_setup::setup_pending(&new_config);
+    if dwm_changed && !wait {
         apply_theme_to_system(&new_config, accent_changed);
     }
     // The experimental in-app hook follows its switch at once, both ways: on installs it (when
     // the guard says it is safe), off removes it from every app without a restart.
-    if new_config.func.injected_hook && !prev_config.func.injected_hook {
+    if new_config.func.injected_hook && !prev_config.func.injected_hook && !wait {
         win_dwm_engine::start_dwm_hook_engine();
     } else if !new_config.func.injected_hook && prev_config.func.injected_hook {
         win_dwm_engine::stop_dwm_hook_engine();
@@ -263,20 +287,14 @@ pub(crate) fn apply_config(app: &AppHandle, new_config: LensConfig) -> std::sync
         crate::clip::service::set_session(false);
     }
 
-    #[cfg(windows)]
-    if prev_config.window_controls.enabled != new_config.window_controls.enabled
-        || prev_config.window_controls.order != new_config.window_controls.order
-        || prev_config.window_controls.style != new_config.window_controls.style
-        || prev_config.window_controls.position != new_config.window_controls.position
-        || prev_config.window_controls.excluded_processes != new_config.window_controls.excluded_processes
-        || prev_config.theme.border_radius != new_config.theme.border_radius
-    {
+    if buttons_changed(&prev_config, &new_config) {
+        #[cfg(windows)]
         win_caption_engine::set_caption_engine_config(&new_config.window_controls, new_config.theme.border_radius);
     }
 
-    crate::app::first_setup::on_config_saved(&prev_config, &new_config);
     crate::app::hotkeys::on_config_saved(&app, &prev_config, &new_config);
     let saved = config::replace(new_config);
+    crate::app::first_setup::on_config_saved(&prev_config, &saved);
     config::queue_config_save(saved.clone());
     let _ = app.emit("lens://config-updated", &*saved);
     saved
@@ -530,4 +548,49 @@ pub(crate) async fn save_lenstheme_dialog_cmd(
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{json, Value};
+
+    #[test]
+    fn every_switch_of_the_window_buttons_reaches_their_engine() {
+        let before = LensConfig::default();
+        assert!(!buttons_changed(&before, &before.clone()));
+        // Each of them in turn, so one that is added later is asked about too.
+        let controls = serde_json::to_value(&before.window_controls).unwrap();
+        for (key, value) in controls.as_object().unwrap() {
+            let other = match value {
+                Value::Bool(on) => json!(!on),
+                Value::String(s) => json!(format!("{s}-other")),
+                Value::Array(_) => json!(["notepad.exe"]),
+                v => panic!("{key} is {v}: say here what else it can be"),
+            };
+            let mut doc = controls.clone();
+            doc[key] = other;
+            let mut after = before.clone();
+            after.window_controls = serde_json::from_value(doc).unwrap();
+            assert!(buttons_changed(&before, &after), "{key}");
+        }
+        let mut after = before.clone();
+        after.theme.border_radius += 1;
+        assert!(buttons_changed(&before, &after));
+    }
+
+    /// A restored backup used to be taken for a reorder by hand, and the Dock stopped following the taskbar.
+    #[test]
+    fn a_new_order_of_the_dock_is_a_choice_and_a_restored_one_is_not() {
+        let before = LensConfig::default();
+        assert!(before.dock.pinned_apps.len() > 1 && !before.dock.pins_user_ordered);
+        let mut after = before.clone();
+        after.dock.pinned_apps.reverse();
+        assert!(reordered(&before, &after) && !reordered(&before, &before));
+        after.dock.pinned_apps.pop();
+        assert!(!reordered(&before, &after), "one was taken off");
+        let of = |from: &str, to: &str| include_str!("theme.rs").split(from).nth(1).and_then(|s| s.split(to).next()).unwrap().to_string();
+        assert!(of("pub(crate) fn apply_config(", "pub(crate) fn put_in_place(").contains("reordered("));
+        assert!(!of("pub(crate) fn put_in_place(", "fn save_config_patch_cmd(").contains("reordered("));
+    }
 }

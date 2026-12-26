@@ -681,12 +681,19 @@ pub fn latest_auto_backup(dir: &Path) -> Option<PathBuf> {
         .map(|n| auto.join(n))
 }
 
+/// Whether `dir` holds settings somebody has made: Lens writes its defaults on the very first start, and
+/// going back to those would undo the setup they did a minute later. Settings that can't be read don't count
+/// either: a backup without them would become the newest one.
+fn set_up(dir: &Path) -> bool {
+    read_json(&dir.join("config.json")).is_some_and(|c| c["onboardingCompleted"] != Value::Bool(false))
+}
+
 /// Writes today's automatic backup of `dir` (normally %APPDATA%\LensUI) when one is due, then
 /// keeps only the newest seven. Settings only: never training data, never agents.json, and secrets
 /// are scrubbed as in every backup. Returns the new file, or None when nothing was due.
 pub fn run_auto_backup(dir: &Path, version: &str) -> Result<Option<PathBuf>, String> {
-    if !dir.join("config.json").is_file() {
-        return Ok(None); // Nothing to keep yet (first run).
+    if !set_up(dir) {
+        return Ok(None);
     }
     let auto = dir.join("backups").join(AUTO_BACKUP_DIR);
     let names: Vec<String> = fs::read_dir(&auto)

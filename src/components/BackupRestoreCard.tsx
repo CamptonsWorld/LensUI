@@ -60,7 +60,7 @@ export const BackupRestoreCard: React.FC = () => {
     try {
       const path = await invoke<string | null>("latest_auto_backup_cmd");
       if (path) setRestorePath(path);
-      else setStatus("There's no automatic backup yet. Lens makes the first one the next time it starts.");
+      else setStatus("There's no automatic backup yet. Lens makes the first one the next time it starts, once setup is done.");
     } catch (e) {
       setStatus(`Couldn't look for automatic backups: ${String(e)}`);
     }

@@ -41,7 +41,7 @@ const TENS: &[(&str, u32)] = &[
 /// Words after which a number is expected.
 const BEFORE: &[&str] = &[
     "volume", "brightness", "workspace", "desktop", "to", "at", "for", "by", "timer", "number", "monitor", "screen", "level",
-    "in", "of", "past", "until", "till",
+    "in", "of", "past", "until", "till", "times", "plus", "minus",
 ];
 
 /// Words that mark the preceding words as a number.
@@ -91,6 +91,17 @@ fn read_number(words: &[&str], i: usize) -> Option<(u32, usize)> {
     unit(w).map(|u| (u, 1))
 }
 
+/// A day of the month, in digits or in words: "28", "twenty".
+pub fn small(w: &str) -> bool {
+    w.parse::<u8>().is_ok_and(|n| (1..=31).contains(&n)) || unit(w).is_some_and(|n| n > 0) || tens(w).is_some_and(|n| n <= 30)
+}
+
+/// A place in a row: "28th", "eighth", "twentieth".
+pub fn nth(w: &str) -> bool {
+    const WORDS: [&str; 14] = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "twentieth", "thirtieth"];
+    WORDS.contains(&w) || w.ends_with("teenth") || ["st", "nd", "rd", "th"].iter().any(|e| w.strip_suffix(e).is_some_and(|n| n.parse::<u8>().is_ok()))
+}
+
 /// Converts number words to digits where the context expects a number.
 pub fn convert(text: &str) -> String {
     let words: Vec<&str> = text.split_whitespace().collect();
@@ -129,7 +140,15 @@ pub fn convert(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::convert;
+    use super::{convert, nth, small};
+
+    #[test]
+    fn days_of_the_month() {
+        assert!(["28", "1", "31", "twenty", "eight", "thirty"].iter().all(|w| small(w)));
+        assert!(!["0", "32", "2024", "forty", "zero", "chapter"].iter().any(|w| small(w)));
+        assert!(["1st", "22nd", "3rd", "28th", "eighth", "fifteenth", "thirtieth"].iter().all(|w| nth(w)));
+        assert!(!["28", "north", "month", "best", "second-hand"].iter().any(|w| nth(w)));
+    }
 
     #[test]
     fn converts_in_context() {
@@ -142,6 +161,14 @@ mod tests {
         assert_eq!(convert("volume to a hundred"), "volume to 100");
         assert_eq!(convert("dnd for ninety minutes"), "dnd for 90 minutes");
         assert_eq!(convert("do not disturb until five"), "do not disturb until 5");
+    }
+
+    #[test]
+    fn sums() {
+        assert_eq!(convert("whats twelve times seven"), "whats 12 times 7");
+        assert_eq!(convert("forty five plus thirty"), "45 plus 30");
+        assert_eq!(convert("a hundred minus sixteen"), "100 minus 16");
+        assert_eq!(convert("eighty divided by four"), "80 divided by 4");
     }
 
     #[test]

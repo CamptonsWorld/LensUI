@@ -282,6 +282,27 @@ fn automatic_backups_one_a_day_and_one_per_new_version_newest_seven_kept() {
     assert!(auto_backups_to_prune(&names[..5], AUTO_BACKUP_KEEP).is_empty());
 }
 
+/// "Use the newest automatic backup" on the first day used to go back to before setup, and Lens's shortcuts
+/// stopped.
+#[test]
+fn nothing_is_backed_up_before_setup_is_done() {
+    let dir = std::env::temp_dir().join(format!("lens-first-backup-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    assert_eq!(run_auto_backup(&dir, "0.7.7"), Ok(None), "no settings yet");
+    let mut cfg = crate::config::LensConfig::default();
+    let write = |cfg: &crate::config::LensConfig| fs::write(dir.join("config.json"), serde_json::to_string(cfg).unwrap()).unwrap();
+    write(&cfg);
+    assert_eq!(run_auto_backup(&dir, "0.7.7"), Ok(None), "Lens's own defaults");
+    fs::write(dir.join("config.json"), "{").unwrap();
+    assert_eq!(run_auto_backup(&dir, "0.7.7"), Ok(None), "not whole");
+    cfg.onboarding_completed = true;
+    write(&cfg);
+    let made = run_auto_backup(&dir, "0.7.7").unwrap();
+    assert!(made.is_some() && latest_auto_backup(&dir) == made, "{made:?}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn top_bar_search_is_off_unless_turned_on() {
     // 0.7.3 added `topBar.showSearch`, off by default (2026-12-12). A file from before it

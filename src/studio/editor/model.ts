@@ -3,7 +3,7 @@
 // here touches the live desktop. Apply (apply.ts) sends the difference through Lens's one settings
 // writer.
 import { cleanValue, lookSetting } from "./catalogue";
-import { packById } from "../../themes/packs";
+import { frameWithTheme, packById } from "../../themes/packs";
 import { SIMPLE } from "./parts";
 
 export type Values = Record<string, unknown>;
@@ -77,12 +77,19 @@ export function fromAI(changes: Record<string, unknown>): Record<string, unknown
   return out;
 }
 
+/** The frame other apps' windows have in a draft ("windows" is Windows' own). */
+export function frameOf(values: Values): string | null {
+  const frame = values["windowControls.frameStyle"];
+  return typeof frame === "string" ? frame : null;
+}
+
 /**
  * The settings a theme pack sets together, as draft changes (the same parts as applyThemePack:
  * surface, accent, roundness, icons, folders, window frame and buttons). It never touches the
- * Dock's shape, size or place: a look may offer a Dock, never apply one (DESIGN §2.1).
+ * Dock's shape, size or place: a look may offer a Dock, never apply one (DESIGN §2.1). `values` is
+ * the draft it goes on: other apps' windows with Windows' own frames keep them.
  */
-export function packChanges(packId: string): Record<string, unknown> {
+export function packChanges(packId: string, values: Values): Record<string, unknown> {
   const pack = packById(packId);
   if (!pack) return {};
   const out: Record<string, unknown> = {
@@ -93,12 +100,36 @@ export function packChanges(packId: string): Record<string, unknown> {
     "iconStyle.theme": pack.iconTheme,
     "iconStyle.shape": pack.iconShape,
     "windowControls.style": pack.controlStyle,
-    "windowControls.frameStyle": pack.frameStyle,
+    "windowControls.frameStyle": frameWithTheme(frameOf(values), pack.frameStyle),
     "folderStyle.theme": pack.folderTheme,
   };
   if (pack.accentMode === "custom") out["theme.customAccent"] = pack.accent;
   if (typeof pack.glass === "number") out["theme.glassOpacity"] = pack.glass;
   if (typeof pack.blur === "number") out["theme.blurPx"] = pack.blur;
+  return out;
+}
+
+/**
+ * Changes for a draft, with all that a new theme in them sets. An AI suggests a theme by its name alone. What was
+ * given together with it wins: a colour also over a theme that follows Windows' accent.
+ */
+export function withTheme(values: Values, changes: Record<string, unknown>): Record<string, unknown> {
+  const id = changes["theme.preset"];
+  if (typeof id !== "string" || id === values["theme.preset"]) return changes;
+  const own = changes["theme.customAccent"] && !("theme.accentMode" in changes) ? { "theme.accentMode": "custom" } : {};
+  return { ...packChanges(id, values), ...own, ...changes };
+}
+
+/** Changes that put one setting back as it was. A theme takes along all that is still as it set it. */
+export function putBack(base: Values, present: Values, path: string): Record<string, unknown> {
+  const out: Record<string, unknown> = { [path]: base[path] };
+  if (path !== "theme.preset") return out;
+  // On an empty draft a theme gives its own frame, so Windows' own frames picked by hand stay.
+  const theirs = packChanges(String(present[path]), {});
+  for (const [k, v] of Object.entries(theirs)) if (same(present[k], v)) out[k] = base[k];
+  // An accent colour picked by hand stays in use, also on a desktop that follows Windows' accent.
+  const accent = present["theme.customAccent"];
+  if (!same(accent, theirs["theme.customAccent"]) && !same(accent, base["theme.customAccent"])) delete out["theme.accentMode"];
   return out;
 }
 

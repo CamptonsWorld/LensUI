@@ -111,6 +111,7 @@ pub const ACTIONS: &[&str] = &[
     "change_timer",
     "tell_when",
     "waiting",
+    "catch_up",
     "when_do",
     "when_ask",
     "desk_buddy",
@@ -1273,7 +1274,37 @@ mod tests {
         ("make the dock slim", "set_dock_style", "style=slim"),
         ("switch the dock to taskbar", "set_dock_style", "style=taskbar"),
         ("use the minimal dock", "set_dock_style", "style=minimal"),
+        // Settings by name, music, the web, alarms and what waits. said.rs, everyday.rs, tell.rs and
+        // once.rs have the rest; one each here is what the check on Windows says to Lens.
+        ("hide the dock", "change_setting", ""),
+        ("pause the music", "control_music", "do=pause"),
+        ("make a new desktop", "virtual_desktop", "do=new"),
+        ("mute spotify", "app_volume", "name=spotify"),
+        ("switch the sound to my headphones", "switch_sound", "name=headphones"),
+        ("turn on bluetooth", "set_radio", "kind=bluetooth"),
+        ("hide the desktop icons", "desktop_icons", "shown=false"),
+        ("bring back the taskbar", "show_taskbar", ""),
+        ("hide the taskbar", "hide_taskbar", ""),
+        ("pin notepad to the dock", "pin_app", "name=notepad"),
+        ("take a screenshot", "take_screenshot", "what=any"),
+        ("search the web for tide times", "web_search", "query=tide times"),
+        ("go to wikipedia.org", "open_site", "site=wikipedia.org"),
+        ("set an alarm for 7:30 pm", "set_alarm", "hour=19"),
+        ("cancel the timer", "change_timer", "do=cancel"),
+        ("tell me when the download is done", "tell_when", "what=download"),
+        ("what are you waiting for", "waiting", "do=list"),
+        ("what did i miss", "catch_up", "what=missed"),
+        ("pause the music in 20 minutes", "when_do", ""),
+        ("when the download is done, shut down my pc", "when_ask", ""),
+        ("shut down my pc", "power", "do=shutdown"),
+        ("show buddy", "desk_buddy", "do=out"),
+        ("buddy tell me a joke", "ask_buddy", ""),
     ];
+
+    /// Lens Buddy's own, which a Lens without Buddy doesn't understand.
+    fn hidden(action: &str) -> bool {
+        action.ends_with("_buddy") && !crate::buddy::available()
+    }
 
     fn arg_matches(i: &RawIntent, spec: &str) -> bool {
         if spec.is_empty() {
@@ -1295,6 +1326,7 @@ mod tests {
         let mut failures = Vec::new();
         for (phrase, action, arg) in TABLE {
             match parse(phrase) {
+                i if hidden(action) && !i.as_ref().is_some_and(|i| i.action == *action) => {}
                 Some(i) if i.action == *action && arg_matches(&i, arg) => {
                     assert!(ACTIONS.contains(&i.action), "{} not in ACTIONS", i.action);
                     assert!(!i.summary.is_empty());
@@ -1304,6 +1336,9 @@ mod tests {
             }
         }
         assert!(failures.is_empty(), "intent failures:\n{}", failures.join("\n"));
+        // tests/e2e/intents.mjs says one of these to Lens for every action, on real Windows.
+        let bare: Vec<&str> = ACTIONS.iter().copied().filter(|a| !TABLE.iter().any(|(_, action, _)| action == a)).collect();
+        assert!(bare.is_empty(), "no phrase in TABLE for {bare:?}");
     }
 
     #[test]

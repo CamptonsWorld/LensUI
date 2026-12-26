@@ -40,7 +40,7 @@ Never delete, overwrite or move a person's files outside `%APPDATA%\LensUI\` wit
 
 ### 3.2 Every change to Windows is one-click reversible
 
-Explorer folder icons, taskbar auto-hide, desktop icon changes, registry entries, Explorer menu entries, startup entries, window styling and shell mode are recorded and undone by **Settings › About › Remove all Lens changes**, and restore cleanly on exit or crash. How each part of Lens starts, stops and is put back however Lens ends is [`docs/SAFETY_PROTOCOL.md`](docs/SAFETY_PROTOCOL.md); a change to start-up, Quit or the guardian updates it.
+Explorer folder icons, taskbar auto-hide, desktop icon changes, registry entries, Explorer menu entries, startup entries, window styling and shell mode are recorded and undone by **Settings › Help & Feedback › Remove all Lens changes**, and restore cleanly on exit or crash. How each part of Lens starts, stops and is put back however Lens ends is [`docs/SAFETY_PROTOCOL.md`](docs/SAFETY_PROTOCOL.md); a change to start-up, Quit or the guardian updates it.
 
 - A new OS change adds its undo to `win_uninstall::remove_all_lens_changes` in the same PR, with a test.
 - Show, then ask, then Undo: preview the change, one main button, and Undo beside the result (DESIGN P7).

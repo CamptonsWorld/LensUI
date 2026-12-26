@@ -85,7 +85,7 @@ Types are in `src/types/generated.ts`, which is regenerated.
 
 Not touched: `config.rs`, `lens.ts`, `useLensState.ts`, `ControlCenterSurface.tsx`.
 `WindowRulesCard` now renders the **Focus & Borders** card followed by the existing rules card, so the
-existing mount in Settings › Windows shows both.
+existing mount in Settings › Windows & Keys shows both.
 
 ## Snippets for the integrator
 
@@ -227,9 +227,12 @@ dots. On Windows 11 Lens already sets every standard title bar's colour itself
 
 | Title bar | Lens's colour known? | What happens |
 |---|---|---|
-| Drawn by Windows (`caption_known::title_bar_kind`: the client area starts at least 18 px × scale below the frame) | Yes (Windows 11, frame styling on) | `win_dwm_engine::overlay_caption_rgb` sets `DWMWA_CAPTION_COLOR` and the overlay paints exactly that colour. No screen reading for colour. |
+| Drawn by Windows (`caption_known::title_bar_kind`: the client area starts at least 18 px × scale below the frame) | Yes (Windows 11, Lens's frames) | `win_dwm_engine::overlay_caption_rgb` sets `DWMWA_CAPTION_COLOR` and the overlay paints exactly that colour. No screen reading for colour. |
 | Drawn by the app (Chrome, Edge, Firefox, Electron, VS Code, Terminal, Store/WinUI apps, the new File Explorer) | No: apps ignore `DWMWA_CAPTION_COLOR` | Read from the screen under the buttons (below). `windowControls.customTitleBars` (on by default, Settings › Windows & Keys › Apps and window buttons) switches this off. |
-| Windows 10 or frame styling off | No | Same as an app-drawn title bar. |
+| Drawn by Windows, on Windows 10 or with Windows' own frames | No | Read from the screen too, whatever `customTitleBars` says: that switch is about the title bars apps draw. |
+
+With Windows' own frames the overlay's rounded corner is Windows' own (8 px), not the theme's
+(`caption_paint::window_corner`).
 
 **Check, don't guess.** The screen is still read, but only to *confirm*: the screen under the
 overlay itself, seen through it (below), must show Lens's colour on the middle rows

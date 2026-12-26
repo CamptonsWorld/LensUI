@@ -57,7 +57,8 @@ export const SIMPLE_RESETS: Partial<Record<PageId, (c: LensConfig) => LensConfig
   dock: (c) => ({ ...c, dock: { ...c.dock, iconSize: 34, autoHide: "smart", position: "bottom" } }),
   keys: (c) => ({
     ...c,
-    windowControls: { ...c.windowControls, enabled: true, order: "yellow-green-red" },
+    // Other apps that have Windows' own frames keep the buttons they have (docs/SAFETY_STANDARDS.md S4).
+    windowControls: { ...c.windowControls, enabled: c.windowControls.frameStyle === "windows" ? c.windowControls.enabled : true, order: "yellow-green-red" },
     hotCorners: c.hotCorners ? { ...c.hotCorners, enabled: false } : c.hotCorners,
     altDrag: c.altDrag ? { ...c.altDrag, enabled: false } : c.altDrag,
   }),

@@ -80,6 +80,31 @@ impl Tier {
         }
     }
 
+    /// Its name as Settings shows it.
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Tier::Light => "Light",
+            Tier::Balanced => "Balanced",
+            Tier::Full => "Full",
+        }
+    }
+
+    /// The most memory Lens aims to use at rest, in MB, with Lens Browser closed.
+    pub(crate) fn memory_mb(self) -> u64 {
+        match self {
+            Tier::Light => 450,
+            Tier::Balanced => 700,
+            Tier::Full => 1200,
+        }
+    }
+
+    /// What the self-test says when Lens uses far more than that. Whoever reads it has Settings open,
+    /// so a little over is no problem, and pages open in Lens Browser are the person's own.
+    pub(crate) fn memory_problem(self, mb: u64, browsing: bool) -> Option<String> {
+        let aim = self.memory_mb();
+        (!browsing && mb > aim * 3 / 2).then(|| format!("Lens uses {mb} MB of memory, well over the {aim} MB it aims for at rest"))
+    }
+
     /// Settings, Search, the widgets, Quick settings, the launcher and Overview are built at start
     /// so they open at once (about 1 s sooner than a first-use build).
     pub(crate) fn builds_pages_up_front(self) -> bool {
@@ -253,5 +278,16 @@ mod tests {
         assert_eq!(Tier::Full.backdrop_fps_cap(), None);
         assert!(Tier::Light.backdrop_rests_after_idle() < Tier::Balanced.backdrop_rests_after_idle());
         assert_eq!(Tier::Full.backdrop_rests_after_idle(), None);
+    }
+
+    #[test]
+    fn the_self_test_flags_only_memory_well_over_the_aim() {
+        assert_eq!(Tier::Balanced.memory_problem(690, false), None);
+        // Settings is open while it is read.
+        assert_eq!(Tier::Balanced.memory_problem(900, false), None);
+        assert_eq!(Tier::Balanced.memory_problem(1600, false).as_deref(), Some("Lens uses 1600 MB of memory, well over the 700 MB it aims for at rest"));
+        assert_eq!(Tier::Balanced.memory_problem(4000, true), None, "the pages they have open are theirs");
+        assert!(Tier::Light.memory_problem(700, false).is_some());
+        assert!(Tier::Full.memory_problem(1600, false).is_none());
     }
 }

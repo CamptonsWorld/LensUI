@@ -125,7 +125,7 @@
    "id": "card.focus.feedscard",
    "kind": "card",
    "title": "Feeds",
-   "text": "One slim column for RSS, Bluesky, Mastodon, GitHub and YouTube, through their official feeds and sign-ins. Tokens are sealed on this PC. Feeds · Sources · Read from my own tabs · Mute words · Quiet hours · Refresh every · AI digest · OPML. Feeds. Settings › Feeds. Credentials go straight to the sealed vault; this card never reads them back",
+   "text": "One slim column for RSS, Bluesky, Mastodon, GitHub and YouTube, through their official feeds and sign-ins. Tokens are sealed on this PC. Feeds · Sources · Read from my own tabs · Mute words · Quiet hours · Refresh every · AI digest · OPML. Feeds. Settings › Focus & Notifications › Feeds. Credentials go straight to the sealed vault; this card never reads them back",
    "path": [
     "Settings",
     "Focus & Notifications",
@@ -284,7 +284,7 @@
    "id": "card.focus.messagescard",
    "kind": "card",
    "title": "Messages",
-   "text": "One inbox over the messengers you already use. Each runs as its own web app in a separate space with its own sign-in — Lens sees only the unread count. Messages · Mirror notifications · Show previews · Badges on Dock icons · VIPs · Alert keywords · Beeper link · Matrix (advanced). Messages. Settings › Messages. Messengers run as their own official web apps in sandboxed spaces; Lens reads only the unread badge. Matrix and the Beeper link are where Lens can read and send (with approval)",
+   "text": "One inbox over the messengers you already use. Each runs as its own web app in a separate space with its own sign-in — Lens sees only the unread count. Messages · Mirror notifications · Show previews · Badges on Dock icons · VIPs · Alert keywords · Beeper link · Matrix (advanced). Messages. Settings › Focus & Notifications › Messages. Messengers run as their own official web apps in sandboxed spaces; Lens reads only the unread badge. Matrix and the Beeper link are where Lens can read and send (with approval)",
    "path": [
     "Settings",
     "Focus & Notifications",
@@ -3477,7 +3477,7 @@
    "id": "card.system.windowrulescard",
    "kind": "card",
    "title": "Per-app window rules",
-   "text": "Give one app its own opacity, frame and corners, or have Lens leave its windows alone. Browsers and apps built like them (Chrome, Edge, VS Code, Store apps) can't be made see-through. Per-app window rules · Add a rule · Focus & borders · Dim inactive windows · Leave fullscreen apps alone · Never decorate · Pin a window on top. Window rules. Focus & Borders, then the per-app rules. Mounted as one card group in Settings › Windows",
+   "text": "Give one app its own opacity, frame and corners, or have Lens leave its windows alone. Browsers and apps built like them (Chrome, Edge, VS Code, Store apps) can't be made see-through. Per-app window rules · Add a rule · Focus & borders · Dim inactive windows · Leave fullscreen apps alone · Never decorate · Pin a window on top. Window rules. Focus & Borders, then the per-app rules. Mounted as one card group in Settings › Windows & Keys › Window styling",
    "path": [
     "Settings",
     "Windows & Keys",
@@ -3623,7 +3623,7 @@
    "id": "card.system.windowappscard",
    "kind": "card",
    "title": "Apps and window buttons",
-   "text": "Choose which apps get Lens's window buttons. Games with anti-cheat, fullscreen apps and Windows' own shell are always left alone; that can't be switched off. Apps and window buttons · Buttons on the · Hold the green button for sizes · Also on apps with their own title bar · Another app. Window apps. Settings › Windows › Apps and window buttons. One list of the apps Lens has seen: a switch for Lens's window buttons per app (stored in `windowControls.excludedProcesses`), which apps a rule leaves alone, and a locked \"Protected\" badge on the apps Lens never touches (anti-cheat games, Windows shell",
+   "text": "Choose which apps get Lens's window buttons. Games with anti-cheat, fullscreen apps and Windows' own shell are always left alone; that can't be switched off. Apps and window buttons · Buttons on the · Hold the green button for sizes · Also on apps with their own title bar · Another app. Window apps. Settings › Windows & Keys › Apps and window buttons. One list of the apps Lens has seen: a switch for Lens's window buttons per app (stored in `windowControls.excludedProcesses`), which apps a rule leaves alone, and a locked \"Protected\" badge on the apps Lens never touches (anti-cheat games, Windows",
    "path": [
     "Settings",
     "Windows & Keys",
@@ -3722,26 +3722,6 @@
     "section": "styling"
    },
    "source": "src/components/WindowAppsCard.tsx"
-  },
-  {
-   "id": "card.system.shellmodecard",
-   "kind": "card",
-   "title": "Shell mode (advanced)",
-   "text": "Start Lens instead of the Windows taskbar and desktop when you sign in. This account only. Shell mode (advanced). Shell mode. Control Center card for opt-in Shell Mode (Lens instead of Explorer as the Windows shell). Backend: src-tauri/src/win_shell.rs. Full explanation: docs/SHELL_MODE.md",
-   "path": [
-    "Settings",
-    "Windows & Keys",
-    "Window styling",
-    "Shell mode (advanced)"
-   ],
-   "target": {
-    "surface": "settings",
-    "tab": "system",
-    "card": "ShellModeCard",
-    "label": "Shell mode (advanced)",
-    "section": "styling"
-   },
-   "source": "src/components/ShellModeCard.tsx"
   },
   {
    "id": "card.storage.cleanercard",
@@ -7778,7 +7758,7 @@
    "id": "setting.handsfree.voicecard.read-answers-aloud",
    "kind": "setting",
    "title": "Read answers aloud",
-   "text": "Questions, results and refusals, with a Windows voice.",
+   "text": "Questions, answers and refusals, with a Windows voice.",
    "path": [
     "Settings",
     "Hands-free",
@@ -12268,6 +12248,23 @@
    "source": "src/dock/styles.ts"
   },
   {
+   "id": "command.app_volume",
+   "kind": "command",
+   "title": "One app's sound",
+   "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “mute spotify”.",
+   "path": [
+    "Lens Command",
+    "Do"
+   ],
+   "target": {
+    "surface": "command"
+   },
+   "examples": [
+    "mute spotify"
+   ],
+   "source": "src-tauri/src/ai/intent.rs"
+  },
+  {
    "id": "command.arrange_windows",
    "kind": "command",
    "title": "Arrange windows",
@@ -12283,6 +12280,23 @@
     "tile windows",
     "grid layout",
     "side by side"
+   ],
+   "source": "src-tauri/src/ai/intent.rs"
+  },
+  {
+   "id": "command.ask_buddy",
+   "kind": "command",
+   "title": "Talk to Lens Buddy",
+   "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “buddy tell me a joke”.",
+   "path": [
+    "Lens Command",
+    "Do"
+   ],
+   "target": {
+    "surface": "command"
+   },
+   "examples": [
+    "buddy tell me a joke"
    ],
    "source": "src-tauri/src/ai/intent.rs"
   },
@@ -12307,6 +12321,23 @@
    "source": "src-tauri/src/ai/intent.rs"
   },
   {
+   "id": "command.catch_up",
+   "kind": "command",
+   "title": "What you missed, and your day",
+   "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “what did i miss”.",
+   "path": [
+    "Lens Command",
+    "Do"
+   ],
+   "target": {
+    "surface": "command"
+   },
+   "examples": [
+    "what did i miss"
+   ],
+   "source": "src-tauri/src/ai/intent.rs"
+  },
+  {
    "id": "command.change_brightness",
    "kind": "command",
    "title": "Brightness up or down",
@@ -12320,6 +12351,40 @@
    },
    "examples": [
     "dim the screen"
+   ],
+   "source": "src-tauri/src/ai/intent.rs"
+  },
+  {
+   "id": "command.change_setting",
+   "kind": "command",
+   "title": "Change a Lens setting",
+   "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “hide the dock”.",
+   "path": [
+    "Lens Command",
+    "Do"
+   ],
+   "target": {
+    "surface": "command"
+   },
+   "examples": [
+    "hide the dock"
+   ],
+   "source": "src-tauri/src/ai/intent.rs"
+  },
+  {
+   "id": "command.change_timer",
+   "kind": "command",
+   "title": "Stop or pause a timer",
+   "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “cancel the timer”.",
+   "path": [
+    "Lens Command",
+    "Do"
+   ],
+   "target": {
+    "surface": "command"
+   },
+   "examples": [
+    "cancel the timer"
    ],
    "source": "src-tauri/src/ai/intent.rs"
   },
@@ -12357,6 +12422,23 @@
     "close notepad",
     "quit spotify",
     "close this window"
+   ],
+   "source": "src-tauri/src/ai/intent.rs"
+  },
+  {
+   "id": "command.control_music",
+   "kind": "command",
+   "title": "Music and videos",
+   "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “pause the music”.",
+   "path": [
+    "Lens Command",
+    "Do"
+   ],
+   "target": {
+    "surface": "command"
+   },
+   "examples": [
+    "pause the music"
    ],
    "source": "src-tauri/src/ai/intent.rs"
   },
@@ -12399,9 +12481,60 @@
    "source": "src-tauri/src/ai/intent.rs"
   },
   {
+   "id": "command.desk_buddy",
+   "kind": "command",
+   "title": "Lens Buddy on your desktop",
+   "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “show buddy”.",
+   "path": [
+    "Lens Command",
+    "Do"
+   ],
+   "target": {
+    "surface": "command"
+   },
+   "examples": [
+    "show buddy"
+   ],
+   "source": "src-tauri/src/ai/intent.rs"
+  },
+  {
+   "id": "command.desktop_icons",
+   "kind": "command",
+   "title": "Desktop icons",
+   "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “hide the desktop icons”.",
+   "path": [
+    "Lens Command",
+    "Do"
+   ],
+   "target": {
+    "surface": "command"
+   },
+   "examples": [
+    "hide the desktop icons"
+   ],
+   "source": "src-tauri/src/ai/intent.rs"
+  },
+  {
+   "id": "command.hide_taskbar",
+   "kind": "command",
+   "title": "Hide the Windows taskbar",
+   "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “hide the taskbar”.",
+   "path": [
+    "Lens Command",
+    "Do"
+   ],
+   "target": {
+    "surface": "command"
+   },
+   "examples": [
+    "hide the taskbar"
+   ],
+   "source": "src-tauri/src/ai/intent.rs"
+  },
+  {
    "id": "command.lock_screen",
    "kind": "command",
-   "title": "Lock screen",
+   "title": "Lock the PC",
    "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “lock the screen”.",
    "path": [
     "Lens Command",
@@ -12418,7 +12551,7 @@
   {
    "id": "command.make_backdrop",
    "kind": "command",
-   "title": "Make backdrop",
+   "title": "Make a backdrop",
    "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “make me a calm blue aurora backdrop”, “create a pink gradient”, “backdrop warm sunset”.",
    "path": [
     "Lens Command",
@@ -12437,7 +12570,7 @@
   {
    "id": "command.move_window",
    "kind": "command",
-   "title": "Move window",
+   "title": "Move to another monitor or workspace",
    "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “move this to the next monitor”, “send this window to the other screen”, “move this window to workspace 2”, “move it to desktop three”.",
    "path": [
     "Lens Command",
@@ -12494,7 +12627,7 @@
   {
    "id": "command.open_overview",
    "kind": "command",
-   "title": "Open overview",
+   "title": "Overview",
    "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “show all windows”.",
    "path": [
     "Lens Command",
@@ -12529,6 +12662,57 @@
    "source": "src-tauri/src/ai/intent.rs"
   },
   {
+   "id": "command.open_site",
+   "kind": "command",
+   "title": "Open a website",
+   "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “go to wikipedia.org”.",
+   "path": [
+    "Lens Command",
+    "Do"
+   ],
+   "target": {
+    "surface": "command"
+   },
+   "examples": [
+    "go to wikipedia.org"
+   ],
+   "source": "src-tauri/src/ai/intent.rs"
+  },
+  {
+   "id": "command.pin_app",
+   "kind": "command",
+   "title": "Pin an app to the Dock",
+   "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “pin notepad to the dock”.",
+   "path": [
+    "Lens Command",
+    "Do"
+   ],
+   "target": {
+    "surface": "command"
+   },
+   "examples": [
+    "pin notepad to the dock"
+   ],
+   "source": "src-tauri/src/ai/intent.rs"
+  },
+  {
+   "id": "command.power",
+   "kind": "command",
+   "title": "Sleep, restart or shut down",
+   "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “shut down my pc”.",
+   "path": [
+    "Lens Command",
+    "Do"
+   ],
+   "target": {
+    "surface": "command"
+   },
+   "examples": [
+    "shut down my pc"
+   ],
+   "source": "src-tauri/src/ai/intent.rs"
+  },
+  {
    "id": "command.search_files",
    "kind": "command",
    "title": "Search files",
@@ -12550,7 +12734,7 @@
   {
    "id": "command.set_accent",
    "kind": "command",
-   "title": "Set accent",
+   "title": "Accent colour",
    "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “accent purple”, “change the accent colour to teal”.",
    "path": [
     "Lens Command",
@@ -12562,6 +12746,23 @@
    "examples": [
     "accent purple",
     "change the accent colour to teal"
+   ],
+   "source": "src-tauri/src/ai/intent.rs"
+  },
+  {
+   "id": "command.set_alarm",
+   "kind": "command",
+   "title": "Alarms and reminders",
+   "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “set an alarm for 7:30 pm”.",
+   "path": [
+    "Lens Command",
+    "Do"
+   ],
+   "target": {
+    "surface": "command"
+   },
+   "examples": [
+    "set an alarm for 7:30 pm"
    ],
    "source": "src-tauri/src/ai/intent.rs"
   },
@@ -12587,7 +12788,7 @@
   {
    "id": "command.set_calm_mode",
    "kind": "command",
-   "title": "Set calm mode",
+   "title": "Calm mode",
    "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “calm mode”, “calm mode off”.",
    "path": [
     "Lens Command",
@@ -12645,7 +12846,7 @@
   {
    "id": "command.set_dock_style",
    "kind": "command",
-   "title": "Set dock style",
+   "title": "Dock style",
    "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “make the dock slim”, “switch the dock to taskbar”, “use the minimal dock”.",
    "path": [
     "Lens Command",
@@ -12715,6 +12916,23 @@
     "night light",
     "toggle night light",
     "turn off the night light"
+   ],
+   "source": "src-tauri/src/ai/intent.rs"
+  },
+  {
+   "id": "command.set_radio",
+   "kind": "command",
+   "title": "Wi-Fi and Bluetooth",
+   "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “turn on bluetooth”.",
+   "path": [
+    "Lens Command",
+    "Do"
+   ],
+   "target": {
+    "surface": "command"
+   },
+   "examples": [
+    "turn on bluetooth"
    ],
    "source": "src-tauri/src/ai/intent.rs"
   },
@@ -12791,6 +13009,23 @@
    },
    "examples": [
     "show desktop"
+   ],
+   "source": "src-tauri/src/ai/intent.rs"
+  },
+  {
+   "id": "command.show_taskbar",
+   "kind": "command",
+   "title": "Bring back the Windows taskbar",
+   "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “bring back the taskbar”.",
+   "path": [
+    "Lens Command",
+    "Do"
+   ],
+   "target": {
+    "surface": "command"
+   },
+   "examples": [
+    "bring back the taskbar"
    ],
    "source": "src-tauri/src/ai/intent.rs"
   },
@@ -12872,6 +13107,23 @@
    "source": "src-tauri/src/ai/intent.rs"
   },
   {
+   "id": "command.switch_sound",
+   "kind": "command",
+   "title": "Where sound plays",
+   "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “switch the sound to my headphones”.",
+   "path": [
+    "Lens Command",
+    "Do"
+   ],
+   "target": {
+    "surface": "command"
+   },
+   "examples": [
+    "switch the sound to my headphones"
+   ],
+   "source": "src-tauri/src/ai/intent.rs"
+  },
+  {
    "id": "command.switch_workspace",
    "kind": "command",
    "title": "Switch workspace",
@@ -12892,9 +13144,128 @@
    "source": "src-tauri/src/ai/intent.rs"
   },
   {
+   "id": "command.take_screenshot",
+   "kind": "command",
+   "title": "Screenshots and recordings",
+   "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “take a screenshot”.",
+   "path": [
+    "Lens Command",
+    "Do"
+   ],
+   "target": {
+    "surface": "command"
+   },
+   "examples": [
+    "take a screenshot"
+   ],
+   "source": "src-tauri/src/ai/intent.rs"
+  },
+  {
+   "id": "command.tell_when",
+   "kind": "command",
+   "title": "Tell me when",
+   "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “tell me when the download is done”.",
+   "path": [
+    "Lens Command",
+    "Do"
+   ],
+   "target": {
+    "surface": "command"
+   },
+   "examples": [
+    "tell me when the download is done"
+   ],
+   "source": "src-tauri/src/ai/intent.rs"
+  },
+  {
+   "id": "command.virtual_desktop",
+   "kind": "command",
+   "title": "New desktop",
+   "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “make a new desktop”.",
+   "path": [
+    "Lens Command",
+    "Do"
+   ],
+   "target": {
+    "surface": "command"
+   },
+   "examples": [
+    "make a new desktop"
+   ],
+   "source": "src-tauri/src/ai/intent.rs"
+  },
+  {
+   "id": "command.waiting",
+   "kind": "command",
+   "title": "What Lens is waiting for",
+   "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “what are you waiting for”.",
+   "path": [
+    "Lens Command",
+    "Do"
+   ],
+   "target": {
+    "surface": "command"
+   },
+   "examples": [
+    "what are you waiting for"
+   ],
+   "source": "src-tauri/src/ai/intent.rs"
+  },
+  {
+   "id": "command.web_search",
+   "kind": "command",
+   "title": "Search the web",
+   "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “search the web for tide times”.",
+   "path": [
+    "Lens Command",
+    "Do"
+   ],
+   "target": {
+    "surface": "command"
+   },
+   "examples": [
+    "search the web for tide times"
+   ],
+   "source": "src-tauri/src/ai/intent.rs"
+  },
+  {
+   "id": "command.when_ask",
+   "kind": "command",
+   "title": "Do something later that Lens asks about first",
+   "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “when the download is done, shut down my pc”.",
+   "path": [
+    "Lens Command",
+    "Do"
+   ],
+   "target": {
+    "surface": "command"
+   },
+   "examples": [
+    "when the download is done, shut down my pc"
+   ],
+   "source": "src-tauri/src/ai/intent.rs"
+  },
+  {
+   "id": "command.when_do",
+   "kind": "command",
+   "title": "Do something later",
+   "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “pause the music in 20 minutes”.",
+   "path": [
+    "Lens Command",
+    "Do"
+   ],
+   "target": {
+    "surface": "command"
+   },
+   "examples": [
+    "pause the music in 20 minutes"
+   ],
+   "source": "src-tauri/src/ai/intent.rs"
+  },
+  {
    "id": "command.window_action",
    "kind": "command",
-   "title": "Window action",
+   "title": "Minimise, restore, pin",
    "text": "Type it in Lens Command or the palette and Lens does it, no AI model needed. For example: “minimize this”, “minimise chrome”, “restore”, “pin this on top”.",
    "path": [
     "Lens Command",
@@ -13587,51 +13958,6 @@
    "source": "docs/SHELF.md"
   },
   {
-   "id": "hotkey.win-e",
-   "kind": "hotkey",
-   "title": "Win+E",
-   "text": "Win key shortcuts (Win+E, Win+R, Win+D, Win+Tab, snap layouts…) Mostly unavailable; Explorer handles them",
-   "path": [
-    "Keyboard",
-    "Win+E"
-   ],
-   "target": {
-    "surface": "doc",
-    "doc": "docs/SHELL_MODE.md"
-   },
-   "source": "docs/SHELL_MODE.md"
-  },
-  {
-   "id": "hotkey.win-r",
-   "kind": "hotkey",
-   "title": "Win+R",
-   "text": "Win key shortcuts (Win+E, Win+R, Win+D, Win+Tab, snap layouts…) Mostly unavailable; Explorer handles them",
-   "path": [
-    "Keyboard",
-    "Win+R"
-   ],
-   "target": {
-    "surface": "doc",
-    "doc": "docs/SHELL_MODE.md"
-   },
-   "source": "docs/SHELL_MODE.md"
-  },
-  {
-   "id": "hotkey.ctrl-alt-shift-e",
-   "kind": "hotkey",
-   "title": "Ctrl+Alt+Shift+E",
-   "text": "Ctrl+Alt+Shift+E, and quitting Lens — all three bring Explorer's desktop back immediately.",
-   "path": [
-    "Keyboard",
-    "Ctrl+Alt+Shift+E"
-   ],
-   "target": {
-    "surface": "doc",
-    "doc": "docs/SHELL_MODE.md"
-   },
-   "source": "docs/SHELL_MODE.md"
-  },
-  {
    "id": "hotkey.ctrl-shift-c",
    "kind": "hotkey",
    "title": "Ctrl+Shift+C",
@@ -13711,7 +14037,7 @@
    "id": "doc.agent-cli.1",
    "kind": "doc",
    "title": "`lens` on the command line: your own agent drives Lens Browser and the desktop: Set up",
-   "text": "1. In Lens: Settings › AI & Command › MCP on (it's off by default). 2. In a terminal: \"%LOCALAPPDATA%\\Programs\\Lens\\lens-ui.exe\" --cli setup (use the path Lens is installed in). It writes %APPDATA%\\LensUI\\bin\\lens.cmd . Add that folder to your PATH yourself; Lens doesn't change PATH. 3. Try lens browse tabs . Claude Code : add a line to your project's CLAUDE.md : Codex : the same lines in AGENTS.md . Codex's sandbox must allow running lens.cmd and connecting to 127.0.0.1 (Lens's local endpoint). Prefer MCP? The same tools are on Lens's MCP server ( lens browser , docs/MCP.md); the command line is a thin client of it.",
+   "text": "1. In Lens: Settings › Lens Magic › AI apps (MCP) on (it's off by default). 2. In a terminal: \"%LOCALAPPDATA%\\Programs\\Lens\\lens-ui.exe\" --cli setup (use the path Lens is installed in). It writes %APPDATA%\\LensUI\\bin\\lens.cmd . Add that folder to your PATH yourself; Lens doesn't change PATH. 3. Try lens browse tabs . Claude Code : add a line to your project's CLAUDE.md : Codex : the same lines in AGENTS.md . Codex's sandbox must allow running lens.cmd and connecting to 127.0.0.1 (Lens's local endpoint). Prefer MCP? The same tools are on Lens's MCP server ( lens browser , docs/MCP.md); the command line is a thin client of it.",
    "path": [
     "Docs",
     "`lens` on the command line: your own agent drives Lens Browser and the desktop",
@@ -13965,7 +14291,7 @@
    "id": "doc.agent-safety.11",
    "kind": "doc",
    "title": "Agent safety (W8-O): Control Center",
-   "text": "Mount the card in AI & Command , below the approvals or permissions card:",
+   "text": "Mount the card in Lens Magic , below the approvals or permissions card:",
    "path": [
     "Docs",
     "Agent safety (W8-O)",
@@ -14134,7 +14460,7 @@
    "id": "doc.ambient.0",
    "kind": "doc",
    "title": "Ambient backdrops",
-   "text": "Retired in 0.6. Theme glow (\"Animated backdrop\") is no longer offered: its switch left Settings › Appearance and setup, and the first start of 0.6 moves anyone who had it on to the closest Backdrop Lab look (BACKDROP LAB.md). The theme gallery still uses these scenes for its small previews. The rest of this page describes the feature as it was. Every theme pack gets a very slow, very faint animated backdrop in its own colours: Obsidian's black waves roll, Nord's aurora drifts, Tokyo Night's contour lines reshape, Alabaster's paper catches a moving wash of light. It's the Lens wallpaper, so it sits behind the desktop icons. - Off for existing users. New users see a pre-ticked Animated backdrop (subtle) box on the Setup Wizard's Pick a look step; it is applied only when they press Finish (Escape or skipping setup changes nothing). - One switch in Theme & Look's current-theme hero; Motion (",
+   "text": "Retired in 0.6. Theme glow (\"Animated backdrop\") is no longer offered: its switch left Settings › Appearance and setup, and the first start of 0.6 moves anyone who had it on to the closest Backdrop Lab look (BACKDROP LAB.md). The theme gallery still uses these scenes for its small previews. The rest of this page describes the feature as it was. Every theme pack gets a very slow, very faint animated backdrop in its own colours: Obsidian's black waves roll, Nord's aurora drifts, Tokyo Night's contour lines reshape, Alabaster's paper catches a moving wash of light. It's the Lens wallpaper, so it sits behind the desktop icons. - Off for existing users. New users see a pre-ticked Animated backdrop (subtle) box on the Setup Wizard's Pick a look step; it is applied only when they press Finish (Escape or skipping setup changes nothing). - One switch in Appearance's current-theme hero; Motion (St",
    "path": [
     "Docs",
     "Ambient backdrops"
@@ -14286,7 +14612,7 @@
    "id": "doc.ambient.11",
    "kind": "doc",
    "title": "Ambient backdrops: Tester Hub steps",
-   "text": "1. High — Theme & Look → turn on Animated backdrop . The desktop shows the theme's backdrop within a second; desktop icons stay clickable. Turn it off: the previous wallpaper comes back. 2. High — With the backdrop on, open a game or a fullscreen video, then turn on Windows battery saver: Task Manager shows Lens's WebView CPU near 0 % while either is active. 3. Med — Switch theme pack Obsidian → Nord Frost → Alabaster Daylight: the backdrop cross-fades and changes scene; nothing flashes. 4. Med — Motion: Still shows one frame; Lively is visibly faster but still calm. Windows Show animations off → still frame. 5. Low — Idle at 1080p for 5 minutes on a laptop: CPU for the wallpaper WebView stays under 2 %.",
+   "text": "1. High — Appearance → turn on Animated backdrop . The desktop shows the theme's backdrop within a second; desktop icons stay clickable. Turn it off: the previous wallpaper comes back. 2. High — With the backdrop on, open a game or a fullscreen video, then turn on Windows battery saver: Task Manager shows Lens's WebView CPU near 0 % while either is active. 3. Med — Switch theme pack Obsidian → Nord Frost → Alabaster Daylight: the backdrop cross-fades and changes scene; nothing flashes. 4. Med — Motion: Still shows one frame; Lively is visibly faster but still calm. Windows Show animations off → still frame. 5. Low — Idle at 1080p for 5 minutes on a laptop: CPU for the wallpaper WebView stays under 2 %.",
    "path": [
     "Docs",
     "Ambient backdrops",
@@ -14708,7 +15034,7 @@
    "id": "doc.browser-bridge.6",
    "kind": "doc",
    "title": "Lens bridges: browser, right-click, links, scripts and Claude: File Explorer right-click",
-   "text": "Install from Settings › Connections › File Explorer right-click › Add… . It previews the keys first and applies them only after you confirm. Where Menu Runs --- --- --- Every file ( HKCU\\Software\\Classes\\ \\shell\\LensUI ) Lens › Ask Lens about this file · Summarise · Add to Shelf · Copy path into context \"lens-ui.exe\" --action ask\\ summarize\\ shelf add\\ context add \"%1\" Folders ( …\\Directory\\shell\\LensUI ) Lens › Ask Lens about this folder · Add to Shelf · Copy path into context same Audio and video ( …\\SystemFileAssociations\\<.mp3 .wav .m4a .flac .ogg .opus .aac .wma .mp4 .mkv .mov .webm .avi .wmv .m4v \\shell\\LensUI.Transcribe ) Transcribe with Lens --action transcribe \"%1\" - Submenu. The cascade uses MUIVerb plus an empty SubCommands value, with the verbs under the shell subkey. - Windows 11. Classic verbs appear under Show more options . The new top-level menu needs a packaged app with",
+   "text": "Install from Settings › Lens Magic › Connections › File Explorer right-click › Add… . It previews the keys first and applies them only after you confirm. Where Menu Runs --- --- --- Every file ( HKCU\\Software\\Classes\\ \\shell\\LensUI ) Lens › Ask Lens about this file · Summarise · Add to Shelf · Copy path into context \"lens-ui.exe\" --action ask\\ summarize\\ shelf add\\ context add \"%1\" Folders ( …\\Directory\\shell\\LensUI ) Lens › Ask Lens about this folder · Add to Shelf · Copy path into context same Audio and video ( …\\SystemFileAssociations\\<.mp3 .wav .m4a .flac .ogg .opus .aac .wma .mp4 .mkv .mov .webm .avi .wmv .m4v \\shell\\LensUI.Transcribe ) Transcribe with Lens --action transcribe \"%1\" - Submenu. The cascade uses MUIVerb plus an empty SubCommands value, with the verbs under the shell subkey. - Windows 11. Classic verbs appear under Show more options . The new top-level menu needs a pack",
    "path": [
     "Docs",
     "Lens bridges: browser, right-click, links, scripts and Claude",
@@ -14759,7 +15085,7 @@
    "id": "doc.browser-bridge.9",
    "kind": "doc",
    "title": "Lens bridges: browser, right-click, links, scripts and Claude: Connect to Claude",
-   "text": "Claude Desktop. Settings › Connections › Connect Claude Desktop… finds the config file. It tries %APPDATA%\\Claude\\claude desktop config.json , or the Store install's …\\Packages\\Claude \\LocalCache\\Roaming\\Claude\\… . It then shows a diff of the one change: The token is Claude Desktop's own: Lens makes it on the first Connect, and what Claude Desktop may do follows it (docs/MCP.md, \"One token per app\"). An entry from before tokens shows Fix on the card; press it once. The edit is surgical: - Lens edits only the mcpServers[\"lens-ui\"] member. Your other servers, key order and spacing stay byte-for-byte the same. - Lens re-parses the result and refuses to write if anything else would change. - Confirm works only with the hash of the file you previewed, so a file changed in between isn't clobbered. - A claude desktop config.json.lens-backup-<ms copy is kept. - Disconnect… removes the entry the ",
+   "text": "Claude Desktop. Settings › Lens Magic › Connections › Connect Claude Desktop… finds the config file. It tries %APPDATA%\\Claude\\claude desktop config.json , or the Store install's …\\Packages\\Claude \\LocalCache\\Roaming\\Claude\\… . It then shows a diff of the one change: The token is Claude Desktop's own: Lens makes it on the first Connect, and what Claude Desktop may do follows it (docs/MCP.md, \"One token per app\"). An entry from before tokens shows Fix on the card; press it once. The edit is surgical: - Lens edits only the mcpServers[\"lens-ui\"] member. Your other servers, key order and spacing stay byte-for-byte the same. - Lens re-parses the result and refuses to write if anything else would change. - Confirm works only with the hash of the file you previewed, so a file changed in between isn't clobbered. - A claude desktop config.json.lens-backup-<ms copy is kept. - Disconnect… removes t",
    "path": [
     "Docs",
     "Lens bridges: browser, right-click, links, scripts and Claude",
@@ -15484,17 +15810,17 @@
   {
    "id": "doc.claude-control.19",
    "kind": "doc",
-   "title": "Lens Control: Claude control over every desktop detail: 7. Control Center: AI & Command › Permissions",
+   "title": "Lens Control: Claude control over every desktop detail: 7. Control Center: Lens Magic › Permissions",
    "text": "Add a Permissions card that lists control grants get() per client, with a three-way control per capability that calls control grants set and a \"Reset\" button that calls control grants revoke . Show recent activity from control audit({ limit: 50 }) , with Undo from control history() and control undo({ id }) .",
    "path": [
     "Docs",
     "Lens Control: Claude control over every desktop detail",
-    "7. Control Center: AI & Command › Permissions"
+    "7. Control Center: Lens Magic › Permissions"
    ],
    "target": {
     "surface": "doc",
     "doc": "docs/CLAUDE_CONTROL.md",
-    "heading": "7. Control Center: AI & Command › Permissions"
+    "heading": "7. Control Center: Lens Magic › Permissions"
    },
    "source": "docs/CLAUDE_CONTROL.md"
   },
@@ -16954,7 +17280,7 @@
    "id": "doc.failsafe.14",
    "kind": "doc",
    "title": "Failsafe engineering: 12. Automatic settings backups",
-   "text": "win backup::run auto backup runs on its own thread at every start ( app/setup.rs ). It writes %APPDATA%\\LensUI\\backups\\auto\\auto-YYYY-MM-DD-HHMM-v<version .lensbackup (UTC) when the newest automatic backup is from another day or another Lens version, then deletes all but the newest seven automatic backups. It is the same document as Settings › Help & Feedback › Back up (settings, window rules, themes, cursors; never training data or agents.json ; secrets scrubbed), so Restore reads it as is. Nothing is written on the very first run, before a config.json exists. A failure is logged and never stops Lens.",
+   "text": "win backup::run auto backup runs on its own thread at every start ( app/setup.rs ). It writes %APPDATA%\\LensUI\\backups\\auto\\auto-YYYY-MM-DD-HHMM-v<version .lensbackup (UTC) when the newest automatic backup is from another day or another Lens version, then deletes all but the newest seven automatic backups. It is the same document as Settings › Help & Feedback › Back up (settings, window rules, themes, cursors; never training data or agents.json ; secrets scrubbed), so Restore reads it as is. Nothing is written until setup is finished or skipped: until then the settings are mostly Lens's own defaults, and going back to those would undo your setup. A failure is logged and never stops Lens.",
    "path": [
     "Docs",
     "Failsafe engineering",
@@ -16971,7 +17297,7 @@
    "id": "doc.failsafe.15",
    "kind": "doc",
    "title": "Failsafe engineering: 13. Uninstall Lens completely",
-   "text": "One way to take Lens off a PC and leave nothing behind: lens-ui.exe --uninstall-completely ( full uninstall.rs ). It is in the Start menu (Lens › Uninstall Lens completely ), beside lens-ui.exe in the install folder, and in Settings › Back up & restore. In order: 1. Asks once (Cancel is the default button), then whether to keep a settings backup in Documents. --yes skips both questions for scripts; add --keep-backup to keep one. 2. Asks the running Lens to quit and gives Windows back, exactly as Give Windows back (§11): only lens-ui.exe processes, never their tree, so apps started from the Dock stay open. If a Lens is still running after that, nothing is removed and it says so. 3. Saves the backup, if asked for. If that fails, it stops there and Lens stays installed. 4. Walks the change registry ( crate::changes ), then deletes %APPDATA%\\LensUI (kept when an undo failed: its backups live",
+   "text": "One way to take Lens off a PC and leave nothing behind: lens-ui.exe --uninstall-completely ( full uninstall.rs ). It is in the Start menu (Lens › Uninstall Lens completely ), beside lens-ui.exe in the install folder, and in Settings › Help & Feedback › Back up & restore. In order: 1. Asks once (Cancel is the default button), then whether to keep a settings backup in Documents. --yes skips both questions for scripts; add --keep-backup to keep one. 2. Asks the running Lens to quit and gives Windows back, exactly as Give Windows back (§11): only lens-ui.exe processes, never their tree, so apps started from the Dock stay open. If a Lens is still running after that, nothing is removed and it says so. 3. Saves the backup, if asked for. If that fails, it stops there and Lens stays installed. 4. Walks the change registry ( crate::changes ), then deletes %APPDATA%\\LensUI (kept when an undo failed",
    "path": [
     "Docs",
     "Failsafe engineering",
@@ -17307,7 +17633,7 @@
    "id": "doc.gestures.1",
    "kind": "doc",
    "title": "Camera gestures (preview): Setting up",
-   "text": "Turning Camera gestures on the first time opens the camera gestures setup, full screen ( src/setup/feature/GesturesFlow.tsx , docs/SETUP.md \"Feature setups\"). Run setup again in Settings opens it any time. The pages: 1. Camera gestures : what it does, and that your hand is read on this PC and no picture is kept. 2. Your camera : the camera turns on and your hand is drawn as lines (never the video). It says when no camera is found, Windows blocks the camera, or another app has it, and how many checks a second this PC gets. 3. Where you sit : sit how you normally sit and hold up an open palm, still, for about a second. Lens saves the hand's size and place ( gestures.calibration ), and from then on answers only a hand about there (see \"Only your hand counts\" below). Settings › Recalibrate opens just this page. 4. Wake Lens , 5. Swipes (with the swipe direction choice), 6. Pinch (quick pinch",
+   "text": "Turning Camera gestures on the first time opens the camera gestures setup, full screen ( src/setup/feature/GesturesFlow.tsx , docs/SETUP.md \"Feature setups\"). Run setup again in Settings opens it any time. The pages: 1. Camera gestures : what it does, and that your hand is read on this PC and no picture is kept. 2. Your camera : the camera turns on and your hand is drawn as lines (never the video). It says when no camera is found, Windows blocks the camera, or another app has it, and how many checks a second this PC gets. 3. Where you sit : sit how you normally sit and hold up an open palm, still, for about a second. Lens saves the hand's size and place ( gestures.calibration ), and from then on answers only a hand about there (see \"Only your hand counts\" below). Settings › Hands-free › Camera gestures › Recalibrate opens just this page. 4. Wake Lens , 5. Swipes (with the swipe direction",
    "path": [
     "Docs",
     "Camera gestures (preview)",
@@ -17392,7 +17718,7 @@
    "id": "doc.in-page-lens.0",
    "kind": "doc",
    "title": "In-page Lens buttons",
-   "text": "A tiny Lens orb appears beside things Lens can help with: a tweet's action row, YouTube's player controls, a video, an image, a 3D model, a code block, a download link. Clicking it opens a short command list. It's off until you choose where it appears. - Extension: Settings › \"Lens buttons on pages\" (one switch per placement), or the one-time chip in the popup (\"Lens buttons next to tweets, YouTube, GitHub, videos and code?\"). The browser asks for access to exactly the sites those placements need. - Lens Browser: Settings › Browser › \"Lens buttons on pages\". Applies to tabs opened after you turn it on. - Page actions: press <kbd Alt</kbd +<kbd L</kbd on a page where the buttons are on. The same two scripts run in both: extensions/browser/src/content/marksLogic.js (placements, actions, policy, positions; pure and unit-tested) and extensions/browser/src/content/marks.js (finding things on ",
+   "text": "A tiny Lens orb appears beside things Lens can help with: a tweet's action row, YouTube's player controls, a video, an image, a 3D model, a code block, a download link. Clicking it opens a short command list. It's off until you choose where it appears. - Extension: Settings › \"Lens buttons on pages\" (one switch per placement), or the one-time chip in the popup (\"Lens buttons next to tweets, YouTube, GitHub, videos and code?\"). The browser asks for access to exactly the sites those placements need. - In Lens Browser: Lens Browser › Settings › Lens on pages › \"Lens buttons on pages\". Applies to tabs opened after you turn it on. - Page actions: press <kbd Alt</kbd +<kbd L</kbd on a page where the buttons are on. The same two scripts run in both: extensions/browser/src/content/marksLogic.js (placements, actions, policy, positions; pure and unit-tested) and extensions/browser/src/content/mark",
    "path": [
     "Docs",
     "In-page Lens buttons"
@@ -17746,7 +18072,7 @@
    "id": "doc.lens-browser.4",
    "kind": "doc",
    "title": "Lens Browser: Privacy: what Lens Browser sends",
-   "text": "The pages you open talk to their own sites, as in any browser. Lens Browser itself sends only this, and nothing else (no telemetry, no history, no page text): What To When Turn it off --- --- --- --- Ad and tracker filter lists (EasyList, EasyPrivacy) easylist.to Once a week, only while \"Lens blocks ads and trackers\" is on; a failed download waits 6 hours Settings › Lens Browser › Lens blocks ads and trackers Site icons the site you visited (its /favicon.ico or its own icon on the same site) Once per site, refreshed after 30 days Settings › Lens Browser › Site icons Update check github.com (Lens releases) As set in Settings › About, for all of Lens Settings › About Search suggestions (what you type in the address bar) the search engine you picked, at its suggest address As you type, only while \"Search suggestions as you type\" is on (off by default) Settings › Lens Browser › Search sugges",
+   "text": "The pages you open talk to their own sites, as in any browser. Lens Browser itself sends only this, and nothing else (no telemetry, no history, no page text): What To When Turn it off --- --- --- --- Ad and tracker filter lists (EasyList, EasyPrivacy) easylist.to Once a week, only while \"Lens blocks ads and trackers\" is on; a failed download waits 6 hours Settings › Privacy › Lens blocks ads and trackers Site icons the site you visited (its /favicon.ico or its own icon on the same site) Once per site, refreshed after 30 days Settings › Privacy › Site icons Update check github.com (Lens releases) As set in Settings › About, for all of Lens Settings › About Search suggestions (what you type in the address bar) the search engine you picked, at its suggest address As you type, only while \"Search suggestions as you type\" is on (off by default) Settings › Search › Search suggestions as you typ",
    "path": [
     "Docs",
     "Lens Browser",
@@ -17797,7 +18123,7 @@
    "id": "doc.lens-browser.7",
    "kind": "doc",
    "title": "Lens Browser: Site permissions",
-   "text": "Camera, microphone, location, notifications, reading the clipboard and several downloads at once. A page that asks gets a Lens bar under the address bar: Block (Esc), Allow once , Allow on this site (Enter). \"On this site\" and \"Block\" are kept per origin in state.json ( sitePermissions ); the site button beside the bookmark star shows them for the current site, and Settings › AI & Command › Lens Browser lists every site, each with Forget. No answer in 60 seconds is a Block; requests from non-web pages, unknown kinds, or a tab the agent acted on in the last 10 seconds are denied without asking. Rules: src-tauri/src/browser/permissions.rs (pure, tested); WebView2 wiring: its win module ( PermissionRequested + a deferral). Not yet run on a real PC; see docs/BROWSER AAA.md 2.1.",
+   "text": "Camera, microphone, location, notifications, reading the clipboard and several downloads at once. A page that asks gets a Lens bar under the address bar: Block (Esc), Allow once , Allow on this site (Enter). \"On this site\" and \"Block\" are kept per origin in state.json ( sitePermissions ); the site button beside the bookmark star shows them for the current site, and Lens Settings › Lens Magic › Lens Browser lists every site, each with Forget. No answer in 60 seconds is a Block; requests from non-web pages, unknown kinds, or a tab the agent acted on in the last 10 seconds are denied without asking. Rules: src-tauri/src/browser/permissions.rs (pure, tested); WebView2 wiring: its win module ( PermissionRequested + a deferral). Not yet run on a real PC; see docs/BROWSER AAA.md 2.1.",
    "path": [
     "Docs",
     "Lens Browser",
@@ -17814,7 +18140,7 @@
    "id": "doc.lens-browser.8",
    "kind": "doc",
    "title": "Lens Browser: Mini player",
-   "text": "Switch away from a tab that's playing a video and the video keeps going in a small window that floats over everything (WebView2's picture-in-picture window: drag it anywhere, resize it, play or pause). The tab shows a small picture-in-picture mark in the sidebar. Go back to the tab and the video slips back into the page; close the small window to stop it. Only a video you're really watching pops out: playing, not tiny, and not a muted loop or a silent autoplay preview ( browser/auto pip.js , tested in browserAutoPip.test.ts ). A video you put in picture in picture yourself stays there when you come back. The tab in the mini player never sleeps. Settings › Browser › Mini player when you switch tabs (on by default).",
+   "text": "Switch away from a tab that's playing a video and the video keeps going in a small window that floats over everything (WebView2's picture-in-picture window: drag it anywhere, resize it, play or pause). The tab shows a small picture-in-picture mark in the sidebar. Go back to the tab and the video slips back into the page; close the small window to stop it. Only a video you're really watching pops out: playing, not tiny, and not a muted loop or a silent autoplay preview ( browser/auto pip.js , tested in browserAutoPip.test.ts ). A video you put in picture in picture yourself stays there when you come back. The tab in the mini player never sleeps. Settings › Tabs and memory › Mini player when you switch tabs (on by default).",
    "path": [
     "Docs",
     "Lens Browser",
@@ -18305,7 +18631,7 @@
    "id": "doc.lens-id.5",
    "kind": "doc",
    "title": "Lens ID: setup, name and picture: Not built yet",
-   "text": "- Moving your ID to another PC , and a recovery sheet. Until then the ID lives and dies with this Windows account. - Settings › Account : the same sheet should open from Settings, with your devices listed. - Pictures in Lens Chat for people (the chat already draws photos and initials; it needs the contacts work first). - A pet as your face , once Pets are out of hiding.",
+   "text": "- Moving your ID to another PC , and a recovery sheet. Until then the ID lives and dies with this Windows account. - An Account page in Settings : the same sheet should open from Settings, with your devices listed. - Pictures in Lens Chat for people (the chat already draws photos and initials; it needs the contacts work first). - A pet as your face , once Pets are out of hiding.",
    "path": [
     "Docs",
     "Lens ID: setup, name and picture",
@@ -18693,7 +19019,7 @@
    "id": "doc.living-themes.0",
    "kind": "doc",
    "title": "Living Themes",
-   "text": "Living Themes are theme packs that come with a live wallpaper driven by the real Sun and Moon where you are. The flagship is Sky : the Sun rises low and glowing, climbs into a lavender-blue day, sets bottom-right into a pink-violet dusk, and gives way to a navy night with faint stars. Lens' glass, Dock and widgets can follow it. Theme & Look → Living themes has live tiles for all nine, the location, a time-lapse scrubber, \"Tint Lens with the sky\", Motion (Still / Subtle) and the weather options. Pack id Name What moves --- --- --- living-sky Sky Real Sun and Moon, twilight stages, stars, slow high clouds living-moonlight Moonlight A large Moon in tonight's real phase; the season's constellation (Orion, Big Dipper, Cygnus, Cassiopeia; Crux in the south) living-seasons Seasons Palette, hills and particles (blossom, fireflies, leaves, snow) by date and hemisphere living-golden-hour Golden H",
+   "text": "Living Themes are theme packs that come with a live wallpaper driven by the real Sun and Moon where you are. The flagship is Sky : the Sun rises low and glowing, climbs into a lavender-blue day, sets bottom-right into a pink-violet dusk, and gives way to a navy night with faint stars. Lens' glass, Dock and widgets can follow it. Appearance → Living themes has live tiles for all nine, the location, a time-lapse scrubber, \"Tint Lens with the sky\", Motion (Still / Subtle) and the weather options. Pack id Name What moves --- --- --- living-sky Sky Real Sun and Moon, twilight stages, stars, slow high clouds living-moonlight Moonlight A large Moon in tonight's real phase; the season's constellation (Orion, Big Dipper, Cygnus, Cassiopeia; Crux in the south) living-seasons Seasons Palette, hills and particles (blossom, fireflies, leaves, snow) by date and hemisphere living-golden-hour Golden Hou",
    "path": [
     "Docs",
     "Living Themes"
@@ -19233,7 +19559,7 @@
    "id": "doc.messages.6",
    "kind": "doc",
    "title": "Lens Messages: Beeper link",
-   "text": "For people who keep their messengers in Beeper. Lens calls Beeper Desktop's documented local API at http://localhost:23373 and nowhere else, with a token the person makes in Beeper (Settings › Integrations › Approved connections) and pastes into Settings › Messages or the Feeds & Messages setup. The token is sealed in the vault; unlinking deletes it. Chats refresh about once a minute while an inbox is open, a chat's recent lines are read when it is opened and not kept, and a reply is sent only after the approval card. Commands: messages beeper status connect disconnect sync lines . Rules and unknowns: plans/social-feed-inbox.md.",
+   "text": "For people who keep their messengers in Beeper. Lens calls Beeper Desktop's documented local API at http://localhost:23373 and nowhere else, with a token the person makes in Beeper (Beeper's own Settings, Integrations › Approved connections) and pastes into Settings › Focus & Notifications › Messages or the Feeds & Messages setup. The token is sealed in the vault; unlinking deletes it. Chats refresh about once a minute while an inbox is open, a chat's recent lines are read when it is opened and not kept, and a reply is sent only after the approval card. Commands: messages beeper status connect disconnect sync lines . Rules and unknowns: plans/social-feed-inbox.md.",
    "path": [
     "Docs",
     "Lens Messages",
@@ -19741,7 +20067,7 @@
    "id": "doc.music.19",
    "kind": "doc",
    "title": "Lens Music: Lyric translation (opt-in)",
-   "text": "Settings › Music › Synced lyrics › Offer translations adds Translate to the lyrics header. Translating: 1. Looks for a saved translation of these lines into this language first ( music translation get(key) ; the key is made from the lines and the language, translate.ts › translationKey , 32 hex characters). 2. Otherwise asks Lens AI ( ai ask , tools off): the local model when one is running on this PC, else the provider chosen in Settings › AI. The privacy mode applies unchanged: Local only refuses cloud providers; Ask each time shows the shared Send / Don't send card in Now Playing; the usage log records it. Only the numbered lyric lines are sent. 3. Saves the answer ( music translation put ) with the provider's name, which is shown under the lyrics (\"Translated by Ollama · llama3.2, on this PC · saved on this PC\"). \"Translate into\" defaults to the Windows display language. Original / T",
+   "text": "Settings › Music › Synced lyrics › Offer translations adds Translate to the lyrics header. Translating: 1. Looks for a saved translation of these lines into this language first ( music translation get(key) ; the key is made from the lines and the language, translate.ts › translationKey , 32 hex characters). 2. Otherwise asks Lens AI ( ai ask , tools off): the local model when one is running on this PC, else the provider chosen in Settings › Lens Magic › AI engine. The privacy mode applies unchanged: Local only refuses cloud providers; Ask each time shows the shared Send / Don't send card in Now Playing; the usage log records it. Only the numbered lyric lines are sent. 3. Saves the answer ( music translation put ) with the provider's name, which is shown under the lyrics (\"Translated by Ollama · llama3.2, on this PC · saved on this PC\"). \"Translate into\" defaults to the Windows display la",
    "path": [
     "Docs",
     "Lens Music",
@@ -20012,7 +20338,7 @@
    "id": "doc.pack-expressive.0",
    "kind": "doc",
    "title": "Lens Expressive and Lens Dot Matrix",
-   "text": "Two style layers taken from two user references. They are not palettes: every colour comes from the active theme pack (surfaces, text tones, accent, danger), so both work on all packs. A user picks them in two ways: - Theme & Look › Choose a theme : the packs Lens Expressive , Lens Expressive Light and Lens Dot Matrix . They use Obsidian or Alabaster colours, bring their shape style and recommend the new Islands dock (the dock changes only if \"Also change Dock style\" is ticked, as for every pack). - Theme & Look › Customise › Shape style : Classic / Expressive / Dot Matrix , on top of any of the 21 packs. Packs without a shape style leave this setting alone. Classic (the default) renders exactly as before. The before/after pixel diff of every main-harness surface in Obsidian and Alabaster Daylight shows differences only in live clocks (top-bar clock, widget clock seconds) and the palette",
+   "text": "Two style layers taken from two user references. They are not palettes: every colour comes from the active theme pack (surfaces, text tones, accent, danger), so both work on all packs. A user picks them in two ways: - Appearance › Choose a theme : the packs Lens Expressive , Lens Expressive Light and Lens Dot Matrix . They use Obsidian or Alabaster colours, bring their shape style and recommend the new Islands dock (the dock changes only if \"Also change Dock style\" is ticked, as for every pack). - Appearance › Customise › Shape style : Classic / Expressive / Dot Matrix , on top of any of the 21 packs. Packs without a shape style leave this setting alone. Classic (the default) renders exactly as before. The before/after pixel diff of every main-harness surface in Obsidian and Alabaster Daylight shows differences only in live clocks (top-bar clock, widget clock seconds) and the palette car",
    "path": [
     "Docs",
     "Lens Expressive and Lens Dot Matrix"
@@ -20502,7 +20828,7 @@
    "id": "doc.playground.8",
    "kind": "doc",
    "title": "Playground — living wallpapers: Control Center (ControlCenterSurface.tsx)",
-   "text": "In the Theme & Look tab, right after the wallpaper card:",
+   "text": "On the Appearance page, right after the wallpaper card:",
    "path": [
     "Docs",
     "Playground — living wallpapers",
@@ -20687,7 +21013,7 @@
    "id": "doc.presence.1",
    "kind": "doc",
    "title": "Lens at work (presence): Behaviour",
-   "text": "- Overlay. One transparent, click-through, topmost, no-activate window ( presence ) created on first use and moved to the monitor of the step's target. It is excluded from screen capture ( SetWindowDisplayAffinity(WDA EXCLUDEFROMCAPTURE) ), so it never shows up in screenshots, recordings or what an AI sees. Only the orb is hit-testable (polled at 30 Hz while visible); clicking it stops the run. Hidden after 3.5 s idle. - Modes (Settings › AI & Command › Lens at work ): Full (orb travels, rings, ripples, chips, captions), Subtle — default — (rings and captions only, no orb), Off . - Outside apps always show. \"Always show when an outside app is in control\" is locked on: an external actor is never below Subtle, even with Off, and gets the banner \" Claude Desktop is controlling Lens\", with Pause and Stop , at the top of the work area. - Suppression. Nothing is drawn over fullscreen apps or g",
+   "text": "- Overlay. One transparent, click-through, topmost, no-activate window ( presence ) created on first use and moved to the monitor of the step's target. It is excluded from screen capture ( SetWindowDisplayAffinity(WDA EXCLUDEFROMCAPTURE) ), so it never shows up in screenshots, recordings or what an AI sees. Only the orb is hit-testable (polled at 30 Hz while visible); clicking it stops the run. Hidden after 3.5 s idle. - Modes (Settings › Lens Magic › Lens at work ): Full (orb travels, rings, ripples, chips, captions), Subtle — default — (rings and captions only, no orb), Off . - Outside apps always show. \"Always show when an outside app is in control\" is locked on: an external actor is never below Subtle, even with Off, and gets the banner \" Claude Desktop is controlling Lens\", with Pause and Stop , at the top of the work area. - Suppression. Nothing is drawn over fullscreen apps or gam",
    "path": [
     "Docs",
     "Lens at work (presence)",
@@ -21228,7 +21554,7 @@
    "id": "doc.rightclick.17",
    "kind": "doc",
    "title": "Right-click everywhere, micro-saves and context packs: 4. Control Center mounts",
-   "text": "Mount these in the AI & Command tab, after ClipboardCard : Mount the micro-save toast once in a surface that is always present, such as the notifications surface or TopBarSurface :",
+   "text": "Mount these in the Lens Magic tab, after ClipboardCard : Mount the micro-save toast once in a surface that is always present, such as the notifications surface or TopBarSurface :",
    "path": [
     "Docs",
     "Right-click everywhere, micro-saves and context packs",
@@ -21617,7 +21943,7 @@
    "id": "doc.safety-standards.4",
    "kind": "doc",
    "title": "Lens safety standards: S4. Ask before changing Windows",
-   "text": "- On first run Lens changes nothing in Windows until the person finishes or skips setup: other apps' windows keep Windows' own frames and buttons until then ( app/first setup.rs ), and Lens takes no keyboard shortcut away from other apps ( app/hotkeys.rs ). Hiding the taskbar and start-with-Windows are off until the person picks them. - Every change to Windows has a row in src-tauri/src/changes.rs with an undo ( tools/changes/check.mjs ). - The taskbar is hidden only while the crash guardian is confirmed running, and the sign-in restore points at a copy of Lens that outlives the folder Lens was started from.",
+   "text": "- On first run Lens changes nothing in Windows until the person finishes or skips setup: other apps' windows keep Windows' own frames and buttons until then ( app/first setup.rs ), and Lens takes no keyboard shortcut away from other apps ( app/hotkeys.rs ). Skipping leaves those windows that way for good ( skipped in src/setup/flow.ts ); finishing lists what they get on the Done page. Hiding the taskbar and start-with-Windows are off until the person picks them. - Whether other apps' windows have Windows' own frames is the person's choice alone. No theme, theme file or day and night schedule changes it, either way ( frameWithTheme in src/themes/packs.ts ). A desk in Lens Studio holds every look setting, this one too. It opens as a draft, and nothing changes until Apply. - Every change to Windows has a row in src-tauri/src/changes.rs with an undo ( tools/changes/check.mjs ). - The taskbar",
    "path": [
     "Docs",
     "Lens safety standards",
@@ -21651,7 +21977,7 @@
    "id": "doc.safety-standards.8",
    "kind": "doc",
    "title": "Lens safety standards: Release checklist (add to every release)",
-   "text": "1. node tools/safety/check.mjs passes (CI does this). 2. Fresh Windows 11 VM or sandbox, standard account, no developer tools: install from the release page, run setup, Skip once and Finish once. Windows looks the same after Skip. 3. Same with WebView2 removed: Lens shows the WebView2 message (raw exe) or the installer installs it. 4. 8 GB, integrated-graphics machine (or a VM capped at 4 cores / 8 GB): first run stays responsive. 5. Kill Lens from Task Manager while the taskbar is hidden: the taskbar is back within 6 s. 6. Uninstall: every change Lens made is gone.",
+   "text": "Each result goes in the table on the release's own page (RELEASING.md). 1. node tools/safety/check.mjs passes (CI does this). 2. Fresh Windows 11 VM or sandbox, standard account, no developer tools: install from the release page, run setup, Skip once and Finish once. Windows looks the same after Skip. 3. Same with WebView2 removed: Lens shows the WebView2 message (raw exe) or the installer installs it. 4. 8 GB, integrated-graphics machine (or a VM capped at 4 cores / 8 GB): first run stays responsive. 5. Kill Lens from Task Manager while the taskbar is hidden: the taskbar is back within 6 s. 6. Uninstall: every change Lens made is gone.",
    "path": [
     "Docs",
     "Lens safety standards",
@@ -21785,7 +22111,7 @@
    "id": "doc.settings-hub.1",
    "kind": "doc",
    "title": "Settings hub: Map",
-   "text": "Group Page What's on it Old tab(s) --- --- --- --- Lens Appearance Theme & Look (packs, accent, glass, window frames, pointer suite) theme, controls Lens Dock & Bar Dock style and options, top bar dock, topbar Lens Desktop Playground, desktop sessions, tiling/workspaces, widgets, folder icons sessions, widgets, folders Lens Windows & Keys Virtual desktops, Windows integration, keys/corners/monitors, window styling, shell mode system, func Lens AI & Command AI engine, Lens Command, clipboard, connections, transcription, MCP, Agents (section) ai, agents Windows Display Brightness, night light + warmth, monitors (arrangement, resolution, Hz, scale), HDR link — Windows Sound Volume, mute, output/input device, per-app volume — Windows Network & Bluetooth Wi-Fi on/off + networks (connect saved/open), Bluetooth on/off + paired devices, airplane link — Windows Power & Battery Power mode, battery",
+   "text": "Group Page What's on it Old tab(s) --- --- --- --- Lens Appearance Themes (packs, accent, glass, window frames, pointer suite) theme, controls Lens Dock & Bar Dock style and options, top bar dock, topbar Lens Desktop Playground, desktop sessions, tiling/workspaces, widgets, folder icons sessions, widgets, folders Lens Windows & Keys Virtual desktops, Windows integration, keys/corners/monitors, window styling system, func Lens Lens Magic AI engine, Lens Command, clipboard, connections, transcription, MCP, Agents (section) ai, agents Windows Display Brightness, night light + warmth, monitors (arrangement, resolution, Hz, scale), HDR link — Windows Sound Volume, mute, output/input device, per-app volume — Windows Network & Bluetooth Wi-Fi on/off + networks (connect saved/open), Bluetooth on/off + paired devices, airplane link — Windows Power & Battery Power mode, battery, battery saver, sle",
    "path": [
     "Docs",
     "Settings hub",
@@ -21819,7 +22145,7 @@
    "id": "doc.settings-hub.3",
    "kind": "doc",
    "title": "Settings hub: Sound mixer",
-   "text": "One connected card, most-used first: master volume (40 px bar, mute, level) → Playing now (34 px bars with app icon, mute and a live level) → Other apps (N) collapsed → Output devices with a \"Switch to …\" quick toggle → Microphone (device, level, volume bar, mute) → \"More sound settings\" links. Rows only move when an app starts or stops playing ( src/settings/audioOrder.ts ). Everything the old Windows & Quick mixer had (master + mute, per-app bars with icon-click mute) is here. FillSlider ( src/settings/ui/FillSlider.tsx , logic in fillModel.ts ) is the shared bar: theme ink fill (near-white on dark, near-black on light), icon/label left and value right that flip colour where the fill passes, drag anywhere, wheel (2%/notch), arrows 1 / PageUp-Down 10 / Home-End; the bar moves live and commits on release (keys/wheel after a short pause). Display uses it for brightness and night-light war",
+   "text": "One connected card, most-used first: master volume (40 px bar, mute, level) → Playing now (34 px bars with app icon, mute and a live level) → Other apps (N) collapsed → Output devices with a \"Switch to …\" quick toggle → Microphone (device, level, volume bar, mute) → \"More sound settings\" links. Rows only move when an app starts or stops playing ( src/settings/audioOrder.ts ). Everything the old Windows & Keys mixer had (master + mute, per-app bars with icon-click mute) is here. FillSlider ( src/settings/ui/FillSlider.tsx , logic in fillModel.ts ) is the shared bar: theme ink fill (near-white on dark, near-black on light), icon/label left and value right that flip colour where the fill passes, drag anywhere, wheel (2%/notch), arrows 1 / PageUp-Down 10 / Home-End; the bar moves live and commits on release (keys/wheel after a short pause). Display uses it for brightness and night-light warm",
    "path": [
     "Docs",
     "Settings hub",
@@ -21954,7 +22280,7 @@
    "id": "doc.settings-simple.2",
    "kind": "doc",
    "title": "Settings: Simple and Advanced: How it works",
-   "text": "- The pill: one Simple / Advanced pill sits at the top of the sidebar. It's a radiogroup; the arrow keys switch it, and the thumb slides with a transform. - Simple sidebar: Quick, Appearance, Dock & Bar, Windows & Keys, AI & Command, Music, Display, Sound, Network, Power, Accessibility and Privacy. The other pages fold under ··· More (N pages) . A folded page you open from search or a link still shows. - Card pages (Appearance, Dock & Bar, Windows & Keys, AI & Command) open on visual cards. The whole original page sits below under More options , which reveals with a fade and slide (transform and opacity only). Nothing above it moves. - Pages left as they are: Music, Display, Sound (the mixer with its white fill bars), Network and Power are already essentials-only, so they show unchanged in Simple. - Search always searches everything. In Simple mode, results that are folded away or live u",
+   "text": "- The pill: one Simple / Advanced pill sits at the top of the sidebar. It's a radiogroup; the arrow keys switch it, and the thumb slides with a transform. - Simple sidebar: Quick, Appearance, Dock & Bar, Windows & Keys, Lens Magic, Music, Display, Sound, Network, Power, Accessibility and Privacy. The other pages fold under ··· More (N pages) . A folded page you open from search or a link still shows. - Card pages (Appearance, Dock & Bar, Windows & Keys, Lens Magic) open on visual cards. The whole original page sits below under More options , which reveals with a fade and slide (transform and opacity only). Nothing above it moves. - Pages left as they are: Music, Display, Sound (the mixer with its white fill bars), Network and Power are already essentials-only, so they show unchanged in Simple. - Search always searches everything. In Simple mode, results that are folded away or live under",
    "path": [
     "Docs",
     "Settings: Simple and Advanced",
@@ -21971,7 +22297,7 @@
    "id": "doc.settings-simple.3",
    "kind": "doc",
    "title": "Settings: Simple and Advanced: What Simple shows",
-   "text": "Page Cards (visual aid) --- --- Appearance Theme (8 real pack previews, \"All themes ›\"); Light/Dark/Auto; Accent (8 swatches); Living wallpaper (animated spectrum, opens Creator); Dock style and material (the eight Dock styles as real mini Docks, then material and rim; the same pickers as Dock & Bar, added 2026-12-09) Dock & Bar Dock style (6 real mini Docks); Size (slider and live icon preview); Auto-hide (animated window and Dock illustration and choice); Screen edge (4 edge diagrams) Windows & Keys Window buttons (real dots: Yellow·Green·Red default, Green first, Mac order, Windows buttons); Start with Windows (respects the dev-build guard); Hot corners (corner pulse); Alt + drag (moving window and Alt key) AI & Command Lens assistant on/off with engine tiles (Offline / On this PC / Claude, \"Connect Claude ›\"); Lens Command (mini bar); Magic right-click (mini menu); Voice (try it / se",
+   "text": "Page Cards (visual aid) --- --- Appearance Theme (8 real pack previews, \"All themes ›\"); Light/Dark/Auto; Accent (8 swatches); Living wallpaper (animated spectrum, opens Creator); Dock style and material (the eight Dock styles as real mini Docks, then material and rim; the same pickers as Dock & Bar, added 2026-12-09) Dock & Bar Dock style (6 real mini Docks); Size (slider and live icon preview); Auto-hide (animated window and Dock illustration and choice); Screen edge (4 edge diagrams) Windows & Keys Window buttons (real dots: Yellow·Green·Red default, Green first, Mac order, Windows buttons); Start with Windows (respects the dev-build guard); Hot corners (corner pulse); Alt + drag (moving window and Alt key) Lens Magic Lens assistant on/off with engine tiles (Offline / On this PC / Claude, \"Connect Claude ›\"); Lens Command (mini bar); Magic right-click (mini menu); Voice (try it / sett",
    "path": [
     "Docs",
     "Settings: Simple and Advanced",
@@ -21988,7 +22314,7 @@
    "id": "doc.settings-simple.4",
    "kind": "doc",
    "title": "Settings: Simple and Advanced: Visual-aid audit",
-   "text": "Everything shown in Simple now has a visual. The remaining Advanced-only settings that still have none are listed for a later pass: - Appearance › Customise: fonts, folder icon style, shape style (the shape style has chips but no preview). - Dock & Bar: top bar height, clock format, magnification amount (a number only). - Windows & Keys: hotkey list, window rules, shell mode. - AI & Command: engine privacy modes, permissions, context packs, the right-click order editor. - Desktop: sessions and widgets (text rows). - Windows pages: Focus, Privacy, Update, Time, Accessibility and Gaming are mostly rows and toggles. They are fine for Advanced, but a few would benefit from icons.",
+   "text": "Everything shown in Simple now has a visual. The remaining Advanced-only settings that still have none are listed for a later pass: - Appearance › Customise: fonts, folder icon style, shape style (the shape style has chips but no preview). - Dock & Bar: top bar height, clock format, magnification amount (a number only). - Windows & Keys: hotkey list, window rules. - Lens Magic: engine privacy modes, permissions, context packs, the right-click order editor. - Desktop: sessions and widgets (text rows). - Windows pages: Focus, Privacy, Update, Time, Accessibility and Gaming are mostly rows and toggles. They are fine for Advanced, but a few would benefit from icons.",
    "path": [
     "Docs",
     "Settings: Simple and Advanced",
@@ -22005,7 +22331,7 @@
    "id": "doc.setup.0",
    "kind": "doc",
    "title": "Lens setup",
-   "text": "Every setup in Lens follows one pattern: SETUP PATTERN.md (one frame, nothing changes until Finish, every page skippable, every choice tagged Recommended, Optional, Changes Windows or Its own setup, and every choice says where it lives later). The setup is a set of full-screen slides in its own window ( setup , src/setup/SetupSurface.tsx , styles in src/setup/setup.css ). Rust builds that window at start-up only when the setup is due and opens it by itself; Settings › Setup Wizard, About › Setup and Command \"setup\" open it any time. It opens: on the first launch after installing or downloading Lens; once after every new version (Lens compares the running version with setupSeenVersion in its config); and when Launch-Lens-UI.bat sees that the folder was updated since the last launch (it sets LENS SHOW SETUP=1 ). You can also open it from Settings › Help & Feedback › Setup or by typing setu",
+   "text": "Every setup in Lens follows one pattern: SETUP PATTERN.md (one frame, nothing changes until Finish, every page skippable, every choice tagged Recommended, Optional, Changes Windows or Its own setup, and every choice says where it lives later). The setup is a set of full-screen slides in its own window ( setup , src/setup/SetupSurface.tsx , styles in src/setup/setup.css ). Rust builds that window at start-up only when the setup is due and opens it by itself; Settings › Help & Feedback › Run setup again and Command \"setup\" open it any time. It opens: on the first launch after installing or downloading Lens; once after every new version (Lens compares the running version with setupSeenVersion in its config); and when Launch-Lens-UI.bat sees that the folder was updated since the last launch (it sets LENS SHOW SETUP=1 ). You can also open it from Settings › Help & Feedback › Setup or by typin",
    "path": [
     "Docs",
     "Lens setup"
@@ -22021,7 +22347,7 @@
    "id": "doc.setup.1",
    "kind": "doc",
    "title": "Lens setup: Nothing changes until Finish",
-   "text": "Every choice is a draft. The previews draw from it, and only Finish writes, through the one settings writer. It writes only what you picked ( applyChoices in src/setup/flow.ts ): Skip setup (or Esc) on any page writes only onboardingCompleted and setupSeenVersion , so the setup doesn't come back for this version. A new install keeps its defaults: the floating Dock and the default theme. Skip this step forgets what you picked on that page. A colour look never changes the Dock. The Dock changes only if you picked one on the Make your desktop page. Anything that touches Windows (Start with Windows, hiding the taskbar) goes through the same config switches as Settings, so Remove all Lens changes undoes it.",
+   "text": "Every choice is a draft. The previews draw from it, and only Finish writes, through the one settings writer. It writes only what you picked ( applyChoices in src/setup/flow.ts ): Skip setup (or Esc) on any page writes onboardingCompleted and setupSeenVersion , so the setup doesn't come back for this version. A new install keeps its defaults: the floating Dock and the default theme. On a first setup it also leaves other apps' windows to Windows ( skipped in src/setup/flow.ts ): their own title bars, borders and buttons. Settings › Appearance › Other apps' windows turns Lens's on, and a button style or frame you changed there before you skipped stays. Skipping after an update changes nothing else. Finish on a first setup gives other apps' windows Lens's colours, border and buttons unless you picked Windows' own buttons, and the Done page says so. On Windows 10 it says dark or light title b",
    "path": [
     "Docs",
     "Lens setup",
@@ -22224,7 +22550,7 @@
    "id": "doc.setup-pattern.1",
    "kind": "doc",
    "title": "The Lens setup pattern: The ten rules",
-   "text": "1. One frame. Full-screen slides in their own window. Skip setup is a quiet button top right, Back and Next sit in the bottom corners, one slim tab per page sits between them, and Esc leaves. Alt+← and Alt+→ change page. Slides swap in the direction of travel. Feature setups share the frame through src/setup/feature/SetupSlides.tsx ; don't build another. 2. Nothing changes until Finish. Every choice is a draft; previews draw from it. Finish writes only what was picked. Skip setup writes nothing but the \"seen\" marker. The one exception is a device check (camera, microphone) that is on only while its own page is open, to show it works. A sign-in made during a setup is kept as a draft that is switched off, and is removed again if the person skips the setup. 3. Every page can be skipped. Skip this step forgets that page's picks and moves on. A page you only look at (a tutorial or a tour) cha",
+   "text": "1. One frame. Full-screen slides in their own window. Skip setup is a quiet button top right, Back and Next sit in the bottom corners, one slim tab per page sits between them, and Esc leaves. Alt+← and Alt+→ change page. Slides swap in the direction of travel. Feature setups share the frame through src/setup/feature/SetupSlides.tsx ; don't build another. 2. Nothing changes until Finish. Every choice is a draft; previews draw from it. Finish writes only what was picked. Skip setup writes the \"seen\" marker, and on a first setup it keeps Lens off other apps' windows, so Windows looks the same as before. The one exception is a device check (camera, microphone) that is on only while its own page is open, to show it works. A sign-in made during a setup is kept as a draft that is switched off, and is removed again if the person skips the setup. 3. Every page can be skipped. Skip this step forge",
    "path": [
     "Docs",
     "The Lens setup pattern",
@@ -22407,73 +22733,6 @@
    "source": "docs/SHELF.md"
   },
   {
-   "id": "doc.shell-mode.0",
-   "kind": "doc",
-   "title": "Lens — Shell Mode",
-   "text": "Removed (2026-11-28). Shell Mode can no longer be turned on. It changed a setting Windows reads during sign-in, which is too risky for Lens to touch. Lens removes a leftover override at every start. If your sign-in is broken, run Check-Windows-Sign-In.bat or Restore-Windows-Shell.bat . The rest of this page describes the old behaviour. Shell Mode makes Lens the Windows shell for your user account : at sign-in Windows starts Lens instead of Explorer's desktop and taskbar. It is off by default and never required. Without it, Lens runs as an overlay on top of Explorer, exactly as before. Status: written but not yet run on a real machine. Try it on a spare account or a virtual machine first, and keep Restore-Windows-Shell.bat somewhere you can find it.",
-   "path": [
-    "Docs",
-    "Lens — Shell Mode"
-   ],
-   "target": {
-    "surface": "doc",
-    "doc": "docs/SHELL_MODE.md",
-    "heading": "Lens — Shell Mode"
-   },
-   "source": "docs/SHELL_MODE.md"
-  },
-  {
-   "id": "doc.shell-mode.1",
-   "kind": "doc",
-   "title": "Lens — Shell Mode: What it changes",
-   "text": "One registry value, for the current user only: Nothing machine-wide ( HKLM ) is ever written. Deleting that one value puts Windows back on Explorer. Other user accounts on the PC are not affected. Shell Mode can only be enabled from a release build. A development build ( bun run tauri dev ) refuses, because its program path is not stable.",
-   "path": [
-    "Docs",
-    "Lens — Shell Mode",
-    "What it changes"
-   ],
-   "target": {
-    "surface": "doc",
-    "doc": "docs/SHELL_MODE.md",
-    "heading": "What it changes"
-   },
-   "source": "docs/SHELL_MODE.md"
-  },
-  {
-   "id": "doc.shell-mode.2",
-   "kind": "doc",
-   "title": "Lens — Shell Mode: What you lose without Explorer",
-   "text": "Explorer is more than file windows. While Lens is the shell, these are absent unless Lens provides them: Explorer feature In Shell Mode :--- :--- Taskbar and Start menu Replaced by the Lens Dock, Top Bar and search System tray icons Only what Lens hosts itself; the \"peek native taskbar\" chevron has nothing to show Desktop icons Lens desktop folder only Wallpaper May be a plain background — Explorer normally draws it Windows notification toasts and Action Center Lens notifications only Win key shortcuts ( Win+E , Win+R , Win+D , Win+Tab , snap layouts…) Mostly unavailable; Explorer handles them Alt+Tab Falls back to the basic Windows switcher Startup apps Lens starts your per-user Run entries and Startup-folder items once per sign-in, respecting Task Manager's on/off switches. Machine-wide startup entries and RunOnce are not run Store / UWP apps May start slowly or not at all; they rely o",
-   "path": [
-    "Docs",
-    "Lens — Shell Mode",
-    "What you lose without Explorer"
-   ],
-   "target": {
-    "surface": "doc",
-    "doc": "docs/SHELL_MODE.md",
-    "heading": "What you lose without Explorer"
-   },
-   "source": "docs/SHELL_MODE.md"
-  },
-  {
-   "id": "doc.shell-mode.3",
-   "kind": "doc",
-   "title": "Lens — Shell Mode: Three ways back to the normal desktop",
-   "text": "1. Restore-Windows-Shell.bat (in the Lens folder). Removes the registry value and starts Explorer. Works even if Lens will not start. 2. Task Manager. Press Ctrl+Shift+Esc → Run new task → type the full path to Restore-Windows-Shell.bat → OK. This keyboard shortcut works with no shell running at all. If you only type explorer there, you get a file window but not the taskbar, because Windows still thinks Lens is the shell — run the bat, or first run: reg delete \"HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon\" /v Shell /f and then explorer . 3. The automatic boot guard. Each time Lens starts as the shell it counts the attempt, and clears the count once the desktop has been up for about 20 seconds. If the next start finds the count still set, the previous one never reached a working desktop: Lens switches Shell Mode off, starts Explorer, and shows the reason in Control Center. O",
-   "path": [
-    "Docs",
-    "Lens — Shell Mode",
-    "Three ways back to the normal desktop"
-   ],
-   "target": {
-    "surface": "doc",
-    "doc": "docs/SHELL_MODE.md",
-    "heading": "Three ways back to the normal desktop"
-   },
-   "source": "docs/SHELL_MODE.md"
-  },
-  {
    "id": "doc.smoothness.0",
    "kind": "doc",
    "title": "Smoothness",
@@ -22646,7 +22905,7 @@
    "id": "doc.snip.0",
    "kind": "doc",
    "title": "Lens Snip",
-   "text": "Capture anything on screen, then do more with it before it's saved: mark it up, hide private details (suggested by local OCR), copy its text, translate it in place, frame it — and with one key copy, save, pin, keep it in the Lens clipboard, paste it to Claude, ask about it, or hand it to an app. Research and the feature ranking are in SNIP RESEARCH.md. Everything is off until you turn it on (Settings › Lens Snip), local, and reversible.",
+   "text": "Capture anything on screen, then do more with it before it's saved: mark it up, hide private details (suggested by local OCR), copy its text, translate it in place, frame it — and with one key copy, save, pin, keep it in the Lens clipboard, paste it to Claude, ask about it, or hand it to an app. Research and the feature ranking are in SNIP RESEARCH.md. Everything is off until you turn it on (Settings › Lens Magic › Lens Snip), local, and reversible.",
    "path": [
     "Docs",
     "Lens Snip"
@@ -22882,7 +23141,7 @@
    "id": "doc.tester-hub.0",
    "kind": "doc",
    "title": "Tester Hub",
-   "text": "The Tester Hub gives the person testing Lens on real Windows one place for: - what changed in this build; - a checklist for today, with Pass / Fail / Skip, notes and screenshots; - the session log, with a \"Mark moment\" button; - a one-click, redacted test report. It lives in Settings › Help & Feedback , and as a small standalone window ( ?surface=testerhub ). Nothing in it captures the screen or uploads anything.",
+   "text": "The Tester Hub gives the person testing Lens on real Windows one place for: - what changed in this build; - a checklist of what to try, with Pass / Fail / Skip, notes and screenshots; - what doesn't work yet; - the session log, with a \"Mark moment\" button; - a one-click, redacted test report. It lives in Settings › Help & Feedback , and as a small standalone window ( ?surface=testerhub ). Nothing in it captures the screen or uploads anything.",
    "path": [
     "Docs",
     "Tester Hub"
@@ -22898,7 +23157,7 @@
    "id": "doc.tester-hub.1",
    "kind": "doc",
    "title": "Tester Hub: How the pieces fit",
-   "text": "Piece File What it does --- --- --- Build notes generator tools/changelog/gen.mjs Writes src/tester/buildInfo.ts at build time: version, git sha, date, the last 50 commits (subject, files, PR number), plus docs/tester/LATEST.json . If that file is missing, it uses docs/tester/LATEST.example.json . Works offline. Daily notes docs/tester/LATEST.json Written each morning (5:13 am Phoenix) by the Lens daily research lookout and tester notes scheduled task, on branch research/daily . Schema below. Model (pure) src/tester/model.ts Area grouping, LATEST.json validation with per-entry fallback, checklist progress and filters, report and issue text. Covered by src/ tests /tester.test.ts . UI src/tester/TesterHub.tsx , TesterHub.css , TesterHubCard.tsx , TesterHubSurface.tsx The four tabs, plus TesterBadge for the top bar. Client src/tester/api.ts Every call degrades gracefully. Without the backen",
+   "text": "Piece File What it does --- --- --- The list for this version docs/tester/LATEST.json What is new and what to try, written by hand for each release (docs/RELEASING.md, step 3). The website's Testers page shows the same one. Schema below. Known issues docs/tester/known-issues.json What doesn't work yet, each with a way round it. The website's download page and the Tester Hub show it. Add until to an issue, with the version that fixes it, and it leaves the list by itself. Never list an open security problem here: it is public. Build notes generator tools/changelog/gen.mjs , notes.mjs Writes src/tester/buildInfo.ts at build time: version, git sha, date, the two files above, and the last 50 commits without the ones marked (hidden) . A release ( LENS RELEASE=1 ) carries no commits and stops when the list is for another version. Works offline. Model (pure) src/tester/model.ts Area grouping, LA",
    "path": [
     "Docs",
     "Tester Hub",
@@ -22915,7 +23174,7 @@
    "id": "doc.tester-hub.2",
    "kind": "doc",
    "title": "Tester Hub: `LATEST.json` schema",
-   "text": "Bad entries are dropped one by one and the rest still shows. Specifically: - an unknown risk becomes med ; - a duplicate step id is skipped; - a file over 50 KB is ignored at build time.",
+   "text": "Words in quotes in detail and steps are things to type or say. A test runs each of them ( every sentence in the testers list works in src-tauri/src/voice/catalog.rs ), so the list can't ask for something Lens doesn't know. Bad entries are dropped one by one and the rest still shows. Specifically: - an unknown risk becomes med ; - a duplicate step id is skipped.",
    "path": [
     "Docs",
     "Tester Hub",
@@ -23863,7 +24122,7 @@
    "id": "doc.transcription.0",
    "kind": "doc",
    "title": "Transcription (local, whisper.cpp)",
-   "text": "Lens turns audio and video into text on this PC. Nothing is uploaded. Pipeline: ffmpeg (any media → 16 kHz mono PCM WAV) → whisper-cli (whisper.cpp) → .txt , plus optional .srt subtitles. Where to start a transcription: - Settings › Transcription - Explorer › right-click a media file › Transcribe with Lens - the browser's Lens › Transcribe video - the transcribe file / transcribe url commands",
+   "text": "Lens turns audio and video into text on this PC. Nothing is uploaded. Pipeline: ffmpeg (any media → 16 kHz mono PCM WAV) → whisper-cli (whisper.cpp) → .txt , plus optional .srt subtitles. Where to start a transcription: - Settings › Lens Magic › Transcription - Explorer › right-click a media file › Transcribe with Lens - the browser's Lens › Transcribe video - the transcribe file / transcribe url commands",
    "path": [
     "Docs",
     "Transcription (local, whisper.cpp)"
@@ -25029,7 +25288,7 @@
    "id": "doc.window-styling.4",
    "kind": "doc",
    "title": "Window styling 2.0: Shared-file edits made in this PR (minimal, needed to compile)",
-   "text": "- src-tauri/src/lib.rs : - adds mod win focus dim; ; - adds the 8 commands::rules:: entries in generate handler! ; - adds win focus dim::shutdown(); in the panic hook. - src-tauri/src/commands/mod.rs : adds pub(crate) mod rules; . - src/types/generated.ts : regenerated. - tools/parity/mock/core.ts : adds mocks for the new commands. ?styling=demo shows the feature switched on and ?styling=w10 simulates a Windows 10 PC. Not touched: config.rs , lens.ts , useLensState.ts , ControlCenterSurface.tsx . WindowRulesCard now renders the Focus & Borders card followed by the existing rules card, so the existing mount in Settings › Windows shows both.",
+   "text": "- src-tauri/src/lib.rs : - adds mod win focus dim; ; - adds the 8 commands::rules:: entries in generate handler! ; - adds win focus dim::shutdown(); in the panic hook. - src-tauri/src/commands/mod.rs : adds pub(crate) mod rules; . - src/types/generated.ts : regenerated. - tools/parity/mock/core.ts : adds mocks for the new commands. ?styling=demo shows the feature switched on and ?styling=w10 simulates a Windows 10 PC. Not touched: config.rs , lens.ts , useLensState.ts , ControlCenterSurface.tsx . WindowRulesCard now renders the Focus & Borders card followed by the existing rules card, so the existing mount in Settings › Windows & Keys shows both.",
    "path": [
     "Docs",
     "Window styling 2.0",
@@ -25080,7 +25339,7 @@
    "id": "doc.window-styling.9",
    "kind": "doc",
    "title": "Window styling 2.0: Lens sets the colour, then paints (the window-button makeover)",
-   "text": "The overlay used to guess each title bar's colour by reading the screen, and every wrong guess (a fade, an open animation, title text, Mica, a repaint) showed as a strip or lines around the dots. On Windows 11 Lens already sets every standard title bar's colour itself ( DWMWA CAPTION COLOR , win dwm engine::style hwnd ), so the guess was never needed there. caption known.rs (pure, unit-tested) now decides per window: Title bar Lens's colour known? What happens --- --- --- Drawn by Windows ( caption known::title bar kind : the client area starts at least 18 px × scale below the frame) Yes (Windows 11, frame styling on) win dwm engine::overlay caption rgb sets DWMWA CAPTION COLOR and the overlay paints exactly that colour. No screen reading for colour. Drawn by the app (Chrome, Edge, Firefox, Electron, VS Code, Terminal, Store/WinUI apps, the new File Explorer) No: apps ignore DWMWA CAPTIO",
+   "text": "The overlay used to guess each title bar's colour by reading the screen, and every wrong guess (a fade, an open animation, title text, Mica, a repaint) showed as a strip or lines around the dots. On Windows 11 Lens already sets every standard title bar's colour itself ( DWMWA CAPTION COLOR , win dwm engine::style hwnd ), so the guess was never needed there. caption known.rs (pure, unit-tested) now decides per window: Title bar Lens's colour known? What happens --- --- --- Drawn by Windows ( caption known::title bar kind : the client area starts at least 18 px × scale below the frame) Yes (Windows 11, Lens's frames) win dwm engine::overlay caption rgb sets DWMWA CAPTION COLOR and the overlay paints exactly that colour. No screen reading for colour. Drawn by the app (Chrome, Edge, Firefox, Electron, VS Code, Terminal, Store/WinUI apps, the new File Explorer) No: apps ignore DWMWA CAPTION C",
    "path": [
     "Docs",
     "Window styling 2.0",
@@ -26405,7 +26664,7 @@
    "id": "feature.startask",
    "kind": "feature",
    "title": "Start Lens?",
-   "text": "When Lens starts with Windows, a small card in your Dock material asks first: Start Lens or Not now. Nothing changes until you choose. Signing in to Windows with Start with Windows on. Turn it off with the card's Start without asking next time, or Settings › Start with Windows.",
+   "text": "When Lens starts with Windows, a small card in your Dock material asks first: Start Lens or Not now. Nothing changes until you choose. Signing in to Windows with Start with Windows on. Turn it off with the card's Start without asking next time, or in Settings › Windows & Keys › Start with Windows.",
    "path": [
     "Lens",
     "Start Lens?"
@@ -26482,7 +26741,7 @@
    "id": "lesson.first-five-minutes",
    "kind": "lesson",
    "title": "First 5 minutes with Lens",
-   "text": "Find your way around: Settings, the dock, the top bar and how to get back to normal Windows. Open Settings. Look around the tabs. Find the dock. Try the palette. Know your escape hatch",
+   "text": "Find your way around: Settings, the Dock, search and how to get normal Windows back. Open Settings. Look around the pages. Find the Dock. Try the search. Know your way back",
    "path": [
     "Guide",
     "Lessons",
@@ -26777,7 +27036,7 @@
   {
    "id": "first-five-minutes",
    "title": "First 5 minutes with Lens",
-   "summary": "Find your way around: Settings, the dock, the top bar and how to get back to normal Windows.",
+   "summary": "Find your way around: Settings, the Dock, search and how to get normal Windows back.",
    "minutes": 5,
    "order": 1,
    "requires": null,
@@ -26787,21 +27046,21 @@
     {
      "n": 1,
      "title": "Open Settings",
-     "text": "Lens keeps every option in one place: Settings (the Control Center). Open it from the gear in the dock or the top bar. The tabs on the left group everything by area.",
-     "show": "settings:system",
+     "text": "Every option of Lens is in one place: Settings. Open it from the gear on the Dock or the Top Bar. The pages are on the left, grouped by area.",
+     "show": "settings:quick",
      "check": "ui.surface == settings",
      "target": {
       "surface": "settings",
-      "tab": "system"
+      "tab": "quick"
      }
     },
     {
      "n": 2,
-     "title": "Look around the tabs",
-     "text": "Pick the Theme & Look tab. Every tab follows the same pattern: the main control first, then options below it.",
+     "title": "Look around the pages",
+     "text": "Pick Appearance. Every page works the same way: the main choice first, then the options below it.",
      "show": "settings:theme",
      "check": "ui.tab == theme",
-     "success": "This is Theme & Look: theme at the top, options underneath.",
+     "success": "This is Appearance: themes at the top, your own changes below.",
      "target": {
       "surface": "settings",
       "tab": "theme"
@@ -26809,8 +27068,8 @@
     },
     {
      "n": 3,
-     "title": "Find the dock",
-     "text": "The dock sits at the bottom of the screen. Click an app to open it, right-click it for more, and drag apps to reorder them.",
+     "title": "Find the Dock",
+     "text": "The Dock sits at the bottom of the screen. Click an app to open it, right-click it for more, and drag apps to reorder them.",
      "anchor": "dock",
      "show": "dock",
      "target": {
@@ -26819,8 +27078,8 @@
     },
     {
      "n": 4,
-     "title": "Try the palette",
-     "text": "Press Alt+Space to open the palette. Type an app, a file or a command like \"dark mode\".",
+     "title": "Try the search",
+     "text": "Press Alt+Space to open search. Type an app, a file or a command like \"dark mode\".",
      "show": "palette",
      "check": "event:palette-opened",
      "target": {
@@ -26829,8 +27088,8 @@
     },
     {
      "n": 5,
-     "title": "Know your escape hatch",
-     "text": "Everything Lens changes can be undone. If anything ever looks wrong, the Windows & Quick tab has a one-click restore, and Restore-Windows-Shell.bat in the Lens folder does the same from outside Lens.",
+     "title": "Know your way back",
+     "text": "Everything Lens changes in Windows can be undone. Remove all Lens changes is in Settings › Help & Feedback, under Back up & restore. If Lens won't start, open the Start menu and type \"Give Windows back\": it closes Lens and brings back your taskbar, desktop icons and wallpaper.",
      "show": "settings:about:Remove all Lens changes",
      "target": {
       "surface": "settings",
@@ -26854,7 +27113,7 @@
     {
      "n": 1,
      "title": "Choose a theme pack",
-     "text": "The six recommended packs sit in one row. \"Browse all\" opens every pack with filters. A pack restyles surfaces, accents, icons, folders and window frames together.",
+     "text": "The six recommended packs sit in one row. \"Browse all\" opens every pack with filters. A pack restyles surfaces, accents, icons and folders together. It also restyles your other apps' window frames, unless those are set to Windows' own.",
      "show": "settings:theme:Choose a theme",
      "check": "config.theme.preset != obsidian",
      "success": "New look applied. You can always return with \"Reset to\" in the hero.",
@@ -27301,11 +27560,12 @@
     {
      "n": 3,
      "title": "Remove all Lens changes",
-     "text": "\"Remove all Lens changes\" undoes every Windows change Lens made. Outside Lens, Restore-Windows-Shell.bat and Restore-Windows-Taskbar.bat do the same.",
-     "show": "settings:system",
+     "text": "Remove all Lens changes undoes every change Lens made to Windows. It lists them first. If Lens won't start, open the Start menu and type \"Give Windows back\": it closes Lens and brings back your taskbar, desktop icons and wallpaper.",
+     "show": "settings:about:Remove all Lens changes",
      "target": {
       "surface": "settings",
-      "tab": "system"
+      "tab": "about",
+      "label": "Remove all Lens changes"
      }
     }
    ],

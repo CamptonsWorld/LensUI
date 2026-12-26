@@ -9,7 +9,7 @@ publishing its token cost. Ideas only; no code was used (docs/THIRD_PARTY_NOTICE
 
 ## Set up
 
-1. In Lens: **Settings › AI & Command › MCP** on (it's off by default).
+1. In Lens: **Settings › Lens Magic › AI apps (MCP)** on (it's off by default).
 2. In a terminal: `"%LOCALAPPDATA%\Programs\Lens\lens-ui.exe" --cli setup` (use the path Lens is
    installed in). It writes `%APPDATA%\LensUI\bin\lens.cmd`. Add that folder to your PATH yourself;
    Lens doesn't change PATH.

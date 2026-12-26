@@ -27,6 +27,9 @@ try {
   s = await startLens();
   const dock = await page(s, "dock");
   await sleep(1500);
+  // Lens Buddy's own commands are understood only in a program built with Buddy, and a Lens without
+  // Buddy must not act on them. What this program knows is its own list (Settings › Hands-free › Voice).
+  const known = JSON.stringify(await invoke(dock, "voice_commands"));
   for (const action of actions) {
     const ex = table.find((m) => m[2] === action);
     if (!ex) {
@@ -35,6 +38,10 @@ try {
     }
     const phrase = ex[1];
     const intent = await invoke(dock, "ai_intent", { text: phrase }).catch((e) => ({ error: String(e) }));
+    if (action.endsWith("_buddy") && !known.includes(`"${action}"`)) {
+      push(action, `"${phrase}" does nothing in a Lens without Buddy`, !intent?.error && intent?.action !== action, JSON.stringify(intent).slice(0, 300));
+      continue;
+    }
     const ok = intent && intent.action === action && typeof intent.summary === "string" && intent.summary.length > 0 && intent.confidence >= 0 && intent.confidence <= 1;
     push(action, `"${phrase}" previews as ${action}`, ok, JSON.stringify(intent).slice(0, 300));
   }

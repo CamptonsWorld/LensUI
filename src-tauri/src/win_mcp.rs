@@ -1917,7 +1917,7 @@ pub mod lens_host {
         fn apply_theme_pack(&self, id: &str) -> Result<String, String> {
             // Theme packs live in the frontend (src/themes/packs.ts); McpBridge applies it.
             self.app
-                .emit("lens://mcp-apply-pack", id.to_string())
+                .emit("lens://mcp-apply-pack", json!({ "id": id }))
                 .map_err(|e| e.to_string())?;
             Ok(format!("Asked Lens to apply the \"{}\" theme pack.", id))
         }

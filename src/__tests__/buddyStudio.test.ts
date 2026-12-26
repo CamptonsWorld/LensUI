@@ -2501,6 +2501,8 @@ describe("the release gate", () => {
       "src/components/SetupWizard.tsx", "src/surfaces/ConversationSurface.tsx",
       // Only the switch: with it on, search asks Lens Core about a sentence that calls somebody by name.
       "src/ai/intent.ts",
+      // Only the switch again: the credits that are about the Buddy show where it does.
+      "src/credits/CreditsPanel.tsx",
     ]);
     const found: string[] = [];
     for (const f of sourcesUnder("src")) {
@@ -2536,7 +2538,7 @@ describe("the release gate", () => {
     const seen = withoutHidden(raw, true, true, false);
     expect(seen.entries.some((e) => /buddy/i.test(e.title) || /buddy/i.test(e.id))).toBe(false);
     // With the flag on, nothing is held back.
-    expect(withoutHidden(raw, true, true, true, true)).toBe(raw);
+    expect(withoutHidden(raw, true, true, true, true, true)).toBe(raw);
     expect(raw.entries.length - seen.entries.length).toBeGreaterThanOrEqual(1);
   });
 });

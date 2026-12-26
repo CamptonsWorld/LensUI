@@ -13,7 +13,9 @@
 
 <p align="center"><img src="./docs/media/showcase/desk-default.webp" alt="Lens out of the box: the Top Bar with the Lens orb, Lens Browser's new tab and the Matte Dock over a dusk wallpaper" width="860"></p>
 
-> **Status: beta, not yet tested on many real machines.** Everything compiles and runs its tests on Windows in CI, and every surface renders in automated screenshot tests, but most features have only been tried on a few PCs. The installers are code-signed through Microsoft's Artifact Signing. Lens is new, so Windows may still show "Windows protected your PC": choose **More info › Run anyway**. Updates are signed too, so Lens checks each one before it installs it. New features are off by default, and apart from the update check (which you can turn off) Lens sends nothing anywhere unless you turn something on: see [PRIVACY.md](./PRIVACY.md). Keep [`Restore-Windows-Taskbar.bat`](./Restore-Windows-Taskbar.bat) handy while you try it.
+> **Status: beta, not yet tested on many real machines.** Everything compiles and runs its tests on Windows in CI, and every surface renders in automated screenshot tests, but most features have only been tried on a few PCs. The installers are code-signed through Microsoft's Artifact Signing. Lens is new, so Windows may still show "Windows protected your PC": choose **More info › Run anyway**. Updates are signed too, so Lens checks each one before it installs it. New features are off by default, and apart from the update check (which you can turn off) Lens sends nothing anywhere unless you turn something on: see [PRIVACY.md](./PRIVACY.md). If Lens ever gets in your way, open the Start menu and type "Give Windows back".
+>
+> What doesn't work yet is on one list, with a way round each: [known issues](https://lensdesktop.com/download.html#known).
 >
 > The clips in this README are rendered from the real Lens interface in a headless browser; the Windows side (other apps, the real desktop) is simulated in them. Recordings from real Windows machines will replace them.
 
@@ -107,7 +109,7 @@ Your whole PC on your phone: the desktop live, a chat with Lens, and your agents
 - Your desktop, live. Turn the phone sideways and it fills the screen: tap to click, drag windows, pinch to zoom, type into anything.
 - Message Lens from the sofa, and allow, turn down or stop what Lens, Claude or TribeCode wants to do.
 - A remote too: trackpad with multi-finger gestures, keys, music and slides, and your apps and windows.
-- With the Everything level, your phone turns into Claude when the Claude app is in front on your PC: read the chat, reply, stop it, and answer its questions.
+- With your phone set to Everything, it shows the Claude chat while the Claude app is in front on your PC. Read it, reply, stop it and answer its questions.
 - Paired once by QR code, home Wi-Fi only, and every message is encrypted with a key that never crosses the network.
 - Camera gestures (preview): wake with an open palm, then swipe or pinch. Recognised on your PC; video frames are never saved or sent anywhere.
 
@@ -148,11 +150,11 @@ Grab part of the screen, blur what's private, then copy it, copy its text or pin
 
 ### Tester Hub
 
-For people testing Lens builds: what changed, what to test today and a report you can send.
+For people testing Lens builds: what changed, what to try and a report you can send.
 
-<p align="center"><img src="./docs/media/tester-hub.gif" alt="Tester Hub: what's new, today's checklist and a redacted report" width="860"></p>
+<p align="center"><img src="./docs/media/tester-hub.gif" alt="Tester Hub: what's new, the checklist and a redacted report" width="860"></p>
 
-- What's new in this build, grouped by area, and today's checklist with Pass, Fail and Skip.
+- What's new in this build, what doesn't work yet, and a checklist with Pass, Fail and Skip.
 - A session log with personal details hidden, and Mark moment (Ctrl+Alt+M) while you test.
 - Export one zip with results and PC details. API keys, paths and clipboard contents are stripped.
 
@@ -166,7 +168,7 @@ More: [TESTER_HUB.md](./docs/TESTER_HUB.md)
 - **Local first.** The command engine and Guide work offline. Cloud AI is opt-in and shows what it would send.
 - **Open source.** MIT licensed, and you can build every part yourself. The installers are code-signed. Updates are signed too, and Lens checks each one before it installs it.
 
-Restore scripts work even when Lens isn't running: [`Restore-Windows-Taskbar.bat`](./Restore-Windows-Taskbar.bat), [`Restore-Windows-Shell.bat`](./Restore-Windows-Shell.bat) and [`Uninstall-Lens-UI.bat`](./Uninstall-Lens-UI.bat). No telemetry and no account.
+The way back works even when Lens doesn't start. The Lens folder in the Start menu has **Give Windows back**, **Lens in Safe Mode** and **Uninstall Lens completely**. A copy built from source has [`Restore-Windows-Taskbar.bat`](./Restore-Windows-Taskbar.bat), [`Restore-Windows-Shell.bat`](./Restore-Windows-Shell.bat) and [`Uninstall-Lens-UI.bat`](./Uninstall-Lens-UI.bat). No telemetry and no account.
 
 **Seeing "Hmmm… can't reach this page / localhost refused to connect" windows over your desktop?** A development build of Lens was started without its dev server. Run [`Fix-My-Desktop.bat`](./Fix-My-Desktop.bat): it closes Lens, stops it starting at sign-in and brings Explorer back. Then build the standalone version with `Build-Lens-UI.bat` and turn on Start with Windows from that copy.
 
@@ -189,9 +191,9 @@ Expected support, based on the Windows features each part uses; real-machine tes
 3. It installs for your account only (no administrator prompt) and adds Lens to the Start menu. If the Microsoft Edge WebView2 Runtime is missing (rare on Windows 10, built into Windows 11), the installer fetches it.
 4. Lens opens a short setup on first launch. Nothing changes until you press **Finish**.
 
-To remove Lens, uninstall it from **Settings › Apps** like any app. The uninstaller first puts back everything Lens changed in Windows (taskbar, desktop icons, start-with-Windows, shell mode, folder icons and the rest of the list in Settings › Remove all Lens changes) and writes what it did to `%TEMP%\LensUI-uninstall.log`. Tick **Delete the application data** to also remove your Lens settings.
+To remove Lens, uninstall it from **Windows Settings › Apps** like any app. The uninstaller first puts back everything Lens changed in Windows (taskbar, desktop icons, start-with-Windows, shell mode, folder icons and the rest of the list in Settings › Help & Feedback › Remove all Lens changes) and writes what it did to `%TEMP%\LensUI-uninstall.log`. Tick **Delete the application data** to also remove your Lens settings.
 
-The `.msi` on the same page is for IT deployment (per-machine, needs admin). It doesn't run the clean-up step, so use **Remove all Lens changes** in Settings before uninstalling it. winget and a portable `.zip` come later.
+The `.msi` on the same page is for IT deployment (per-machine, needs admin). Removing it puts Windows back too, and keeps your Lens settings. winget and a portable `.zip` come later.
 
 ### Build from source
 
@@ -214,7 +216,7 @@ The first build compiles about 530 packages and takes 10 to 30 minutes. The last
 
 For development, `bun install` then `bun run tauri dev`, or double-click `Launch-Lens-UI.bat`.
 
-After the first launch, open Settings and press **Run self-test**. If anything looks wrong, send it from Settings › Help & Feedback, or use the [feedback page](https://lensdesktop.com/feedback.html), which also shows what's being fixed. Testers: Settings › Help & Feedback has today's checklist and a one-click report.
+After the first launch, open Settings and press **Run self-test**. If anything looks wrong, send it from Settings › Help & Feedback, or use the [feedback page](https://lensdesktop.com/feedback.html), which also shows what's being fixed. Testers: Settings › Help & Feedback has a checklist of what to try and a one-click report.
 
 ## Documentation
 

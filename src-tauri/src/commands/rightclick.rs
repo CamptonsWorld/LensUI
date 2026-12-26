@@ -76,7 +76,7 @@ pub(crate) fn selection_micro_save(app: AppHandle, note: Option<String>) -> Resu
         let read = crate::commands::clip::selection_read();
         let Some(text) = read.text.filter(|t| !t.trim().is_empty()) else {
             return Err(if read.refusal.is_some() {
-                "Lens doesn't read selections here (Settings › Lens Command › Selection).".into()
+                "Lens doesn't read selections here (Settings › Lens Magic › Lens Command).".into()
             } else {
                 "Select some text first.".into()
             });

@@ -2,39 +2,39 @@
 
 # First 5 minutes with Lens
 
-Find your way around: Settings, the dock, the top bar and how to get back to normal Windows. About 5 minutes.
+Find your way around: Settings, the Dock, search and how to get normal Windows back. About 5 minutes.
 
 ## 1. Open Settings
 
-**Where:** Settings › Windows & Keys
+**Where:** Settings › Quick settings
 
-Lens keeps every option in one place: Settings (the Control Center). Open it from the gear in the dock or the top bar. The tabs on the left group everything by area.
+Every option of Lens is in one place: Settings. Open it from the gear on the Dock or the Top Bar. The pages are on the left, grouped by area.
 
-## 2. Look around the tabs
+## 2. Look around the pages
 
 **Where:** Settings › Appearance
 
-Pick the Theme & Look tab. Every tab follows the same pattern: the main control first, then options below it.
+Pick Appearance. Every page works the same way: the main choice first, then the options below it.
 
-_You'll know it worked when:_ This is Theme & Look: theme at the top, options underneath.
+_You'll know it worked when:_ This is Appearance: themes at the top, your own changes below.
 
-## 3. Find the dock
+## 3. Find the Dock
 
 **Where:** The dock
 
-The dock sits at the bottom of the screen. Click an app to open it, right-click it for more, and drag apps to reorder them.
+The Dock sits at the bottom of the screen. Click an app to open it, right-click it for more, and drag apps to reorder them.
 
-## 4. Try the palette
+## 4. Try the search
 
 **Where:** The palette (Alt+Space)
 
-Press Alt+Space to open the palette. Type an app, a file or a command like "dark mode".
+Press Alt+Space to open search. Type an app, a file or a command like "dark mode".
 
-## 5. Know your escape hatch
+## 5. Know your way back
 
 **Where:** Settings › Help & Feedback › Remove all Lens changes
 
-Everything Lens changes can be undone. If anything ever looks wrong, the Windows & Quick tab has a one-click restore, and Restore-Windows-Shell.bat in the Lens folder does the same from outside Lens.
+Everything Lens changes in Windows can be undone. Remove all Lens changes is in Settings › Help & Feedback, under Back up & restore. If Lens won't start, open the Start menu and type "Give Windows back": it closes Lens and brings back your taskbar, desktop icons and wallpaper.
 
 ---
 

@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-25",
+  "build_ref": "0.7.7",
+  "changes": [
+    { "area": "Search", "title": "Ask for it in your own words", "detail": "Type or say \"mute Spotify\", \"wake me at 7 on Friday\" or \"hide the Dock\" and Lens does it, with no AI." },
+    { "area": "Search", "title": "Every Lens setting is in search", "detail": "Type \"icon size\" and Enter opens its page with a ring round it." },
+    { "area": "Reminders", "title": "Tell me when, and do something then", "detail": "\"Tell me when the download is done\", \"pause the music in 20 minutes\", \"remind me to stretch every hour\"." },
+    { "area": "Reminders", "title": "What did I miss?", "detail": "Ask when you sit down again. Lens says how long you were away, what finished and who wrote." },
+    { "area": "Voice", "title": "Answers you can see and stop", "detail": "A question asked aloud opens a panel, and Esc stops Lens talking." },
+    { "area": "Wallpapers", "title": "City Night", "detail": "A real city photo, lit by your sun and moon." },
+    { "area": "Lens Browser", "title": "Menus work with mouse and keyboard", "detail": "The right-click menu, the Magic menu and Lens's buttons on a page answer to both." },
+    { "area": "Setup", "title": "Skip leaves your other apps alone", "detail": "They keep Windows' own frames and buttons. The last page of setup lists what Finish will change." }
+  ],
+  "test_steps": [
+    { "id": "skip-setup", "area": "Setup", "risk": "high", "steps": "On the first start of a new install, press Skip.", "expected": "Your other apps look as they did before, and the Windows taskbar is still there. Lens adds its Dock and Top Bar." },
+    { "id": "ways-back", "area": "The way back", "risk": "high", "steps": "Settings › Help & Feedback › Back up & restore: press Remove all Lens changes, then quit Lens.", "expected": "The Windows taskbar, the pointer, the colours and the window frames are as they were before Lens." },
+    { "id": "lens-ends", "area": "The way back", "risk": "high", "steps": "Hide the Windows taskbar in Settings › Dock & Bar. Then open Task Manager, find Lens and press End task.", "expected": "The Windows taskbar is back within a few seconds." },
+    { "id": "stop-a-shutdown", "area": "Reminders", "risk": "high", "steps": "Save your work. Press Alt+Space, type \"shut down the PC in 2 minutes\" and say yes. When the notice comes, press Stop.", "expected": "The PC stays on, and the notice doesn't come back." },
+    { "id": "a-day-on", "area": "Stays up", "risk": "high", "steps": "Leave Lens on for a day and let the PC sleep once. Then run Settings › Help & Feedback › Troubleshoot › Run self-test.", "expected": "The Dock and the Top Bar are there after it wakes, and the self-test finds nothing to fix." },
+    { "id": "ask-in-search", "area": "Search", "risk": "med", "steps": "Press Alt+Space and type \"set the volume to 30\", \"turn on dark mode\" and \"what is focus mode\", with Enter after each.", "expected": "Lens does the first two and offers Undo. The question only gets an answer." },
+    { "id": "remind-and-wait", "area": "Reminders", "risk": "med", "steps": "Type \"remind me in 2 minutes to stretch\". Start a download and type \"tell me when the download is done\".", "expected": "The reminder comes after 2 minutes, with your words. The other comes when the download ends, with the file's name. Lens Timer shows both while they wait." },
+    { "id": "voice", "area": "Voice", "risk": "med", "steps": "Turn on Settings › Hands-free › Voice, and Read answers aloud there too. Hold Right Ctrl and say \"open Notepad\", then \"what did I miss\".", "expected": "Notepad opens. Lens shows the answer and reads it aloud, and Esc stops it." },
+    { "id": "looks", "area": "Looks", "risk": "med", "steps": "Settings › Appearance › Choose a theme: pick Obsidian, then Bevel 95, then Obsidian again. Then go through every style in Settings › Dock & Bar › Dock style.", "expected": "The Dock, the Top Bar and Settings change together. You can read everything, and nothing of the look before stays behind." },
+    { "id": "window-buttons", "area": "Windows", "risk": "med", "steps": "Close, minimise and maximise Notepad, your browser and File Explorer with the mouse, on every screen you have. Then play a video full screen.", "expected": "Each button does what it should. There are no buttons over the video." },
+    { "id": "browser", "area": "Lens Browser", "risk": "med", "steps": "Open three sites you use every day. Sign in to one and download a file.", "expected": "They work as in your usual browser, and the file is in your Downloads folder." },
+    { "id": "game", "area": "Games", "risk": "med", "steps": "Start a game from the Dock on the screen you want it on.", "expected": "It opens on that screen, with no Dock or Top Bar over it." },
+    { "id": "report", "area": "Tester Hub", "risk": "low", "steps": "In Settings › Help & Feedback › Tester Hub, open Report and export a test report. Then look inside the zip in your Downloads folder.", "expected": "It holds no passwords, API keys or e-mail addresses, and not your Windows user name." }
+  ]
+}

@@ -3,7 +3,7 @@
 // "more contrast", a colour name. Lens Magic with a model (magic.ts) climbs past these only when
 // none of them fit. Every change still goes through the draft's checks (model.ts withChanges).
 import { packById } from "../../themes/packs";
-import { packChanges, type Values } from "./model";
+import { frameOf, packChanges, type Values } from "./model";
 
 export interface Suggestion {
   /** What Lens Magic says about it, in a sentence. */
@@ -25,7 +25,7 @@ const COLOURS: [RegExp, string][] = [
   [/\b(white|monochrome|mono)\b/, "#FAFAFA"],
 ];
 
-const pack = (id: string) => (packById(id) ? packChanges(id) : {});
+const pack = (id: string, v: Values) => (packById(id) ? packChanges(id, v) : {});
 
 interface Recipe {
   match: RegExp;
@@ -37,37 +37,37 @@ const RECIPES: Recipe[] = [
   {
     match: /\b(autumn|fall|cosy|cozy|warm(er)?|fireside)\b/,
     say: "A warm desk: Gruvbox colours, an amber accent and an oak Dock.",
-    changes: () => ({ ...pack("gruvbox-warm"), "theme.accentMode": "custom", "theme.customAccent": "#F59E0B", "dock.finish": "grove", "theme.borderRadius": 12, "chat.theme": "ember" }),
+    changes: (v) => ({ ...pack("gruvbox-warm", v), "theme.accentMode": "custom", "theme.customAccent": "#F59E0B", "dock.finish": "grove", "theme.borderRadius": 12, "chat.theme": "ember" }),
   },
   {
     match: /\b(cool(er)?|ocean|arctic|winter|icy|nord)\b/,
     say: "A cool desk: Nord Frost colours, a cyan accent and a frosted Dock.",
-    changes: () => ({ ...pack("nord-frost"), "theme.accentMode": "custom", "theme.customAccent": "#22D3EE", "dock.finish": "liquid", "chat.theme": "ocean" }),
+    changes: (v) => ({ ...pack("nord-frost", v), "theme.accentMode": "custom", "theme.customAccent": "#22D3EE", "dock.finish": "liquid", "chat.theme": "ocean" }),
   },
   {
     match: /\b(neon|cyber(punk)?|synth|arcade)\b/,
     say: "Neon: Hyprland Neon colours and a glowing Dock rim.",
-    changes: () => ({ ...pack("hyprland-neon"), "dock.finish": "neon", "windowControls.frameStyle": "neon", "chat.theme": "midnight" }),
+    changes: (v) => ({ ...pack("hyprland-neon", v), "dock.finish": "neon", ...(frameOf(v) === "windows" ? {} : { "windowControls.frameStyle": "neon" }), "chat.theme": "midnight" }),
   },
   {
     match: /\b(calm|quiet|minimal|clean|focus(ed)?|zen)\b/,
     say: "Calm: Graphite colours, less animation and a still Dock.",
-    changes: () => ({ ...pack("graphite"), "theme.motion": "reduce", "dock.magnification": "off", "dock.launchAnimation": "none", "windowStyling.dimInactive": 15, "chat.theme": "graphite" }),
+    changes: (v) => ({ ...pack("graphite", v), "theme.motion": "reduce", "dock.magnification": "off", "dock.launchAnimation": "none", "windowStyling.dimInactive": 15, "chat.theme": "graphite" }),
   },
   {
     match: /\b(light|bright|day(light)?|white desk)\b/,
     say: "A light desk: Alabaster Daylight.",
-    changes: () => ({ ...pack("alabaster-daylight"), "chat.theme": "alabaster" }),
+    changes: (v) => ({ ...pack("alabaster-daylight", v), "chat.theme": "alabaster" }),
   },
   {
     match: /\b(dark|night|black|oled)\b/,
     say: "A dark desk: Midnight, true black for night work.",
-    changes: () => ({ ...pack("midnight"), "chat.theme": "midnight" }),
+    changes: (v) => ({ ...pack("midnight", v), "chat.theme": "midnight" }),
   },
   {
     match: /\b(retro|95|98|classic windows|old windows)\b/,
     say: "Bevel 95: the classic grey look. It suggests a taskbar; say \"taskbar\" to use one.",
-    changes: () => ({ ...pack("look-bevel-95"), "chat.theme": "bevel" }),
+    changes: (v) => ({ ...pack("look-bevel-95", v), "chat.theme": "bevel" }),
   },
   {
     match: /\b(mac|macos|apple)\b/,

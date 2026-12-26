@@ -48,7 +48,7 @@ export function shortcutsFor(c: LensConfig, other: OtherShortcuts = {}): Shortcu
     { id: "palette", name: "Open the launcher", keys: c.func.paletteHotkey || SIMPLE.palette, simple: SIMPLE.palette, editable: true },
     { id: "command", name: "Ask Lens (Command)", keys: cmdHotkey(c), simple: SIMPLE.command, editable: true, when: "Lens Command is on" },
     { id: "widgets", name: "Open the widgets", keys: c.func.widgetsHotkey || SIMPLE.widgets, simple: SIMPLE.widgets, editable: true },
-    { id: "magic", name: "Magic menu for what's under the pointer", keys: SIMPLE.magic, simple: SIMPLE.magic, editable: false, where: "Settings › Magic" },
+    { id: "magic", name: "Magic menu for what's under the pointer", keys: SIMPLE.magic, simple: SIMPLE.magic, editable: false, where: "Settings › Lens Magic › Magic right-click" },
     { id: "snip", name: "Snip part of the screen", keys: other.snip?.trim() || SIMPLE.snip, simple: SIMPLE.snip, editable: false, where: "Snip settings", when: "Snip is on" },
     { id: "pause", name: "Pause or resume agents", keys: "Ctrl+Alt+Pause", simple: "Ctrl+Alt+Pause", editable: false, where: "Settings › Lens Magic › Presence" },
     { id: "dock-n", name: "Open Dock app 1–9", keys: "Alt+1 … Alt+9", simple: "Alt+1 … Alt+9", editable: false, when: "Dock number keys are on" },

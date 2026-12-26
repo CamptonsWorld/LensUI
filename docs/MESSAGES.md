@@ -46,9 +46,9 @@ Uses the existing `win_notifications::fetch_windows_toasts()` (`UserNotification
 ## Beeper link
 
 For people who keep their messengers in Beeper. Lens calls Beeper Desktop's documented local API at
-`http://localhost:23373` and nowhere else, with a token the person makes in Beeper (Settings ›
-Integrations › Approved connections) and pastes into Settings › Messages or the Feeds & Messages
-setup. The token is sealed in the vault; unlinking deletes it. Chats refresh about once a minute
+`http://localhost:23373` and nowhere else, with a token the person makes in Beeper (Beeper's
+own Settings, Integrations › Approved connections) and pastes into Settings › Focus & Notifications ›
+Messages or the Feeds & Messages setup. The token is sealed in the vault; unlinking deletes it. Chats refresh about once a minute
 while an inbox is open, a chat's recent lines are read when it is opened and not kept, and a reply
 is sent only after the approval card. Commands: `messages_beeper_status|connect|disconnect|sync|lines`.
 Rules and unknowns: [plans/social-feed-inbox.md](plans/social-feed-inbox.md).

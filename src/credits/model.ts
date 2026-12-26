@@ -1,6 +1,6 @@
 // Lens's open source credits: the shape of src/credits/credits.json (written by
 // tools/credits/gen.mjs) and the pure helpers both the Settings page and the website use.
-// Plan and rules: docs/CREDITS.md.
+// Plan and rules: docs/plans/credits.md.
 
 export type CreditTier = "foundation" | "inside" | "data" | "fonts" | "ideas";
 
@@ -16,6 +16,8 @@ export interface FeaturedCredit {
   line: string;
   licence: string;
   version: string | null;
+  /** About Lens Buddy only, so it shows where Lens Buddy does (`shownCredits`). */
+  buddy?: true;
 }
 
 export interface ProjectCredit {
@@ -40,6 +42,11 @@ export interface Credits {
   featured: FeaturedCredit[];
   projects: ProjectCredit[];
   people: string[];
+}
+
+/** The credits to show: the ones about Lens Buddy only where Lens Buddy itself shows. */
+export function shownCredits(c: Credits, buddy: boolean): Credits {
+  return buddy ? c : { ...c, featured: c.featured.filter((f) => !f.buddy) };
 }
 
 /** Licence families as shares of the shipped packages, largest first; the small ones fold into "Other". */

@@ -229,7 +229,7 @@ const chip = activePackChip(view); // { label: "Pack · Name", detail: "4 items 
 
 ### 4. Control Center mounts
 
-Mount these in the **AI & Command** tab, after `ClipboardCard`:
+Mount these in the **Lens Magic** tab, after `ClipboardCard`:
 
 ```tsx
 import { ContextMenuCard } from "../context/ContextMenuCard";
@@ -450,7 +450,7 @@ else if (r.pending?.mode === "approve") showConfirmCard(`Save into ${r.pending.f
 else navigator.clipboard.writeText(r.pending!.body); // no folder chosen: the note is copied
 ```
 
-**11. Control Center.** Mount `<ClipperCard />` (from `src/context/templates/ClipperCard`) in AI & Command after `PackEditor`.
+**11. Control Center.** Mount `<ClipperCard />` (from `src/context/templates/ClipperCard`) in Lens Magic after `PackEditor`.
 
 **12. Clipboard history (optional).** Offer "Paste as clean link" using `cleanLinksInText` in `ClipboardPane`, and the same in `clip::paste::render` for a `clean` paste mode.
 

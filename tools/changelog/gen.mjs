@@ -1,20 +1,26 @@
 #!/usr/bin/env node
 // Writes src/tester/buildInfo.ts for the Tester Hub's "What's new in this build".
 //
-//   node tools/changelog/gen.mjs            # normal: git history + docs/tester/LATEST.json
-//   node tools/changelog/gen.mjs --check    # print what would be written, change nothing
+//   node tools/changelog/gen.mjs                  # normal: git history + docs/tester/LATEST.json
+//   node tools/changelog/gen.mjs --check          # print what would be written, change nothing
+//   node tools/changelog/gen.mjs --placeholder    # the committed copy: the notes, without the commits
+//   LENS_RELEASE=1 node tools/changelog/gen.mjs   # what a release carries (release.yml)
 //
-// Works offline: it only reads the local git history (last 50 commits) and the bundled
-// LATEST.json (or the example file). If git isn't available it writes a "dev" placeholder.
+// Works offline: it only reads the local git history (last 50 commits) and the notes in docs/tester.
 // Grouping by area happens at runtime in src/tester/model.ts so it stays unit-tested.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { testerNotes } from "./notes.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const out = join(root, "src/tester/buildInfo.ts");
 const check = process.argv.includes("--check");
+const placeholder = process.argv.includes("--placeholder");
+/** A release tells people what is new in the words of docs/tester/LATEST.json. Its commit titles are
+ *  for people who work on Lens, and they name what is still hidden. */
+const release = process.env.LENS_RELEASE === "1";
 
 const git = (...args) => {
   try {
@@ -25,15 +31,15 @@ const git = (...args) => {
 };
 
 const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version ?? "0.0.0";
-const sha = process.env.GITHUB_SHA || git("rev-parse", "HEAD") || "dev";
-const branch = process.env.GITHUB_REF_NAME || git("rev-parse", "--abbrev-ref", "HEAD") || undefined;
+const sha = (!placeholder && (process.env.GITHUB_SHA || git("rev-parse", "HEAD"))) || "dev";
+const branch = (!placeholder && (process.env.GITHUB_REF_NAME || git("rev-parse", "--abbrev-ref", "HEAD"))) || undefined;
 
 // One record per commit: \x1e separates commits, \x1f separates fields; file list follows.
-const raw = git("log", "-n", "50", "--no-color", "--name-only", "--format=%x1e%H%x1f%s%x1f%cI");
+const raw = release || placeholder ? "" : git("log", "-n", "50", "--no-color", "--name-only", "--format=%x1e%H%x1f%s%x1f%cI");
 const commits = raw
   .split("\x1e")
   .map((block) => block.trim())
-  .filter(Boolean)
+  .filter((block) => block && !/\(hidden\)/.test(block.split("\n")[0]))
   .map((block) => {
     const [head, ...files] = block.split("\n");
     const [hash, subject, date] = head.split("\x1f");
@@ -47,32 +53,19 @@ const commits = raw
     };
   });
 
-let latest = null;
-let latestSource = "none";
-for (const [file, source] of [
-  [join(root, "docs/tester/LATEST.json"), "docs"],
-  [join(root, "docs/tester/LATEST.example.json"), "example"],
-]) {
-  if (!existsSync(file)) continue;
-  try {
-    const text = readFileSync(file, "utf8");
-    if (text.length > 50_000) throw new Error("LATEST.json is over 50 KB");
-    latest = JSON.parse(text);
-    latestSource = source;
-    break;
-  } catch (e) {
-    console.warn(`[changelog] skipped ${file}: ${e.message}`);
-  }
+const latest = testerNotes(version);
+if (release && latest.build_ref !== version) {
+  console.error(`[changelog] docs/tester/LATEST.json is for ${latest.build_ref}, and this is ${version}. Write this version's test list first (docs/TESTER_HUB.md).`);
+  process.exit(1);
 }
 
 const info = {
   version,
   sha,
-  builtAt: new Date().toISOString(),
+  builtAt: placeholder ? "" : new Date().toISOString(),
   ...(branch && branch !== "HEAD" ? { branch } : {}),
   commits,
   latest,
-  latestSource,
 };
 
 const text =
@@ -83,5 +76,5 @@ if (check) {
   console.log(text.slice(0, 2000));
 } else {
   writeFileSync(out, text);
-  console.log(`[changelog] wrote ${commits.length} commits, notes from ${latestSource} → src/tester/buildInfo.ts`);
+  console.log(`[changelog] wrote ${commits.length} commits, the notes for ${latest.build_ref} → src/tester/buildInfo.ts`);
 }

@@ -301,7 +301,7 @@ function Checklist({
   }, [results, onUpdate]);
 
   if (!steps.length) {
-    return <Empty title="No test steps for this build" body="The daily tester notes add steps here. Until then, explore freely and use Session log › Mark moment when something looks wrong." />;
+    return <Empty title="No test steps for this build" body="Explore freely, and use Session log › Mark moment when something looks wrong." />;
   }
 
   const onRowKey = (e: KeyboardEvent<HTMLDivElement>, id: string) => {

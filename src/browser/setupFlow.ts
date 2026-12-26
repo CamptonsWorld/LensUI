@@ -1,4 +1,4 @@
-// Lens Browser setup (first open, re-run from Settings › Lens Browser): what each step offers and
+// Lens Browser setup (first open, re-run from Settings › Lens Magic › Lens Browser): what each step offers and
 // what Done writes. Pure, tested in src/__tests__/browserSetup.test.ts.
 //
 // Rules (same as the Lens setup, src/setup/flow.ts):
@@ -186,6 +186,6 @@ export const TOUR: { id: string; title: string; body: string; tries: string[] }[
   { id: "ai", title: "Ask the page", body: "Press Ctrl+Shift+L, or start the address bar with \"ask\". Lens reads the page you're on and answers in the sidebar.", tries: ["Summarise a long article in five lines", "Ask a question the page doesn't answer directly", "Let it fill a form, then approve before it submits"] },
   { id: "magic", title: "Magic right-click", body: "Right-click a word, an image or a link to explain, translate, rewrite or keep it on your Shelf. The same menu works on files in Explorer.", tries: ["Right-click a sentence and pick Explain", "Right-click an image and save it to your Shelf"] },
   { id: "brain", title: "Context and the living brain", body: "Add a page, a file or a note to Lens's context and answers take it into account, in the browser, in Command and on the desktop. You decide what goes in, and you can clear it any time.", tries: ["Right-click a page and pick Add to context", "Ask a question that needs two pages at once"] },
-  { id: "agents", title: "Connect your own agents", body: "Lens speaks MCP. Point Claude Code, Codex or your own agent at Lens and it can open tabs, read pages and act, always through Lens's approval card.", tries: ["Settings › Lens Magic › MCP", "Every agent action shows who asked and what it will do"] },
+  { id: "agents", title: "Connect your own agents", body: "Lens speaks MCP. Point Claude Code, Codex or your own agent at Lens and it can open tabs, read pages and act, always through Lens's approval card.", tries: ["Lens Settings › Lens Magic › AI apps (MCP)", "Every agent action shows who asked and what it will do"] },
   { id: "colour", title: "Colour and themes", body: "Pick a stock theme or make your own: accent, light or dark, backdrop, dither and grain, tab colours by site, density and typeface.", tries: ["Open Make it yours from the address bar menu", "Turn on tab colours to tell sites apart at a glance"] },
 ];

@@ -8,7 +8,7 @@ Pick a theme pack, an accent colour, a dock style and a mouse pointer that fit t
 
 **Where:** Settings › Appearance › Choose a theme
 
-The six recommended packs sit in one row. "Browse all" opens every pack with filters. A pack restyles surfaces, accents, icons, folders and window frames together.
+The six recommended packs sit in one row. "Browse all" opens every pack with filters. A pack restyles surfaces, accents, icons and folders together. It also restyles your other apps' window frames, unless those are set to Windows' own.
 
 _You'll know it worked when:_ New look applied. You can always return with "Reset to" in the hero.
 

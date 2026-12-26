@@ -12,7 +12,8 @@ is `src/setup/catalogue.ts`.
    Alt+← and Alt+→ change page. Slides swap in the direction of travel. Feature setups share the
    frame through `src/setup/feature/SetupSlides.tsx`; don't build another.
 2. **Nothing changes until Finish.** Every choice is a draft; previews draw from it. Finish writes
-   only what was picked. Skip setup writes nothing but the "seen" marker. The one exception is a
+   only what was picked. Skip setup writes the "seen" marker, and on a first setup it keeps Lens
+   off other apps' windows, so Windows looks the same as before. The one exception is a
    device check (camera, microphone) that is on only while its own page is open, to show it works.
    A sign-in made during a setup is kept as a draft that is switched off, and is removed again if
    the person skips the setup.

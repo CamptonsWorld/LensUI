@@ -18,9 +18,9 @@ Pointers, window frames, the taskbar and Explorer right-click entries each have 
 
 ## 3. Remove all Lens changes
 
-**Where:** Settings › Windows & Keys
+**Where:** Settings › Help & Feedback › Remove all Lens changes
 
-"Remove all Lens changes" undoes every Windows change Lens made. Outside Lens, Restore-Windows-Shell.bat and Restore-Windows-Taskbar.bat do the same.
+Remove all Lens changes undoes every change Lens made to Windows. It lists them first. If Lens won't start, open the Start menu and type "Give Windows back": it closes Lens and brings back your taskbar, desktop icons and wallpaper.
 
 ---
 

@@ -420,8 +420,8 @@ pub fn open_windows_snap(hwnd: isize) {
     }
 }
 
-/// Everything the engine takes from settings: `windowControls` (on/off, order, style, side and
-/// the per-app exclusion list) and the theme's corner radius.
+/// Everything the engine takes from settings: `windowControls` (on/off, order, style, side, whose
+/// frames, and the per-app exclusion list) and the theme's corner radius.
 pub fn set_caption_engine_config(controls: &crate::config::WindowControlsConfig, border_radius: u32) {
     // Windows-style buttons are Windows' own: nothing to paint over other apps.
     ENGINE_ENABLED.store(controls.enabled && !paint::keeps_native_buttons(&controls.style), Ordering::SeqCst);
@@ -431,15 +431,7 @@ pub fn set_caption_engine_config(controls: &crate::config::WindowControlsConfig,
     STYLE.store(style_code(&controls.style), Ordering::SeqCst);
     SIDE.store(side_code(&controls.position), Ordering::SeqCst);
     *EXCLUDED.write().unwrap_or_else(|e| e.into_inner()) = caption_rules::clean_exclusions(&controls.excluded_processes);
-    // Match Windows 11 DWM hardware corner radii: 0px (square), 4px (small), 8px (standard)
-    let dwm_r = if border_radius <= 2 {
-        0
-    } else if border_radius <= 6 {
-        4
-    } else {
-        8
-    };
-    CORNER_RADIUS_PX.store(dwm_r, Ordering::SeqCst);
+    CORNER_RADIUS_PX.store(paint::window_corner(&controls.frame_style, border_radius), Ordering::SeqCst);
     let mgr = MANAGER_HWND.load(Ordering::SeqCst);
     if mgr != 0 {
         unsafe {
@@ -1162,8 +1154,9 @@ unsafe fn enum_targets_cb_guarded(hwnd: HWND, lparam: LPARAM) -> BOOL {
     let key = hwnd.0 as isize;
 
     // Who draws the title bar decides where the overlay's colour comes from. On a Windows-drawn
-    // title bar Lens sets the colour itself and paints exactly that; a title bar the app draws
-    // keeps Windows' own buttons unless the person opted in to the guessing overlay.
+    // title bar Lens sets the colour itself and paints exactly that, or reads the screen where it
+    // sets none (Windows 10, Windows' own frames); a title bar the app draws keeps Windows' own
+    // buttons unless the person opted in to the guessing overlay.
     let (kind, source) = {
         let mut origin = POINT { x: 0, y: 0 };
         let mut cls = [0u16; 128];

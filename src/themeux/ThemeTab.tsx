@@ -8,11 +8,12 @@ import {
   FRAME_STYLES,
   allPacks,
   applyThemePack,
+  frameWithTheme,
   packById,
   type ThemePack,
 } from "../themes/packs";
 import { applyFeaturedLook, featuredPacks, isFeatured } from "../themes/featured";
-import { chooseTheme } from "../themes/choiceUndo";
+import { chooseTheme, withoutTheme, type ThemeClick } from "../themes/choiceUndo";
 import { activeLayout, applyLayout, layoutById } from "../themes/layouts";
 import { undoEdit } from "../hooks/configPatch";
 import { matchLookPointer } from "../themes/featuredPointer";
@@ -199,6 +200,12 @@ function isLightHex(hex: string): boolean {
   return 0.299 * r + 0.587 * g + 0.114 * b > 160;
 }
 
+/** Windows 10 has no frame colours or borders, only dark or light title bars. */
+const WINDOWS_10_FRAMES = [
+  { id: "theme", label: "Dark or light, like your theme" },
+  { id: "windows", label: BORDER_LABEL.windows },
+];
+
 /* ---------- hero preview ---------- */
 
 const HeroPreview: React.FC<{ config: LensConfig; accent: string; pack?: ThemePack }> = ({ config, accent, pack }) => {
@@ -213,7 +220,7 @@ const HeroPreview: React.FC<{ config: LensConfig; accent: string; pack?: ThemePa
   const border =
     frame === "none"
       ? "1px solid transparent"
-      : frame === "obsidian-hairline" || accent.toUpperCase() === "#FAFAFA"
+      : frame === "obsidian-hairline" || frame === "windows" || accent.toUpperCase() === "#FAFAFA"
         ? "1px solid rgb(var(--lens-ink) / 0.18)"
         : `1px solid ${accent}`;
   return (
@@ -432,7 +439,7 @@ export const CurrentThemeHero: React.FC<{
       (pack.accentMode === "windows" && config.theme.accentMode !== "windows") ||
       config.theme.borderRadius !== pack.radius ||
       (config.iconStyle?.theme ?? "") !== pack.iconTheme ||
-      (config.windowControls.frameStyle ?? "") !== pack.frameStyle);
+      (config.windowControls.frameStyle ?? "") !== frameWithTheme(config.windowControls.frameStyle, pack.frameStyle));
 
   const swatches = light ? ACCENTS_LIGHT : ACCENTS_DARK;
   const accentIsSwatch = config.theme.accentMode === "custom" && swatches.includes(config.theme.customAccent.toUpperCase());
@@ -612,8 +619,8 @@ export const ThemeTab: React.FC<Props> = ({ config, winTheme, updateConfig, onAp
   const schedule = readSchedule(config);
   const total = allPacks().length;
   const featured = featuredPacks();
-  // The config before the last theme click, so one press puts everything back.
-  const [undo, setUndo] = useState<LensConfig | null>(null);
+  // The last theme click, so one press puts everything back.
+  const [undo, setUndo] = useState<ThemeClick | null>(null);
 
   useEffect(() => {
     // Only the Wallpaper section's one-line summary reads this; it says "—" until a read works.
@@ -623,10 +630,11 @@ export const ThemeTab: React.FC<Props> = ({ config, winTheme, updateConfig, onAp
   // A featured look is applied whole (it defines its own Dock, font, glass and motion); any other
   // pack keeps the "Also change Dock style" choice.
   const apply = (packId: string) => {
-    setUndo(config);
     // A theme changes colours and materials only; the Dock stays exactly as the person set it.
     // Coming back to the theme this run of choices started from restores it exactly (B-39).
-    onApplyPack(chooseTheme(config, (c) => (isFeatured(packId) ? applyFeaturedLook(c, packId, { withFontAndShape: alsoFont }) : applyThemePack(c, packId, { withFontAndShape: alsoFont }))));
+    const after = chooseTheme(config, (c) => (isFeatured(packId) ? applyFeaturedLook(c, packId, { withFontAndShape: alsoFont }) : applyThemePack(c, packId, { withFontAndShape: alsoFont })));
+    setUndo({ before: config, after });
+    onApplyPack(after);
     if (isFeatured(packId)) void matchLookPointer(packId);
   };
 
@@ -648,23 +656,20 @@ export const ThemeTab: React.FC<Props> = ({ config, winTheme, updateConfig, onAp
     : null;
 
   const noFrameColours = !!winTheme.osFeatures && !winTheme.osFeatures.frameColors;
+  const frame = wc.frameStyle ?? "obsidian-hairline";
+  const setFrame = (id: string) => updateConfig({ ...config, windowControls: { ...wc, frameStyle: id, frameBorderEnabled: id !== "none" } });
 
   const rowBody = (id: RowId): React.ReactNode => {
     switch (id) {
       case "frames":
         return (
           <>
-            <div
-              style={noFrameColours ? { opacity: 0.45, pointerEvents: "none" } : undefined}
-              aria-disabled={noFrameColours || undefined}
-            >
-              <Chips
-                label={noFrameColours ? "Border (needs Windows 11)" : "Border"}
-                value={wc.frameStyle ?? "obsidian-hairline"}
-                options={FRAME_STYLES.map((f) => ({ id: f.id, label: BORDER_LABEL[f.id] ?? f.label }))}
-                onChange={(id) => updateConfig({ ...config, windowControls: { ...wc, frameStyle: id, frameBorderEnabled: id !== "none" } })}
-              />
-            </div>
+            <Chips
+              label={noFrameColours ? "Title bars (borders need Windows 11)" : "Border"}
+              value={noFrameColours && frame !== "windows" ? "theme" : frame}
+              options={noFrameColours ? WINDOWS_10_FRAMES : FRAME_STYLES.map((f) => ({ id: f.id, label: BORDER_LABEL[f.id] ?? f.label }))}
+              onChange={(id) => setFrame(id !== "theme" ? id : frame === "windows" ? "obsidian-hairline" : frame)}
+            />
             <Chips
               label="Button style"
               value={wc.style}
@@ -876,7 +881,7 @@ export const ThemeTab: React.FC<Props> = ({ config, winTheme, updateConfig, onAp
             className="cc-btn-ghost tux-small-btn"
             data-undo-theme
             onClick={() => {
-              if (undo) onApplyPack(undo);
+              if (undo) onApplyPack(withoutTheme(config, undo));
               setUndo(null);
             }}
           >

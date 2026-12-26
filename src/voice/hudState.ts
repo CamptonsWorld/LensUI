@@ -189,12 +189,13 @@ export function hudView(s: HudState): HudView {
     case "failed":
       return card({ tone: "error", title: r.label || "Didn't catch that", detail: r.message, buttons: ["help"] });
     default:
-      // The list of what to say speaks for itself.
-      if (r.command === "help") return HIDDEN;
+      // The list of what to say speaks for itself, and an answer has a notification with all of it. "Dark
+      // mode, and what did I miss" changed something as well: here is the key that takes that back.
+      if (r.command === "help" || (r.answer && !r.undo)) return HIDDEN;
       return card({
         tone: "ok",
         title: r.label || r.message,
-        detail: r.label ? besides(r.label, r.message) : "",
+        detail: r.label && !r.answer ? besides(r.label, r.message) : "",
         chip: r.label || r.message,
         buttons: r.undo ? ["undo"] : [],
         hint: r.undo && s.wake ? "Say “Lens, undo” to take it back" : null,

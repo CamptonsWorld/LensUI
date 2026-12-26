@@ -177,7 +177,18 @@ pub fn overrides_active() -> bool {
 /// during this run keeps their new choice. `stored` is the config document on disk.
 pub fn keep_disk_values(doc: &mut Value, stored: &Value) {
     let paths = forced().lock().unwrap_or_else(|e| e.into_inner()).clone();
-    restore_paths(doc, stored, &paths);
+    restore_paths(doc, stored, &chosen_paths(doc, stored, paths));
+}
+
+/// The held-off paths whose stored value is a choice of the person's. In the save that ends a first
+/// setup, the window buttons' isn't: on the disk is only Lens's default, and Skip has just left other
+/// apps' windows their own buttons (docs/SAFETY_STANDARDS.md S4).
+fn chosen_paths(doc: &Value, stored: &Value, mut paths: Vec<&'static str>) -> Vec<&'static str> {
+    let set_up = |v: &Value| v.get("onboardingCompleted").and_then(Value::as_bool) == Some(true);
+    if set_up(doc) && !set_up(stored) {
+        paths.retain(|p| *p != "windowControls.enabled");
+    }
+    paths
 }
 
 /// Stops holding values off (used by "Remove all Lens changes", whose own switched-off values
@@ -271,6 +282,23 @@ mod tests {
         running["mcp"]["enabled"] = json!(true);
         restore_paths(&mut running, &stored, &paths);
         assert_eq!(running["mcp"]["enabled"], json!(true));
+    }
+
+    #[test]
+    fn skipping_a_first_setup_in_safe_mode_is_kept() {
+        let saved = |was_set_up: bool| {
+            let mut stored = doc();
+            stored["onboardingCompleted"] = json!(was_set_up);
+            let mut running = stored.clone();
+            let paths = force_off(&mut running, &[], true);
+            running["onboardingCompleted"] = json!(true);
+            let paths = chosen_paths(&running, &stored, paths);
+            restore_paths(&mut running, &stored, &paths);
+            running
+        };
+        assert_eq!(saved(false)["windowControls"]["enabled"], json!(false), "Skip: Windows' own buttons");
+        assert_eq!(saved(false)["tiling"]["enabled"], json!(true), "setup said nothing of these");
+        assert_eq!(saved(true)["windowControls"]["enabled"], json!(true), "set up long ago: their own choice stays");
     }
 
     #[test]

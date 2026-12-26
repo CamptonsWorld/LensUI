@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import data from "../credits/credits.json";
-import { filterProjects, licenceShares, reelBlocks, type Credits } from "../credits/model";
+import { filterProjects, licenceShares, reelBlocks, shownCredits, type Credits } from "../credits/model";
 import { FEATURED, TIERS } from "../../tools/credits/featured.mjs";
 
 const root = join(import.meta.dir, "../..");
@@ -73,6 +73,24 @@ describe("featured credits", () => {
       expect(f.url).toMatch(/^https:\/\//);
       if (f.repo) expect(f.repo).toMatch(/^[\w.-]+\/[\w.-]+$/);
     }
+  });
+
+  test("what is only about Lens Buddy shows only where Lens Buddy does", () => {
+    const buddy = credits.featured.filter((f) => f.buddy).map((f) => f.id);
+    // Everything whose code lives in the Buddy's folder is marked, and nothing else is.
+    expect(buddy).toEqual(FEATURED.filter((f) => f.present?.startsWith("src/buddy") && existsSync(join(root, f.present))).map((f) => f.id));
+    const names = (on: boolean) => shownCredits(credits, on).featured.map((f) => f.id);
+    expect(names(true)).toEqual(credits.featured.map((f) => f.id));
+    expect(names(false).filter((id) => buddy.includes(id))).toEqual([]);
+    for (const f of credits.featured) if (!f.buddy) expect(names(false)).toContain(f.id);
+  });
+
+  // docs/THIRD_PARTY_NOTICES.md says what is settled about broski: its design is followed, none of
+  // its code is in Lens, and its licence is still to be confirmed. The credit must not say more.
+  test("broski is credited as an idea, with its licence still open", () => {
+    const notice = read("docs/THIRD_PARTY_NOTICES.md").split("## broski")[1]?.split("\n## ")[0] ?? "";
+    const f = FEATURED.find((x) => x.id === "broski");
+    if (/\*\*to be confirmed/i.test(notice)) expect(f).toMatchObject({ tier: "ideas", licence: "To be confirmed" });
   });
 });
 

@@ -75,7 +75,7 @@ export function Inbox({ rows, now, activeId, focus, onFocus, onOpen, width = 352
         {shown.length ? (
           shown.map((c) => <InboxRow key={c.id} c={c} now={t} active={c.id === activeId} onOpen={onOpen} />)
         ) : (
-          <div className="lf-empty">{rows.length ? "Nothing here." : "Turn on the messengers you use in Settings › Messages. Each opens in its own sandboxed space."}</div>
+          <div className="lf-empty">{rows.length ? "Nothing here." : "Turn on the messengers you use in Settings › Focus & Notifications › Messages. Each opens in its own sandboxed space."}</div>
         )}
       </div>
     </section>

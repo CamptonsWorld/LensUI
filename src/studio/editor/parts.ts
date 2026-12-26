@@ -86,7 +86,7 @@ export const SIMPLE: Partial<Record<PartId, SimpleControl[]>> = {
       path: "windowControls.frameStyle",
       title: "Window frame",
       kind: "chips",
-      options: [ch("obsidian-hairline", "Hairline"), ch("accent-glow", "Accent glow"), ch("neon", "Neon"), ch("none", "None")],
+      options: [ch("obsidian-hairline", "Hairline"), ch("accent-glow", "Accent glow"), ch("neon", "Neon"), ch("none", "None"), ch("windows", "Windows' own")],
     },
     { path: "windowStyling.dimInactive", title: "Dim windows you're not using", kind: "slider", unit: "%" },
   ],

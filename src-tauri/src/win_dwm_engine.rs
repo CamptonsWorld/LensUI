@@ -28,16 +28,64 @@ static CURRENT_ALPHA: AtomicU8 = AtomicU8::new(255);
 static CURRENT_CAPTION_BGR: AtomicU32 = AtomicU32::new(0x000F_0C0C);
 static CURRENT_BORDER_BGR: AtomicU32 = AtomicU32::new(0x002C_2727);
 static CURRENT_CORNER_PREF: AtomicU32 = AtomicU32::new(2);
-static CURRENT_ENABLED: AtomicBool = AtomicBool::new(true);
+static CURRENT_FRAMES: AtomicU8 = AtomicU8::new(AT_START as u8);
 static CURRENT_TEXT_BGR: AtomicU32 = AtomicU32::new(0x00FA_FAFA);
 static CURRENT_DARK: AtomicBool = AtomicBool::new(true);
 
-/// The corner preference Lens applies to windows (1 square, 3 small, 2 round), or `None` while
-/// Lens window styling is off (Windows draws its own default corners).
+/// Whose frames other apps' windows wear: title bar colours, corners and border.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Frames {
+    /// Windows' own. Lens touches a window only where one of the person's window rules, or the
+    /// border round the active window, asks it to.
+    Windows = 0,
+    /// Lens's, on every window.
+    Lens = 1,
+    /// Lens is leaving: every window goes back to Windows' defaults.
+    GivenBack = 2,
+    /// Not known yet. Every window stays as it is, window rules or not: after an update in place the
+    /// Lens before this one may still be dressing them.
+    NotRead = 3,
+}
+
+/// Until Lens has read the settings, and on a first run until setup is done, every window is left
+/// as it is (docs/SAFETY_STANDARDS.md S4).
+const AT_START: Frames = Frames::NotRead;
+
+fn current_frames() -> Frames {
+    match CURRENT_FRAMES.load(Ordering::Relaxed) {
+        0 => Frames::Windows,
+        1 => Frames::Lens,
+        2 => Frames::GivenBack,
+        _ => Frames::NotRead,
+    }
+}
+
+/// What Lens does to one window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Does {
+    /// Nothing, and whatever Lens did to it before is undone.
+    Leaves,
+    /// Puts Windows' defaults back even on a window Lens has no note of.
+    GivesBack,
+    Dresses,
+}
+
+/// Pure: `bordered` is whether the window is the active one and wears its border.
+fn does(frames: Frames, rule: &crate::win_rules::ResolvedRule, bordered: bool) -> Does {
+    match frames {
+        Frames::GivenBack => Does::GivesBack,
+        Frames::NotRead => Does::Leaves,
+        _ if rule.exclude => Does::Leaves,
+        Frames::Windows if !bordered && *rule == crate::win_rules::ResolvedRule::default() => Does::Leaves,
+        _ => Does::Dresses,
+    }
+}
+
+/// The corner preference Lens applies to windows (1 square, 3 small, 2 round), or `None` where
+/// Windows draws its own default corners.
 pub fn current_corner_pref() -> Option<u32> {
-    CURRENT_ENABLED
-        .load(Ordering::Relaxed)
-        .then(|| CURRENT_CORNER_PREF.load(Ordering::Relaxed))
+    (current_frames() == Frames::Lens).then(|| CURRENT_CORNER_PREF.load(Ordering::Relaxed))
 }
 
 /// Light theme packs need dark titlebar text and light-mode window chrome. Call before `update_dwm_theme`.
@@ -283,10 +331,10 @@ pub fn apply_opacity_to_hwnd(hwnd: windows::Win32::Foundation::HWND) {
 /// The title-bar colour Lens set on `hwnd`, as 0x00RRGGBB, for Lens's window buttons
 /// (`caption_known`): sets `DWMWA_CAPTION_COLOR` to the theme's caption colour (the same value
 /// `style_hwnd` applies to every window) and records the window so quitting gives it back.
-/// `None` where Lens can't colour title bars: Windows 10, or frame styling off.
+/// `None` where Lens doesn't colour title bars: Windows 10, or Windows' own frames.
 #[cfg(windows)]
 pub fn overlay_caption_rgb(hwnd: windows::Win32::Foundation::HWND) -> Option<u32> {
-    if !CURRENT_ENABLED.load(Ordering::Relaxed) {
+    if current_frames() != Frames::Lens {
         return None;
     }
     if !crate::win_theme::features_for_build(crate::win_theme::windows_build()).frame_colors {
@@ -408,6 +456,12 @@ unsafe fn give_back_dark(hwnd: windows::Win32::Foundation::HWND, kept: Option<i3
     let _ = DwmSetWindowAttribute(hwnd, DWMWINDOWATTRIBUTE(attr), &value as *const i32 as *const _, std::mem::size_of::<i32>() as u32);
 }
 
+/// DWMWA_COLOR_DEFAULT and DWMWCP_DEFAULT: what a window has when nobody set anything.
+#[cfg(windows)]
+const WINDOWS_COLOUR: u32 = 0xFFFF_FFFF;
+#[cfg(windows)]
+const WINDOWS_CORNER: u32 = 0;
+
 /// Hands a window back to Windows: removes Lens' opacity layer and resets the titlebar / border /
 /// corner attributes. Used when an "exclude" rule starts matching (only windows Lens styled this
 /// run are reset, once) and when styling is switched off or Lens quits (`force`: every window).
@@ -436,8 +490,8 @@ unsafe fn release_hwnd(hwnd: windows::Win32::Foundation::HWND, force: bool) {
     let kept_dark = dark_before().lock().ok().and_then(|mut m| m.remove(&key));
     if was_styled || force {
         give_back_dark(hwnd, kept_dark);
-        let def_color: u32 = 0xFFFF_FFFF; // DWMWA_COLOR_DEFAULT
-        let def_corner: u32 = 0; // DWMWCP_DEFAULT
+        let def_color = WINDOWS_COLOUR;
+        let def_corner = WINDOWS_CORNER;
         for attr in [DWMWA_CAPTION_COLOR, DWMWA_BORDER_COLOR, DWMWA_TEXT_COLOR] {
             let _ = DwmSetWindowAttribute(
                 hwnd,
@@ -488,22 +542,27 @@ fn style_hwnd(hwnd: windows::Win32::Foundation::HWND) -> bool {
             return false;
         };
 
-        // Per-app rules only apply while Lens styling is on, so quitting restores every window.
-        let enabled = CURRENT_ENABLED.load(Ordering::Relaxed);
-        let rule = if enabled {
-            crate::win_rules::resolve_for_path(&process_path)
+        let frames = current_frames();
+        // Per-app rules and the active border only apply while Lens runs, so quitting restores
+        // every window. Native active border (Windows 11): the focused window's DWM border takes
+        // the border colour; every other window keeps its theme / rule border, so losing focus
+        // restores it the next time the window is styled.
+        let (rule, active) = if matches!(frames, Frames::GivenBack | Frames::NotRead) {
+            Default::default()
         } else {
-            crate::win_rules::ResolvedRule::default()
+            (crate::win_rules::resolve_for_path(&process_path), native_active_border(hwnd, &process_path))
         };
-        if rule.exclude {
-            release_hwnd(hwnd, false);
-            return false;
-        }
-        if !enabled {
-            // Styling off / Lens quitting: give the window back even when the legacy hook DLL
-            // (which used to do this reset in-process) is not loaded.
-            release_hwnd(hwnd, true);
-            return true;
+        match does(frames, &rule, active.is_some()) {
+            Does::Leaves => {
+                release_hwnd(hwnd, false);
+                return false;
+            }
+            // Even when the legacy hook DLL (which used to do this reset in-process) is not loaded.
+            Does::GivesBack => {
+                release_hwnd(hwnd, true);
+                return true;
+            }
+            Does::Dresses => {}
         }
 
         // Cross-process DWM dark titlebar & border styling (covers cmd.exe/conhost & legacy Win32 windows too!)
@@ -513,19 +572,17 @@ fn style_hwnd(hwnd: windows::Win32::Foundation::HWND) -> bool {
             } else {
                 0
             };
-            let cap = CURRENT_CAPTION_BGR.load(Ordering::Relaxed);
-            let brd = rule
-                .border_bgr
-                .unwrap_or_else(|| CURRENT_BORDER_BGR.load(Ordering::Relaxed));
-            // Native active border (Windows 11): the focused window's DWM border takes the
-            // border colour; every other window keeps its theme / rule border, so losing focus
-            // restores it the next time the window is styled.
-            let brd = native_active_border(hwnd, &process_path).unwrap_or(brd);
-            let txt: u32 = CURRENT_TEXT_BGR.load(Ordering::Relaxed);
-            let crn = rule
-                .corner_pref
-                .unwrap_or_else(|| CURRENT_CORNER_PREF.load(Ordering::Relaxed));
-            if let Some(attr) = dark_attr {
+            // With Windows' own frames, everything a rule doesn't name is Windows' default.
+            let lens = frames == Frames::Lens;
+            let colour = |of: &AtomicU32| if lens { of.load(Ordering::Relaxed) } else { WINDOWS_COLOUR };
+            let cap = colour(&CURRENT_CAPTION_BGR);
+            let txt = colour(&CURRENT_TEXT_BGR);
+            let brd = active.or(rule.border_bgr).unwrap_or_else(|| colour(&CURRENT_BORDER_BGR));
+            let crn = rule.corner_pref.unwrap_or_else(|| if lens { CURRENT_CORNER_PREF.load(Ordering::Relaxed) } else { WINDOWS_CORNER });
+            if !lens {
+                let kept = dark_before().lock().ok().and_then(|mut m| m.remove(&(hwnd.0 as isize)));
+                give_back_dark(hwnd, kept);
+            } else if let Some(attr) = dark_attr {
                 remember_dark(hwnd, attr);
                 let _ = DwmSetWindowAttribute(
                     hwnd,
@@ -950,7 +1007,7 @@ pub fn stop_dwm_hook_engine() {
 }
 
 pub fn update_dwm_theme(
-    enabled: bool,
+    frames: Frames,
     caption_hex: &str,
     border_hex: &str,
     border_radius: u32,
@@ -967,7 +1024,7 @@ pub fn update_dwm_theme(
 
     // Only apply WS_EX_LAYERED alpha to third-party GPU windows when user explicitly lowers opacity below 95%
     // (keeps default 96% obsidian glass 100% stutter-free on Chrome/Electron/Explorer!)
-    let alpha_u8: u8 = if !enabled || glass_opacity >= 0.95 {
+    let alpha_u8: u8 = if frames != Frames::Lens || glass_opacity >= 0.95 {
         255
     } else {
         (glass_opacity.clamp(0.40, 0.94) * 255.0).round() as u8
@@ -981,7 +1038,7 @@ pub fn update_dwm_theme(
     } else {
         parse_hex_bgr(border_hex, 0x002C_2727)
     };
-    CURRENT_ENABLED.store(enabled, Ordering::SeqCst);
+    CURRENT_FRAMES.store(frames as u8, Ordering::SeqCst);
     CURRENT_CAPTION_BGR.store(caption_bgr, Ordering::SeqCst);
     CURRENT_BORDER_BGR.store(border_bgr, Ordering::SeqCst);
     CURRENT_CORNER_PREF.store(corner_pref, Ordering::SeqCst);
@@ -989,7 +1046,7 @@ pub fn update_dwm_theme(
     let theme = SharedDwmTheme {
         magic: SHARED_MEM_MAGIC,
         version: ver,
-        enabled: if enabled { 1 } else { 0 },
+        enabled: u32::from(frames == Frames::Lens),
         caption_bgr,
         border_bgr,
         text_bgr: CURRENT_TEXT_BGR.load(Ordering::SeqCst),
@@ -1032,7 +1089,7 @@ pub fn revert_dwm_theme() {
             }
         }
     }
-    update_dwm_theme(false, "#0C0C0F", "#27272C", 16, 1.0);
+    update_dwm_theme(Frames::GivenBack, "#0C0C0F", "#27272C", 16, 1.0);
     // Restore every window now: callers exit right after this, before the debounced worker runs.
     #[cfg(windows)]
     {
@@ -1083,6 +1140,38 @@ mod layer_tests {
         assert_eq!(code.matches("| WS_EX_LAYERED").count(), 1, "a layer goes on only in style_hwnd, after may_layer");
         assert!(code.contains("alpha < 252 && (ours || may_layer(ex))"));
         assert_eq!(code.matches("& !EX_LAYERED").count() + code.matches("& !WS_EX_LAYERED").count(), 1, "a layer comes off only in unlayer");
+    }
+}
+
+#[cfg(test)]
+mod frames_tests {
+    use super::*;
+    use crate::win_rules::ResolvedRule;
+
+    #[test]
+    fn windows_own_frames_are_left_alone_unless_a_rule_asks() {
+        let none = ResolvedRule::default();
+        let see_through = ResolvedRule { alpha: Some(200), ..none };
+        let out = ResolvedRule { exclude: true, ..none };
+        assert_eq!(does(Frames::Windows, &none, false), Does::Leaves);
+        assert_eq!(does(Frames::Windows, &see_through, false), Does::Dresses, "their own rule still works");
+        assert_eq!(does(Frames::Windows, &none, true), Does::Dresses, "and so does the active border");
+        assert_eq!(does(Frames::Lens, &none, false), Does::Dresses);
+        assert_eq!(does(Frames::Lens, &out, true), Does::Leaves);
+        assert_eq!(does(Frames::GivenBack, &none, false), Does::GivesBack);
+        for (rule, bordered) in [(&none, false), (&see_through, false), (&none, true)] {
+            assert_eq!(does(AT_START, rule, bordered), Does::Leaves, "before the settings are read, and until setup is done");
+        }
+    }
+
+    #[test]
+    fn the_settings_choose_whose_frames() {
+        let mut cfg = crate::config::LensConfig::default();
+        assert_eq!(crate::commands::theme::frames_of(&cfg), Frames::Lens);
+        cfg.window_controls.frame_style = "none".into();
+        assert_eq!(crate::commands::theme::frames_of(&cfg), Frames::Lens, "Lens's colours, without a border");
+        cfg.window_controls.frame_style = "windows".into();
+        assert_eq!(crate::commands::theme::frames_of(&cfg), Frames::Windows);
     }
 }
 

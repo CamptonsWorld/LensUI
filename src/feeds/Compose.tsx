@@ -36,7 +36,7 @@ export function Compose({ sources, initial = "", initialTargets, onReview, onClo
           ))}
         </div>
       ) : (
-        <div className="lf-status">Connect Bluesky or Mastodon in Settings › Feeds to post. Reddit, GitHub, YouTube and X are read-only here.</div>
+        <div className="lf-status">To post, connect Bluesky or Mastodon in Settings › Focus & Notifications › Feeds. Reddit, GitHub, YouTube and X are read-only here.</div>
       )}
       <textarea className="lf-textarea" aria-label="Post text" value={text} placeholder="What's happening?" onChange={(e) => setText(e.target.value)} rows={4} />
       <div className="lf-compose-foot">

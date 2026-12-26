@@ -240,11 +240,55 @@ fn mark_from_web(path: &Path, host_url: &str, page: Option<&str>) {
 
 fn save_into(dir: &Path, stem: &str, ext: &str) -> Result<PathBuf, String> {
     std::fs::create_dir_all(dir).map_err(|_| "Couldn't open your Downloads folder. Check it still exists.".to_string())?;
-    let path = crate::media::paths::unique_path(dir, stem, &safe_ext(ext), &|p: &Path| p.exists());
+    let path = crate::media::paths::unique_path(dir, stem, &safe_ext(ext), &|p: &Path| p.exists() || half_of(p).exists());
     if !crate::media::paths::is_within(dir, &path) {
         return Err("Lens only saves into your Downloads folder.".into());
     }
     Ok(path)
+}
+
+/// What a file is called until all of it is there, as Chrome and Edge do it (`tellme::is_half`).
+fn half_of(path: &Path) -> PathBuf {
+    let mut name = path.as_os_str().to_owned();
+    name.push(".crdownload");
+    name.into()
+}
+
+/// Writes what a site sends into `dir`. The file gets its own name once it is whole: whoever waits for the
+/// download, "then shut down the PC", takes a file with its last name for a finished one. `came` hears how
+/// much there is so far, and `mark` gets the file just before it is named.
+fn save_whole(from: &mut dyn Read, dir: &Path, stem: &str, ext: &str, mark: &dyn Fn(&Path), came: &mut dyn FnMut(u64)) -> Result<PathBuf, String> {
+    use crate::failsafe::call::{retry, Retry};
+    const CUT: &str = "Couldn't finish saving that file. Try again.";
+    let path = save_into(dir, stem, ext)?;
+    let half = half_of(&path);
+    let mut write = || -> Result<PathBuf, String> {
+        let mut file = std::fs::File::create(&half).map_err(|e| format!("Couldn't save {} ({e}).", path.display()))?;
+        let mut buf = vec![0u8; 64 * 1024];
+        let mut done: u64 = 0;
+        loop {
+            let n = match from.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => n,
+                Err(_) => return Err("The download stopped partway. Try again.".into()),
+            };
+            done += n as u64;
+            if done > MAX_SAVE || file.write_all(&buf[..n]).is_err() {
+                return Err(CUT.into());
+            }
+            came(done);
+        }
+        drop(file);
+        mark(&half);
+        // Another file may have taken the name meanwhile, and that one stays.
+        let path = if path.exists() { save_into(dir, stem, ext)? } else { path.clone() };
+        // A virus scanner can hold on to a new file for a moment.
+        retry("Naming a download", Retry::QUICK, |_| std::fs::rename(&half, &path).map_err(|e| e.to_string())).map_err(|_| CUT)?;
+        Ok(path)
+    };
+    write().inspect_err(|_| {
+        let _ = std::fs::remove_file(&half);
+    })
 }
 
 /// Save link as / Save image as: downloads `url` into Downloads in the background and reports in
@@ -279,27 +323,9 @@ pub async fn browser_save_url(app: AppHandle, url: String, page: Option<String>)
             }
             let header = |k: &str| resp.headers().get(k).and_then(|v| v.to_str().ok()).map(str::to_string);
             let (stem, ext) = file_name(&url, header("content-disposition").as_deref(), header("content-type").as_deref());
-            let path = save_into(&dir, &stem, &ext)?;
-            let mut file = std::fs::File::create(&path).map_err(|e| format!("Couldn't save {} ({e}).", path.display()))?;
-            let mut buf = vec![0u8; 64 * 1024];
-            let mut done: u64 = 0;
+            let from = resp.url().to_string();
             let mut shown = 0u32;
-            loop {
-                let n = match resp.read(&mut buf) {
-                    Ok(0) => break,
-                    Ok(n) => n,
-                    Err(_) => {
-                        drop(file);
-                        let _ = std::fs::remove_file(&path);
-                        return Err("The download stopped partway. Try again.".into());
-                    }
-                };
-                done += n as u64;
-                if done > MAX_SAVE || file.write_all(&buf[..n]).is_err() {
-                    drop(file);
-                    let _ = std::fs::remove_file(&path);
-                    return Err("Couldn't finish saving that file. Try again.".into());
-                }
+            save_whole(&mut resp, &dir, &stem, &ext, &|file| mark_from_web(file, &from, page.as_deref()), &mut |done| {
                 if let Some(t) = total.filter(|t| *t > 0) {
                     let pct = ((done * 100) / t) as u32;
                     if pct != shown {
@@ -307,10 +333,7 @@ pub async fn browser_save_url(app: AppHandle, url: String, page: Option<String>)
                         host::download_update(&app, id, |d| d.progress = Some(done as f64 / t as f64));
                     }
                 }
-            }
-            drop(file);
-            mark_from_web(&path, resp.url().as_str(), page.as_deref());
-            Ok(path)
+            })
         })();
         host::download_update(&app, id, |d| {
             d.progress = None;
@@ -515,6 +538,61 @@ mod tests {
         assert_eq!(zone_text("about:internet", None), "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=about:internet\r\n");
         // One line each, whatever an address holds.
         assert_eq!(zone_text("https://a.com/x\r\nZoneId=0", None).lines().filter(|l| l.starts_with("ZoneId=")).count(), 1);
+    }
+
+    /// The PC was shut down with half of it there, because the file had its last name from the first byte.
+    #[test]
+    fn a_saved_link_has_its_name_once_it_is_whole() {
+        use crate::tellme::{is_half, whole_name};
+        let dir = std::env::temp_dir().join(format!("lens-save-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let names = |dir: &Path| {
+            let mut all: Vec<String> = std::fs::read_dir(dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+            all.sort();
+            all
+        };
+        /// Sends a few bytes at a time, looks into the folder before each, and breaks off where it is told to.
+        struct Site<'a> {
+            dir: &'a Path,
+            left: u32,
+            breaks: bool,
+            seen: Vec<String>,
+        }
+        impl Read for Site<'_> {
+            fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+                self.seen.extend(std::fs::read_dir(self.dir)?.flatten().map(|e| e.file_name().to_string_lossy().into_owned()));
+                if self.left == 0 {
+                    return if self.breaks { Err(std::io::ErrorKind::ConnectionReset.into()) } else { Ok(0) };
+                }
+                self.left -= 1;
+                buf[..3].copy_from_slice(b"abc");
+                Ok(3)
+            }
+        }
+        let marked = std::cell::RefCell::new(Vec::new());
+        let save = |site: &mut Site, stem: &str, ext: &str, came: &mut dyn FnMut(u64)| save_whole(site, &dir, stem, ext, &|f| marked.borrow_mut().push(f.to_path_buf()), came);
+        let mut site = Site { dir: &dir, left: 3, breaks: false, seen: Vec::new() };
+        let mut sizes = Vec::new();
+        let path = save(&mut site, "big", "zip", &mut |n| sizes.push(n)).unwrap();
+        assert_eq!((path.as_path(), std::fs::read(&path).unwrap().as_slice()), (dir.join("big.zip").as_path(), b"abcabcabc".as_slice()));
+        assert_eq!(sizes, [3, 6, 9]);
+        assert_eq!(names(&dir), ["big.zip"]);
+        assert_eq!(site.seen.len(), 4);
+        for name in &site.seen {
+            assert!(is_half(name), "{name}");
+            assert_eq!(whole_name(name).as_deref(), Some("big.zip"));
+        }
+        assert_eq!(marked.borrow().as_slice(), [half_of(&path)], "Windows' mark is on it before anybody can open it");
+        // The next one of that name goes beside it, a program can't be started, and one that breaks off leaves nothing.
+        let again = |breaks| Site { dir: &dir, left: 1, breaks, seen: Vec::new() };
+        assert_eq!(save(&mut again(false), "big", "zip", &mut |_| {}).unwrap(), dir.join("big (2).zip"));
+        assert_eq!(save(&mut again(false), "setup", "exe", &mut |_| {}).unwrap(), dir.join("setup.exe.download"));
+        assert_eq!(save(&mut again(true), "cut", "iso", &mut |_| {}).unwrap_err(), "The download stopped partway. Try again.");
+        assert_eq!(names(&dir), ["big (2).zip", "big.zip", "setup.exe.download"]);
+        // Two at once from the same link.
+        std::fs::write(half_of(&dir.join("twin.pdf")), "").unwrap();
+        assert_eq!(save(&mut again(false), "twin", "pdf", &mut |_| {}).unwrap(), dir.join("twin (2).pdf"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[cfg(windows)]

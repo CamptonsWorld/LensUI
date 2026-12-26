@@ -4,8 +4,8 @@
 //   2. a toast that arrives pushes the others up with a glide, never a jump;
 //   3. the page reports the box its cards fill, so clicks beside them go through;
 //   4. one press approves a risky step;
-//   5. "Shutting down in a minute" counts down, stays until it is stopped, and goes when it was
-//      stopped somewhere else;
+//   5. "Shutting down in a minute" counts down, stays until it is stopped, goes when it was stopped
+//      somewhere else, and keeps its Stop in the window whatever comes in after it;
 //   6. "what did I miss", asked in search: the whole answer is there to read, also in Do Not Disturb.
 // Run after `node tools/parity/build.mjs`. Screenshots land in tools/parity/notices/shots.
 import { mkdirSync } from "node:fs";
@@ -27,6 +27,8 @@ const check = (ok, what) => {
 // category "timer": the mocked desktop is in Do not disturb, which only a timer shows through.
 const toast = (page, id, extra = {}) =>
   page.evaluate((n) => window.__lensEmit("lens://notification", n), { id, title: "Build finished", body: "Lens built in 4 min 12 s. Restart to update.", appName: "Lens", category: "timer", ...extra });
+// A whole answer to "what did I miss", as long as they get.
+const MISSED = "You were away for 1 hour 25 minutes. Blender has closed. Time to stretch. 6 notifications: 3 from Slack, 2 from Outlook and 1 from Discord. The newest, from Slack: Dana, Are you coming to the thing at the harbour on Saturday or is that the weekend you are away?";
 const glide = (page, state) => page.evaluate((s) => window.__lensEmit("lens://surface-glide", { label: "approval", state: s }), state);
 
 /** The strongest alpha on the window's outermost pixels. */
@@ -89,7 +91,7 @@ async function toasts(preset) {
 async function notice(preset) {
   const page = await openSurface(browser, srv.base, { surface: "notifications", preset, deviceScaleFactor: 2 });
   const stops = () => page.evaluate(() => window.__lensCallLog.filter((c) => c.cmd === "tellme_stop").map((c) => c.args.id));
-  const list = (ids) => page.evaluate((ids) => window.__lensEmit("lens://tellme", ids.map((id) => ({ id, label: "x", then: "", soon: true, askedAt: 0 }))), ids);
+  const list = (ids, soon = true) => page.evaluate(([ids, soon]) => window.__lensEmit("lens://tellme", ids.map((id) => ({ id, label: "x", then: "", soon, askedAt: 0 }))), [ids, soon]);
   const shutdown = (id, n) => toast(page, id, { title: "Shutting down in a minute", body: "blender-5.0.msi has finished downloading. An app with unsaved work asks you first.", appName: "Lens Timer", category: "told", actions: [{ id: `told.stop:${n}`, label: "Stop" }] });
   await list([4, 5]);
   await shutdown("s4", 4);
@@ -106,14 +108,33 @@ async function notice(preset) {
   await page.waitForTimeout(400);
   const stopped = await stops();
   check(stopped.length === 1 && stopped[0] === 5 && (await page.locator(".nt-toast").count()) === 0, `${preset}: Stop stops it (${JSON.stringify(stopped)})`);
+  // Another download has begun, so Lens goes on waiting and the minute is over.
+  await list([7]);
+  await shutdown("s7", 7);
+  await page.waitForTimeout(400);
+  await list([7]);
+  await page.waitForTimeout(400);
+  const up = await page.locator(".nt-toast").count();
+  await list([7], false);
+  await page.waitForTimeout(500);
+  check(up === 1 && (await page.locator(".nt-toast").count()) === 0, `${preset}: the notice goes when a new download calls it off (${up} before)`);
+  // More than fits comes in after it. Stop stays where it can be pressed.
+  await list([6]);
+  await shutdown("s6", 6);
+  for (const id of ["m1", "m2"]) await toast(page, id, { title: "What you missed", body: MISSED, category: "answer" });
+  await toast(page, "m3");
+  await page.waitForTimeout(700);
+  const [box, high] = [await page.locator(".nt-slot").last().boundingBox(), page.viewportSize().height];
+  const key = await page.getByRole("button", { name: "Stop" }).boundingBox();
+  check(key && key.y > box.y && box.y >= 0 && box.y + box.height <= high, `${preset}: Stop is there under two long answers (${Math.round(box.y)} to ${Math.round(box.y + box.height)} of ${high} px)`);
+  await page.screenshot({ path: join(shots, `crowded-${preset}.png`), omitBackground: true });
   check(!page.problems.errors.length, `${preset}: notice page has no errors ${page.problems.errors.join(" | ")}`);
   await page.context().close();
 }
 
 async function answer(preset) {
   const page = await openSurface(browser, srv.base, { surface: "notifications", preset, deviceScaleFactor: 2 });
-  const all = "You were away for 1 hour 25 minutes. Blender has closed. Time to stretch. 6 notifications: 3 from Slack, 2 from Outlook and 1 from Discord. The newest, from Slack: Dana, Are you coming to the thing at the harbour on Saturday or is that the weekend you are away?";
-  for (const [name, body] of [["short", "Nothing new in the last 24 hours."], ["long", all]]) {
+  for (const [name, body] of [["short", "Nothing new in the last 24 hours."], ["long", MISSED]]) {
     await toast(page, name, { title: "What you missed", body, category: "answer" });
     await page.waitForTimeout(500);
     const it = page.locator(".nt-toast").last().locator(".nt-body");

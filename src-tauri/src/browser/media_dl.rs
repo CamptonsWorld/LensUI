@@ -14,7 +14,7 @@ use crate::media::setup::TranscribeSettings;
 
 /// The error the UI recognises to offer "Set up video downloads".
 pub const NO_YTDLP: &str = "Video downloads need yt-dlp, which isn't on this PC yet.";
-pub const NOT_ALLOWED: &str = "Video downloads are off. Turn them on in Settings › Transcription after reading the note about sites' terms.";
+pub const NOT_ALLOWED: &str = "Video downloads are off. Turn them on in Lens Settings › Lens Magic › Transcription after reading the note about sites' terms.";
 
 /// Sites that stream with DRM or forbid saving: Lens never runs yt-dlp on them.
 const NO_SAVE: [&str; 7] = ["netflix.com", "primevideo.com", "disneyplus.com", "twitch.tv", "hulu.com", "max.com", "spotify.com"];
@@ -213,7 +213,7 @@ pub fn start(app: &tauri::AppHandle, url: &str, page: &str) -> Result<u64, Strin
     cmd.args(crate::media::ytdlp_js_args(&ytdlp)).args(ytdlp_args(&url, &dir, ffmpeg.as_deref())).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = cmd.spawn().map_err(|e| {
         eprintln!("[Lens UI] browser: yt-dlp didn't start: {e}");
-        "Couldn't start yt-dlp. Check it's set up in Settings › Transcription.".to_string()
+        "Couldn't start yt-dlp. Check it's set up in Lens Settings › Lens Magic › Transcription.".to_string()
     })?;
     crate::failsafe::job::adopt(&child); // a download ends with Lens
     let id = super::host::download_add(app, &url, None);

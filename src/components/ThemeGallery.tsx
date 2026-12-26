@@ -237,7 +237,7 @@ export const PackCard = React.memo(PackCardBase);
 
 /**
  * Every theme pack (built-in and custom) with filters and search. Opened from "Browse all" under
- * the recommended row on the Theme & Look tab.
+ * the recommended row on the Appearance tab.
  */
 export const ThemeGallery: React.FC<Props> = ({ config, onApply, windowsAccent, onClose }) => {
   // Featured looks lead (with their own Dock style and one-line character); everything else follows

@@ -256,7 +256,7 @@ Add `"playground-idle"` to `"windows"` so the idle page can call
 
 ### Control Center (ControlCenterSurface.tsx)
 
-In the Theme & Look tab, right after the wallpaper card:
+On the Appearance page, right after the wallpaper card:
 
 ```tsx
 import { PlaygroundCard } from "../components/PlaygroundCard";

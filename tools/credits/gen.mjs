@@ -8,7 +8,7 @@
 //
 // Needs `cargo` (and its registry cache: it runs `cargo metadata --locked`) and `bun install`.
 // Output is deterministic (sorted, no dates), so a diff shows exactly which credit changed.
-// Plan and rules: docs/CREDITS.md.
+// Plan and rules: docs/plans/credits.md.
 import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -137,6 +137,7 @@ for (const f of FEATURED) {
     id: f.id, name: f.name, by: f.by, url: f.url, repo: f.repo ?? null, tier: f.tier, line: f.line,
     licence: f.licence ?? pk[0]?.licence ?? "",
     version: pk[0]?.version ?? null,
+    ...(f.buddy ? { buddy: true } : {}),
   });
 }
 

@@ -244,7 +244,7 @@ export const DOCK_OPTIONS: readonly {
 
 export { DockStylePreview } from "./DockStylePreview";
 
-// ---- Config helpers shared by the Theme & Look tab, the Dock tab and the setup wizard ----
+// ---- Config helpers shared by the Appearance tab, the Dock tab and the setup wizard ----
 
 type DockConfigLike = { dock: { style?: string; alignment?: string; systemArea?: string } };
 

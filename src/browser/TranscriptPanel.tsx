@@ -65,7 +65,7 @@ export function TranscriptPanel({ url, seed, onAsk }: { url: string; seed?: Tran
             Try again
           </button>
         )}
-        <p className="lb-dim">Lens can transcribe it on this PC with whisper. Downloading video from YouTube needs yt-dlp, which you set up in Settings › Transcription, and may be against the site's terms; only use it for videos you're allowed to save.</p>
+        <p className="lb-dim">Lens can transcribe it on this PC with whisper. Downloading video from YouTube needs yt-dlp, which you set up in Lens Settings › Lens Magic › Transcription, and may be against the site's terms; only use it for videos you're allowed to save.</p>
         <button data-weight="medium"
           className="lb-btn"
           onClick={() => invoke<string>("transcribe_url", { url, options: { srt: true, translate: false, model: null, language: null } }).then(() => setWhisper("Started. You'll get a notification when it's done.")).catch((e) => setWhisper(String(e)))}

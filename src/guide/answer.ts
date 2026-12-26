@@ -6,7 +6,7 @@ import { searchFor, type SearchHit } from "./search";
 
 export interface AnswerCard {
   entry: GuideEntry;
-  /** "Settings › Theme & Look › Mouse pointer" */
+  /** "Settings › Appearance › Mouse pointer" */
   where: string;
   target?: GuideTarget;
 }

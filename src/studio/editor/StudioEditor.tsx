@@ -11,7 +11,7 @@ import { toast } from "../../ui/Toast";
 import { canRedo, canUndo, edit, open, redo, undo, type Draft } from "../v2/draft";
 import { partOf, type PartId } from "./catalogue";
 import { PARTS, partById } from "./parts";
-import { changesBetween, fromAI, pathWords, valueWords, withChanges, type Values } from "./model";
+import { changesBetween, fromAI, pathWords, putBack, valueWords, withChanges, withTheme, type Values } from "./model";
 import { applyDraft, readLiveValues, undoApply } from "./apply";
 import { Preview } from "./Preview";
 import { PartPane } from "./panes";
@@ -67,17 +67,17 @@ export function StudioEditor({ windowControls, onOpenTool, initialValues }: Stud
   const base = draft?.base ?? {};
   const changes = useMemo(() => (draft ? changesBetween(draft.base, draft.present) : []), [draft]);
 
-  /** Lays changes on the draft as one undo step; says what was refused. */
+  /** Lays changes on the draft as one undo step; says what was refused. `quiet`: putting one setting back. */
   const change = useCallback((next: Record<string, unknown>, quiet = false) => {
     setDraft((d) => {
       if (!d) return d;
-      const m = withChanges(d.present, next);
+      const m = withChanges(d.present, quiet ? next : withTheme(d.present, next));
       if (m.refused.length && !quiet) toast.error(`Lens Studio left out ${m.refused.map((r) => pathWords(r.path)).join(", ")}: ${m.refused[0].why}.`);
       return edit(d, m.values);
     });
   }, []);
   const set = useCallback((path: string, value: unknown) => change({ [path]: value }), [change]);
-  const reset = useCallback((path: string) => change({ [path]: base[path] }, true), [change, base]);
+  const reset = useCallback((path: string) => change(putBack(base, values, path), true), [change, base, values]);
 
   // Ctrl+Z / Ctrl+Y, except while typing in a field (its own undo wins there).
   useEffect(() => {

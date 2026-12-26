@@ -118,18 +118,22 @@ async function check(name, steps, init) {
   await p.clock.install();
   await p.reload();
   await p.waitForFunction(() => window.__lensCallLog?.some((c) => c.cmd === "voice_status"));
+  // From here on time only goes by when a check says so. An installed clock goes on beside the machine's, and
+  // on a busy one that took a fade of 600 ms, or the quiet half of a line, before anybody could look.
+  await p.clock.pauseAt((await p.evaluate(() => Date.now())) + 3000);
   const core = async (fn, ...args) => {
     await p.evaluate(([f, a]) => new Function("core", "args", `return (${f})(core, ...args)`)(window.core, a), [fn.toString(), args]);
     await p.clock.runFor(60);
   };
   const is = async (want, when) => {
     const wrong = (got) => Object.entries(want).flatMap(([k, v]) => (JSON.stringify(got[k]) === JSON.stringify(v) ? [] : [`${name}, ${when}: ${k} is ${JSON.stringify(got[k])}, not ${JSON.stringify(v)}`]));
-    failures.push(...(await settled(() => look(p), wrong)));
+    failures.push(...(await settled(async () => (await p.clock.runFor(10), look(p)), wrong)));
   };
   try {
     const after = async (seconds) => {
       await p.waitForTimeout(40); // what it was told is drawn, and its timers run, before time jumps
-      await p.clock.fastForward(seconds * 1000);
+      // Word by word, every timer on the way runs. Over a longer stretch each one that is due runs once.
+      await (seconds > 5 ? p.clock.fastForward(seconds * 1000) : p.clock.runFor(seconds * 1000));
       await p.clock.runFor(60);
       await p.waitForTimeout(40);
     };

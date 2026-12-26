@@ -9,7 +9,7 @@ re-checked once it lands.
 
 **What it is.** Lens's public site on GitHub Pages: a home page that shows the real app (live
 exhibits built from the app's own surfaces), download page, how-to docs generated from the repo's
-Markdown with search, a Guide index, a "Today's test plan" page for testers, and a 404.
+Markdown with search, a Guide index, a "What to try" page for testers, and a 404.
 
 **Who it's for.** People deciding whether to try Lens; testers; contributors.
 
@@ -42,7 +42,7 @@ Markdown with search, a Guide index, a "Today's test plan" page for testers, and
 - **Docs** — works: generated how-tos and developer references with source links; `docs-search.js`
   over `data/docs-index.json`.
 - **Guide index** — works: `data/guide-index.json` (features + site + docs).
-- **Test page** — works: "Today's test plan" from the latest tester plan.
+- **Test page** — works: "What to try" in this version, from `docs/tester/LATEST.json`.
 - **Budgets** (`check.mjs:141-142`) — works: first load ≤ 1.2 MB, everything loaded ≤ 2.2 MB per
   page (header comment still says 1.5 MB — stale).
 - **Not built:** localisation; per-page OG images; changelog page from releases; a status/known

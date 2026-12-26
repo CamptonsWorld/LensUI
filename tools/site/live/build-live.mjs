@@ -104,7 +104,9 @@ const SITE_DOCK_CSS = [
 export async function buildDock(outRoot = join(root, "docs/site/live")) {
   const out = fresh(join(outRoot, "dock"));
   const d = dockRoot();
-  await build({ ...common, entryPoints: { dock: join(here, "dock-entry.tsx") }, outdir: out, alias: { ...mocksFor(d.dir), "@tauri-apps/api/core": join(here, "site-core.ts"), "@lens-src": join(d.dir, "src") }, nodePaths: [join(root, "node_modules")] });
+  // In parts, as in the app: what the Dock only loads when it is needed (11 languages, the list of
+  // settings search finds) stays out of the home page until then. In one file it was twice as heavy.
+  await build({ ...common, splitting: true, chunkNames: "c/[name]-[hash]", entryPoints: { dock: join(here, "dock-entry.tsx") }, outdir: out, alias: { ...mocksFor(d.dir), "@tauri-apps/api/core": join(here, "site-core.ts"), "@lens-src": join(d.dir, "src") }, nodePaths: [join(root, "node_modules")] });
   writeFileSync(join(out, "source.txt"), `Built from ${d.from}\n`);
   writeFileSync(
     join(out, "index.html"),

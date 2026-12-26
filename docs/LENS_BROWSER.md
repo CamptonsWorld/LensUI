@@ -106,10 +106,10 @@ this, and nothing else (no telemetry, no history, no page text):
 
 | What | To | When | Turn it off |
 |---|---|---|---|
-| Ad and tracker filter lists (EasyList, EasyPrivacy) | easylist.to | Once a week, only while "Lens blocks ads and trackers" is on; a failed download waits 6 hours | Settings › Lens Browser › Lens blocks ads and trackers |
-| Site icons | the site you visited (its `/favicon.ico` or its own icon on the same site) | Once per site, refreshed after 30 days | Settings › Lens Browser › Site icons |
+| Ad and tracker filter lists (EasyList, EasyPrivacy) | easylist.to | Once a week, only while "Lens blocks ads and trackers" is on; a failed download waits 6 hours | Settings › Privacy › Lens blocks ads and trackers |
+| Site icons | the site you visited (its `/favicon.ico` or its own icon on the same site) | Once per site, refreshed after 30 days | Settings › Privacy › Site icons |
 | Update check | github.com (Lens releases) | As set in Settings › About, for all of Lens | Settings › About |
-| Search suggestions (what you type in the address bar) | the search engine you picked, at its suggest address | As you type, only while "Search suggestions as you type" is on (off by default) | Settings › Lens Browser › Search suggestions as you type |
+| Search suggestions (what you type in the address bar) | the search engine you picked, at its suggest address | As you type, only while "Search suggestions as you type" is on (off by default) | Settings › Search › Search suggestions as you type |
 
 The search box itself (instant answers for sums, units, times and places, inline completion,
 history, bookmarks, open tabs, well-known sites and `!bangs`) works on this PC with nothing sent.
@@ -117,8 +117,8 @@ How it ranks and what it answers: [plans/search-box.md](plans/search-box.md).
 
 Every request Lens Browser's own code makes goes through one function (`browser/net.rs`): HTTPS
 only, redirects checked, nothing on this PC or the local network, size caps, no cookies. Settings ›
-Lens Browser › Privacy lists what was sent this session (time, purpose, host). AI requests are not
-Lens Browser's: they go only to the provider you chose in Settings › AI & Command, and only when
+Privacy lists what was sent this session (time, purpose, host). AI requests are not
+Lens Browser's: they go only to the provider you chose in Lens Settings › Lens Magic, and only when
 you ask.
 
 ## Agent mode and approvals
@@ -185,7 +185,7 @@ Camera, microphone, location, notifications, reading the clipboard and several d
 A page that asks gets a Lens bar under the address bar: **Block** (Esc), **Allow once**, **Allow
 on this site** (Enter). "On this site" and "Block" are kept per origin in `state.json`
 (`sitePermissions`); the site button beside the bookmark star shows them for the current site,
-and Settings › AI & Command › Lens Browser lists every site, each with Forget. No answer in 60
+and Lens Settings › Lens Magic › Lens Browser lists every site, each with Forget. No answer in 60
 seconds is a Block; requests from non-web pages, unknown kinds, or a tab the agent acted on in the
 last 10 seconds are denied without asking. Rules: `src-tauri/src/browser/permissions.rs` (pure,
 tested); WebView2 wiring: its `win` module (`PermissionRequested` + a deferral). Not yet run on a
@@ -200,7 +200,7 @@ video slips back into the page; close the small window to stop it. Only a video 
 watching pops out: playing, not tiny, and not a muted loop or a silent autoplay preview
 (`browser/auto_pip.js`, tested in `browserAutoPip.test.ts`). A video you put in picture in picture
 yourself stays there when you come back. The tab in the mini player never sleeps. Settings ›
-Browser › **Mini player when you switch tabs** (on by default).
+Tabs and memory › **Mini player when you switch tabs** (on by default).
 
 ## A page's own full screen (videos)
 
@@ -270,10 +270,10 @@ the tab script, after the page agent and the marks' pure logic, which decides th
   `media_download`, `post_copy`, `post_summarize`) through a one-time port the page can't reach;
   `src/browser/siteActions.ts` handles them. The marks' post menu gets the same "Download video"
   (`mark:save-video`). The bars have their own switch, "Site buttons on YouTube, X and Reddit" in Lens Browser's settings, on by default.
-* **Download video** (`browser/media_dl.rs`) runs yt-dlp: the one Settings › Transcription points
+* **Download video** (`browser/media_dl.rs`) runs yt-dlp: the one Lens Settings › Lens Magic › Transcription points
   at, or yt-dlp on PATH, or `%LOCALAPPDATA%\Lens UI\tools\yt-dlp.exe`. Lens never downloads it;
   without it the toast offers "Set up video downloads" (yt-dlp's install page in a tab). Saves are
-  off until you've read the note about sites' terms in Settings › Transcription (until then YouTube's
+  off until you've read the note about sites' terms in Lens Settings › Lens Magic › Transcription (until then YouTube's
   list offers Allow video downloads), never run on DRM streaming sites, accept only the http(s) address of the
   open page's site, pass it as one argument after `--` with `--ignore-config --no-playlist`, and
   write `Downloads\<title> [<id>].<ext>` with progress in the downloads list.
@@ -303,7 +303,7 @@ the tab script, after the page agent and the marks' pure logic, which decides th
 
 ## Snippets to apply
 
-**Control Center** (`ControlCenterSurface.tsx`, AI & Command tab, after `CommandCard`):
+**Control Center** (`ControlCenterSurface.tsx`, Lens Magic tab, after `CommandCard`):
 
 ```tsx
 import { BrowserCard } from "../components/BrowserCard";

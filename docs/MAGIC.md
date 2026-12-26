@@ -157,7 +157,7 @@ Event: `lens://magic/open` with `MagicOpen { seq, targets, x, y, flippedX, flipp
 
 ## Snippets for other owners
 
-**1. Control Center**, in the "AI & Command" tab, after `ContextMenuCard`:
+**1. Control Center**, in the "Lens Magic" tab, after `ContextMenuCard`:
 
 ```tsx
 import { MagicCard } from "../components/MagicCard";

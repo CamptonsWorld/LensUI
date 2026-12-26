@@ -334,7 +334,7 @@ Pass the capture in the preview:
 `{ kind: "element", element: { image: dataUrl, label: "Complete booking", capturedAgo: "2s ago" } }`.
 Set `request.origin = "browser"` and `request.site = hostname`.
 
-### 7. Control Center: AI & Command › Permissions
+### 7. Control Center: Lens Magic › Permissions
 
 Add a Permissions card that lists `control_grants_get()` per client, with a three-way control per
 capability that calls `control_grants_set` and a "Reset" button that calls `control_grants_revoke`.

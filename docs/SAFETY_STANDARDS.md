@@ -58,8 +58,12 @@ Lens, its installer and every script in this repo must never:
 
 - On first run Lens changes nothing in Windows until the person finishes or skips setup: other apps'
   windows keep Windows' own frames and buttons until then (`app/first_setup.rs`), and Lens takes no
-  keyboard shortcut away from other apps (`app/hotkeys.rs`). Hiding the taskbar and
-  start-with-Windows are off until the person picks them.
+  keyboard shortcut away from other apps (`app/hotkeys.rs`). Skipping leaves those windows that way
+  for good (`skipped` in `src/setup/flow.ts`); finishing lists what they get on the Done page.
+  Hiding the taskbar and start-with-Windows are off until the person picks them.
+- Whether other apps' windows have Windows' own frames is the person's choice alone. No theme, theme
+  file or day and night schedule changes it, either way (`frameWithTheme` in `src/themes/packs.ts`).
+  A desk in Lens Studio holds every look setting, this one too. It opens as a draft, and nothing changes until Apply.
 - Every change to Windows has a row in `src-tauri/src/changes.rs` with an undo (`tools/changes/check.mjs`).
 - The taskbar is hidden only while the crash guardian is confirmed running, and the sign-in restore
   points at a copy of Lens that outlives the folder Lens was started from.
@@ -94,6 +98,8 @@ Found by the 2026-12-08 Fable pass and not yet up to these rules. Remove a line 
   at below-normal priority on half the cores (S6).
 
 ## Release checklist (add to every release)
+
+Each result goes in the table on the release's own page ([RELEASING.md](RELEASING.md)).
 
 1. `node tools/safety/check.mjs` passes (CI does this).
 2. Fresh Windows 11 VM or sandbox, standard account, no developer tools: install from the release

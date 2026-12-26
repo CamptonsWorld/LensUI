@@ -376,14 +376,31 @@ fn asked_before_it_began() {
     assert_eq!(r.title(2), "tiny.pdf has finished downloading");
 }
 
+fn cyberpunk() -> Game {
+    Game { id: "1091500".into(), name: "Cyberpunk 2077".into(), ..Default::default() }
+}
+
 #[test]
 fn a_game_is_ready_in_steam() {
-    let mut r = Run::new(Fake { games: vec![Game { id: "1091500".into(), name: "Cyberpunk 2077".into() }], whole: Some(false), ..Default::default() });
+    let mut r = Run::new(Fake { games: vec![cyberpunk()], whole: Some(false), ..Default::default() });
     assert_eq!(r.ask(json!({ "what": "download" })).unwrap(), "Lens will tell you when Cyberpunk 2077 has finished downloading.");
     assert_eq!(r.wait(3_600), None);
     r.pc.whole = Some(true);
     let t = r.wait(2).unwrap();
     assert_eq!((t.title.as_str(), t.show), ("Cyberpunk 2077 is ready in Steam", None));
+}
+
+/// Steam writes its own file about a game anew while it is downloading.
+#[test]
+fn one_look_that_finds_nothing_about_a_game_stops_nothing() {
+    let mut r = Run::new(Fake { games: vec![cyberpunk()], whole: Some(false), ..Default::default() });
+    r.put_off(json!({ "what": "download" }), power_call("shutdown")).unwrap();
+    for whole in [None, Some(false), None, Some(false)] {
+        r.pc.whole = whole;
+        assert_eq!(r.news(2), None);
+    }
+    r.pc.whole = None;
+    assert!(matches!(r.news(4), Some(News::Say(_, t)) if t.title == "Lens didn't shut down the PC"), "taken off the PC");
 }
 
 #[test]
@@ -598,6 +615,248 @@ fn what_has_a_card_gives_a_minutes_notice() {
     assert!(matches!(r.news(6), Some(News::Do(..))));
 }
 
+/// Somebody who went to bed finds the PC on, and why.
+#[test]
+fn nothing_follows_a_download_that_was_stopped() {
+    let landed = |r: &mut Run, made: i64, name: &str| r.pc.landed.push((made, name.into()));
+    // Cancelled, or broken off with the browser clearing away what there was of it.
+    let mut r = Run::new(Fake { coming: vec![half("film.mkv.crdownload", 10, T0)], ..Default::default() });
+    r.put_off(json!({ "what": "download" }), power_call("shutdown")).unwrap();
+    r.pc.coming.clear();
+    let Some(News::Say(_, t)) = r.news(10) else { panic!("said, not done") };
+    assert_eq!((t.title.as_str(), t.body.as_str()), ("Lens didn't shut down the PC", "The download was stopped. It ended without a finished file. You asked a moment ago."));
+    assert!(r.items.is_empty());
+    // One is done, and the other stood still on the way.
+    let mut r = Run::new(Fake { coming: vec![half("a.zip.crdownload", 1, T0 - 5), half("film.mkv.crdownload", 1, T0 - 4)], ..Default::default() });
+    r.put_off(json!({ "what": "download" }), power_call("shutdown")).unwrap();
+    r.pc.coming[1].size += 5;
+    assert_eq!(r.news(2), None);
+    r.pc.coming.remove(0);
+    landed(&mut r, T0 - 5, "a.zip");
+    let Some(News::Say(_, t)) = r.news(3 * 60) else { panic!("said, not done") };
+    assert_eq!(t.title, "Lens didn't shut down the PC");
+    assert!(t.body.starts_with("a.zip has finished downloading. Another one isn't moving. "), "{}", t.body);
+    // What a browser left behind this morning, and which never moved since, holds nothing up. Nor does
+    // it when somebody clears it away.
+    for cleared in [false, true] {
+        let mut r = Run::new(Fake { coming: vec![half("a.zip.crdownload", 1, T0 - 5), half("old.iso.crdownload", 7, T0 - 3_600_000)], ..Default::default() });
+        r.put_off(json!({ "what": "download" }), power_call("shutdown")).unwrap();
+        r.pc.coming[0].size += 5;
+        assert_eq!(r.news(2), None);
+        if cleared {
+            r.pc.coming.remove(1);
+            assert_eq!(r.news(10), None);
+        }
+        r.pc.coming.remove(0);
+        landed(&mut r, T0 - 5, "a.zip");
+        assert!(matches!(r.news(3 * 60), Some(News::Notice(_, t)) if t.body.starts_with("a.zip has finished downloading. ")), "{cleared}");
+    }
+    // Unless it is all there was.
+    let mut r = Run::new(Fake { coming: vec![half("a.zip.crdownload", 1, T0 - 5), half("b.zip.crdownload", 1, T0 - 4)], ..Default::default() });
+    r.put_off(json!({ "what": "download" }), power_call("shutdown")).unwrap();
+    r.pc.coming.clear();
+    assert!(matches!(r.news(10), Some(News::Say(_, t)) if t.title == "Lens didn't shut down the PC"));
+}
+
+/// They started one more and went to bed. Steam begins the next game in its queue by itself.
+#[test]
+fn a_shutdown_waits_for_a_download_that_began_later() {
+    let one = || Fake { coming: vec![half("a.iso.crdownload", 1, T0 - 5)], ..Default::default() };
+    let grow = |r: &mut Run, looks: i64| {
+        for _ in 0..looks {
+            r.pc.coming.iter_mut().for_each(|c| c.size += 5);
+            assert_eq!(r.news(2), None);
+        }
+    };
+    let begins = |r: &mut Run, file: &str| r.pc.coming.push(half(file, 1, r.now + 1));
+    let lands = |r: &mut Run, name: &str| {
+        let c = r.pc.coming.remove(0);
+        r.pc.landed.push((c.made, name.into()));
+    };
+    let mut r = Run::new(one());
+    r.put_off(json!({ "what": "download" }), power_call("shutdown")).unwrap();
+    grow(&mut r, 3);
+    begins(&mut r, "b.mkv.crdownload");
+    grow(&mut r, 1);
+    assert_eq!(r.items[0].what.label(), "2 downloads");
+    lands(&mut r, "a.iso");
+    grow(&mut r, 60);
+    lands(&mut r, "b.mkv");
+    assert!(matches!(r.news(4), Some(News::Notice(_, t)) if t.body.starts_with("2 downloads are done. ")));
+    // Another one begins while the notice is up.
+    begins(&mut r, "c.zip.crdownload");
+    let Some(News::Say(_, t)) = r.news(2) else { panic!("said, not done") };
+    assert_eq!((t.title.as_str(), t.body.as_str()), ("Lens is waiting for another download", "Lens will shut down the PC when c.zip has finished downloading."));
+    grow(&mut r, 60);
+    // They never asked about this one, so stopping it stops nothing.
+    r.pc.coming.clear();
+    assert!(matches!(r.news(4), Some(News::Notice(_, t)) if t.body.starts_with("2 downloads are done. ")));
+    assert!(matches!(r.news(62), Some(News::Do(..))));
+    // The next game in the queue.
+    let mut r = Run::new(Fake { games: vec![cyberpunk()], whole: Some(false), ..Default::default() });
+    r.put_off(json!({ "what": "download" }), power_call("shutdown")).unwrap();
+    assert_eq!(r.news(60), None);
+    (r.pc.games, r.pc.whole) = (Vec::new(), Some(true));
+    assert!(matches!(r.news(2), Some(News::Notice(..))));
+    (r.pc.games, r.pc.whole) = (vec![Game { id: "620".into(), name: "Portal 2".into(), ..Default::default() }], Some(false));
+    assert!(matches!(r.news(2), Some(News::Say(_, t)) if t.body == "Lens will shut down the PC when Portal 2 has finished downloading."));
+    assert_eq!(r.news(600), None);
+    (r.pc.games, r.pc.whole) = (Vec::new(), Some(true));
+    assert!(matches!(r.news(2), Some(News::Notice(_, t)) if t.body.starts_with("2 downloads are done. ")));
+    // Being told is about the ones that were running.
+    let mut r = Run::new(one());
+    r.ask(json!({ "what": "download" })).unwrap();
+    grow(&mut r, 3);
+    begins(&mut r, "b.mkv.crdownload");
+    grow(&mut r, 3);
+    lands(&mut r, "a.iso");
+    assert_eq!(r.title(4), "a.iso has finished downloading");
+}
+
+/// One begun later is waited for too. How that one goes changes nothing for the one they asked about.
+#[test]
+fn a_later_download_takes_no_shutdown_away() {
+    let grow = |r: &mut Run, file: &str, looks: i64| {
+        for _ in 0..looks {
+            r.pc.coming.iter_mut().filter(|c| c.file.starts_with(file)).for_each(|c| c.size += 5);
+            assert_eq!(r.news(2), None);
+        }
+    };
+    let begins = |r: &mut Run, file: &str| r.pc.coming.push(half(file, 1, r.now + 1));
+    let lands = |r: &mut Run, file: &str, name: &str| {
+        let i = r.pc.coming.iter().position(|c| c.file == file).unwrap();
+        let c = r.pc.coming.remove(i);
+        r.pc.landed.push((c.made, name.into()));
+    };
+    let gone = |r: &mut Run, file: &str| r.pc.coming.retain(|c| c.file != file);
+    let asked = |file: &str| {
+        let mut r = Run::new(Fake { coming: vec![half(file, 1, T0 - 5)], ..Default::default() });
+        r.put_off(json!({ "what": "download" }), power_call("shutdown")).unwrap();
+        r
+    };
+    let notice = |r: &mut Run, secs: i64, first: &str| {
+        let n = r.news(secs);
+        assert!(matches!(&n, Some(News::Notice(_, t)) if t.body.starts_with(first)), "{first}: {n:?}");
+    };
+    // It is done first, and then the one they asked about stands still for three minutes.
+    let mut r = asked("a.iso.crdownload");
+    grow(&mut r, "a.iso", 3);
+    begins(&mut r, "b.mkv.crdownload");
+    grow(&mut r, "", 3);
+    lands(&mut r, "b.mkv.crdownload", "b.mkv");
+    grow(&mut r, "a.iso", 3);
+    assert_eq!(r.news(3 * 60), None);
+    grow(&mut r, "a.iso", 3);
+    lands(&mut r, "a.iso.crdownload", "a.iso");
+    notice(&mut r, 4, "a.iso has finished downloading. ");
+    // It is paused, or waits for somebody to press Keep.
+    let mut r = asked("a.iso.crdownload");
+    begins(&mut r, "b.mkv.crdownload");
+    grow(&mut r, "", 3);
+    grow(&mut r, "a.iso", 90);
+    lands(&mut r, "a.iso.crdownload", "a.iso");
+    notice(&mut r, 4, "a.iso has finished downloading. ");
+    // It goes on again while the notice is up, or while a game in front holds the notice back.
+    for cover in [None, Some(Cover::Game)] {
+        let mut r = asked("a.iso.crdownload");
+        begins(&mut r, "b.mkv.crdownload");
+        grow(&mut r, "", 3);
+        grow(&mut r, "a.iso", 90);
+        r.pc.cover = cover;
+        lands(&mut r, "a.iso.crdownload", "a.iso");
+        if cover.is_none() {
+            notice(&mut r, 4, "a.iso has finished downloading. ");
+            r.pc.coming[0].size += 5;
+            assert!(matches!(r.news(2), Some(News::Say(_, t)) if t.title == "Lens is waiting for another download" && t.body == "Lens will shut down the PC when b.mkv has finished downloading."));
+        }
+        assert_eq!(r.news(10), None);
+        grow(&mut r, "b.mkv", 60);
+        r.pc.cover = None;
+        grow(&mut r, "b.mkv", 60);
+        lands(&mut r, "b.mkv.crdownload", "b.mkv");
+        notice(&mut r, 4, "2 downloads are done. ");
+    }
+    // It is another game, and ready first.
+    let mut r = asked("a.iso.crdownload");
+    grow(&mut r, "a.iso", 3);
+    (r.pc.games, r.pc.whole) = (vec![cyberpunk()], Some(false));
+    grow(&mut r, "a.iso", 3);
+    (r.pc.games, r.pc.whole) = (Vec::new(), Some(true));
+    grow(&mut r, "a.iso", 3);
+    assert_eq!(r.news(3 * 60), None);
+    grow(&mut r, "a.iso", 1);
+    lands(&mut r, "a.iso.crdownload", "a.iso");
+    notice(&mut r, 4, "a.iso has finished downloading. ");
+    // What they asked about never moved: it is an old one, and the later one is meant.
+    let mut r = asked("old.iso.crdownload");
+    assert_eq!(r.news(60), None);
+    begins(&mut r, "b.mkv.crdownload");
+    grow(&mut r, "b.mkv", 3);
+    lands(&mut r, "b.mkv.crdownload", "b.mkv");
+    notice(&mut r, 4, "b.mkv has finished downloading. ");
+    // They began it anew and then gave it up: no other file, whenever it comes, is what they meant.
+    let mut r = asked("a.iso.crdownload");
+    begins(&mut r, "a (1).iso.crdownload");
+    grow(&mut r, "a (1)", 3);
+    gone(&mut r, "a.iso.crdownload");
+    grow(&mut r, "a (1)", 10);
+    gone(&mut r, "a (1).iso.crdownload");
+    assert!(matches!(r.news(10), Some(News::Say(_, t)) if t.title == "Lens didn't shut down the PC"));
+    assert!(r.items.is_empty());
+    // yt-dlp writes a repaired copy over the video it saved. That is one video.
+    let mut r = asked("Clip [a].mp4.part");
+    grow(&mut r, "Clip", 3);
+    begins(&mut r, "Clip [a].temp.mp4");
+    lands(&mut r, "Clip [a].mp4.part", "Clip [a].mp4");
+    grow(&mut r, "Clip", 3);
+    lands(&mut r, "Clip [a].temp.mp4", "Clip [a].mp4");
+    notice(&mut r, 4, "Clip [a].mp4 has finished downloading. ");
+}
+
+/// They cancelled one of two and went to bed, with Lens still saying that it would shut down the PC.
+#[test]
+fn what_cant_follow_any_more_is_said_at_once() {
+    let two = || Fake { coming: vec![half("a.zip.crdownload", 1, T0 - 5), half("b.zip.crdownload", 1, T0 - 4)], ..Default::default() };
+    let grow = |r: &mut Run| r.pc.coming.iter_mut().for_each(|c| c.size += 5);
+    let mut r = Run::new(two());
+    r.put_off(json!({ "what": "download" }), power_call("shutdown")).unwrap();
+    grow(&mut r);
+    assert_eq!(r.news(2), None);
+    r.pc.coming.remove(0);
+    let said = (0..5).find_map(|_| {
+        grow(&mut r);
+        r.news(2)
+    });
+    let Some(News::Say(_, t)) = said else { panic!("{said:?}") };
+    assert_eq!((t.title.as_str(), t.body.as_str()), ("Lens won't shut down the PC", "A download was stopped. b.zip is still coming in. Ask again to wait for it."));
+    assert!(r.items.is_empty());
+    // Asked again, it waits for the one that is left.
+    assert_eq!(r.put_off(json!({ "what": "download" }), power_call("shutdown")).unwrap(), "Lens will shut down the PC when b.zip has finished downloading. There is a minute's notice first.");
+    // With nothing to follow, all of it is told at the end, as before.
+    let mut r = Run::new(two());
+    r.ask(json!({ "what": "download" })).unwrap();
+    grow(&mut r);
+    assert_eq!(r.news(2), None);
+    r.pc.coming.remove(0);
+    for _ in 0..30 {
+        grow(&mut r);
+        assert_eq!(r.news(2), None);
+    }
+    r.pc.coming.clear();
+    r.pc.landed.push((T0 - 4, "b.zip".into()));
+    assert_eq!(r.title(4), "b.zip is done, 1 was stopped");
+}
+
+/// Its name has what yt-dlp puts into the name of a piece.
+#[test]
+fn a_browsers_file_can_be_called_like_a_piece_of_a_video() {
+    let mut r = Run::new(Fake { coming: vec![half("monaco.f1.mp4.crdownload", 10, T0)], ..Default::default() });
+    r.ask(json!({ "what": "download" })).unwrap();
+    r.pc.coming = vec![half("monaco.f1.mp4", 90, T0)];
+    r.pc.landed.push((T0, "monaco.f1.mp4".into()));
+    assert_eq!(r.title(4), "monaco.f1.mp4 has finished downloading");
+}
+
 #[test]
 fn the_minute_begins_when_a_game_or_a_film_is_over() {
     let mut r = Run::new(Fake { copying: true, cover: Some(Cover::Game), ..Default::default() });
@@ -735,11 +994,26 @@ fn half_files_and_their_names() {
         ("film.2026.1080p.mkv.part", Some("film.2026.1080p.mkv")),
         ("photo.jpg.opdownload", Some("photo.jpg")),
         ("9f3c.crdownload", None),
+        // yt-dlp's pieces of one video, and a video it gets whole.
+        ("Clip [a.b].f137.mp4.part", Some("Clip [a.b]")),
+        ("Clip [a.b].f251-drc.webm", Some("Clip [a.b]")),
+        ("Clip [a.b].fhls-audio-128000-Audio.mp4.part", Some("Clip [a.b]")),
+        ("Show [m1].fmf_akamai-video=5070016.mp4.part", Some("Show [m1]")),
+        ("Un film [105].fVOF-2204.mp4", Some("Un film [105]")),
+        ("Cats [1abc].ffallback.mp4", Some("Cats [1abc]")),
+        ("Bird's Opening 1.f4 explained [abc].mp4.part", Some("Bird's Opening 1.f4 explained [abc].mp4")),
+        ("Clip [a.b].temp.mp4", Some("Clip [a.b]")),
+        ("Clip [a.b].mp4.part", Some("Clip [a.b].mp4")),
     ] {
         assert!(is_half(file), "{file}");
         assert_eq!(whole_name(file).as_deref(), whole, "{file}");
     }
-    for file in ["tool.zip", "part", ".part", "a.partner", "crdownload"] {
+    for file in [
+        "tool.zip", "part", ".part", "a.partner", "crdownload", "Clip.mp4", "my.final.mp4", "llama.f16.gguf", "Clip.mp4.part-Frag12", "Clip.mp4.part-Frag12.part", "Clip.mp4.ytdl",
+        "Bird's Opening 1.f4 explained [abc].mp4", "Un film [2010].fr.mkv",
+        // What Lens Browser calls a program saved with "Save link as" (commands/browser_menu.rs).
+        "setup.exe.download",
+    ] {
         assert!(!is_half(file), "{file}");
     }
 }
@@ -804,11 +1078,65 @@ mod files {
         let unnamed = Coming { file: "Unconfirmed 12.crdownload".into(), ..coming[0].clone() };
         assert_eq!(landed_in(&d, &unnamed).as_deref(), Some("tool.zip"));
         assert_eq!(landed_in(&d, &Coming { made: 1, ..unnamed }), None);
-        assert_eq!(arrived_in(&d, coming[0].made - 1).as_deref(), Some("tool.zip"));
-        assert_eq!(arrived_in(&d, coming[0].made + 1), None);
+        // Come between two looks, or filled under its last name: it counts once it has stopped growing.
+        let mut was = None;
+        let mut arrived = |since: i64| arrived_in(&d, since, &mut was);
+        assert_eq!(arrived(coming[0].made - 1), None);
+        std::fs::write(d.join("tool.zip"), "123456789").unwrap();
+        assert_eq!(arrived(coming[0].made - 1), None);
+        assert_eq!(arrived(coming[0].made - 1).as_deref(), Some("tool.zip"));
+        assert_eq!(arrived(coming[0].made + 1), None);
         // Firefox keeps the name with an empty file.
         std::fs::write(d.join("later.exe"), "").unwrap();
         assert_eq!(landed_in(&d, &Coming { file: "later.exe.part".into(), size: 1, made: 2 }), None);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Lens Browser's "Download video", from the first bit to the last.
+    #[test]
+    fn the_pieces_of_a_video_are_one_download() {
+        let d = folder("video");
+        let write = |file: &str, bytes: usize| std::fs::write(d.join(file), vec![b'x'; bytes]).unwrap();
+        let sizes = || coming_in(&d).iter().map(|c| c.size).collect::<Vec<_>>();
+        write("Clip [a].f137.mp4.part", 10);
+        write("Clip [a].f137.mp4.part-Frag3.part", 4);
+        write("Clip [a].f137.mp4.ytdl", 2);
+        let first = coming_in(&d).remove(0);
+        assert_eq!((sizes(), whole_name(&first.file).as_deref()), (vec![10], Some("Clip [a]")));
+        let mut was = None;
+        assert!((0..2).all(|_| arrived_in(&d, 0, &mut was).is_none()), "none of it is a finished file");
+        // The picture is here, and its sound is not.
+        std::fs::remove_file(d.join("Clip [a].f137.mp4.part-Frag3.part")).unwrap();
+        std::fs::rename(d.join("Clip [a].f137.mp4.part"), d.join("Clip [a].f137.mp4")).unwrap();
+        assert_eq!((sizes(), landed_in(&d, &first)), (vec![10], None));
+        write("Clip [a].f251.webm.part", 5);
+        let both = coming_in(&d);
+        assert_eq!((both.len(), both[0].size, both[0].made), (1, 15, first.made));
+        // One is made of the two, and then they go.
+        std::fs::rename(d.join("Clip [a].f251.webm.part"), d.join("Clip [a].f251.webm")).unwrap();
+        write("Clip [a].temp.mp4", 14);
+        assert_eq!((sizes(), landed_in(&d, &first)), (vec![29], None));
+        std::fs::rename(d.join("Clip [a].temp.mp4"), d.join("Clip [a].mp4")).unwrap();
+        std::fs::remove_file(d.join("Clip [a].f137.mp4")).unwrap();
+        std::fs::remove_file(d.join("Clip [a].f251.webm")).unwrap();
+        write("Clip [a].jpg", 3);
+        assert!(sizes().is_empty());
+        assert_eq!(landed_in(&d, &first).as_deref(), Some("Clip [a].mp4"));
+        // A title can begin with a ~, as Windows' own scrap does.
+        write("~ Clip [a].mp4", 3);
+        assert_eq!(landed_in(&d, &Coming { file: "~ Clip [a].f137.mp4".into(), ..first }).as_deref(), Some("~ Clip [a].mp4"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn the_older_file_it_was_to_replace_isnt_the_finished_one() {
+        let d = folder("replace");
+        std::fs::write(d.join("film.mkv"), "last year's").unwrap();
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
+        let later = |ms: i64| Coming { file: "film.mkv.crdownload".into(), size: 5, made: now + ms };
+        assert_eq!(landed_in(&d, &later(3_600_000)), None);
+        // Firefox makes an empty file of that name a moment before.
+        assert_eq!(landed_in(&d, &later(2_000)).as_deref(), Some("film.mkv"));
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -821,7 +1149,7 @@ mod files {
         let acf = |flags: u32| format!("\"AppState\"\n{{\n\t\"appid\"\t\t\"1091500\"\n\t\"name\"\t\t\"Cyberpunk 2077\"\n\t\"StateFlags\"\t\t\"{flags}\"\n}}\n");
         std::fs::write(apps.join("appmanifest_1091500.acf"), acf(1026)).unwrap();
         let libs = vec![d.clone()];
-        assert_eq!(games_in(&libs), vec![Game { id: "1091500".into(), name: "Cyberpunk 2077".into() }]);
+        assert_eq!(games_in(&libs), vec![cyberpunk()]);
         assert_eq!(ready_in(&libs, "1091500"), Some(false));
         std::fs::write(apps.join("appmanifest_1091500.acf"), acf(4)).unwrap();
         assert!(games_in(&libs).is_empty(), "a folder left behind isn't a download");

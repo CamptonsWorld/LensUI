@@ -168,7 +168,7 @@ export function DownloadsPanel(p: DownloadsProps) {
             </div>
           );
         })}
-        <p className="lb-mono lb-dim lb-note">Rules by file type live in Settings › Lens Browser. Lens never opens a download for you.</p>
+        <p className="lb-mono lb-dim lb-note">Rules by file type are in Lens Browser › Settings › Downloads. Lens never opens a download for you.</p>
       </div>
     </>
   );

@@ -6,11 +6,11 @@ The Settings popout (Control Center, opened from the Dock) is one calm place for
 
 | Group | Page | What's on it | Old tab(s) |
 |---|---|---|---|
-| Lens | Appearance | Theme & Look (packs, accent, glass, window frames, pointer suite) | theme, controls |
+| Lens | Appearance | Themes (packs, accent, glass, window frames, pointer suite) | theme, controls |
 | Lens | Dock & Bar | Dock style and options, top bar | dock, topbar |
 | Lens | Desktop | Playground, desktop sessions, tiling/workspaces, widgets, folder icons | sessions, widgets, folders |
-| Lens | Windows & Keys | Virtual desktops, Windows integration, keys/corners/monitors, window styling, shell mode | system, func |
-| Lens | AI & Command | AI engine, Lens Command, clipboard, connections, transcription, MCP, **Agents** (section) | ai, agents |
+| Lens | Windows & Keys | Virtual desktops, Windows integration, keys/corners/monitors, window styling | system, func |
+| Lens | Lens Magic | AI engine, Lens Command, clipboard, connections, transcription, MCP, **Agents** (section) | ai, agents |
 | Windows | Display | Brightness, night light + warmth, monitors (arrangement, resolution, Hz, scale), HDR link | — |
 | Windows | Sound | Volume, mute, output/input device, per-app volume | — |
 | Windows | Network & Bluetooth | Wi-Fi on/off + networks (connect saved/open), Bluetooth on/off + paired devices, airplane link | — |
@@ -56,7 +56,7 @@ HKLM is never written. Nothing here touches other processes or games.
 
 ## Sound mixer
 
-One connected card, most-used first: master volume (40 px bar, mute, level) → **Playing now** (34 px bars with app icon, mute and a live level) → **Other apps (N)** collapsed → **Output** devices with a "Switch to …" quick toggle → **Microphone** (device, level, volume bar, mute) → "More sound settings" links. Rows only move when an app starts or stops playing (`src/settings/audioOrder.ts`). Everything the old Windows & Quick mixer had (master + mute, per-app bars with icon-click mute) is here.
+One connected card, most-used first: master volume (40 px bar, mute, level) → **Playing now** (34 px bars with app icon, mute and a live level) → **Other apps (N)** collapsed → **Output** devices with a "Switch to …" quick toggle → **Microphone** (device, level, volume bar, mute) → "More sound settings" links. Rows only move when an app starts or stops playing (`src/settings/audioOrder.ts`). Everything the old Windows & Keys mixer had (master + mute, per-app bars with icon-click mute) is here.
 
 `FillSlider` (`src/settings/ui/FillSlider.tsx`, logic in `fillModel.ts`) is the shared bar: theme ink fill (near-white on dark, near-black on light), icon/label left and value right that flip colour where the fill passes, drag anywhere, wheel (2%/notch), arrows 1 / PageUp-Down 10 / Home-End; the bar moves live and commits on release (keys/wheel after a short pause). Display uses it for brightness and night-light warmth.
 
@@ -97,7 +97,7 @@ Voice / Command / Guide: emit `lens://settings-tab` with any page id from `PAGES
 9. "Auto-pause overlays in fullscreen games" moved from Windows & Keys to Windows › Gaming.
 10. Agents and Folder Icons are sections, not separate tabs.
 
-Still duplicated (left on purpose): the older "Clipboard History" toggle in Windows & Keys and the new clipboard history in AI & Command, until the new one is checked on hardware (see INTEGRATION_NOTES).
+Still duplicated (left on purpose): the older "Clipboard History" toggle in Windows & Keys and the new clipboard history in Lens Magic, until the new one is checked on hardware (see INTEGRATION_NOTES).
 
 ## Not split yet
 

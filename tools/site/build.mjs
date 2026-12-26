@@ -6,12 +6,13 @@
 //   node tools/site/build.mjs --no-live    skip re-bundling the live widgets (faster while editing)
 //
 // Inputs: tools/site/pages.mjs, docs/media/ (clips), docs/guide-for-users/*.md, the repository
-// docs, src/themes/packs.ts, the Guide index and docs/tester/LATEST.json (or the
-// research/daily branch's copy). Outputs are git-ignored (docs/site/.gitignore); Pages builds them.
+// docs, src/themes/packs.ts, the Guide index and docs/tester (what to try, what doesn't work yet).
+// Outputs are git-ignored (docs/site/.gitignore); Pages builds them.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, copyFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { shownOnly } from "../guide/hidden.mjs";
+import { testerNotes } from "../changelog/notes.mjs";
 import { execFileSync } from "node:child_process";
 import { render, setLinkResolver, slugify, esc } from "./lib/markdown.mjs";
 import { page, REPO, setStars, SITE_BUDDY, SITE_COMMUNITY } from "./lib/layout.mjs";
@@ -37,6 +38,9 @@ const args = new Set(process.argv.slice(2));
 const write = (rel, html) => { const f = join(site, rel); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, html); };
 const git = (...a) => { try { return execFileSync("git", ["-C", root, ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch { return null; } };
 const read = (p) => (existsSync(join(root, p)) ? readFileSync(join(root, p), "utf8") : null);
+const credits = JSON.parse(read("src/credits/credits.json"));
+// Where Lens Buddy isn't shown, neither are its credits (src/credits/model.ts does the same in Lens).
+credits.featured = credits.featured.filter((f) => SITE_BUDDY || !f.buddy);
 const stripComments = (md) => md.replace(/<!--[\s\S]*?-->/g, "");
 
 // ---- GitHub stars for the header and hero (build time; offline → no count) --------------------
@@ -54,16 +58,19 @@ try {
   const gh = { accept: "application/vnd.github+json", ...(process.env.GITHUB_TOKEN ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) };
   const list = process.env.LENS_SITE_RELEASE_JSON ? JSON.parse(readFileSync(process.env.LENS_SITE_RELEASE_JSON, "utf8"))
     : await fetch("https://api.github.com/repos/CamptonsWorld/LensUI/releases?per_page=10", { headers: gh, signal: AbortSignal.timeout(5000) }).then((r) => (r.ok ? r.json() : []));
-  const rel = list.find((r) => !r.draft);
-  const exe = rel?.assets?.find((a) => /setup\.exe$/i.test(a.name)) ?? rel?.assets?.find((a) => /\.exe$/i.test(a.name));
-  if (exe) {
+  // The newest release that is out and has its installer. A pre-release is still being tried
+  // (docs/RELEASING.md, step 7), and "main-build" always is one.
+  const installer = (r) => r.assets?.find((a) => /setup\.exe$/i.test(a.name)) ?? r.assets?.find((a) => /\.exe$/i.test(a.name));
+  const rel = list.find((r) => !r.draft && !r.prerelease && installer(r));
+  if (rel) {
+    const exe = installer(rel);
     let sha = /^sha256:([0-9a-f]{64})$/i.exec(exe.digest ?? "")?.[1] ?? null;
     const sums = rel.assets.find((a) => a.name === "SHA256SUMS.txt");
     if (!sha && sums && !process.env.LENS_SITE_RELEASE_JSON) {
       const txt = await fetch(sums.browser_download_url, { signal: AbortSignal.timeout(5000) }).then((r) => (r.ok ? r.text() : ""));
       sha = txt.split("\n").map((l) => l.trim().split(/\s+/)).find(([, n]) => n === exe.name)?.[0] ?? null;
     }
-    release = { tag: rel.tag_name, url: rel.html_url, file: exe.name, fileUrl: exe.browser_download_url, size: exe.size ?? null, sha: sha?.toLowerCase() ?? null, sums: sums?.browser_download_url ?? null, pre: !!rel.prerelease };
+    release = { tag: rel.tag_name, url: rel.html_url, file: exe.name, fileUrl: exe.browser_download_url, size: exe.size ?? null, sha: sha?.toLowerCase() ?? null, sums: sums?.browser_download_url ?? null };
   }
 } catch { /* offline */ }
 // The version the site names next to Download: the release on offer, or package.json when offline.
@@ -228,19 +235,12 @@ writeFileSync(join(site, "media/dock-finishes.css"), ["src/dock/finishes.css", "
   if (!html.includes('src="demo.js"')) throw new Error("mobile demo: could not inject demo.js into the phone page");
   write("mobile/index.html", html.replace("<head>", '<head>\n<meta name="robots" content="noindex">'));
 }
-write("index.html", page({ title: "", desc: "Lens, the everything open-source desktop: a Dock, Top Bar, launcher, browser, music player and themes, with the AI you pick, in one free app for Windows 10 and 11. Try it live.", path: "index.html", body: home({ version: siteVersion, credits: JSON.parse(read("src/credits/credits.json") ?? "null"), visionHref, apps: appMedia, catalog: appsCat.apps ?? appsCat, packs, stars, dockStyles: await loadDockStyles(), dockFinishes: await loadDockFinishes() }), scripts: ["js/home.js"] }));
+write("index.html", page({ title: "", desc: "Lens, the everything open-source desktop: a Dock, Top Bar, launcher, browser, music player and themes, with the AI you pick, in one free app for Windows 10 and 11. Try it live.", path: "index.html", body: home({ version: siteVersion, credits, visionHref, apps: appMedia, catalog: appsCat.apps ?? appsCat, packs, stars, dockStyles: await loadDockStyles(), dockFinishes: await loadDockFinishes() }), scripts: ["js/home.js"] }));
 write("download.html", page({ title: "Download", desc: "How to get Lens on Windows 10 and 11, where macOS and Linux stand, releases, and which Windows versions it works on.", path: "download.html", body: download({ log, stars, release, version: siteVersion }), scripts: ["js/download.js"] }));
 
-// Testers: today's checklist from the daily notes.
-let latestSrc = "research/daily";
-let latest = git("show", "origin/research/daily:docs/tester/LATEST.json");
-if (!latest) { latest = read("docs/tester/LATEST.json"); latestSrc = "docs/tester/LATEST.json"; }
-if (!latest) { latest = read("docs/tester/LATEST.example.json"); latestSrc = "example"; }
-let L = null;
-try { L = JSON.parse(latest); } catch {}
-const RISK = { high: "bad", med: "warn", low: "ok" };
-write("test.html", page({ title: "Testers", desc: "Today's Lens test checklist, how Lens evolves from reports, and how to report what you find.", path: "test.html", body: testersPage({ L, src: latestSrc, version: siteVersion, repo: REPO }) }));
-write("support.html", page({ title: "Support Lens", desc: "Lens is free. Support the project, the maker, or the fund for the open-source creators Lens is built on.", path: "support.html", body: supportPage({ credits: JSON.parse(read("src/credits/credits.json") ?? "null"), version: siteVersion }) }));
+// Testers: this version's list (docs/tester, the same one Lens's Tester Hub shows).
+write("test.html", page({ title: "Testers", desc: "What to try in this version of Lens, how Lens evolves from reports, and how to report what you find.", path: "test.html", body: testersPage({ L: testerNotes(siteVersion), version: siteVersion, repo: REPO }) }));
+write("support.html", page({ title: "Support Lens", desc: "Lens is free. Support the project, the maker, or the fund for the open-source creators Lens is built on.", path: "support.html", body: supportPage({ credits, version: siteVersion }) }));
 
 
 // Feedback: write a report, look for a match, watch what's being fixed (docs/plans/feedback-hub.md).
@@ -283,7 +283,6 @@ write("build.html", page({ title: "Build Lens", desc: "Change Lens with your own
 // Credits: every open source project in the build (src/credits/credits.json, tools/credits/gen.mjs),
 // the same data as Settings › About › Open source. The reel is the app's own src/credits/reel.ts.
 {
-  const credits = JSON.parse(read("src/credits/credits.json"));
   write("data/credits.json", JSON.stringify(credits));
   const { build: esb } = await import("esbuild");
   await esb({ entryPoints: [join(root, "src/credits/reel.ts")], bundle: true, format: "esm", minify: true, target: "es2020", outfile: join(site, "live/credits-reel.js"), logLevel: "warning" });
@@ -307,4 +306,4 @@ write("features.html", page({
 }));
 for (const [from, to] of [["try.html", "./#stage"], ["changelog.html", "download.html#releases"]]) write(from, moved(to));
 write("vision.html", moved(visionHref));
-console.log(`[site] ${userPages.length + REF.length + 5} pages · ${clips.length} clips · ${packs.length} packs · guide index ${siteEntries.length + featureEntries.length + searchDocs.length} entries · tester notes: ${latestSrc}`);
+console.log(`[site] ${userPages.length + REF.length + 5} pages · ${clips.length} clips · ${packs.length} packs · guide index ${siteEntries.length + featureEntries.length + searchDocs.length} entries · testers' list for ${siteVersion}`);

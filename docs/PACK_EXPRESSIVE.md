@@ -4,10 +4,10 @@ Two **style layers** taken from two user references. They are not palettes: ever
 the active theme pack (surfaces, text tones, accent, danger), so both work on all packs. A user picks
 them in two ways:
 
-- **Theme & Look › Choose a theme**: the packs **Lens Expressive**, **Lens Expressive Light** and
+- **Appearance › Choose a theme**: the packs **Lens Expressive**, **Lens Expressive Light** and
   **Lens Dot Matrix**. They use Obsidian or Alabaster colours, bring their shape style and recommend the
   new **Islands** dock (the dock changes only if "Also change Dock style" is ticked, as for every pack).
-- **Theme & Look › Customise › Shape style**: **Classic / Expressive / Dot Matrix**, on top of any of
+- **Appearance › Customise › Shape style**: **Classic / Expressive / Dot Matrix**, on top of any of
   the 21 packs. Packs without a shape style leave this setting alone.
 
 Classic (the default) renders exactly as before. The before/after pixel diff of every main-harness

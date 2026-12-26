@@ -57,11 +57,29 @@ pub struct Coming {
     pub made: i64,
 }
 
+impl Coming {
+    /// Whether this is the same download a moment later. Its name can change on the way, and the pieces of a
+    /// video come and go. A browser's finished file can have a name like such a piece.
+    fn is(&self, o: &Coming) -> bool {
+        match (video_of(&self.file), video_of(&o.file)) {
+            (Some(video), Some(other)) => video == other,
+            (None, None) => self.made == o.made || self.file == o.file,
+            _ => false,
+        }
+    }
+}
+
 /// A game Steam is downloading.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Game {
     pub id: String,
     pub name: String,
+    /// Looks in a row that found nothing about it.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub gone: u8,
+    /// As with a file ([`Tracked::late`]).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub late: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -146,6 +164,8 @@ pub struct Tracked {
     pub grew_at: i64,
     pub grew: bool,
     pub gone: u8,
+    /// It began after they asked ([`For::take_in`]). Stopping it stops nothing else.
+    pub late: bool,
 }
 
 /// Whether something has worked and gone quiet again.
@@ -324,6 +344,8 @@ pub enum Look {
     /// Something worth saying on the way; the waiting goes on.
     News(Told),
     Over(Told),
+    /// It ended, and not the way they meant: a download that was stopped. What was to follow is left out.
+    Stopped(Told),
 }
 
 /// How asking for something ended.
@@ -871,8 +893,8 @@ impl For {
         }
     }
 
-    /// One look at the PC, `ms` after the last one.
-    fn look(&mut self, pc: &mut dyn Pc, now: i64, ms: i64, asked: &str) -> Look {
+    /// One look at the PC, `ms` after the last one. `cuts`: what follows would cut a download short.
+    fn look(&mut self, pc: &mut dyn Pc, now: i64, ms: i64, asked: &str, cuts: bool) -> Look {
         let over = |title: String| Look::Over(told(title, asked));
         // The PC slept in between, or Lens has just started: what is measured starts afresh.
         let joined = ms <= GAP_MS;
@@ -905,7 +927,7 @@ impl For {
                     return Look::Over(told("Your PC looks done", format!("Its processor has been quiet for {} seconds. {asked}", WHOLE_PC.quiet_ms / 1000)));
                 }
             }
-            For::Download { .. } => return self.download(pc, now, joined, asked),
+            For::Download { .. } => return self.download(pc, now, joined, asked, cuts),
             For::Copy { gone } => {
                 if held(gone, !pc.copying()) {
                     return over("Windows is done with your files".into());
@@ -1000,17 +1022,53 @@ impl For {
         Look::Nothing
     }
 
-    fn download(&mut self, pc: &mut dyn Pc, now: i64, joined: bool, asked: &str) -> Look {
-        let For::Download { files, games, done, ready, stopped, stalled, since } = self else { return Look::Nothing };
+    /// Downloads that began after they asked are waited for as well, where what follows would cut them short:
+    /// "then shut down the PC". True when there is a new one, or one that stood still goes on.
+    fn take_in(&mut self, coming: &[Coming], steam: Vec<Game>, now: i64) -> bool {
+        let For::Download { files, games, done, ready, since, .. } = self else { return false };
+        // Nothing had begun when they asked, so the next one is meant (`download`).
+        if files.is_empty() && games.is_empty() && done.is_empty() && ready.is_empty() {
+            return false;
+        }
+        let goes_on = files.iter().any(|f| coming.iter().find(|c| f.was.is(c)).is_some_and(|c| c.size > f.was.size));
+        let had = files.len() + games.len();
+        for c in coming.iter().filter(|c| c.made > *since && !done.contains(&c.file)) {
+            if !files.iter().any(|f| f.was.is(c) || f.was.made == c.made) {
+                files.push(Tracked { was: c.clone(), grew_at: now, late: true, ..Default::default() });
+            }
+        }
+        for g in steam {
+            if !games.iter().any(|had| had.id == g.id) {
+                games.push(Game { late: true, ..g });
+            }
+        }
+        goes_on || files.len() + games.len() > had
+    }
+
+    fn download(&mut self, pc: &mut dyn Pc, now: i64, joined: bool, asked: &str, cuts: bool) -> Look {
         let coming = pc.coming();
+        if cuts {
+            self.take_in(&coming, pc.games(), now);
+        }
+        let For::Download { files, games, done, ready, stopped, stalled, since } = self else { return Look::Nothing };
+        // What went without stopping anything: old half files that somebody cleared away, and those that began
+        // after they asked.
+        let mut old = 0;
+        // One that began later doesn't count as done while the one they asked about is still coming in. If it
+        // did, a pause in that one would end the wait.
+        let asked_for = files.iter().any(|f| !f.late && f.grew);
         files.retain_mut(|f| {
-            let Some(c) = coming.iter().find(|c| c.made == f.was.made || c.file == f.was.file) else {
+            let Some(c) = coming.iter().find(|c| f.was.is(c)) else {
                 // Its last step is a change of name, which can fall between two looks.
                 f.gone += 1;
                 match pc.landed(&f.was) {
+                    Some(_) if f.late && asked_for => {}
+                    // yt-dlp writes a repaired video over the one that was there.
+                    Some(name) if done.contains(&name) => {}
                     Some(name) => done.push(name),
                     None if f.gone < SURE => return true,
-                    None => *stopped += 1,
+                    None if f.grew && !f.late => *stopped += 1,
+                    None => old += 1,
                 }
                 return false;
             };
@@ -1021,18 +1079,36 @@ impl For {
             (f.was, f.gone) = (c.clone(), 0);
             true
         });
-        games.retain(|g| match pc.game_ready(&g.id) {
-            Some(false) => true,
+        games.retain_mut(|g| match pc.game_ready(&g.id) {
+            Some(false) => {
+                g.gone = 0;
+                true
+            }
             Some(true) => {
-                ready.push(g.name.clone());
+                if !(g.late && asked_for) {
+                    ready.push(g.name.clone());
+                }
                 false
             }
+            // Steam writes its file about a game anew every so often.
+            None if g.gone + 1 < SURE => {
+                g.gone += 1;
+                true
+            }
             None => {
-                *stopped += 1;
+                if g.late {
+                    old += 1;
+                } else {
+                    *stopped += 1;
+                }
                 false
             }
         });
         let over = |done: &[String], ready: &[String], stopped: usize| !done.is_empty() || !ready.is_empty() || stopped > 0;
+        if files.is_empty() && games.is_empty() && !over(done, ready, *stopped) {
+            // There was nothing else, so it is what they were waiting for.
+            *stopped = old;
+        }
         if files.is_empty() && games.is_empty() && !over(done, ready, *stopped) {
             // Asked before anything was coming: the next one is meant. A small one is done between
             // two looks.
@@ -1066,7 +1142,7 @@ impl For {
             ([one], []) => Some(Show::File(one.clone())),
             _ => None,
         };
-        Look::Over(match (all.as_slice(), *stopped) {
+        let what = match (all.as_slice(), *stopped) {
             ([one], 0) if file.is_none() => told(format!("{one} is ready in Steam"), format!("{rest}{asked}")),
             ([one], 0) => Told { title: format!("{one} has finished downloading"), body: format!("{rest}{asked}"), show: file },
             ([], 1) => told("The download was stopped", format!("It ended without a finished file. {rest}{asked}")),
@@ -1076,7 +1152,31 @@ impl For {
                 format!("{} is done, {n} {} stopped", if all.len() == 1 { all[0].clone() } else { format!("{} downloads", all.len()) }, if n == 1 { "was" } else { "were" }),
                 format!("{rest}{asked}"),
             ),
-        })
+        };
+        // One that grew and then stood still isn't done either. One that never moved since they asked was
+        // left behind by a browser long ago, and one that began later isn't what they asked about.
+        if *stopped > 0 || files.iter().any(|f| f.grew && !f.late) {
+            Look::Stopped(what)
+        } else {
+            Look::Over(what)
+        }
+    }
+}
+
+impl For {
+    /// A download was stopped and others are still coming in: what to say of that. Nothing can follow any
+    /// more, however those end.
+    fn cut_short(&self) -> Option<Told> {
+        let For::Download { files, games, stopped: n @ 1.., .. } = self else { return None };
+        let title = if *n == 1 { "A download was stopped".into() } else { format!("{n} downloads were stopped") };
+        let rest = match files.len() + games.len() {
+            1 => {
+                let name = games.first().map(|g| g.name.clone()).or_else(|| files.first().and_then(|f| whole_name(&f.was.file)));
+                format!("{} is still coming in. Ask again to wait for it.", name.unwrap_or_else(|| "Another one".into()))
+            }
+            n => format!("{n} others are still coming in. Ask again to wait for them."),
+        };
+        Some(told(title, rest))
     }
 }
 
@@ -1111,17 +1211,44 @@ fn closed(pc: &mut dyn Pc, exe: &str, hwnd: Option<i64>, alone: bool, gone: &mut
 }
 
 /// The endings of a file that is still coming in.
-const HALF: &[&str] = &[".crdownload", ".part", ".partial", ".opdownload", ".download"];
+const HALF: &[&str] = &[".crdownload", ".part", ".partial", ".opdownload"];
+
+/// The endings of a video or a sound.
+pub const MEDIA: &[&str] = &["mp4", "webm", "mkv", "mov", "m4v", "flv", "3gp", "ts", "m4a", "mp3", "opus", "ogg", "aac"];
+
+/// yt-dlp, which saves a page's video for Lens Browser, fetches the picture and the sound into files of
+/// their own and makes one of them at the end. "Clip.f137.mp4.part", "Clip.f251.webm" and "Clip.temp.mp4"
+/// are all pieces of Clip: this gives back that name, which has no ending yet.
+pub fn video_of(file: &str) -> Option<&str> {
+    let (name, ending) = file.strip_suffix(".part").unwrap_or(file).rsplit_once('.')?;
+    let (video, mark) = name.rsplit_once('.')?;
+    // What comes after the f is the site's own name for it: "137", "hls-audio-128000", "VOF-2204". yt-dlp takes
+    // spaces and brackets out of it, so "1.f4 explained [abc]" is a title. Lens ends the name of a video with
+    // "[its id]"; elsewhere the mark has to begin as most sites have it.
+    let its = |id: &str| video.ends_with(']') && id.contains(|c: char| c.is_ascii_digit() || matches!(c, '-' | '_' | '='));
+    let most = |id: &str| id.starts_with(|c: char| c.is_ascii_digit()) || ["hls", "dash", "http", "mpd", "audio", "video", "fallback"].iter().any(|w| id.starts_with(w));
+    let fetched = !mark.contains([' ', '[', ']', '(', ')']) && mark.strip_prefix('f').is_some_and(|id| its(id) || most(id));
+    (!video.is_empty() && MEDIA.contains(&ending) && (fetched || mark == "temp")).then_some(video)
+}
+
+/// yt-dlp's own notes, and the bits of a video it is about to add to the rest ("Clip.mp4.part-Frag12.part").
+/// They come and go all the time.
+pub fn is_scrap(file: &str) -> bool {
+    file.contains(".part-Frag") || file.ends_with(".ytdl")
+}
 
 /// Whether a file name is a half-finished download's.
 pub fn is_half(file: &str) -> bool {
     let f = file.to_lowercase();
-    HALF.iter().any(|h| f.ends_with(h) && f.len() > h.len())
+    !is_scrap(file) && (video_of(file).is_some() || HALF.iter().any(|h| f.ends_with(h) && f.len() > h.len()))
 }
 
 /// The name a half-finished file is going to have, where it says: "tool.zip.crdownload" is tool.zip,
 /// "Unconfirmed 5821.crdownload" doesn't say. Firefox puts eight letters in the middle.
 pub fn whole_name(file: &str) -> Option<String> {
+    if let Some(video) = video_of(file) {
+        return Some(video.to_string());
+    }
     let low = file.to_lowercase();
     let end = HALF.iter().find(|h| low.ends_with(**h))?;
     let name = file.get(..file.len() - end.len())?.trim();
@@ -1214,6 +1341,19 @@ impl Wait {
         }
     }
 
+    /// It ended another way than they meant, so it is only told.
+    fn stopped(&self, what: Told) -> Told {
+        if self.then.is_empty() {
+            return self.reminding(what);
+        }
+        self.not("didn't", what)
+    }
+
+    /// "Lens didn't shut down the PC", and why.
+    fn not(&self, how: &str, why: Told) -> Told {
+        Told { title: format!("Lens {how} {}", then::words(&self.then)), body: format!("{}. {}", why.title, why.body), show: why.show }
+    }
+
     /// It would have come too late, so it is only told.
     fn left_out(&self, what: &str) -> Told {
         let when = match &self.what {
@@ -1227,12 +1367,21 @@ impl Wait {
     /// The minute's notice. False: it is over.
     fn count_down(&mut self, pc: &mut dyn Pc, now: i64, ms: i64, asked: &str, news: &mut Vec<News>) -> bool {
         let Some(due) = self.due.clone() else { return true };
-        match due.at {
-            // It slept with the notice up, or while a game held it back.
-            at if ms > if at.is_some() { GAP_MS } else { LATE_MS } => {
-                news.push(News::Say(self.clone(), self.left_out(&due.what)));
-                false
+        // It slept with the notice up, or while a game held it back.
+        if ms > if due.at.is_some() { GAP_MS } else { LATE_MS } {
+            news.push(News::Say(self.clone(), self.left_out(&due.what)));
+            return false;
+        }
+        // The next game in Steam's queue begins only when the one before is done, and a download that stood still
+        // when this was decided can go on.
+        if matches!(self.what, For::Download { .. }) && self.what.take_in(&pc.coming(), pc.games(), now) {
+            self.due = None;
+            if due.at.is_some() {
+                news.push(News::Say(self.clone(), told("Lens is waiting for another download", self.words())));
             }
+            return true;
+        }
+        match due.at {
             None if hidden(pc) => true,
             None => {
                 self.due = Some(Due { at: Some(now + NOTICE_MS), ..due.clone() });
@@ -1380,11 +1529,22 @@ pub fn look(items: &mut Vec<Wait>, pc: &mut dyn Pc, now: i64, ms: i64) -> Vec<Ne
     items.retain_mut(|w| {
         let asked = format!("You asked {}.", ago(now - w.asked_at));
         if w.due.is_none() {
-            let t = match w.what.look(pc, now, ms, &asked) {
-                Look::Nothing => return true,
+            let t = match w.what.look(pc, now, ms, &asked, then::gives_notice(&w.then)) {
+                // It is said now, while there may be somebody who can ask for the rest.
+                Look::Nothing => match w.what.cut_short().filter(|_| !w.then.is_empty()) {
+                    Some(t) => {
+                        news.push(News::Say(w.clone(), w.not("won't", t)));
+                        return false;
+                    }
+                    None => return true,
+                },
                 Look::News(t) => {
                     news.push(News::Say(w.clone(), w.reminding(t)));
                     return true;
+                }
+                Look::Stopped(t) => {
+                    news.push(News::Say(w.clone(), w.stopped(t)));
+                    return false;
                 }
                 Look::Over(t) => w.reminding(t),
             };

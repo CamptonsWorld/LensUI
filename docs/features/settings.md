@@ -32,7 +32,7 @@ Settings is the one window where everything in Lens is changed. It opens from th
 | Auto-close when the pointer leaves (docked) | ~1.8 s | works | #101 |
 
 ### 2. Pages (registry order)
-Quick settings · Appearance · Dock & Bar · Desktop · Windows & Keys · AI & Command · Music · Lens Apps · Display · Sound · Network & Bluetooth · Power & Battery · Apps & Startup · Storage · Focus & Notifications (with notification history, Feeds and Messages) · Privacy & Security · Update · Time & Language · Accessibility · Gaming · System & Tasks · Help & Feedback (`registry.ts`, 22 pages).
+Quick settings · Appearance · Dock & Bar · Desktop · Windows & Keys · Lens Magic · Music · Lens Apps · Display · Sound · Network & Bluetooth · Power & Battery · Apps & Startup · Storage · Focus & Notifications (with notification history, Feeds and Messages) · Privacy & Security · Update · Time & Language · Accessibility · Gaming · System & Tasks · Help & Feedback (`registry.ts`, 22 pages).
 
 | Page | Highlights | Status | Evidence |
 |---|---|---|---|
@@ -40,7 +40,7 @@ Quick settings · Appearance · Dock & Bar · Desktop · Windows & Keys · AI & 
 | Appearance | Featured looks, packs, Dark/Light/Day & night, accent, "Also use this accent in Windows" (off by default), font/shape opt-in | works; B-39 | `ThemeTab.tsx`, #95, #102 |
 | Dock & Bar | Style cards, edge, alignment, system area, sizes, auto-hide, live previews, lock, suggested apps; Advanced (magnification, launch animation, app names, per-style size, dividers…); Top Bar section | works | `DockTab.tsx`, `src/dock/advanced.ts`, `ControlCenterSurface.tsx` |
 | Windows & Keys | Window buttons, shortcuts cheat sheet (rebind, conflicts, reset), hot corners | works; B-41 | `ShortcutsCard.tsx` (#99) |
-| AI & Command | Providers, Command, approvals, Lens Browser (site permissions list) | works | `AiCommandPage.tsx` |
+| Lens Magic | Providers, Command, approvals, Lens Browser (site permissions list) | works | `AiCommandPage.tsx` |
 | Sound | Output/input, per-app mixer with Other apps listed directly | works | `SoundPage.tsx` (#89) |
 | Gaming / Accessibility | Game mode, "Use a controller" (ThumbDesk) card; animation effects, contrast | works; B-40 | `GamingPage.tsx`, `AccessibilityPage.tsx` |
 | Help & Feedback | Report a problem, Updates (+ What's new), Setup ("Run setup again"), Self-test, crash reports, backups, Remove all, Tester Hub, Magic (preview) section | works | `AboutPage.tsx` (#82, #85, #103) |

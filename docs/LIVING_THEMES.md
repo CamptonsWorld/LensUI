@@ -5,7 +5,7 @@ you are. The flagship is **Sky**: the Sun rises low and glowing, climbs into a l
 sets bottom-right into a pink-violet dusk, and gives way to a navy night with faint stars. Lens' glass,
 Dock and widgets can follow it.
 
-Theme & Look → **Living themes** has live tiles for all nine, the location, a time-lapse scrubber,
+Appearance → **Living themes** has live tiles for all nine, the location, a time-lapse scrubber,
 "Tint Lens with the sky", Motion (Still / Subtle) and the weather options.
 
 | Pack id | Name | What moves |
