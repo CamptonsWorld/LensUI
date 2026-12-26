@@ -4,13 +4,15 @@
 import { describe, expect, test } from "bun:test";
 import { LOOK_SETTINGS, cleanValue, lookSetting, partOf } from "../studio/editor/catalogue";
 import { CHAT_CONTROLS, CHAT_GROUPS } from "../studio/editor/chatLook";
+import { batches } from "../studio/editor/apply";
 import { changesBetween, fromAI, packChanges, packDockOffer, withChanges } from "../studio/editor/model";
 import { PARTS, SIMPLE } from "../studio/editor/parts";
 import { QUICK_ASKS, fromRecipes } from "../studio/editor/recipes";
 import { magicPrompt, parseAnswer, settingsBrief } from "../studio/editor/magic";
 import { deskFile, deskValues } from "../studio/editor/desks";
 import { themeParts } from "../themes/lenstheme";
-import { THEME_PACKS } from "../themes/packs";
+import { THEME_PACKS, applyPackWith } from "../themes/packs";
+import { sampleConfig } from "./fixtures";
 import { LOOK_CONTROLS, MAKER_MORE, MAKER_SIMPLE } from "../chat/themes/chatThemes";
 
 describe("catalogue", () => {
@@ -63,6 +65,30 @@ describe("the draft", () => {
 
   test("changesBetween lists only what moved", () => {
     expect(changesBetween({ a: 1, b: [1] }, { a: 1, b: [1], c: true })).toEqual([{ path: "c", from: undefined, to: true }]);
+  });
+
+  // Apply writes all of it, and a moment later the Dock lays the theme on with the settings it drew last. The
+  // theme's own accent and frames used to win over what was picked with it.
+  test("what is picked together with a theme stays as it was picked", () => {
+    const live = sampleConfig();
+    const at = (config: unknown, path: string) => path.split(".").reduce((v, key) => (v as Record<string, unknown>)[key] as unknown, config);
+    for (const pack of THEME_PACKS.filter((p) => p.id !== live.theme.preset)) {
+      const paths = Object.keys({ ...packChanges(pack.id, {}), "theme.customAccent": "" });
+      const base = Object.fromEntries(paths.map((path) => [path, at(live, path)]));
+      const picked = { "theme.accentMode": "custom", "theme.customAccent": "#F472B6", "windowControls.frameStyle": "windows", "theme.borderRadius": base["theme.borderRadius"] };
+      const present = { ...base, ...packChanges(pack.id, base), ...picked };
+      const sent = batches(base, present);
+      expect(sent.length).toBe(1);
+      expect(sent[0]["theme.borderRadius"], "put back to what the desktop has now").toBe(base["theme.borderRadius"]);
+      const { "theme.preset": id, ...asked } = sent[0];
+      const written = applyPackWith(live, "no-such-theme", sent[0]);
+      for (const drawn of [live, written]) {
+        const next = applyPackWith(drawn, String(id), asked);
+        for (const [path, value] of Object.entries(present)) expect(at(next, path), `${pack.id}: ${path}`).toEqual(value);
+      }
+    }
+    // With no theme in it, only what moved is sent.
+    expect(batches({ a: 1, b: 2 }, { a: 1, b: 3, "chat.x": 1 })).toEqual([{ b: 3 }]);
   });
 
   test("a look never moves the Dock; it only offers one", () => {

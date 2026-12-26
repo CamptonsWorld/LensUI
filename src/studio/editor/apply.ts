@@ -5,7 +5,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { oops } from "../../ui/oops";
 import { LOOK_PATHS } from "./catalogue";
-import { changesBetween, type Change, type Values } from "./model";
+import { changesBetween, packChanges, type Change, type Values } from "./model";
 import { readChatValues, writeChatValues } from "./chatLook";
 
 /** The live values of every look setting, plus the Lens Chat look. */
@@ -26,15 +26,25 @@ export interface ApplyResult {
 
 const BATCH = 100;
 
+/**
+ * The settings to send, in batches. A theme brings all it sets along, so with one in the draft every one of
+ * those goes with it as the draft has it, also a value put back to what the desktop has now.
+ */
+export function batches(base: Values, present: Values): Record<string, unknown>[] {
+  const changed = changesBetween(base, present).map((c) => c.path).filter((path) => !path.startsWith("chat."));
+  const theme = changed.includes("theme.preset") ? Object.keys(packChanges(String(present["theme.preset"]), present)) : [];
+  const paths = [...new Set([...theme, ...changed])].filter((path) => path in present);
+  const out: Record<string, unknown>[] = [];
+  for (let i = 0; i < paths.length; i += BATCH) out.push(Object.fromEntries(paths.slice(i, i + BATCH).map((path) => [path, present[path]])));
+  return out;
+}
+
 /** Applies what changed from `base` to `present`. Throws with Lens's own words when refused. */
 export async function applyDraft(base: Values, present: Values): Promise<ApplyResult> {
   const changes = changesBetween(base, present);
-  const settings = changes.filter((c) => !c.path.startsWith("chat."));
   const chat = changes.filter((c) => c.path.startsWith("chat."));
   const undoIds: string[] = [];
-  for (let i = 0; i < settings.length; i += BATCH) {
-    const batch: Record<string, unknown> = {};
-    for (const c of settings.slice(i, i + BATCH)) batch[c.path] = c.to;
+  for (const batch of batches(base, present)) {
     const res = await invoke<{ undoId?: string | null } | null>("control_apply", { tool: "lens_set", args: { changes: batch } });
     if (res?.undoId) undoIds.push(res.undoId);
   }

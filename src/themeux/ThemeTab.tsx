@@ -13,7 +13,7 @@ import {
   type ThemePack,
 } from "../themes/packs";
 import { applyFeaturedLook, featuredPacks, isFeatured } from "../themes/featured";
-import { chooseTheme } from "../themes/choiceUndo";
+import { chooseTheme, withoutTheme, type ThemeClick } from "../themes/choiceUndo";
 import { activeLayout, applyLayout, layoutById } from "../themes/layouts";
 import { undoEdit } from "../hooks/configPatch";
 import { matchLookPointer } from "../themes/featuredPointer";
@@ -619,8 +619,8 @@ export const ThemeTab: React.FC<Props> = ({ config, winTheme, updateConfig, onAp
   const schedule = readSchedule(config);
   const total = allPacks().length;
   const featured = featuredPacks();
-  // The config before the last theme click, so one press puts everything back.
-  const [undo, setUndo] = useState<LensConfig | null>(null);
+  // The last theme click, so one press puts everything back.
+  const [undo, setUndo] = useState<ThemeClick | null>(null);
 
   useEffect(() => {
     // Only the Wallpaper section's one-line summary reads this; it says "—" until a read works.
@@ -630,10 +630,11 @@ export const ThemeTab: React.FC<Props> = ({ config, winTheme, updateConfig, onAp
   // A featured look is applied whole (it defines its own Dock, font, glass and motion); any other
   // pack keeps the "Also change Dock style" choice.
   const apply = (packId: string) => {
-    setUndo(config);
     // A theme changes colours and materials only; the Dock stays exactly as the person set it.
     // Coming back to the theme this run of choices started from restores it exactly (B-39).
-    onApplyPack(chooseTheme(config, (c) => (isFeatured(packId) ? applyFeaturedLook(c, packId, { withFontAndShape: alsoFont }) : applyThemePack(c, packId, { withFontAndShape: alsoFont }))));
+    const after = chooseTheme(config, (c) => (isFeatured(packId) ? applyFeaturedLook(c, packId, { withFontAndShape: alsoFont }) : applyThemePack(c, packId, { withFontAndShape: alsoFont })));
+    setUndo({ before: config, after });
+    onApplyPack(after);
     if (isFeatured(packId)) void matchLookPointer(packId);
   };
 
@@ -880,7 +881,7 @@ export const ThemeTab: React.FC<Props> = ({ config, winTheme, updateConfig, onAp
             className="cc-btn-ghost tux-small-btn"
             data-undo-theme
             onClick={() => {
-              if (undo) onApplyPack(undo);
+              if (undo) onApplyPack(withoutTheme(config, undo));
               setUndo(null);
             }}
           >

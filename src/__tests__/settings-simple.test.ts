@@ -79,5 +79,8 @@ describe("Settings Simple / Advanced", () => {
     const k = SIMPLE_RESETS.keys!(c);
     expect(k.windowControls.order).toBe("yellow-green-red");
     expect(k.windowControls.enabled).toBe(true);
+    // Skip in setup left other apps alone, and Reset does too.
+    c.windowControls = { ...c.windowControls, frameStyle: "windows" };
+    expect(SIMPLE_RESETS.keys!(c).windowControls.enabled).toBe(false);
   });
 });

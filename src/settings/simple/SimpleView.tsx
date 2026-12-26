@@ -6,7 +6,7 @@ import React, { useCallback, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { LensConfig, WindowsThemeInfo } from "../../types/lens";
 import { applyFeaturedLook, featuredPacks } from "../../themes/featured";
-import { chooseTheme } from "../../themes/choiceUndo";
+import { chooseTheme, withoutTheme, type ThemeClick } from "../../themes/choiceUndo";
 import { SwitcherCard } from "../../wallpapers/SwitcherCard";
 import { matchLookPointer } from "../../themes/featuredPointer";
 import { PackCard } from "../../components/ThemeGallery";
@@ -62,14 +62,15 @@ const Card: React.FC<{ title: string; desc?: string; wide?: boolean; children: R
 
 const Appearance: React.FC<SimpleProps> = ({ config, winTheme, accent, onApplyConfig, updateConfig, onMore }) => {
   const packs = featuredPacks();
-  // The config before the last theme click: one press on Undo puts the whole look back.
-  const [undo, setUndo] = useState<LensConfig | null>(null);
+  // The last theme click: one press on Undo puts the whole look back.
+  const [undo, setUndo] = useState<ThemeClick | null>(null);
 
   // One function for the life of the page, so the memoised theme cards skip unrelated re-renders.
   const applyRef = useRef<(id: string) => void>(() => {});
   applyRef.current = (id: string) => {
-    setUndo(config);
-    onApplyConfig(chooseTheme(config, (c) => applyFeaturedLook(c, id)));
+    const after = chooseTheme(config, (c) => applyFeaturedLook(c, id));
+    setUndo({ before: config, after });
+    onApplyConfig(after);
     void matchLookPointer(id);
   };
   const applyLook = useCallback((id: string) => applyRef.current(id), []);
@@ -115,7 +116,7 @@ const Appearance: React.FC<SimpleProps> = ({ config, winTheme, accent, onApplyCo
               className="ss-link"
               data-undo-theme
               onClick={() => {
-                onApplyConfig(undo);
+                onApplyConfig(withoutTheme(config, undo));
                 setUndo(null);
               }}
             >

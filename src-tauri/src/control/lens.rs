@@ -7,7 +7,7 @@ use super::engine::{Engine, Stores};
 use super::grants::{Decision, Grants, Level, MemoryPolicy, SiteTrust, TrustSpan};
 use super::tools::{self, Assessment, Call, Desktop, Outcome, ShelfAction, WinAction, WinInfo};
 use super::{Capability, Risk};
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 use tauri::{AppHandle, Emitter};
@@ -177,11 +177,13 @@ pub struct LensDesktop {
     pub app: AppHandle,
     /// Who is asking (MCP client name, "internal", "voice", "you").
     pub client: String,
+    /// What the step sets besides a theme ([`asked_with_theme`]).
+    asked: Map<String, Value>,
 }
 
 impl LensDesktop {
     pub fn new(app: &AppHandle, client: &str) -> LensDesktop {
-        LensDesktop { app: app.clone(), client: client.to_string() }
+        LensDesktop { app: app.clone(), client: client.to_string(), asked: Map::new() }
     }
 
     fn cfg(&self) -> crate::config::LensConfig {
@@ -252,8 +254,9 @@ impl Stores for LensDesktop {
                 let pack = next.theme.preset.clone();
                 crate::commands::theme::apply_config(&self.app, next);
                 if pack_changed {
-                    // Packs live in the frontend (src/themes/packs.ts); McpBridge applies the tokens.
-                    let _ = self.app.emit("lens://mcp-apply-pack", pack);
+                    // Packs live in the frontend (src/themes/packs.ts); McpBridge applies the tokens, and
+                    // what was asked for with them on top.
+                    let _ = self.app.emit("lens://mcp-apply-pack", json!({ "id": pack, "with": self.asked }));
                 }
                 Ok(())
             }
@@ -713,7 +716,8 @@ pub fn run(app: &AppHandle, client: &str, tool: &str, args: &Value, outcome_word
 
 fn run_as(app: &AppHandle, client: &str, tool: &str, args: &Value, outcome_word: &str) -> Result<Outcome, String> {
     let call = tools::parse(tool, args)?;
-    let d = LensDesktop::new(app, client);
+    let mut d = LensDesktop::new(app, client);
+    d.asked = asked_with_theme(&call, |look| super::engine::load_snapshot(&d.snapshots_dir(), look).map(|s| s.values).unwrap_or_default());
     let summary = tools::assess(engine(), &d, client, &call).map(|a| a.summary).unwrap_or_else(|_| tool.to_string());
     // "Lens at work": show who is doing what before it happens; refuse when the user pressed Stop.
     if let Err(e) = crate::presence::before_control(app, client, &call, &summary, get_rect) {
@@ -776,6 +780,18 @@ fn changes_pack(call: &Call) -> bool {
         Call::SnapshotRestore(_) => true,
         _ => false,
     }
+}
+
+/// What a step sets besides a theme, by path: "Tokyo Night with a pink accent". The theme comes along a moment
+/// later with an accent of its own, and these win over it. `saved`: the settings of a saved look.
+pub(super) fn asked_with_theme(call: &Call, saved: impl Fn(&str) -> Map<String, Value>) -> Map<String, Value> {
+    let mut all = match call {
+        Call::Set { changes } => changes.clone(),
+        Call::SnapshotRestore(look) => saved(look),
+        _ => Map::new(),
+    };
+    all.retain(|path, _| path != "theme.preset" && catalogue::split_store(path).0 == "config");
+    all
 }
 
 /// Waits for the pack to be in place, then makes the step's undo put back all it changed.
@@ -999,6 +1015,15 @@ mod tests {
     use crate::ai::{everyday, tools as own};
 
     /// Every step of Lens's own that waits for an OK: its card must have an Allow on it.
+    #[test]
+    fn what_is_asked_for_with_a_theme_goes_along() {
+        let call = tools::parse("lens_set", &json!({ "changes": { "theme.preset": "tokyo-night", "theme.customAccent": "#f472b6", "windowStyling.dimInactive": 20 } })).unwrap();
+        assert_eq!(Value::Object(asked_with_theme(&call, |_| Map::new())), json!({ "theme.customAccent": "#f472b6" }));
+        let saved = |look: &str| json!({ "theme.preset": "nord-frost", "windowControls.frameStyle": look }).as_object().unwrap().clone();
+        assert_eq!(Value::Object(asked_with_theme(&Call::SnapshotRestore("windows".into()), saved)), json!({ "windowControls.frameStyle": "windows" }));
+        assert!(asked_with_theme(&Call::Preset("pack:nord-frost".into()), saved).is_empty());
+    }
+
     #[test]
     fn a_step_that_asks_can_be_agreed_to() {
         let args = json!({ "name": "Notepad", "do": "restart" });

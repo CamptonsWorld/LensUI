@@ -4,7 +4,9 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { LensConfig } from "../types/lens";
-import { chooseTheme, restoreThemeOwned, sameThemeOwned, themeOwned, type ThemeChoiceRun } from "../themes/choiceUndo";
+import { freshTop } from "../hooks/configPatch";
+import { resolveEdit } from "../hooks/useLensState";
+import { chooseTheme, restoreThemeOwned, sameThemeOwned, themeOwned, withoutTheme, type ThemeChoiceRun } from "../themes/choiceUndo";
 import { applyFeaturedLook, FEATURED_LOOKS } from "../themes/featured";
 import { allPacks, applyThemePack } from "../themes/packs";
 import { readSchedule } from "../themes/schedule";
@@ -173,6 +175,32 @@ describe("theme choices: going back restores exactly (B-39)", () => {
     let config = start;
     for (const look of FEATURED_LOOKS) if (look.id !== "obsidian") config = pick(config, look.id, run);
     expect(pick(config, "obsidian", run)).toEqual(start);
+  });
+
+  // Undo handed back the copy from before the click. The window knew that copy, so it read as no change.
+  test("Undo beside the themes puts everything back, through the window's own saves", () => {
+    const start = freshTop({ ...personal(), theme: { ...personal().theme, surfaceHex: "" } });
+    for (const pack of allPacks()) {
+      if (pack.id === start.theme.preset) continue;
+      const copies = [start];
+      const save = (next: LensConfig) => {
+        copies.push(resolveEdit(next, copies[copies.length - 1], copies));
+        return copies[copies.length - 1];
+      };
+      const before = save({ ...start, windowControls: { ...start.windowControls, frameStyle: "obsidian-hairline" } });
+      const after = pick(before, pack.id, newRun());
+      const shown = save(after);
+      expect(shown.theme.preset).toBe(pack.id);
+      const undone = save(withoutTheme(shown, { before, after }));
+      expect(themeOwned(undone)).toEqual(themeOwned(before));
+      // What they picked after the theme stays, and so do Windows' own frames.
+      save(after);
+      const plain = save({ ...copies[copies.length - 1], dock: { ...copies[copies.length - 1].dock, iconSize: 51 }, windowControls: { ...copies[copies.length - 1].windowControls, frameStyle: "windows" } });
+      const kept = save(withoutTheme(plain, { before, after }));
+      expect([kept.theme.preset, kept.dock.iconSize, kept.windowControls.frameStyle]).toEqual([before.theme.preset, 51, "windows"]);
+    }
+    const src = (path: string) => readFileSync(join(import.meta.dir, "..", path), "utf8");
+    for (const file of ["themeux/ThemeTab.tsx", "settings/simple/SimpleView.tsx"]) expect(src(file)).toContain("(withoutTheme(config, undo))");
   });
 
   test("every theme picker in Settings and Quick Settings goes through chooseTheme", () => {

@@ -1,3 +1,4 @@
+import { applyPatch, type ConfigPatch } from "../hooks/configPatch";
 import type { LensConfig } from "../types/lens";
 import { CLAUDE_PACKS } from "./community/claude";
 import { LIVING_PACKS } from "./living/packs";
@@ -374,6 +375,13 @@ export function applyThemePack(config: LensConfig, packId: string, options: Appl
       pinnedFolders: config.dock.pinnedFolders.map((f) => ({ ...f, theme: pack.folderTheme })),
     },
   };
+}
+
+/** A theme and settings asked for together with it, by path ("Tokyo Night with a pink accent"): those win over
+ *  the theme's own. */
+export function applyPackWith(config: LensConfig, packId: string, asked: Record<string, unknown>): LensConfig {
+  const nested = (path: string, value: unknown) => path.split(".").reduceRight<unknown>((inner, key) => ({ [key]: inner }), value) as ConfigPatch;
+  return Object.entries(asked).reduce((c, [path, value]) => applyPatch(c, nested(path, value)), applyThemePack(config, packId));
 }
 
 /**
