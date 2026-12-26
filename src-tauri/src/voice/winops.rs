@@ -441,7 +441,9 @@ pub fn front() -> Env {
             unsafe { ffi::GetWindowThreadProcessId(hwnd, &mut pid) };
         }
         let fg = if pid != 0 { process_name(pid) } else { String::new() };
-        let locked = hwnd == 0 || fg.eq_ignore_ascii_case("LockApp.exe") || fg.eq_ignore_ascii_case("LogonUI.exe");
+        // Windows has no window in front for a moment each time another one is picked. Only with
+        // another desktop up as well (the lock screen, an administrator's question) is that a lock.
+        let locked = super::safety::is_lock_screen(&fg) || hwnd == 0 && !crate::app::signin_gate::input_desktop_is_default();
         let fullscreen = crate::win_traffic::get_foreground_target(&[]).map(|t| t.is_fullscreen && pid != std::process::id()).unwrap_or(false);
         Env { locked, fullscreen, foreground_process: fg, mic_in_use_by_other: false }
     }

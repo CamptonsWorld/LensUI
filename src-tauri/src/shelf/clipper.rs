@@ -9,6 +9,8 @@ use std::path::{Component, Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::keep::file::{self, Copies, Rule};
+
 pub const FILE: &str = "clipper.json";
 pub const MAX_NOTE_BYTES: usize = 2 * 1024 * 1024;
 pub const MAX_FOLDERS: usize = 20;
@@ -107,16 +109,15 @@ pub fn path() -> PathBuf {
     crate::config::config_dir().join(FILE)
 }
 
+/// How `clipper.json` is kept (keep::file).
+const CLIPPER_FILE: Rule = Rule { copies: Copies::Earlier, what: Some("your note folders and templates") };
+
 pub fn load() -> ClipperState {
-    std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    file::load_json(&path(), CLIPPER_FILE)
 }
 
 pub fn save(s: &ClipperState) -> Result<(), String> {
-    let p = path();
-    if let Some(d) = p.parent() {
-        std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
-    }
-    std::fs::write(p, serde_json::to_vec_pretty(s).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
+    file::save(&path(), CLIPPER_FILE, &serde_json::to_vec_pretty(s).map_err(|e| e.to_string())?)
 }
 
 /// Writes the note (creating the one sub-folder if needed). Never overwrites.

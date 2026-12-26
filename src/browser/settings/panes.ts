@@ -1,6 +1,6 @@
 // Lens Browser settings: the panes, in the order the list shows them, and the pure helpers the
 // page uses (docs/plans/browser-settings.md). Unit-tested in src/__tests__/browserSettings.test.ts.
-import type { BrowserSettings, PermissionKind, StartupMode, TrackingLevel } from "../api";
+import type { BrowserSettings, ClearedSpaces, ClearKinds, PermissionKind, StartupMode, TrackingLevel } from "../api";
 
 export type PaneId =
   | "you" | "look" | "import" | "search" | "privacy" | "sites" | "passwords" | "downloads"
@@ -111,6 +111,18 @@ export function rangeStart(id: string, now = Date.now()): number {
   const r = CLEAR_RANGES.find((x) => x.id === id);
   return !r || r.ms === 0 ? 0 : Math.max(0, now - r.ms);
 }
+
+/** What Lens says after clearing. It names every space that still has its data, and what to do. */
+export function clearedLine(r: ClearedSpaces, kinds: ClearKinds): string {
+  const left = [...r.locked, ...r.missed];
+  if (!left.length) return "Cleared.";
+  // Lens's own lists (history, downloads, site answers) clear whatever the spaces do.
+  const some = r.spaces > 0 || !!(kinds.history || kinds.downloads || kinds.permissions);
+  const steps = [r.locked.length ? `unlock ${names(r.locked)}` : "", r.missed.length ? `open a tab in ${names(r.missed)}` : ""].filter(Boolean).join(", ");
+  return `${some ? "Cleared, except in" : "Nothing was cleared in"} ${names(left)}. ${steps[0].toUpperCase()}${steps.slice(1)}, then clear again.`;
+}
+
+const names = (list: string[]) => (list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`);
 
 export const ZOOMS = [0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 export const SLEEP_AFTER = [0, 5, 15, 30, 60, 240];

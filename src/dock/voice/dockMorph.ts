@@ -61,6 +61,8 @@ export function reduceMorph(s: MorphState, a: MorphAction): MorphState {
       // waited too long. It used to stay up until the next command.
       if ((p.phase === "idle" || p.phase === "muted" || p.phase === "paused" || p.phase === "off") && (s.stage === "listening" || s.stage === "partial" || s.stage === "confirm")) return IDLE;
       if (p.phase === "off") return IDLE;
+      // Voice has moved on, so the question is settled: answered, cancelled or out of time.
+      if (s.stage === "confirm" && p.phase !== "confirming") return IDLE;
       return s;
     }
     case "heard": {
@@ -79,6 +81,7 @@ export function reduceMorph(s: MorphState, a: MorphAction): MorphState {
       }
       if (r.status === "confirm" || r.status === "suggest") return { ...s, stage: "confirm", confirm: { label: r.label, heard: r.heard } };
       if (r.status === "failed" || r.status === "refused") return { ...IDLE, stage: "error", error: r.message || r.label, until: a.now + ERROR_MS };
+      if (r.status === "info" && s.stage === "confirm") return IDLE; // "Cancelled."
       return s; // info / hint stay in the HUD
     }
     case "tick":

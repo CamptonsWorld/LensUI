@@ -452,18 +452,14 @@ pub fn add_run_to(path: &std::path::Path, name: &str, steps: &[SavedStep]) -> Re
     Ok((run, store))
 }
 
-/// "Reset": deletes the file.
+/// "Reset": deletes the file and its copy.
 pub fn forget_all() -> Result<(), String> {
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     forget_at(&store_path())
 }
 
 pub fn forget_at(path: &std::path::Path) -> Result<(), String> {
-    match std::fs::remove_file(path) {
-        Ok(()) => Ok(()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(format!("Couldn't reset Lens Magic: {}", e)),
-    }
+    crate::keep::file::forget(path).map_err(|e| format!("Couldn't reset Lens Magic: {e}"))
 }
 
 #[cfg(test)]
@@ -550,7 +546,7 @@ mod tests {
         let saved = save_to(&path, s).unwrap();
         assert_eq!(load_from(&path), saved);
         forget_at(&path).unwrap();
-        assert!(!path.exists());
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0, "nor a copy of it");
         assert_eq!(load_from(&path), MagicStore::default());
         forget_at(&path).unwrap();
         let _ = std::fs::remove_dir_all(dir);

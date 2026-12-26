@@ -66,6 +66,22 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Live wallpapers react on every screen.** Scenes that answer to your mouse, like Falling Sand, now do
   so on each of your screens, and Lens no longer hooks the mouse for it. Scrolling over the desktop no
   longer resizes the sand brush; its slider does. Not yet checked on a real PC.
+- **Setting up a newer Lens keeps your settings.** Run the new setup.exe over an older Lens and your
+  settings, and what Lens changed in Windows, stay. It no longer asks you to uninstall first. If you
+  installed with the .msi, setup removes it first. Coming from the 0.7.6 .msi or older, turn your
+  features on again. Not yet checked on a real PC.
+- **Backups hold more of your Lens.** They now include your wallpaper choice, widgets, music, feeds,
+  voice, Lens Snip, Lens Apps settings, and Lens Magic's routines and skills. Restore brings back
+  your window rules too, then offers a Restart Lens button. Backups go to the Documents folder
+  Windows shows you, also when OneDrive has moved it.
+- **A voice conversation pauses for calls.** Lens stops listening in it while you are in a call, in a
+  game or behind a full-screen app, and says so. Locking your PC ends it. Holding the key still
+  works. Not yet checked on a real PC.
+- **Locked spaces stay shut.** A locked space in Lens Browser opens no page and shows no tab until you
+  unlock it, and AI apps and Lens Magic get nothing from its tabs, not even their titles. You can lock
+  it again at any time, or choose Remove the lock.
+- **Clear browsing data covers every unlocked space.** It clears spaces with no open tab too, and
+  names any space it didn't clear.
 
 ### Fixed
 - **Lens Browser's menus follow your hand.** The right-click menu, the Magic menu and Lens's buttons on
@@ -137,6 +153,24 @@ up and migrates `%APPDATA%\LensUI` where it can.
   name and value once. The arrow keys take the focus along in a row of choices.
 - **Afternoon Wall and Blue Hour Wall.** The stem of the leaf shadow no longer ends in a hard edge when the
   light is soft.
+- **Lens Browser checks for unsafe sites and downloads.** Microsoft SmartScreen now checks the pages and
+  downloads you open. Turn it off in Lens Browser's Settings › Privacy.
+- **Long recordings survive.** Lens Snip writes the video in finished parts, so it plays even if Lens
+  or your PC stops halfway. If a recording ends early, the bar says why and how much was saved. Not
+  yet checked on a real PC.
+- **A damaged file no longer costs you your tabs or settings.** Lens opens the last good copy of your
+  tabs, bookmarks, page notes, feeds, window rules, clipboard history, Shelf and timers, and tells you
+  once.
+- **Lens waits for a busy settings file.** When another program holds one as Lens starts, Lens tries
+  again for a moment and never saves over what it couldn't read.
+- **Voice questions always end.** Yes, no or silence gives you the Dock back, and the Yes and No
+  buttons above it take your click.
+- **One message about a missing microphone.** Lens says it once instead of every few seconds, and
+  tries again when you press the key.
+- **Uninstall Lens completely leaves nothing behind.** It used to leave a small settings file and a
+  registry key.
+- **Lens Live closes only Lens.** Starting it no longer ends the Claude app's Lens tools or another
+  program.
 
 ## [0.7.6] - 2026-12-23
 

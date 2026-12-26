@@ -1943,8 +1943,8 @@ pub mod host {
 
     fn snip(app: &AppHandle, what: &str) -> Result<String, String> {
         if what == "stop" {
-            commands::snip::snip_record_stop(app.clone())?;
-            return Ok("The recording is saved.".into());
+            let was_on = commands::snip::snip_record_state().recording;
+            return recording_stopped(was_on, &commands::snip::snip_record_stop(app.clone()).map_err(|_| "Nothing is being recorded.")?);
         }
         let mode = (what != "any").then(|| what.to_string());
         commands::snip::snip_start(app.clone(), mode, None)?;
@@ -2079,10 +2079,38 @@ pub mod host {
     }
 }
 
+/// What Lens says after "stop recording": `was_on`, whether one was going when it was said, and what became of it.
+fn recording_stopped(was_on: bool, end: &crate::commands::snip::RecordState) -> Result<String, String> {
+    match (&end.path, end.message.as_str()) {
+        (None, "Saving…") => Ok("Lens is still saving the recording.".into()),
+        (Some(_), _) if !was_on => Err("Nothing is being recorded. The last recording is saved.".into()),
+        _ if !was_on => Err("Nothing is being recorded.".into()),
+        (Some(_), "Saved") => Ok("The recording is saved.".into()),
+        (Some(_), crate::snip::record::MAY_NOT_OPEN) => Err(crate::snip::record::MAY_NOT_OPEN.into()),
+        (Some(_), said) => Ok(format!("The recording is saved. {said}")),
+        (None, said) => Err(said.into()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::ai::{intent::normalize, tools};
+
+    #[test]
+    fn a_stopped_recording_is_called_saved_only_when_it_was() {
+        let end = |was_on: bool, path: Option<&str>, message: &str| {
+            recording_stopped(was_on, &crate::commands::snip::RecordState { recording: false, elapsed_ms: 0, path: path.map(String::from), message: message.into(), mic: None, needs_ffmpeg: false })
+        };
+        assert_eq!(end(true, Some("a.mp4"), "Saved"), Ok("The recording is saved.".into()));
+        assert_eq!(end(true, Some("a.mp4"), "The end may be missing."), Ok("The recording is saved. The end may be missing.".into()));
+        assert_eq!(end(true, Some("a.mp4"), crate::snip::record::MAY_NOT_OPEN), Err("This recording may not open. Try recording again.".into()));
+        assert_eq!(end(true, None, "Nothing was saved. Try recording again."), Err("Nothing was saved. Try recording again.".into()));
+        assert_eq!(end(false, None, "Saving…"), Ok("Lens is still saving the recording.".into()));
+        // Said again, or long after the last one.
+        assert_eq!(end(false, Some("a.mp4"), "Saved"), Err("Nothing is being recorded. The last recording is saved.".into()));
+        assert_eq!(end(false, None, "Recording needs ffmpeg"), Err("Nothing is being recorded.".into()));
+    }
 
     /// What people say, the tool it means, and one of its arguments ("" for none).
     const SAID: &[(&str, &str, &str)] = &[

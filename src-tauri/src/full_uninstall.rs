@@ -78,7 +78,8 @@ pub fn leftover_temp_files(temp: &Path) -> Vec<PathBuf> {
 pub const REGISTRY_KEY: &str = "Software\\LensUI";
 
 /// Pure: the uninstaller beside lens-ui.exe and its arguments: a progress window with no
-/// questions (`/P`), and Lens's data goes too (`/DELETEAPPDATA`).
+/// questions (`/P`), and Lens's data goes too (`/DELETEAPPDATA`, read by windows/hooks.nsh: Tauri's
+/// uninstaller has only the tick box, on a page `/P` skips).
 pub fn uninstaller(exe_dir: &Path) -> (PathBuf, [&'static str; 2]) {
     (exe_dir.join("uninstall.exe"), ["/P", "/DELETEAPPDATA"])
 }
@@ -328,6 +329,8 @@ mod tests {
         let (exe, a) = uninstaller(Path::new("I"));
         assert_eq!(exe, Path::new("I").join("uninstall.exe"));
         assert_eq!(a, ["/P", "/DELETEAPPDATA"]);
+        let hooks = include_str!("../windows/hooks.nsh");
+        assert!(hooks.contains("${GetOptions} $CMDLINE \"/DELETEAPPDATA\""), "the uninstaller reads the flag");
     }
 
     #[test]

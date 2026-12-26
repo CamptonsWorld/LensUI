@@ -15,8 +15,9 @@ Lens Chat and the performance work. New installs update from releases only. From
 memory, and adds Pause agents and Undo.
 
 **Being finished now: 0.7.7.** You ask for things in your own words, and Lens does them, now or when
-something else has happened. Since 25 December, everything new waits until 0.7.7 is out: Lens
-Buddy, Lens Worlds, Lens Pets, Lens Forum and Lens using other apps stay hidden. The finish line is
+something else has happened. It also makes fuller backups and keeps locked Lens Browser spaces
+private. Since 25 December, everything new waits until 0.7.7 is out: Lens Buddy, Lens Worlds, Lens
+Pets, Lens Forum and Lens using other apps stay hidden. The finish line is
 [docs/plans/release-0.7.7.md](./plans/release-0.7.7.md).
 
 The plan for 0.7 is [docs/plans/release-0.7.md](./plans/release-0.7.md); what landed is in

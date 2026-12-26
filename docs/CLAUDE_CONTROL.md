@@ -87,7 +87,7 @@ The pre-existing tools are covered by the same grants:
 
 | Tool | Capability | Notes |
 |---|---|---|
-| `lens_browser_tabs` | read pages | Spaces and tabs. For AI apps, bank sites and private Spaces are left out |
+| `lens_browser_tabs` | read pages | Spaces and tabs. Locked Spaces are left out; for AI apps, bank sites and private Spaces too |
 | `lens_browser_read` | read pages | `readable` returns the page as markdown; `snapshot` returns text plus numbered elements |
 | `lens_browser_transcript` | read pages | Video captions or transcript |
 | `lens_browser_navigate` | browse | Web address or search. `javascript:`, `file:` and `data:` are refused |
@@ -111,6 +111,7 @@ user's own action completes the payment.
 nothing was read.)". This happens when:
 - the page is a banking page;
 - the tab is in a private Space;
+- the tab is in a locked Space (every browser tool, `lens_browser_navigate` and `lens_browser_reload` included, until the person unlocks it);
 - Lens Browser isn't running.
 
 The UI shows it with `NoAccessNote` / `NoSourceBadge` (`src/approval/NoSourceBadge.tsx`).
@@ -350,7 +351,7 @@ fields, to `RULES` in `control/catalogue.rs`, then run `bun run gen:catalogue`.
 
 ### 9. Backup and uninstall
 
-Add `control/grants.json` and `control/snapshots/` to `win_backup.rs`. "Remove all Lens changes"
+Grants and snapshots stay out of backups: they belong to one PC (`win_backup.rs`). "Remove all Lens changes"
 should delete `control/` (grants revert to the defaults).
 
 ## Edits this package made to shared files

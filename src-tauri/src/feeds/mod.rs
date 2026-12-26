@@ -26,6 +26,7 @@ pub mod xml;
 #[cfg(test)]
 mod tests;
 
+use crate::keep::file;
 use model::{FeedItem, Kind, Source};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -237,8 +238,8 @@ pub fn dir() -> PathBuf {
 pub fn state() -> &'static Mutex<State> {
     static S: OnceLock<Mutex<State>> = OnceLock::new();
     S.get_or_init(|| {
-        let settings: FeedsSettings = read_json(&dir().join("settings.json")).unwrap_or_default();
-        let sources: Vec<SourceCfg> = read_json(&dir().join("sources.json")).unwrap_or_default();
+        let settings: FeedsSettings = load_json(&dir().join("settings.json"));
+        let sources: Vec<SourceCfg> = load_json(&dir().join("sources.json"));
         Mutex::new(State {
             settings: settings.sanitize(),
             sources,
@@ -255,13 +256,15 @@ pub fn read_json<T: for<'de> Deserialize<'de>>(p: &std::path::Path) -> Option<T>
     serde_json::from_slice(&std::fs::read(p).ok()?).ok()
 }
 
+/// The rule for the settings files in this folder: a feed that is removed is gone from the copy too.
+const FEEDS_FILE: file::Rule = file::Rule { copies: file::Copies::Same, what: Some("your feeds and message apps") };
+
+pub fn load_json<T: serde::de::DeserializeOwned + Default>(p: &std::path::Path) -> T {
+    file::load_json(p, FEEDS_FILE)
+}
+
 pub fn write_json<T: Serialize>(p: &std::path::Path, v: &T) -> Result<(), String> {
-    if let Some(d) = p.parent() {
-        std::fs::create_dir_all(d).map_err(|_| "Couldn't create the Lens feeds folder.".to_string())?;
-    }
-    let tmp = p.with_extension("tmp");
-    std::fs::write(&tmp, serde_json::to_vec_pretty(v).map_err(|e| e.to_string())?).map_err(|_| "Couldn't save.".to_string())?;
-    std::fs::rename(&tmp, p).map_err(|_| "Couldn't save.".to_string())
+    file::save(p, FEEDS_FILE, &serde_json::to_vec_pretty(v).map_err(|e| e.to_string())?)
 }
 
 pub fn now_ms() -> i64 {

@@ -262,7 +262,10 @@ export function useVoiceDock(visible: boolean, owner = true) {
     live,
     enabled,
     undo: () => voiceUndo().catch(() => {}).finally(() => dispatch({ kind: "dismiss" })),
-    answer: (yes: boolean) => voiceAnswer(yes).catch(() => {}),
+    answer: (yes: boolean) => {
+      dispatch({ kind: "dismiss" });
+      voiceAnswer(yes).catch(() => {});
+    },
   };
 }
 

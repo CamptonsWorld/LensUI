@@ -174,6 +174,8 @@ Frontend listeners: 126 `listen(` call sites; `DockSurface.tsx` alone has 9.
 | `lens_dwm_hook_v1.dll` | win_dwm_engine | Hook DLL copied out of the binary |
 | crash reports, `lens.log` | win_crash | Local only, scrubbed |
 
+Stores that hold what a person made load and save by one rule, `keep/file.rs` (what is left to move is the list in `tests/keep.rs`): `<name>.bak` is the last good copy, `<name>.unreadable-<time>` is a damaged file set aside, and a file that couldn't be read is never saved over.
+
 ## 7. Threads, hooks and watchdogs
 
 | Thread / hook | Module | What it does | Guard |

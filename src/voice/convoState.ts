@@ -27,6 +27,8 @@ export interface ConvState {
   synced: boolean;
   caption: string;
   muted: boolean;
+  /** Why Lens isn't listening just now ("In a call"), or null. */
+  paused: string | null;
   aiRequest: string | null;
 }
 
@@ -45,6 +47,7 @@ export const INITIAL_CONV: ConvState = {
   synced: false,
   caption: "",
   muted: false,
+  paused: null,
   aiRequest: null,
 };
 
@@ -52,7 +55,7 @@ export type ConvAction =
   | { kind: "open"; at: number; kept?: boolean }
   | { kind: "close" }
   | { kind: "unseen"; unseen: boolean }
-  | { kind: "voice"; phase: string; mic: boolean }
+  | { kind: "voice"; phase: string; mic: boolean; paused?: string | null }
   | { kind: "muted"; muted: boolean }
   | { kind: "heard"; text: string }
   | { kind: "question"; text: string }
@@ -72,9 +75,9 @@ export function reduceConv(s: ConvState, a: ConvAction): ConvState {
   switch (a.kind) {
     case "open":
       if (s.open) return a.kept ? { ...s, kept: true } : s;
-      return { ...INITIAL_CONV, open: true, startedAt: a.at, status: "listening", muted: s.muted, mic: s.mic, hearing: s.hearing, kept: !!a.kept };
+      return { ...INITIAL_CONV, open: true, startedAt: a.at, status: "listening", muted: s.muted, paused: s.paused, mic: s.mic, hearing: s.hearing, kept: !!a.kept };
     case "close":
-      return { ...INITIAL_CONV, muted: s.muted };
+      return { ...INITIAL_CONV, muted: s.muted, paused: s.paused };
     case "unseen":
       return s.unseen === a.unseen ? s : { ...s, unseen: a.unseen };
     case "voice": {
@@ -83,11 +86,12 @@ export function reduceConv(s: ConvState, a: ConvAction): ConvState {
         ...s,
         hearing,
         mic: a.mic,
+        paused: a.paused ?? null,
         // Lens Voice is done with the words, and nothing came of them ("stop", or a noise).
         heard: hearing ? s.heard : null,
         status: a.phase === "listening" && s.status !== "thinking" ? "listening" : s.status,
       };
-      const same = next.hearing === s.hearing && next.mic === s.mic && next.heard === s.heard && next.status === s.status;
+      const same = next.hearing === s.hearing && next.mic === s.mic && next.paused === s.paused && next.heard === s.heard && next.status === s.status;
       return same ? s : next;
     }
     case "muted":
@@ -135,8 +139,11 @@ export function endsAfter(s: ConvState): number | null {
   return s.kept || s.muted ? null : QUIET_MS + READ_MS * Math.min(READ_WORDS, words(s.answer).length);
 }
 
+/** Lens listens to nobody: a call, a game, a full-screen app. Holding the key still works. */
+export const isPaused = (s: ConvState): boolean => s.paused !== null && !s.hearing;
+
 /** The microphone is open and somebody is listened to. */
-export const isLive = (s: ConvState): boolean => !s.muted && (s.status === "listening" || (s.status === "idle" && s.mic));
+export const isLive = (s: ConvState): boolean => !s.muted && !isPaused(s) && (s.status === "listening" || (s.status === "idle" && s.mic));
 
 /** What a talk says out loud about a command that was spoken in it ("" for nothing). */
 export function resultLine(r: Pick<VoiceResultEvent, "status" | "label" | "message">): string {
@@ -185,6 +192,7 @@ export function formatElapsed(ms: number): string {
 
 export function statusLabel(s: ConvState): string {
   if (s.muted && s.status !== "speaking") return "Mic muted";
+  if (isPaused(s) && (s.status === "listening" || s.status === "idle")) return `Voice paused: ${s.paused}`;
   switch (s.status) {
     case "speaking":
       return "Lens is speaking";

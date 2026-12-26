@@ -526,7 +526,7 @@ pub fn apply_folder_theme(folder_path: &str, theme: &str, accent_hex: &str) -> R
     let content = merge_icon_into_ini(&existing_text, &ico_str);
 
     run_attrib(&["-s", "-h", &ini_str]);
-    let written = fs::write(&ini_path, encode_ini_utf16(&content)).map_err(|e| e.to_string());
+    let written = crate::win_backup::write_atomic(&ini_path, &encode_ini_utf16(&content));
     // Hidden again whatever happened: an error here used to leave desktop.ini showing in the
     // folder (stability audit R7).
     run_attrib(&["+s", "+h", &ini_str]);
@@ -550,7 +550,7 @@ pub fn revert_folder_theme(folder_path: &str) -> Result<(), String> {
     }
     if backup.is_file() {
         let original = fs::read(&backup).map_err(|e| e.to_string())?;
-        fs::write(&ini_path, original).map_err(|e| e.to_string())?;
+        crate::win_backup::write_atomic(&ini_path, &original)?;
         run_attrib(&["+s", "+h", &ini_str]);
         let _ = fs::remove_file(&backup);
     } else {
@@ -567,7 +567,7 @@ pub fn revert_folder_theme(folder_path: &str) -> Result<(), String> {
             }
             match strip_lens_icon_from_ini(&text) {
                 Some(rest) => {
-                    fs::write(&ini_path, encode_ini_utf16(&rest)).map_err(|e| e.to_string())?;
+                    crate::win_backup::write_atomic(&ini_path, &encode_ini_utf16(&rest))?;
                     run_attrib(&["+s", "+h", &ini_str]);
                 }
                 None => {

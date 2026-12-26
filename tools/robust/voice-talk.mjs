@@ -11,11 +11,11 @@ const standIn = () => {
   const emit = (event, payload) => window.__lensEmit(event, payload);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const core = (window.core = {
-    talking: false, phase: "idle", speaking: null, lines: 0, said: [], asked: [], shown: false, fails: null, slow: null, silent: false,
+    talking: false, phase: "idle", speaking: null, lines: 0, said: [], asked: [], shown: false, fails: null, slow: null, silent: false, paused: null,
     state(phase = core.phase) {
       core.phase = phase;
       emit("lens://voice/state", {
-        phase, enabled: true, muted: false, listening: core.talking, by_ptt: false, activation: "ptt", paused_reason: null, hud_position: "dock", sounds: true,
+        phase, enabled: true, muted: false, listening: core.talking, by_ptt: false, activation: "ptt", paused_reason: core.paused, hud_position: "dock", sounds: true,
         conversation: core.talking, conversation_view: "panel", speaking: core.speaking !== null, armed: true, dock_ui: false,
       });
     },
@@ -218,6 +218,15 @@ await Promise.all([
     await core((c) => (c.talk(false), c.apply("conversation", { open: false })));
     await after(1);
     await is({ there: false, ended: 0 }, "Lens Core ended it");
+  }),
+  check("a call while the talk is open", async ({ core, is, after }) => {
+    await core((c) => (c.talk(true), c.apply("conversation", { open: true })));
+    await core((c) => ((c.paused = "In a call"), c.state("paused")));
+    await is({ there: true, answer: "I'm not listening right now. The voice key still works.", status: "Voice paused: In a call" }, "the call began");
+    await core((c) => ((c.paused = null), c.state("idle")));
+    await is({ answer: "Go ahead, I'm listening.", status: "Listening" }, "the call is over");
+    await after(60);
+    await is({ there: true, ended: 0 }, "a talk that was asked for stays");
   }),
   check("words that lead to nothing", async ({ core, is }) => {
     await answered({ core });

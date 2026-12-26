@@ -376,7 +376,8 @@ The cursor files are small text files in `cursors\`. In `build_backup`, next to 
 In `restore_backup`, write each `cursors/<name>` entry back to `dir.join("cursors").join(name)`
 (only the four names `backup.json`, `pointer-backup.json`, `state.json`, `fx.json`; reject anything
 else). Restoring the files does not touch the registry: the user's original cursor backup comes
-back, so "Restore my Windows pointers" still works after moving to a new PC.
+back, so "Restore my Windows pointers" still works after moving to a new PC. A PC that already has
+its own `backup.json` or `pointer-backup.json` keeps it.
 
 ## Magic Mouse pointer (preview, off by default)
 

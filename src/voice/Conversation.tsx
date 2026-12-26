@@ -4,7 +4,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Mic, MicOff, Square, X } from "lucide-react";
-import { auroraBars, formatElapsed, isLive, isSpoken, statusLabel, words, type ConvState } from "./convoState";
+import { auroraBars, formatElapsed, isLive, isPaused, isSpoken, statusLabel, words, type ConvState } from "./convoState";
 import "./Conversation.css";
 import { fillStyle } from "../ui/motion";
 
@@ -108,7 +108,7 @@ export function Conversation({ state, view, levels, voiceNow, elapsedMs, reduced
           ) : state.status === "thinking" ? (
             <p className="lc-answer lc-placeholder">Thinking…</p>
           ) : state.status === "listening" && !state.question ? (
-            <p className="lc-answer lc-placeholder">{state.muted ? "Your mic is muted." : "Go ahead, I'm listening."}</p>
+            <p className="lc-answer lc-placeholder">{state.muted ? "Your mic is muted." : isPaused(state) ? "I'm not listening right now. The voice key still works." : "Go ahead, I'm listening."}</p>
           ) : null}
           {state.caption && <p className="lc-caption">{state.caption}</p>}
         </div>

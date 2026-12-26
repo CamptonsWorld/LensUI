@@ -384,16 +384,7 @@ pub mod store {
 
     fn db() -> &'static Mutex<PackDb> {
         DB.get_or_init(|| {
-            let db = match crate::clip::store::load_sealed::<PackDb>(sealer(), &path()) {
-                Ok(Some(db)) => db,
-                Ok(None) => PackDb::default(),
-                Err(e) => {
-                    eprintln!("[Lens packs] packs unreadable ({e}); starting empty and keeping the old file aside.");
-                    crate::clip::store::quarantine(&path());
-                    PackDb::default()
-                }
-            };
-            Mutex::new(db)
+            Mutex::new(crate::clip::store::load_kept::<PackDb>(sealer(), &path(), "your packs").unwrap_or_default())
         })
     }
 
@@ -401,7 +392,7 @@ pub mod store {
         let mut g = db().lock().unwrap_or_else(|p| p.into_inner());
         let (r, changed) = f(&mut g);
         if changed {
-            if let Err(e) = crate::clip::store::save_sealed(sealer(), &path(), &*g) {
+            if let Err(e) = crate::clip::store::save_kept(sealer(), &path(), &*g) {
                 eprintln!("[Lens packs] could not save: {e}");
             }
         }

@@ -29,10 +29,20 @@ function FullScreenUp {
 }
 function DevServerUp { [bool](Get-NetTCPConnection -LocalPort 1420 -State Listen -ErrorAction SilentlyContinue) }
 
-# One follower per folder: a new Lens Live replaces the last one's.
+# One follower per folder: a new Lens Live replaces the last one's. The saved number is only a hint,
+# as Windows gives numbers out again: the process is stopped only when it is a PowerShell running
+# this folder's live-pull.ps1 (docs/SAFETY_STANDARDS.md S3).
+function Test-Follower($process, [string]$folder) {
+    if (-not $process -or $process.Name -notmatch '^(powershell|pwsh)\.exe$' -or -not $process.CommandLine) { return $false }
+    $script = $folder.TrimEnd('\') + '\tools\live\live-pull.ps1'
+    $process.CommandLine.IndexOf($script, [StringComparison]::OrdinalIgnoreCase) -ge 0
+}
 if (Test-Path -LiteralPath $pidFile) {
-    $old = (Get-Content -LiteralPath $pidFile -ErrorAction SilentlyContinue | Select-Object -First 1)
-    if ($old -and [int]$old -ne $PID) { Stop-Process -Id ([int]$old) -Force -ErrorAction SilentlyContinue }
+    $old = (Get-Content -LiteralPath $pidFile -ErrorAction SilentlyContinue | Select-Object -First 1) -as [int]
+    if ($old -and $old -ne $PID) {
+        $running = Get-CimInstance Win32_Process -Filter "ProcessId=$old" -ErrorAction SilentlyContinue
+        if (Test-Follower $running $Repo) { Stop-Process -Id $old -Force -ErrorAction SilentlyContinue }
+    }
 }
 Set-Content -LiteralPath $pidFile -Value $PID
 Log "Following origin/$Branch every $Every s."
@@ -90,7 +100,7 @@ while ($true) {
         # one and must be left alone. Never the tools of other apps.
         $exe = Join-Path $Repo 'src-tauri\target\release\lens-ui.exe'
         $oldLens = @(Get-CimInstance Win32_Process -Filter "Name='lens-ui.exe'" |
-            Where-Object { $_.ExecutablePath -eq $exe -and $_.CommandLine -notmatch '--mcp-stdio|--cli|--lens-guardian|--quit|--give-windows-back' })
+            Where-Object { $_.ExecutablePath -eq $exe -and $_.CommandLine -notmatch '--mcp-stdio|--cli|--lens-guardian|--quit|--give-windows-back|chrome-extension://|--native-host|com\.lensui\.bridge\.firefox\.json' })
         Set-Content -LiteralPath (Join-Path $dev 'live-swap') -Value $remote -Encoding ascii
         & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Repo 'tools\dev\quit-lens.ps1') | Out-Null
         foreach ($p in $oldLens) {

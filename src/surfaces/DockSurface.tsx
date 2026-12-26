@@ -743,7 +743,7 @@ export const DockSurface: React.FC = () => {
   useEffect(() => {
     const report = () => {
       const els = document.querySelectorAll<HTMLElement>(
-        ".dock-hover-card, .dock-ctx-menu, .dock-launcher-drawer"
+        ".dock-hover-card, .dock-ctx-menu, .dock-launcher-drawer, .vdk-approve"
       );
       let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
       els.forEach((el) => {
@@ -761,7 +761,7 @@ export const DockSurface: React.FC = () => {
       cancelAnimationFrame(raf);
       window.clearTimeout(t1);
     };
-  }, [hoverCard, ctxMenu, dockSearchOpen, dockSearchClosing]);
+  }, [hoverCard, ctxMenu, dockSearchOpen, dockSearchClosing, voiceDock.morph.confirm]);
 
   // Alt+Space with no search pill on the Top Bar opens this Dock's search, and closes it again
   // (commands/surfaces.rs search_key). The latest open and close, not the first render's.

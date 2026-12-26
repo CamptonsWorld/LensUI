@@ -1117,3 +1117,24 @@ fn pin_side_and_bookmarks_bar_survive_a_save() {
     assert_eq!(s.settings.appearance.layout.bookmarks_bar, "off");
     assert_eq!(s.settings.after_close, "beside");
 }
+
+#[test]
+fn a_tab_closed_in_a_locked_space_waits_until_it_is_unlocked() {
+    let mut s = state();
+    let work = s.active_space.clone();
+    let a = s.open_tab("https://a.test", None, None, 1).unwrap();
+    let bank = s.add_space("Private");
+    s.switch_space(&bank).unwrap();
+    let b = s.open_tab("https://bank.test", None, None, 3).unwrap();
+    s.switch_space(&work).unwrap();
+    s.close_tab(&a);
+    s.close_tab(&b);
+    s.spaces.iter_mut().find(|x| x.id == bank).unwrap().locked = true;
+    let shut = std::collections::HashSet::new();
+    let url = |s: &BrowserState, id: &str| s.tab(id).unwrap().url.clone();
+    let back = s.reopen_closed(5, &shut).unwrap();
+    assert!(url(&s, &back).contains("a.test"), "the newest one that may be shown");
+    assert_eq!(s.reopen_closed(6, &shut), None);
+    let back = s.reopen_closed(7, &std::collections::HashSet::from([bank])).unwrap();
+    assert!(url(&s, &back).contains("bank.test"));
+}

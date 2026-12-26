@@ -10,8 +10,8 @@
 //!      automatic mode while a fullscreen app, game or presentation is in front.
 
 use crate::config::config_dir;
+use crate::keep::file::{self, Copies, Rule};
 use serde::{Deserialize, Serialize};
-use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
@@ -269,11 +269,11 @@ pub fn notifications_path() -> PathBuf {
     config_dir().join("notifications.json")
 }
 
+/// How `notifications.json` is kept (keep::file): cleared notifications are gone from its copy too.
+const STORE_FILE: Rule = Rule { copies: Copies::Same, what: Some("your notification history") };
+
 fn load_store_from_disk() -> NotificationStore {
-    let Ok(text) = fs::read_to_string(notifications_path()) else {
-        return NotificationStore::default();
-    };
-    let mut store: NotificationStore = serde_json::from_str(&text).unwrap_or_default();
+    let mut store: NotificationStore = file::load_json(&notifications_path(), STORE_FILE);
     if store.items.len() > MAX_HISTORY {
         let overflow = store.items.len() - MAX_HISTORY;
         store.items.drain(0..overflow);
@@ -281,18 +281,18 @@ fn load_store_from_disk() -> NotificationStore {
     store
 }
 
-fn save_store(store: &NotificationStore) {
-    let dir = config_dir();
-    if fs::create_dir_all(&dir).is_err() {
-        return;
-    }
-    if let Ok(json) = serde_json::to_string_pretty(store) {
-        // Write to a temp file first so a crash mid-write cannot leave a truncated history.
-        let tmp = dir.join("notifications.json.tmp");
-        if fs::write(&tmp, json).is_ok() && fs::rename(&tmp, notifications_path()).is_err() {
-            let _ = fs::remove_file(&tmp);
+/// Saves the store on the save thread, as it is when its turn comes: notifications arrive on
+/// Lens's main thread, which must not wait for the disk.
+fn save_soon() {
+    crate::config_store::queue_file_save("notifications.json", || {
+        let now = store().clone();
+        let saved = serde_json::to_vec_pretty(&now)
+            .map_err(|e| e.to_string())
+            .and_then(|json| file::save(&notifications_path(), STORE_FILE, &json));
+        if let Err(e) = saved {
+            eprintln!("[Lens Notifications] could not save: {e}");
         }
-    }
+    });
 }
 
 fn store() -> MutexGuard<'static, NotificationStore> {
@@ -338,7 +338,7 @@ pub fn record_notification(
     };
     if item.category != ANSWER {
         push_capped(&mut guard.items, item.clone(), MAX_HISTORY);
-        save_store(&guard);
+        save_soon();
     }
     item
 }
@@ -357,7 +357,7 @@ pub fn dismiss_notification(id: &str) -> Result<(), String> {
     }
     let mut guard = store();
     if remove_by_id(&mut guard.items, id) {
-        save_store(&guard);
+        save_soon();
     }
     Ok(())
 }
@@ -367,7 +367,7 @@ pub fn clear_notification_history() {
     let mut guard = store();
     if !guard.items.is_empty() {
         guard.items.clear();
-        save_store(&guard);
+        save_soon();
     }
 }
 
@@ -440,7 +440,7 @@ pub fn set_dnd(enabled: bool) {
     let mut guard = store();
     if guard.dnd != enabled {
         guard.dnd = enabled;
-        save_store(&guard);
+        save_soon();
     }
 }
 

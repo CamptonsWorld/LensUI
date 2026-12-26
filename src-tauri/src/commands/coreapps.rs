@@ -770,7 +770,7 @@ struct TimerState {
 fn timer_state() -> &'static Mutex<TimerState> {
     static S: OnceLock<Mutex<TimerState>> = OnceLock::new();
     S.get_or_init(|| {
-        let store = std::fs::read_to_string(timers_path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        let store = crate::keep::file::load_json(&timers_path(), TIMERS_FILE);
         Mutex::new(TimerState { store, dnd_before: None, started: false })
     })
 }
@@ -779,13 +779,18 @@ fn timers_path() -> std::path::PathBuf {
     crate::config::config_dir().join("coreapps-timers.json")
 }
 
+/// How the timers file is kept (keep::file).
+const TIMERS_FILE: crate::keep::file::Rule =
+    crate::keep::file::Rule { copies: crate::keep::file::Copies::Earlier, what: Some("your timers and alarms") };
+
+/// Saves on the save thread: the timer commands run on Lens's main thread.
 fn save_timers(store: &timers::TimerStore) {
-    if let Ok(j) = serde_json::to_string(store) {
-        let p = timers_path();
-        if let Some(d) = p.parent() {
-            let _ = std::fs::create_dir_all(d);
-        }
-        let _ = std::fs::write(p, j);
+    if let Ok(j) = serde_json::to_vec(store) {
+        crate::config_store::queue_file_save("coreapps-timers.json", move || {
+            if let Err(e) = crate::keep::file::save(&timers_path(), TIMERS_FILE, &j) {
+                eprintln!("[Lens Timer] could not save: {e}");
+            }
+        });
     }
 }
 

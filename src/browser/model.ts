@@ -1,5 +1,34 @@
 // Pure helpers for the Lens Browser sidebar and address bar (unit-tested in src/__tests__/browser.test.ts).
-import type { Bookmark, BrowserState, Folder, Tab } from "./api";
+import type { Bookmark, BrowserState, BrowserView, Folder, Tab } from "./api";
+
+/** Spaces whose tabs nobody sees: locked, and not opened since. */
+export const hiddenSpaces = (s: BrowserState, unlocked: string[] = []) => new Set(s.spaces.filter((sp) => sp.locked && !unlocked.includes(sp.id)).map((sp) => sp.id));
+
+/**
+ * What the window shows and works from: no tab, folder or split view of a locked space, and none of
+ * its tabs as the open one or among the recently closed. Titles and addresses in there stay out of the panes, the address bar,
+ * the lists and what the chat is told, wherever those are drawn from.
+ */
+export function shownView(v: BrowserView): BrowserView {
+  const s = v.state;
+  const hide = hiddenSpaces(s, v.unlocked);
+  if (!hide.size) return v;
+  const gone = new Set(s.tabs.filter((t) => hide.has(t.spaceId)).map((t) => t.id));
+  const shown = (id?: string | null) => (id && gone.has(id) ? null : id);
+  return {
+    ...v,
+    bookmarked: !!shown(s.activeTab) && v.bookmarked,
+    pip: shown(v.pip),
+    state: {
+      ...s,
+      tabs: s.tabs.filter((t) => !gone.has(t.id)),
+      folders: s.folders.filter((f) => !hide.has(f.spaceId)),
+      splits: s.splits?.filter((x) => ![x.left, x.right, ...(x.more ?? [])].some((id) => gone.has(id))),
+      activeTab: shown(s.activeTab) ?? null,
+      closed: s.closed?.filter((c) => !hide.has(c.tab.spaceId)),
+    },
+  };
+}
 
 export interface SidebarFolder {
   folder: Folder;

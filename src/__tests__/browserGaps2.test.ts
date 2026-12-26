@@ -37,7 +37,7 @@ describe("tabs", () => {
     expect(openTabFor(s, "https://other.example")).toBeNull();
   });
   test("the new tab page leaves the address bar empty", () => {
-    expect(surface).toContain("const blankAddr = !lensAddr && showStart && !inSettings && !store;");
+    expect(surface).toContain("const blankAddr = !lensAddr && (showStart || locked) && !inSettings && !store;");
     expect(surface).toContain("const crumbs = pageAddr ? breadcrumb(url) : lensAddr ? [lensAddr.title] : [];");
   });
 });

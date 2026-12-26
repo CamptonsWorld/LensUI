@@ -1,13 +1,16 @@
 //! Settings backup / restore (`.lensbackup`) and versioned config migration.
 //!
 //! A backup is one JSON document holding an allow-list of files from %APPDATA%\LensUI:
-//!   config.json, window-rules.json, voice.json (without this PC's microphone and speech program),
-//!   buddy.json (without where it stands and what the person told it), AGENTS.md,
-//!   themes/*.lenstheme, the Do Not Disturb flag, and (only when asked)
+//!   config.json, the settings files beside it ([`STORES`]), AGENTS.md, themes/*.lenstheme,
+//!   cursors, checklist results, the Do Not Disturb flag, and (only when asked)
 //!   training/macros.json + training/dpo_pairs.jsonl.
-//! Never included: agents.json (MCP/agent registry — may hold API keys), notification history,
-//! clipboard (memory only), folder-icon backups, logs. Every JSON value is also scrubbed of keys
-//! that look like secrets before it is written out or read back in.
+//! Never included: agents.json (MCP/agent registry, may hold API keys), anything sealed for this
+//! Windows account (`secrets/`, `*.bin`, the Shelf, clipboard history), what the person allowed on
+//! this PC (`control/`, plug-ins, which of their own tabs Lens reads for Feeds), histories, logs,
+//! pictures and Lens Browser's data. A widget keeps the sites approved for it. Voice and
+//! Buddy say themselves what of theirs belongs to this PC (`for_backup`, `from_backup`). The test
+//! `every_file_lens_keeps_is_decided` names each one. What goes in is also scrubbed of keys, tokens
+//! and passwords, and secret-looking keys in a backup are never read back in.
 //!
 //! Everything here is plain std + serde_json and takes the data directory as an argument, so it can
 //! be unit-tested on any OS. The Tauri commands in lib.rs pass `config::config_dir()`.
@@ -17,6 +20,7 @@ use crate::voice::config::{self as voice, VoiceConfig};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use serde_json::{json, Map, Value};
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -25,7 +29,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 pub const CURRENT_CONFIG_VERSION: u32 = 6;
 pub const BACKUP_FORMAT: u32 = 1;
 pub const BACKUP_EXT: &str = "lensbackup";
-const MAX_BACKUP_BYTES: usize = 16 * 1024 * 1024;
+const MAX_BACKUP_BYTES: usize = 32 * 1024 * 1024;
+/// Largest settings file beside config.json that goes into a backup.
+const MAX_STORE_BYTES: u64 = 1024 * 1024;
 const MAX_TRAINING_TEXT_BYTES: usize = 8 * 1024 * 1024;
 
 // ---------------------------------------------------------------- config migration
@@ -205,9 +211,10 @@ pub fn migrate_config_value(mut v: Value) -> Result<(Value, u32), String> {
 // ---------------------------------------------------------------- secrets
 
 /// True for object keys that commonly hold credentials. Deliberately does NOT match plain "key"
-/// (paletteHotkey, keyboard ids) — only the specific credential words.
+/// (paletteHotkey, keyboard ids) — only the specific credential words. `max_tokens` is how long an
+/// answer may be, not a credential.
 pub fn is_secret_key(key: &str) -> bool {
-    let k = key.to_ascii_lowercase().replace(['-', '_', ' '], "");
+    let k = key.to_ascii_lowercase().replace(['-', '_', ' '], "").replace("maxtokens", "");
     [
         "apikey", "token", "secret", "password", "passwd", "bearer", "authorization",
         "credential", "privatekey", "clientsecret", "cookie",
@@ -216,8 +223,97 @@ pub fn is_secret_key(key: &str) -> bool {
     .any(|w| k.contains(w))
 }
 
-/// Removes secret-looking keys anywhere in the tree. Returns how many were removed.
+/// `text` without the keys, tokens and passwords written inside it: well-known key shapes, `Bearer
+/// ...`, `token=...`, `password: ...` and the sign-in part of a web address. None when it holds
+/// none; everything else stays as the person wrote it.
+pub fn clean_text(text: &str) -> Option<String> {
+    let out = drop_assigned(&drop_sign_in(&crate::tester::redact_token_prefixes(text)));
+    (out != text).then_some(out)
+}
+
+/// `https://name:password@host/` -> `https://host/`.
+fn drop_sign_in(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(i) = rest.find("://") {
+        let (head, tail) = rest.split_at(i + 3);
+        out.push_str(head);
+        let end = tail
+            .find(|c: char| c.is_whitespace() || matches!(c, '/' | '?' | '#' | '"' | '\'' | '\\'))
+            .unwrap_or(tail.len());
+        rest = match tail[..end].rfind('@') {
+            Some(at) if tail[..at].contains(':') => &tail[at + 1..],
+            _ => tail,
+        };
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Whether the text right before a `=` or `:` names a credential ("token", "API key", `?key`).
+fn names_secret(before: &str) -> bool {
+    let b = before.trim_end_matches([' ', '"', '\'']);
+    let name = b.rsplit(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))).next().unwrap_or("");
+    let lead = &b[..b.len() - name.len()];
+    let short = name.to_ascii_lowercase();
+    is_secret_key(name)
+        || (lead.ends_with(['?', '&']) && matches!(short.as_str(), "key" | "sig" | "signature" | "auth" | "pwd" | "pass"))
+        || (short == "key" && lead.trim_end().to_ascii_lowercase().ends_with("api"))
+}
+
+/// Takes the value out of every `name=value` and `name: value` whose name is a credential's.
+fn drop_assigned(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(i) = rest.find(['=', ':']) {
+        let (before, value) = (&rest[..i], &rest[i + 1..]);
+        out.push_str(&rest[..=i]);
+        let start = value.len() - value.trim_start_matches([' ', '"', '\'']).len();
+        let word = &value[start..];
+        let len = word
+            .find(|c: char| c.is_whitespace() || matches!(c, '&' | '"' | '\'' | ',' | ';' | '\\' | '#' | ')'))
+            .unwrap_or(word.len());
+        // After a colon people also write sentences ("Token: ask me first"), so there it has to
+        // look like a value.
+        let is_value = match rest.as_bytes()[i] {
+            b'=' => len > 0,
+            _ => len >= 6 && word[..len].bytes().any(|b| b.is_ascii_digit()),
+        };
+        if is_value && names_secret(before) {
+            out.push_str(&value[..start]);
+            out.push_str(crate::tester::REDACTED);
+            rest = &word[len..];
+        } else {
+            rest = value;
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// What a backup may hold of `v`: no secret-looking keys anywhere in the tree, and no secrets
+/// written inside its texts ([`clean_text`]). Returns how many were removed.
 pub fn scrub_secrets(v: &mut Value) -> usize {
+    drop_secret_keys(v) + clean_texts(v)
+}
+
+fn clean_texts(v: &mut Value) -> usize {
+    match v {
+        Value::String(text) => match clean_text(text) {
+            Some(clean) => {
+                *text = clean;
+                1
+            }
+            None => 0,
+        },
+        Value::Array(items) => items.iter_mut().map(clean_texts).sum(),
+        Value::Object(map) => map.values_mut().map(clean_texts).sum(),
+        _ => 0,
+    }
+}
+
+/// Removes secret-looking keys anywhere in the tree. Returns how many were removed.
+fn drop_secret_keys(v: &mut Value) -> usize {
     match v {
         Value::Object(map) => {
             let doomed: Vec<String> = map.keys().filter(|k| is_secret_key(k)).cloned().collect();
@@ -226,13 +322,188 @@ pub fn scrub_secrets(v: &mut Value) -> usize {
                 map.remove(&k);
             }
             for child in map.values_mut() {
-                n += scrub_secrets(child);
+                n += drop_secret_keys(child);
             }
             n
         }
-        Value::Array(items) => items.iter_mut().map(scrub_secrets).sum(),
+        Value::Array(items) => items.iter_mut().map(drop_secret_keys).sum(),
         _ => 0,
     }
+}
+
+// ---------------------------------------------------------------- what a backup holds
+
+/// A settings file beside `config.json` that travels in a backup.
+struct Store {
+    /// Path inside the data folder, with "/". Also its name in the backup.
+    path: &'static str,
+    /// The file is a JSON list; every other one is an object.
+    list: bool,
+    /// Fields that only mean something on the PC they were set on: a folder, a microphone, a link
+    /// whose sign-in is sealed there. They stay out of the backup, and a restore keeps this PC's.
+    /// One inside another is named with a dot ("settings.folders").
+    local: &'static [&'static str],
+    /// The rows of a list for which that is so.
+    local_rows: Option<fn(&Value) -> bool>,
+}
+
+const fn list(path: &'static str, local_rows: Option<fn(&Value) -> bool>) -> Store {
+    Store { path, list: true, local: &[], local_rows }
+}
+
+const fn object(path: &'static str, local: &'static [&'static str]) -> Store {
+    Store { path, list: false, local, local_rows: None }
+}
+
+impl Store {
+    /// Takes this PC's own parts out of `v`, for a backup.
+    fn without_local(&self, v: &mut Value) {
+        for name in self.local {
+            take_field(v, name);
+        }
+        if let (Some(own), Some(rows)) = (self.local_rows, v.as_array_mut()) {
+            rows.retain(|r| !own(r));
+        }
+    }
+
+    /// Gives `new`, from a backup, the parts of `current` that belong to this PC.
+    fn with_local(&self, new: &mut Value, current: &Value) {
+        self.without_local(new);
+        for name in self.local {
+            if let Some(v) = current.pointer(&format!("/{}", name.replace('.', "/"))) {
+                put_field(new, name, v.clone());
+            }
+        }
+        if let (Some(own), Some(rows), Some(here)) = (self.local_rows, new.as_array_mut(), current.as_array()) {
+            rows.extend(here.iter().filter(|r| own(r)).cloned());
+        }
+    }
+}
+
+/// Removes the field called `name`, with a dot for one inside another.
+fn take_field(v: &mut Value, name: &str) {
+    let (inside, last) = name.rsplit_once('.').unwrap_or(("", name));
+    let parent = if inside.is_empty() { Some(v) } else { v.pointer_mut(&format!("/{}", inside.replace('.', "/"))) };
+    if let Some(o) = parent.and_then(Value::as_object_mut) {
+        o.remove(last);
+    }
+}
+
+fn put_field(v: &mut Value, name: &str, value: Value) {
+    let Some(o) = v.as_object_mut() else { return };
+    match name.split_once('.') {
+        Some((first, rest)) => put_field(o.entry(first).or_insert_with(|| json!({})), rest, value),
+        None => {
+            o.insert(name.into(), value);
+        }
+    }
+}
+
+/// A site Lens reads from the person's own open tabs for Feeds. Only the person switches that on,
+/// for each site and on each PC (docs/FEEDS.md); `readers` in feeds/settings.json is the switch.
+fn is_tab_reader(source: &Value) -> bool {
+    source.get("id").and_then(Value::as_str).is_some_and(|id| id.starts_with("reader:"))
+}
+
+/// The settings files a backup holds besides `config.json`. Only plain settings: a file that is
+/// sealed, grants something on this PC, records a change to Windows or is a history stays out.
+/// One that Lens keeps in memory while it runs is read again after a restore
+/// (`commands::backup::reload_restored`).
+const STORES: &[Store] = &[
+    list("window-rules.json", None),
+    object("window-styling.json", &[]),
+    object("wallpaper.json", &[]),
+    object("wallpaper-library.json", &["settings.folders", "current", "history", "before"]),
+    object("widgets.json", &[]),
+    object("desktop-widgets.json", &[]),
+    object("music.json", &["lyricsFolder"]),
+    object("magic.json", &[]),
+    list("commands.json", None),
+    object("context-actions.json", &["usage"]),
+    object("clipper.json", &["folders"]),
+    object("clip/settings.json", &[]),
+    object("clip/selection.json", &[]),
+    object("snip/settings.json", &["saveDir", "recordMic"]),
+    object("presence.json", &[]),
+    object("night-light.json", &[]),
+    object("feeds/settings.json", &["readers"]),
+    list("feeds/sources.json", Some(is_tab_reader)),
+    object("feeds/messages.json", &["beeper"]),
+    object("apps/settings.json", &[]),
+    object("guide/progress.json", &[]),
+    object("updates.json", &["lastCheckMs"]),
+];
+
+/// The file as JSON. None when there is none; an error when it can't be read, is too large or
+/// isn't the shape Lens writes.
+fn read_store(path: &Path, list: bool) -> Result<Option<Value>, String> {
+    match fs::metadata(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e.to_string()),
+        Ok(m) if m.len() > MAX_STORE_BYTES => return Err("too large".into()),
+        Ok(_) => {}
+    }
+    let bytes = fs::read(path).map_err(|e| e.to_string())?;
+    let v: Value = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+    if (list && v.is_array()) || (!list && v.is_object()) {
+        Ok(Some(v))
+    } else {
+        Err("not the shape Lens writes".into())
+    }
+}
+
+/// Fills in the texts that differ from the file this PC has now only by a key the backup removed. A
+/// restore on the same PC then never breaks a feed or a pin that worked.
+fn keep_this_pcs(new: &mut Value, current: &Value) {
+    let mut texts = HashMap::new();
+    cleaned_texts(current, &mut texts);
+    if !texts.is_empty() {
+        refill(new, &texts);
+    }
+}
+
+/// Every text in `v` that holds a secret, by what is left of it without the secret. None where two
+/// different ones read the same without theirs.
+fn cleaned_texts(v: &Value, out: &mut HashMap<String, Option<String>>) {
+    match v {
+        Value::String(s) => {
+            if let Some(clean) = clean_text(s) {
+                let kept = match out.get(&clean) {
+                    Some(old) if old.as_ref() != Some(s) => None,
+                    _ => Some(s.clone()),
+                };
+                out.insert(clean, kept);
+            }
+        }
+        Value::Array(items) => items.iter().for_each(|i| cleaned_texts(i, out)),
+        Value::Object(map) => map.values().for_each(|i| cleaned_texts(i, out)),
+        _ => {}
+    }
+}
+
+fn refill(v: &mut Value, texts: &HashMap<String, Option<String>>) {
+    match v {
+        Value::String(s) => {
+            if let Some(Some(full)) = texts.get(s) {
+                *s = full.clone();
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(|i| refill(i, texts)),
+        Value::Object(map) => map.values_mut().for_each(|i| refill(i, texts)),
+        _ => {}
+    }
+}
+
+/// What a restore writes to `target`: the backup's value without secret-looking keys, with this
+/// PC's own parts.
+fn restored_json(target: &Path, mut value: Value, store: Option<&Store>) -> Result<Vec<u8>, String> {
+    let here = read_json(target).unwrap_or(Value::Null);
+    drop_secret_keys(&mut value);
+    if let Some(s) = store {
+        s.with_local(&mut value, &here);
+    }
+    keep_this_pcs(&mut value, &here);
+    pretty(&value)
 }
 
 // ---------------------------------------------------------------- backup files
@@ -273,6 +544,8 @@ fn read_as<T: DeserializeOwned>(path: &Path) -> Option<T> {
 #[serde(rename_all = "camelCase")]
 pub struct BackupSummary {
     pub files: Vec<String>,
+    /// Settings files that exist but couldn't go in (unreadable, damaged or too large).
+    pub left_out: Vec<String>,
     pub secrets_removed: usize,
     pub includes_training: bool,
     pub config_version: u32,
@@ -281,6 +554,7 @@ pub struct BackupSummary {
 /// Builds the backup document from `dir` (normally %APPDATA%\LensUI).
 pub fn build_backup(dir: &Path, include_training: bool) -> Result<(Value, BackupSummary), String> {
     let mut files = Map::new();
+    let mut left_out = Vec::new();
     let mut secrets_removed = 0usize;
     let mut config_version = CURRENT_CONFIG_VERSION;
 
@@ -295,23 +569,39 @@ pub fn build_backup(dir: &Path, include_training: bool) -> Result<(Value, Backup
         config_version = config_version_of(&cfg);
         secrets_removed += scrub_secrets(&mut cfg);
         files.insert("config.json".into(), cfg);
+    } else if dir.join("config.json").is_file() {
+        left_out.push("config.json".to_string());
     }
-    if let Some(mut rules) = read_json(&dir.join("window-rules.json")) {
-        secrets_removed += scrub_secrets(&mut rules);
-        files.insert("window-rules.json".into(), rules);
+    for s in STORES {
+        match read_store(&dir.join(s.path), s.list) {
+            Ok(Some(mut v)) => {
+                s.without_local(&mut v);
+                secrets_removed += scrub_secrets(&mut v);
+                files.insert(s.path.into(), v);
+            }
+            Ok(None) => {}
+            Err(why) => {
+                eprintln!("[Lens Backup] {} is not in this backup: {why}", s.path);
+                left_out.push(s.path.to_string());
+            }
+        }
     }
-    if let Some(mut styling) = read_json(&dir.join("window-styling.json")) {
-        secrets_removed += scrub_secrets(&mut styling);
-        files.insert("window-styling.json".into(), styling);
-    }
-    if let Some(voice) = read_as::<VoiceConfig>(&dir.join(voice::FILE)) {
-        files.insert(voice::FILE.into(), json!(voice.for_backup()));
-    }
-    if let Some(buddy) = read_as::<BuddyKeep>(&dir.join(buddy::FILE)) {
-        files.insert(buddy::FILE.into(), json!(buddy.for_backup()));
+    let voice = read_as::<VoiceConfig>(&dir.join(voice::FILE)).map(|v| json!(v.for_backup()));
+    let buddy = read_as::<BuddyKeep>(&dir.join(buddy::FILE)).map(|b| json!(b.for_backup()));
+    for (name, kept) in [(voice::FILE, voice), (buddy::FILE, buddy)] {
+        match kept {
+            Some(mut v) => {
+                secrets_removed += scrub_secrets(&mut v);
+                files.insert(name.into(), v);
+            }
+            None if dir.join(name).is_file() => left_out.push(name.to_string()),
+            None => {}
+        }
     }
     if let Ok(md) = fs::read_to_string(dir.join("AGENTS.md")) {
-        files.insert("AGENTS.md".into(), Value::String(md));
+        let mut md = Value::String(md);
+        secrets_removed += scrub_secrets(&mut md);
+        files.insert("AGENTS.md".into(), md);
     }
     for (name, text) in crate::win_cursors::backup_files() {
         files.insert(format!("cursors/{}", name), Value::String(text));
@@ -321,7 +611,8 @@ pub fn build_backup(dir: &Path, include_training: bool) -> Result<(Value, Backup
         for e in entries.flatten() {
             let name = e.file_name().to_string_lossy().to_string();
             if is_tester_results_name(&name) {
-                if let Some(v) = read_json(&e.path()) {
+                if let Some(mut v) = read_json(&e.path()) {
+                    secrets_removed += scrub_secrets(&mut v);
                     files.insert(format!("tester/{}", name), v);
                 }
             }
@@ -355,13 +646,16 @@ pub fn build_backup(dir: &Path, include_training: bool) -> Result<(Value, Backup
         }
         if let Ok(t) = fs::read_to_string(tdir.join("dpo_pairs.jsonl")) {
             if t.len() <= MAX_TRAINING_TEXT_BYTES {
-                files.insert("training/dpo_pairs.jsonl".into(), Value::String(t));
+                let mut t = Value::String(t);
+                secrets_removed += scrub_secrets(&mut t);
+                files.insert("training/dpo_pairs.jsonl".into(), t);
             }
         }
     }
 
     let summary = BackupSummary {
         files: files.keys().cloned().collect(),
+        left_out,
         secrets_removed,
         includes_training: include_training,
         config_version,
@@ -442,37 +736,30 @@ pub fn restore_backup(dir: &Path, text: &str, restore_training: bool) -> Result<
     let mut migrated_from_version = None;
     for (name, value) in files {
         let mut value = value.clone();
+        if let Some(s) = STORES.iter().find(|s| s.path == name) {
+            if (s.list && value.is_array()) || (!s.list && value.is_object()) {
+                let target = dir.join(s.path);
+                plan.push((target.clone(), restored_json(&target, value, Some(s))?, name.clone()));
+            } else {
+                skipped.push(format!("{} (damaged)", name));
+            }
+            continue;
+        }
         match name.as_str() {
             "config.json" => {
-                let (mut cfg, from) = migrate_config_value(value)?;
-                scrub_secrets(&mut cfg);
+                let (cfg, from) = migrate_config_value(value)?;
                 if from < CURRENT_CONFIG_VERSION {
                     migrated_from_version = Some(from);
                 }
-                plan.push((dir.join("config.json"), pretty(&cfg)?, name.clone()));
-            }
-            "window-rules.json" => {
-                if !value.is_array() {
-                    skipped.push(format!("{} (not a list)", name));
-                    continue;
-                }
-                scrub_secrets(&mut value);
-                plan.push((dir.join("window-rules.json"), pretty(&value)?, name.clone()));
+                let target = dir.join("config.json");
+                plan.push((target.clone(), restored_json(&target, cfg, None)?, name.clone()));
             }
             other if other.starts_with("tester/") && is_tester_results_name(&other["tester/".len()..]) => {
                 if !value.is_object() {
-                    skipped.push(format!("{} (not an object)", name));
+                    skipped.push(format!("{} (damaged)", name));
                     continue;
                 }
                 plan.push((dir.join(other), pretty(&value)?, name.clone()));
-            }
-            "window-styling.json" => {
-                if !value.is_object() {
-                    skipped.push(format!("{} (not an object)", name));
-                    continue;
-                }
-                scrub_secrets(&mut value);
-                plan.push((dir.join("window-styling.json"), pretty(&value)?, name.clone()));
             }
             voice::FILE => match serde_json::from_value::<VoiceConfig>(value) {
                 Ok(saved) => {
@@ -490,6 +777,8 @@ pub fn restore_backup(dir: &Path, text: &str, restore_training: bool) -> Result<
                     None => skipped.push(format!("{} (not a Buddy's settings)", name)),
                 }
             }
+            // The pointers this PC had before Lens: its own record is what Remove all needs.
+            "cursors/backup.json" | "cursors/pointer-backup.json" if dir.join(name).is_file() => {}
             "cursors/backup.json" | "cursors/pointer-backup.json" | "cursors/state.json"
             | "cursors/fx.json" => match value.as_str() {
                 Some(s) => {
@@ -498,10 +787,16 @@ pub fn restore_backup(dir: &Path, text: &str, restore_training: bool) -> Result<
                 }
                 None => skipped.push(format!("{} (not text)", name)),
             },
-            "AGENTS.md" => match value.as_str() {
-                Some(s) => plan.push((dir.join("AGENTS.md"), s.as_bytes().to_vec(), name.clone())),
-                None => skipped.push(format!("{} (not text)", name)),
-            },
+            "AGENTS.md" => {
+                let target = dir.join("AGENTS.md");
+                // The same words with a key of this PC's in them: keep this PC's.
+                let now = Value::String(fs::read_to_string(&target).unwrap_or_default());
+                keep_this_pcs(&mut value, &now);
+                match value.as_str() {
+                    Some(s) => plan.push((target, s.as_bytes().to_vec(), name.clone())),
+                    None => skipped.push(format!("{} (not text)", name)),
+                }
+            }
             "notifications-dnd" => {
                 dnd = value.get("dnd").and_then(Value::as_bool);
             }
@@ -509,7 +804,7 @@ pub fn restore_backup(dir: &Path, text: &str, restore_training: bool) -> Result<
                 skipped.push(format!("{} (training data not requested)", name));
             }
             "training/macros.json" => {
-                scrub_secrets(&mut value);
+                drop_secret_keys(&mut value);
                 plan.push((dir.join("training").join("macros.json"), pretty(&value)?, name.clone()));
             }
             "training/dpo_pairs.jsonl" => match value.as_str() {
@@ -527,7 +822,7 @@ pub fn restore_backup(dir: &Path, text: &str, restore_training: bool) -> Result<
                     .and_then(safe_theme_stem);
                 match (theme, value.is_object()) {
                     (Some(stem), true) => {
-                        scrub_secrets(&mut value);
+                        drop_secret_keys(&mut value);
                         plan.push((
                             dir.join("themes").join(format!("{}.lenstheme", stem)),
                             pretty(&value)?,
@@ -556,16 +851,21 @@ pub fn restore_backup(dir: &Path, text: &str, restore_training: bool) -> Result<
 
     let mut restored = Vec::new();
     for (target, bytes, name) in plan {
-        if let Some(p) = target.parent() {
-            fs::create_dir_all(p).map_err(|e| e.to_string())?;
+        let folder = target.parent().map_or(Ok(()), fs::create_dir_all).map_err(|e| e.to_string());
+        let written = folder.and_then(|()| {
+            if name == "config.json" {
+                // Settings have one writer, with its own checks (config::write_config_file).
+                crate::config::write_config_file(&target, &bytes)
+            } else {
+                write_atomic(&target, &bytes)
+            }
+        });
+        // One file that can't be written doesn't stop the rest: the caller has to know which ones
+        // are new so Lens reads them again.
+        match written {
+            Ok(()) => restored.push(name),
+            Err(e) => skipped.push(format!("{} (couldn't be saved: {})", name, e)),
         }
-        if name == "config.json" {
-            // Settings have one writer, with its own checks (config::write_config_file).
-            crate::config::write_config_file(&target, &bytes)?;
-        } else {
-            write_atomic(&target, &bytes)?;
-        }
-        restored.push(name);
     }
 
     Ok(RestoreReport {
@@ -606,12 +906,17 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     })
 }
 
-/// Default export location: Documents\LensUI-YYYYMMDD-HHMMSS.lensbackup (UTC timestamp).
+/// Default export location: LensUI-YYYYMMDD-HHMMSS.lensbackup (UTC timestamp) in the Documents
+/// folder Windows shows the person, which may be in OneDrive or on another drive.
 pub fn default_backup_path() -> PathBuf {
-    let base = std::env::var("USERPROFILE").unwrap_or_else(|_| ".".into());
-    let secs = now_ms() / 1000;
-    let (y, mo, d, h, mi, s) = civil_from_unix(secs as i64);
-    PathBuf::from(base).join("Documents").join(format!(
+    let profile = std::env::var("USERPROFILE").unwrap_or_else(|_| ".".into());
+    backup_path_in(crate::desktop_shortcut::known_folder("documents"), Path::new(&profile), now_ms() / 1000)
+}
+
+/// Pure: the backup's path in `documents`, or in the profile's own Documents when Windows can't say.
+fn backup_path_in(documents: Option<PathBuf>, profile: &Path, now_secs: u64) -> PathBuf {
+    let (y, mo, d, h, mi, s) = civil_from_unix(now_secs as i64);
+    documents.unwrap_or_else(|| profile.join("Documents")).join(format!(
         "LensUI-{:04}{:02}{:02}-{:02}{:02}{:02}.{}",
         y, mo, d, h, mi, s, BACKUP_EXT
     ))

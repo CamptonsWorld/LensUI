@@ -208,8 +208,8 @@ Next, before 0.7.6 ships:
   renderer as before. Expected: off screen about 6-11 s into a freeze, pages back about 20 s in.
   To try on CAMPTOP with the 0.7.6 switch. The Rest engine (Settings, Search, desk widgets) has no
   heartbeat: it still waits for WebView2's kind 2 event, raised once someone clicks into it.
-- **Lens-Live.bat ends the Claude app's Lens tools.** Its `taskkill /F /IM lens-ui.exe` also ends
-  `lens-ui.exe --mcp-stdio` helpers. End only what `quit-lens.ps1` counts as the shell Lens.
+- **Lens-Live.bat ended the Claude app's Lens tools** (fixed in 0.7.7). Lens-Live.bat and
+  Lens-Stable.bat now call `quit-lens.ps1 -Force`, which ends only the Lens on the desktop.
 
 ## Wave 3 (S3 and S4)
 

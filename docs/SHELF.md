@@ -125,8 +125,9 @@ Event: **`lens://clip/changed`**.
 **Storage.** `%APPDATA%\LensUI\clip\history.bin` and `%APPDATA%\LensUI\shelf\shelves.bin`.
 
 - **Container:** `LENSSEAL` · version · scheme (1 = DPAPI current user, with Lens-specific entropy) · payload.
-- **Unreadable files** (another user, corruption) are renamed to `*.unreadable`, never overwritten.
-- **Saves are atomic:** write to a temp file, then rename.
+- **Damaged files** (another user, corruption) are set aside as `<name>.unreadable-<time>`, never overwritten, and the last good copy (`<name>.bak`, sealed the same way) is used.
+- **A file Lens can't read right now** is tried again for about a second and never saved over. Lens's other stores share the rule: `src-tauri/src/keep/file.rs`.
+- **Saves are atomic:** write to a temp file, flush it to disk, then rename. The copy is written with every save, so a clip you delete is gone from both files, and **Clear all** removes everything.
 
 ## Retiring the old in-memory history
 
