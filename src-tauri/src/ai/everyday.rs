@@ -950,7 +950,7 @@ fn far_words(words: &str) -> usize {
         "tomorrow" if is(1, &["and", "or"]) && is(2, &["today", "tonight"]) => 3,
         // "Starting tomorrow", and nothing before it.
         "tomorrow" if words.len() < 4 && is(words.len() - 1, &["from", "starting", "beginning"]) => words.len(),
-        "weekly" | "monthly" | "yearly" => 1,
+        "weekly" | "monthly" | "yearly" if !is(1, &["the", "my", "our"]) => 1,
         "weekend" if is(1, &["this", "next", "on"]) => 2,
         "weekend" if is(2, &["on", "over"]) => 3,
         // "On the first of the month", "on the last friday of the month", "at the end of every month".
@@ -972,7 +972,9 @@ fn far_words(words: &str) -> usize {
     };
     // "On christmas day", "on her birthday". The "at" in "look at flights for christmas" isn't the day's.
     let feast = || {
-        let named = is(0, &["christmas", "easter", "halloween", "thanksgiving", "eve"]) || w(0).ends_with("day") && !is(0, &["holiday", "today", "everyday"]);
+        // "To reflect on my day" and "to look back on the day" are about today.
+        let this = is(0, &["day"]) && (is(1, &["my", "our"]) || is(1, &["the"]) && is(3, &["back", "reflect"]));
+        let named = is(0, &["christmas", "easter", "halloween", "thanksgiving", "eve"]) || w(0).ends_with("day") && !this && !is(0, &["holiday", "today", "everyday"]);
         let stop = (1..5).find(|i| words.len() > i + 1 && is(*i, &["for", "from", "about"])).unwrap_or(5);
         // "To buy a cake on friday for tom's birthday" is for Friday.
         if named && stop < 5 && day(stop + 1) {
@@ -996,6 +998,8 @@ fn far_words(words: &str) -> usize {
         "from" => !begins && (n == 1 && day(0) || long(0) && is(n - 1, &["this"])),
         // "The email from last friday", but not "on the last friday".
         "last" => n == 1 && day(0) && !is(2, &["every", "each", "the"]),
+        // "To pack my bag for the next day".
+        "the" => n == 2 && is(0, &["day"]) && is(3, &["for"]),
         _ => false,
     };
     if the_tasks && words.len() > n + 1 { 0 } else { n + half }
@@ -1005,6 +1009,36 @@ fn far_words(words: &str) -> usize {
 fn begins(words: &str) -> bool {
     let words = words.trim_start().trim_start_matches("remind me ");
     ["to start ", "to begin ", "to stop ", "to quit ", "to resume "].iter().any(|w| words.starts_with(w)) || ["starting from", "beginning from"].iter().any(|w| words.contains(w))
+}
+
+/// Words that make a day after them say when: "from next week", "until friday", "for a week", "except friday".
+fn says_when(word: &str) -> bool {
+    const WHEN: [&str; 17] = ["from", "starting", "beginning", "until", "till", "after", "since", "for", "in", "of", "within", "during", "over", "through", "throughout", "and", "or"];
+    const NOT: [&str; 14] = ["except", "excluding", "including", "besides", "but", "not", "than", "minus", "plus", "also", "only", "just", "it's", "is"];
+    WHEN.contains(&word) || NOT.contains(&word)
+}
+
+/// Whether the day at the end of what to do is a part of it, in a reminder that comes back: "to plan tomorrow every
+/// evening", "to read 10 pages a day every night", "to study for the test on friday every evening". Later than its
+/// days it says for how long or which not: "every day this week", "every day but sunday". Beside more than one day,
+/// "this week" could always say how long.
+fn of_the_habit(asked: &str, left: &str, days: u8) -> bool {
+    let time = left.rmatch_indices(" at ").find(|(i, w)| time_of(&left[i + w.len()..]).is_some());
+    let Some(task) = time.map(|(i, _)| &left[..i]).filter(|task| task.starts_with("remind me to ") && !begins(task)) else { return false };
+    let its_days = asked.split(' ').zip(left.split(' ')).take_while(|(a, b)| a == b).count();
+    if its_days != 2 && its_days < task.split(' ').count() {
+        return false;
+    }
+    let n = days.count_ones();
+    // "On monday every wednesday and friday" could be three days.
+    let named = |d: &str| (2..5).contains(&n) && DAYS.iter().any(|day| d.starts_with(day));
+    let weeks = [" this week", " next week", " this weekend", " next weekend"].iter().filter(|_| n == 1);
+    let mut ends = [" today", " tomorrow", " a day", " a week"].iter().chain(weeks);
+    let weekday = || DAYS.iter().filter(|d| !named(d)).find_map(|d| task.strip_suffix(d)?.strip_suffix(' ')).map(|w| [" on", " this", " next"].iter().find_map(|lead| w.strip_suffix(lead)).unwrap_or(w));
+    // "On the 28th", "on christmas eve", "on the day".
+    let date = || task.rsplit_once(" on ").filter(|(_, d)| !named(d) && far_words(&format!("on {d}")) >= d.split(' ').count()).map(|(what, _)| what);
+    let what = ends.find_map(|w| task.strip_suffix(w)).or_else(weekday).or_else(date);
+    what.is_some_and(|what| !says_when(what.rsplit(' ').next().unwrap_or("")))
 }
 
 /// "every evening at 9" is 21, and "every night at 1" is after midnight.
@@ -1129,7 +1163,8 @@ pub(super) fn alarm(t: &str) -> Option<RawIntent> {
     let (t, days, each) = take_days(&asked).unwrap_or((asked.clone(), 0, ""));
     // "Remind me on friday to plan next week" says which Friday. "To call mum next week on friday" doesn't.
     let first = t.strip_prefix("remind me ").is_some_and(|r| DAYS.iter().any(|d| r.trim_start_matches("on ").trim_start_matches("this ").starts_with(d)));
-    let (t, day) = day_of(&t);
+    let habit = days != 0 && of_the_habit(&asked, &t, days);
+    let (t, day) = if habit { (t, None) } else { day_of(&t) };
     // "An alarm for 6" gets somebody up; "remind me at 6" is after work.
     let dawn = if t.starts_with("remind me") { 7 } else { 5 };
     let make = |time: &str, label: &str| {
@@ -1201,7 +1236,7 @@ pub(super) fn alarm(t: &str) -> Option<RawIntent> {
     // "Every evening to plan the next day" and "tomorrow to buy a gift for the party on saturday" say when, so the
     // next day and Saturday are part of what to do. "To put the bins out every other week on fridays" doesn't.
     let word = |t: &str| t.split(' ').nth(2).map(str::to_string);
-    let repeats = days != 0 && (word(&asked) != word(&t) || [" every week", " each week", " weekly", " the next day"].iter().any(|w| about.ends_with(w)));
+    let repeats = habit || days != 0 && (word(&asked) != word(&t) || [" every week", " each week", " weekly", " the next day"].iter().any(|w| about.ends_with(w)));
     // "On weekdays from january 4" doesn't begin with the next one. "Every tuesday from ballet" does.
     let begins_on = |from: &str| {
         let words: Vec<&str> = from.split([' ', ',']).filter(|w| !w.is_empty()).skip(1).filter(|w| *w != "from" && *w != "in").collect();
@@ -1215,7 +1250,9 @@ pub(super) fn alarm(t: &str) -> Option<RawIntent> {
     // "To move the meeting to friday on monday" and "to check in for the flight on monday on sunday": the first
     // day is the meeting's, and the flight's.
     let the_tasks = day.is_some_and(|(own, _)| DAYS.iter().any(|d| [" to ", " from "].iter().any(|w| about.ends_with(&format!("{w}{d}"))) || about.ends_with(&format!(" on {d}")) && asked.contains(&format!(" on {d} on {own}"))));
-    let its_own = repeats || the_tasks || today(part) || day.is_some_and(|(d, _)| first || d == "today" || d == "tomorrow");
+    // "To call the bank this week on friday" and "to check the weather this weekend on thursday" are for that day.
+    let this = day.is_some() && [" this week", " this weekend"].iter().any(|w| about.strip_suffix(w).is_some_and(|a| !says_when(a.rsplit(' ').next().unwrap_or(""))));
+    let its_own = repeats || the_tasks || this || today(part) || day.is_some_and(|(d, _)| first || d == "today" || d == "tomorrow");
     // "To ring the vet tomorrow at 9 about the appointment on friday at 3" is at 9, and the 3 is the appointment's.
     let hour = |t: &str| t.split(' ').next().filter(|w| time_of(w).is_some()).map(str::to_string);
     let left: Vec<String> = about.split(" at ").skip(1).filter_map(hour).collect();
@@ -2506,6 +2543,26 @@ mod tests {
         ] {
             let said = format!("remind me {said}");
             assert_eq!((each(&said), alarm(&said).unwrap().arg_str("label")), (Some((h, days, false)), Some(label)), "{said}");
+        }
+        // It comes back on its own days, so a day said before them is part of what to do.
+        for (said, h, days, label) in [
+            ("to plan tomorrow every evening at 9", 21, 0x7F, "plan tomorrow"), ("every evening to write down what i did today at 9", 21, 0x7F, "write down what i did today"),
+            ("to read 10 pages a day every night at 9", 21, 0x7F, "read 10 pages a day"), ("to water the plants once a week on sundays at 9", 9, 0x40, "water the plants once a week"),
+            ("to go to the gym three times a week on mondays, wednesdays and fridays at 6", 18, 0x15, "go to the gym three times a week"), ("to review this week every friday at 4", 16, 0x10, "review this week"),
+            ("to study for the test on friday every evening at 7", 19, 0x7F, "study for the test on friday"), ("to study for the exam on the 28th every evening at 7", 19, 0x7F, "study for the exam on the 28th"),
+        ] {
+            let said = format!("remind me {said}");
+            assert_eq!((each(&said), alarm(&said).unwrap().arg_str("label")), (Some((h, days, false)), Some(label)), "{said}");
+        }
+        // How long it goes on, or a day it leaves out, isn't. "This week" beside every day could be how long.
+        for said in ["take my pills every day this week", "take my pills this week every day", "swim every day but sunday", "take my pills starting on the 28th every day", "go to yoga on monday every wednesday and friday", "put the bins out once a month on fridays", "start my course tomorrow every day"] {
+            assert_eq!(alarm(&format!("remind me to {said} at 9")), None, "{said}");
+        }
+        for (said, h, d, label) in [
+            ("call the bank this week on friday at 9", 9, "friday", "call the bank this week"), ("reflect on my day at 9pm", 21, "", "reflect on my day"),
+            ("pack my bag for the next day at 9pm", 21, "", "pack my bag for the next day"), ("join the weekly on tuesday at 10", 10, "tuesday", "join the weekly"),
+        ] {
+            assert_eq!(day(&format!("remind me to {said}")), is(h, d, label), "{said}");
         }
         // From then on, where the task is to start.
         assert_eq!(day("remind me to start my diet from monday at 8am"), is(8, "monday", "start my diet"));

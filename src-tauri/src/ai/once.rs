@@ -479,6 +479,11 @@ mod tests {
             let i = intent::parse(said).unwrap();
             assert_eq!((i.action, i.arg_num("hour"), i.arg_num("days"), i.arg_str("label")), ("set_alarm", Some(9.0), Some(127.0), Some("take my pills")), "{said}");
         }
+        for (said, days, label) in [("every friday at 9 remind me to write down what i did this week", 16.0, "write down what i did this week"), ("every morning at 9 remind me to plan what to do today", 127.0, "plan what to do today")] {
+            let i = intent::parse(said).unwrap();
+            assert_eq!((i.arg_num("hour"), i.arg_num("days"), i.arg_str("day"), i.arg_str("label")), (Some(9.0), Some(days), None, Some(label)), "{said}");
+        }
+        assert_eq!(intent::parse("every day at 9 remind me to swim except on friday"), None);
         // It rings: opening Timer at 7 is not what they asked for.
         for said in [
             "set an alarm every weekday at 7", "set an alarm at 7 every weekday", "set an alarm for 7 every weekday", "alarm every weekday at 7", "alarm at 7 every weekday", "every weekday at 7 set an alarm", "at 7 every weekday, set an alarm",
