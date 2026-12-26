@@ -36,6 +36,30 @@ pub fn clamp_icon_size(raw: u32) -> f64 {
     raw.clamp(DOCK_ICON_MIN, DOCK_ICON_MAX) as f64
 }
 
+/// The room other windows keep for a Dock that stays out, from its edge of the screen, in CSS px:
+/// its icons (the size picked for this style first, like `resolveDockIconSize` in
+/// `src/dock/styles.ts`), the plate round them, the app names under them (a full-width bar has them
+/// beside the icons) and the gap to the edge. Taskbar and Studio are solid from one side of the
+/// screen to the other, so they get what `DockSurface.css` draws and no more: anything over shows as
+/// a strip of the app behind. (Three of the looks in `kits.css` draw the Taskbar lower still.)
+pub fn dock_room(dock: &crate::config::DockConfig) -> f64 {
+    use crate::app::flyout_geom::{spans_edge, TASKBAR_H, UNIFIED_FLOAT_GAP};
+    let own = dock.icon_sizes.get(&dock.style).copied().filter(|s| (DOCK_ICON_MIN..=DOCK_ICON_MAX).contains(s));
+    let icons = clamp_icon_size(own.unwrap_or(dock.icon_size));
+    let names = if dock.show_labels && !spans_edge(&dock.style) { 16.0 } else { 0.0 };
+    let at_a_side = matches!(normalize_edge(&dock.position), "left" | "right");
+    let depth = match dock.style.as_str() {
+        "taskbar" if !at_a_side => TASKBAR_H,
+        "taskbar" | "studio" => {
+            let icons = if own.is_some() { icons } else { icons.min(36.0) };
+            icons + if at_a_side { 16.0 } else { 12.0 }
+        }
+        "unified" => icons + 20.0 + UNIFIED_FLOAT_GAP + names,
+        _ => icons + 26.0 + names,
+    };
+    depth + dock.grounded_margin_bottom as f64
+}
+
 /// Depth of the Dock window for a measured pill `(x, y, w, h)` in CSS px: the pill's own depth
 /// on its edge plus flyout room, in 8 px steps, never smaller than `DOCK_WINDOW_DEPTH` and never
 /// larger than `DOCK_WINDOW_DEPTH_MAX`. An unreported pill (zero size) keeps the default.
@@ -1163,6 +1187,49 @@ mod tests {
         assert_eq!(clamp_icon_size(0), 16.0);
         assert_eq!(clamp_icon_size(40), 40.0);
         assert_eq!(clamp_icon_size(5000), 96.0);
+    }
+
+    #[test]
+    fn the_room_kept_for_a_dock_follows_its_own_icon_size_and_names() {
+        let mut dock = crate::config::LensConfig::default().dock;
+        (dock.style, dock.icon_size, dock.grounded_margin_bottom) = ("floating".into(), 44, 6);
+        assert_eq!(dock_room(&dock), 44.0 + 26.0 + 6.0);
+        // A size picked for one style is that style's own (Settings › Dock & Bar), if it is one.
+        dock.icon_sizes = [("floating".into(), 72), ("slim".into(), 500)].into();
+        assert_eq!(dock_room(&dock), 72.0 + 26.0 + 6.0);
+        dock.style = "slim".into();
+        assert_eq!(dock_room(&dock), 44.0 + 26.0 + 6.0);
+        // App names stand under the icons, except on a full-width bar.
+        dock.show_labels = true;
+        assert_eq!(dock_room(&dock), 44.0 + 26.0 + 16.0 + 6.0);
+        dock.style = "studio".into();
+        assert_eq!(dock_room(&dock), 36.0 + 12.0 + 6.0);
+        // Unified: 9 px round the icons, a 1 px border, 8 px off the edge (DockSurface.css).
+        (dock.style, dock.show_labels) = ("unified".into(), false);
+        assert_eq!(dock_room(&dock), 44.0 + 9.0 * 2.0 + 2.0 + 8.0 + 6.0);
+    }
+
+    /// Windows-style, Classic Windows and Linux panel (src/themes/layouts.ts) stay out, right across
+    /// the screen. With more room than they draw, a strip of the app behind showed above them.
+    #[test]
+    fn a_bar_across_the_screen_gets_the_room_it_is_drawn_in() {
+        let mut dock = crate::config::LensConfig::default().dock;
+        (dock.icon_size, dock.grounded_margin_bottom) = (54, 0);
+        for (style, bottom, side) in [("taskbar", 48.0, 36.0 + 16.0), ("studio", 36.0 + 12.0, 36.0 + 16.0)] {
+            dock.style = style.into();
+            for (edge, room) in [("bottom", bottom), ("top", bottom), ("left", side), ("right", side)] {
+                dock.position = edge.into();
+                assert_eq!(dock_room(&dock), room, "{style} {edge}");
+            }
+        }
+        // Its own icon size, past the 36 px that the shared one stops at here. The Taskbar's height is fixed.
+        dock.icon_sizes = [("studio".into(), 60), ("taskbar".into(), 60)].into();
+        dock.position = "bottom".into();
+        assert_eq!(dock_room(&dock), 60.0 + 12.0);
+        dock.style = "taskbar".into();
+        assert_eq!(dock_room(&dock), 48.0);
+        dock.position = "left".into();
+        assert_eq!(dock_room(&dock), 60.0 + 16.0);
     }
 
     #[test]

@@ -229,7 +229,7 @@ try {
   const any = surfaces(s).dock;
   const appVersion = JSON.parse(readFileSync(join(root, "src-tauri/tauri.conf.json"), "utf8")).version;
   await setConfig(s, (c) => { c.onboardingCompleted = true; c.setupSeenVersion = appVersion; c.func.targetMonitor = "cursor"; });
-  for (const f of ["settings", "palette", "quicksettings", "launcher", "widgets"]) await invoke(any, "hide_surface", { label: f }).catch(() => {});
+  for (const f of ["setup", "settings", "palette", "quicksettings", "launcher", "widgets"]) await invoke(any, "hide_surface", { label: f }).catch(() => {});
   await sleep(800);
   const original = await invoke(any, "get_config");
   const x = await extraDock(s);

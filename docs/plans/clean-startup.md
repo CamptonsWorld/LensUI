@@ -60,7 +60,8 @@ at a real sign-in.
   `fit_setup_to_screen`), so nothing of Windows shows round it and nothing on Windows changes
   (clean-PC check, 0.7.3). Sized to the whole display without that, it went under the
   always-on-top taskbar and Back and Next were hidden (0.7.2 real-PC check). Opened again later,
-  setup fills the work area as an ordinary window.
+  setup fills the work area as an ordinary window: a Dock or Top Bar that hides slides away from it,
+  and it leaves room for one that stays (Dock Auto-hide: Never, Top Bar Auto-hide: Always show).
 - **Hide the Windows taskbar is a choice.** It is Lens's default, so the "already on" rule never
   offered it; a first setup now shows it on the Choose page, ticked, tagged Changes Windows
   (`flow.ts` `ON_BY_DEFAULT`). Unticked, Finish keeps the taskbar; ticked (or Skip), it goes when

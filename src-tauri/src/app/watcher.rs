@@ -388,9 +388,12 @@ pub(crate) fn set_own_app_window(hwnd: isize, is_app: bool) {
 /// made full screen over a Dock. Registered as app windows when built (app/setup.rs), so a
 /// maximised Now Playing on another display hides that display's "overlap" Dock like any app
 /// did. Before, the Dock on Campton's 175% display stayed out over a maximised Now Playing all
-/// session ("dock-m2560_m517: hide=overlap covered=false"). Flyouts, Settings (it docks onto
-/// the Dock), Search and Snip are not here: they never cover a Dock as an app would.
-pub(crate) const OWN_APP_LABELS: [&str; 5] = ["nowplaying", "studio", "apps", "cleaner", "arcade"];
+/// session ("dock-m2560_m517: hide=overlap covered=false"). The same for Lens setup, the setup of
+/// one feature and the Pet maker, which fill the screen: the Dock and the Top Bar lay over What's
+/// new after an update (0.7.7 update test). Flyouts, Settings (it docks onto the Dock), Search and
+/// Snip are not here: they never cover a Dock as an app would.
+pub(crate) const OWN_APP_LABELS: [&str; 8] =
+    ["nowplaying", "studio", "apps", "cleaner", "arcade", "setup", "featuresetup", "petmaker"];
 
 /// Pure: whether the Lens window with this label covers a Dock like another app's window.
 pub(crate) fn is_own_app_label(label: &str) -> bool {
@@ -403,6 +406,13 @@ pub(crate) fn owner_counts_for_overlap(pid: u32, self_pid: u32, hwnd: isize, own
     pid != self_pid || own_app_windows.contains(&hwnd)
 }
 
+/// Pure: one of Lens's own app windows, as the overlap test takes it. Setup puts its page right on
+/// the edges of its display, so the 1 px Windows draws round it lies on the displays beside it, and
+/// their Dock or Top Bar must not slide away for that.
+fn own_rect((l, t, r, b): OverlapRect) -> OverlapRect {
+    (l + 4, t + 4, r - 4, b - 4)
+}
+
 /// Every visible, non-minimised, non-cloaked, titled, non-tool app window that is not Lens's own
 /// (Lens Browser counts, since it is an app window to the person). Candidates come from the
 /// window-state thread (window_store.rs) instead of enumerating every window; an EnumWindows pass
@@ -413,7 +423,7 @@ pub(crate) fn collect_overlap_rects() -> Vec<OverlapRect> {
     match crate::window_store::overlap_rects_live() {
         Some(mut rects) => {
             let own = OWN_APP_WINDOWS.lock().unwrap_or_else(|e| e.into_inner()).clone();
-            rects.extend(own.into_iter().filter_map(crate::window_store::live_overlap_rect));
+            rects.extend(own.into_iter().filter_map(crate::window_store::live_overlap_rect).map(own_rect));
             rects
         }
         None => enum_overlap_rects(),
@@ -493,7 +503,8 @@ pub(crate) fn enum_overlap_rects() -> Vec<OverlapRect> {
         if (r.right - r.left) < 120 || (r.bottom - r.top) < 80 {
             return BOOL(1);
         }
-        ctx.out.push((r.left, r.top, r.right, r.bottom));
+        let rect = (r.left, r.top, r.right, r.bottom);
+        ctx.out.push(if pid == ctx.self_pid { own_rect(rect) } else { rect });
         BOOL(1)
     }
 
@@ -2973,8 +2984,9 @@ mod own_app_window_tests {
 
     #[test]
     fn lens_app_windows_cover_a_dock_but_its_own_surfaces_do_not() {
-        // Campton's 175% display: Now Playing maximised there, its Dock stayed out all session.
-        for l in ["nowplaying", "studio", "apps", "cleaner", "arcade"] {
+        // Campton's 175% display: Now Playing maximised there, its Dock stayed out all session. And
+        // What's new after an update: it fills the screen, with the Dock and the Top Bar over it.
+        for l in ["nowplaying", "studio", "apps", "cleaner", "arcade", "setup", "featuresetup", "petmaker"] {
             assert!(is_own_app_label(l), "{l}");
         }
         for l in ["dock", "dock-m2560_m517", "topbar", "settings", "palette", "snip", "dockmenu", "quicksettings", "widgets"] {
@@ -2985,6 +2997,19 @@ mod own_app_window_tests {
         let labels: Vec<&str> = conf["app"]["windows"].as_array().unwrap().iter().filter_map(|w| w["label"].as_str()).collect();
         for l in OWN_APP_LABELS {
             assert!(labels.contains(&l), "{l} is not a window in tauri.conf.json");
+        }
+    }
+
+    #[test]
+    fn a_page_as_big_as_its_display_moves_only_the_bars_of_that_display() {
+        // Setup on a 1920x1080 display, with the 1 px Windows draws round it.
+        let setup = [own_rect((-1, -1, 1921, 1081))];
+        for own_bar in [(0, 0, 1920, 34), (700, 1016, 1200, 1080)] {
+            assert!(rects_overlap(&setup, own_bar), "{own_bar:?}");
+        }
+        // The Top Bars left, right and below, and the Dock of a display above.
+        for other in [(-1920, 0, 0, 34), (1920, 0, 3840, 34), (0, 1080, 1920, 1114), (700, -64, 1200, 0)] {
+            assert!(!rects_overlap(&setup, other), "{other:?}");
         }
     }
 
