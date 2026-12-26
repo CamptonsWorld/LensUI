@@ -43,11 +43,11 @@ describe("a minute's notice", () => {
     const plain = (id: string) => ({ id });
     const notice = { id: "n", actions: [stop] };
     const ids = (all: { id: string }[]) => all.map((x) => x.id).join(" ");
-    // Newer ones push the oldest plain one out, and never the notice.
-    expect(ids(withNew([notice, plain("a"), plain("b"), plain("c")], plain("d")))).toBe("n b c d");
-    expect(ids(withNew([plain("a"), notice, plain("b"), plain("c")], plain("d")))).toBe("n b c d");
+    // Newer ones push the oldest plain one out, and never the notice: it is lowest, and they come in above it.
+    expect(ids(withNew([notice, plain("a"), plain("b"), plain("c")], plain("d")))).toBe("b c d n");
+    expect(ids(withNew([plain("a"), notice, plain("b"), plain("c")], plain("d")))).toBe("b c d n");
     expect(ids(withNew([plain("a"), plain("b"), plain("c"), plain("d")], plain("e")))).toBe("b c d e");
-    expect(ids(withNew([plain("a"), notice], plain("b")))).toBe("a n b");
+    expect(ids(withNew([plain("a"), notice], plain("b")))).toBe("a b n");
     // The same one again takes its own place.
     expect(ids(withNew([plain("a"), notice, plain("b"), plain("c")], notice))).toBe("a b c n");
     // No X on it, and a press beside Stop leaves it up.

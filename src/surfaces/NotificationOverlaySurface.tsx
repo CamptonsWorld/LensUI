@@ -109,12 +109,14 @@ const AFTER_HOVER_MS = 1500;
 /** At most this many at once; an older one makes room. */
 const MOST = 4;
 
-/** Pure: what is up once `n` has come. A minute's notice never makes room: it is the one way to stop what comes. */
+/** Pure: what is up once `n` has come. A minute's notice is the one way to stop what comes, so it never makes
+ *  room, and it stays lowest: the window ends above, and three long answers fill more than it has. */
 export function withNew<T extends Pick<LensNotification, "id" | "actions">>(shown: T[], n: T): T[] {
+  const plain = (x: T) => noticeOf(x) === null;
   const rest = shown.filter((x) => x.id !== n.id);
-  const plain = rest.filter((x) => noticeOf(x) === null);
-  const gone = plain.slice(0, Math.max(0, rest.length - (MOST - 1)));
-  return [...rest.filter((x) => !gone.includes(x)), n];
+  const gone = rest.filter(plain).slice(0, Math.max(0, rest.length - (MOST - 1)));
+  const up = [...rest.filter((x) => !gone.includes(x)), n];
+  return [...up.filter(plain), ...up.filter((x) => !plain(x))];
 }
 
 interface Clock {
