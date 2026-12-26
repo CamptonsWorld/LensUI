@@ -330,10 +330,12 @@ Settings (from the gear, or anywhere, when it joins the Dock) and the Dock's sea
 Resting the pointer on the Top Bar's Volume or gear button opens its flyout without a click (Campton, 2026-12-05). Passing over them on the way somewhere else never opens anything.
 
 - **Intent, then open.** The pointer has to stay on the button for 350 ms and be nearly still (under 7 px of movement per 100 ms check). Then the flyout opens on its usual glide (`--lens-ease-open`, `--lens-dur-open`), without taking focus from the app in front. Mouse only: pen and touch open by tap.
+- **The pointer comes to the button.** When Lens starts, or a hidden bar slides in under a pointer waiting at the top edge, the button came to the pointer: nothing opens until the pointer moves on it. If the flyout is still being built, it opens only if the pointer is still on the button when it's ready.
+- **Ready before it's asked for.** A pop-out's page sleeps while hidden. It wakes when the pointer reaches a control that opens it (`data-opens`), shows its last known values at once, and asks Windows for new ones.
 - **Close when you leave.** It closes once the pointer has been off both the button and the flyout for 300 ms, on `--lens-ease-close` over `--lens-dur-close`. Moving from the button down into the flyout, or between Volume and the gear (which switches the tab in place), keeps it open.
 - **Using it pins it.** A press inside the flyout, or a click on its button, keeps it open like one opened by a click; it then closes the usual way (click away, Escape, or click the button again).
 - **Never over something else.** A hover doesn't open the flyout while Search, the Launcher, Settings, Widgets or Overview is open.
-- **Where.** The intent check is `src/topbar/hoverOpen.ts`; Lens Core's `qs_hover_cmd` (`commands/surfaces.rs`) opens it and watches the real cursor to close it, since the flyout is its own window. Checked by `src/__tests__/topbarHoverOpen.test.ts` and the Rust tests beside `qs_hover_should_close`.
+- **Where.** The intent check is `src/topbar/hoverOpen.ts`; Lens Core's `qs_hover_cmd` (`commands/surfaces.rs`) opens it and watches the real cursor to close it, since the flyout is its own window. Checked by `src/__tests__/topbarHoverOpen.test.ts`, `tools/robust/popouts-ready.mjs` and the Rust tests beside `qs_hover_should_close`.
 
 ### 5.0.1 Other motion tokens
 

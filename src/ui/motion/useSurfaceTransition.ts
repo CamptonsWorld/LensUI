@@ -11,6 +11,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { quiet } from "../../failsafe/calls";
 import { duration } from "./tokens";
 
 export type SurfacePhase = "is-open" | "is-pre-open" | "is-closing";
@@ -61,6 +62,8 @@ export function useSurfaceTransition(label: string): SurfacePhase {
   useEffect(() => {
     let raf1 = 0;
     let raf2 = 0;
+    let heard = false;
+    let alive = true;
     const open = () => {
       window.clearTimeout(exitTimer.current);
       setPhase("is-pre-open");
@@ -72,6 +75,7 @@ export function useSurfaceTransition(label: string): SurfacePhase {
     const unlisten = listen<GlideEvent>("lens://surface-glide", (e) => {
       const p = e.payload;
       if (!p || p.label !== label) return;
+      heard = true;
       if (p.state === "closing") {
         cancelAnimationFrame(raf1);
         cancelAnimationFrame(raf2);
@@ -84,7 +88,17 @@ export function useSurfaceTransition(label: string): SurfacePhase {
         open();
       }
     });
+    // A page just built is still hidden: it waits in its entry pose, so the first frame anyone sees
+    // is the start of the glide and not the finished panel. Lens Core says whether that holds (a
+    // page loaded again while its window is up stays open); a glide heard meanwhile wins.
+    unlisten
+      .then(() => invoke<boolean>("surface_rests_closed_cmd", { label }))
+      .then((rests) => {
+        if (rests === true && alive && !heard) setPhase("is-pre-open");
+      })
+      .catch(quiet);
     return () => {
+      alive = false;
       cancelAnimationFrame(raf1);
       cancelAnimationFrame(raf2);
       window.clearTimeout(exitTimer.current);

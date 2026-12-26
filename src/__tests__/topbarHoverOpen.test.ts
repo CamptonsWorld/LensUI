@@ -37,6 +37,7 @@ describe("Top Bar hover-to-open", () => {
   test("resting on the button opens after the delay, once", () => {
     const { phases, intent, advance } = setup();
     intent.enter(100, 10);
+    intent.move(103, 11);
     advance(HOVER_OPEN_MS - HOVER_POLL_MS);
     expect(phases).toEqual(["over"]);
     advance(HOVER_POLL_MS * 3);
@@ -52,6 +53,19 @@ describe("Top Bar hover-to-open", () => {
     intent.leave();
     advance(2000);
     expect(phases).toEqual(["over", "leave"]);
+  });
+
+  test("a button that comes to a still pointer opens nothing until the pointer moves on it", () => {
+    // Lens starting, or a hidden bar sliding in under a pointer waiting at the top edge.
+    const { phases, intent, advance } = setup();
+    intent.enter(100, 10);
+    intent.move(100, 10); // the browser sends one of these when the page moves under the pointer
+    intent.move(101, 10);
+    advance(5000);
+    expect(phases).toEqual(["over"]);
+    intent.move(104, 10);
+    advance(HOVER_POLL_MS * 2);
+    expect(phases).toEqual(["over", "open"]);
   });
 
   test("a pointer still moving across the button doesn't open it", () => {

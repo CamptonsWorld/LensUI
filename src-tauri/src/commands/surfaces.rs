@@ -614,13 +614,18 @@ pub(crate) struct QsHover {
     pub on_button: bool,
     /// Bumped by each hover open, so an older watcher stops.
     pub generation: u64,
+    /// A click waits for the flyout to be built (start-up, first use): a hover never takes its place.
+    pub click_waits: Option<std::time::Instant>,
 }
+
+/// A waiting click older than this was dropped (its window could not be built).
+const QS_CLICK_WAIT_LIMIT: Duration = Duration::from_secs(35);
 
 pub(crate) const QS_HOVER_GRACE_MS: u128 = 300;
 const QS_HOVER_TICK_MS: u64 = 60;
 
 static QS_HOVER: std::sync::Mutex<QsHover> =
-    std::sync::Mutex::new(QsHover { active: false, on_button: false, generation: 0 });
+    std::sync::Mutex::new(QsHover { active: false, on_button: false, generation: 0, click_waits: None });
 
 pub(crate) fn qs_hover_state() -> std::sync::MutexGuard<'static, QsHover> {
     QS_HOVER.lock().unwrap_or_else(|e| e.into_inner())
@@ -653,12 +658,27 @@ fn cursor_over(app: &AppHandle, win: &tauri::WebviewWindow) -> bool {
     c.x >= p.x as f64 && c.y >= p.y as f64 && c.x < (p.x + sz.width as i32) as f64 && c.y < (p.y + sz.height as i32) as f64
 }
 
+/// Pure (tested): whether the pointer is on a hover button. The page says so (`reported`), and its
+/// word stands only while the real cursor is on the bar: a bar that hides under the pointer may
+/// never report "leave". `on_bar` is `None` when Windows doesn't say.
+pub(crate) fn qs_hover_on_button(reported: bool, on_bar: Option<bool>) -> bool {
+    reported && on_bar.unwrap_or(true)
+}
+
+/// Whether the pointer rests on one of the Top Bar's hover buttons right now.
+fn qs_hover_still_on(app: &AppHandle) -> bool {
+    let reported = qs_hover_state().on_button;
+    let bars: Vec<tauri::WebviewWindow> =
+        app.webview_windows().into_iter().filter(|(l, _)| l == "topbar" || l.starts_with("topbar-")).map(|(_, w)| w).collect();
+    let on_bar = (reported && app.cursor_position().is_ok() && !bars.is_empty()).then(|| bars.iter().any(|b| cursor_over(app, b)));
+    qs_hover_on_button(reported, on_bar)
+}
+
 /// Marks the flyout as hover-opened and watches the cursor until it closes, is clicked, or hides.
 fn qs_hover_watch(app: &AppHandle) {
     let generation = {
         let mut h = qs_hover_state();
         h.active = true;
-        h.on_button = true;
         h.generation = h.generation.wrapping_add(1);
         h.generation
     };
@@ -667,13 +687,13 @@ fn qs_hover_watch(app: &AppHandle) {
         let mut outside_since: Option<std::time::Instant> = None;
         loop {
             thread::sleep(Duration::from_millis(QS_HOVER_TICK_MS));
-            let on_button = {
+            {
                 let h = qs_hover_state();
                 if !h.active || h.generation != generation {
                     return;
                 }
-                h.on_button
-            };
+            }
+            let on_button = qs_hover_still_on(&app);
             let Some(qs) = app.get_webview_window("quicksettings") else { return };
             if !qs.fast_is_visible().unwrap_or(false) || qs.fast_is_minimized().unwrap_or(false) {
                 qs_hover_state().active = false;
@@ -762,10 +782,24 @@ fn open_quicksettings(
     let anchor_mode = anchor.unwrap_or_else(|| "top-right".into());
     let (retry_tab, retry_section, retry_anchor) =
         (tab.clone(), section.clone(), anchor_mode.clone());
+    {
+        let mut h = qs_hover_state();
+        if !hover {
+            h.click_waits = Some(std::time::Instant::now());
+        } else if h.click_waits.is_some_and(|at| at.elapsed() < QS_CLICK_WAIT_LIMIT) {
+            return; // the click opens it, on its own tab, and keeps it open
+        }
+    }
     if let Some(qs) = ensure_window(&app, "quicksettings", move |a| {
+        // The build took a moment (Lens starting, the first use). A hover opens the flyout only if
+        // the pointer is still there: it used to pop up by itself, with nobody near the button.
+        if hover && !qs_hover_still_on(&a) {
+            return;
+        }
         let st = a.state::<AppState>();
         open_quicksettings(a.clone(), st, retry_tab, retry_section, Some(retry_anchor), hover)
     }) {
+        qs_hover_state().click_waits = None;
         let qs_open_now = qs.fast_is_visible().unwrap_or(false) && !qs.fast_is_minimized().unwrap_or(false);
         if hover {
             if qs_open_now {
@@ -894,6 +928,30 @@ pub(crate) fn surface_ready_cmd(label: String) {
     // A window that stepped aside when its renderer failed comes back now (app/renderer.rs).
     crate::app::renderer::page_back(&label);
     surface_ready_set().lock().unwrap_or_else(|e| e.into_inner()).insert(label);
+}
+
+/// Pop-outs that only ever open through [`glide_show_surface`]. Not Search: from the Dock it is
+/// shown without the glide, so its page has to stand in its open pose.
+const GLIDE_ONLY: [&str; 5] = ["quicksettings", "settings", "widgets", "launcher", "overview"];
+
+/// A pop-out's page has just begun to listen and asks how to stand. `true`: its window is hidden and
+/// will glide in, so the page waits see-through. It used to wait fully drawn, and its first open
+/// after a start flashed the finished panel before the glide began.
+#[tauri::command]
+pub(crate) async fn surface_rests_closed_cmd(app: AppHandle, label: String) -> bool {
+    GLIDE_ONLY.contains(&label.as_str())
+        && crate::app::surface_state::is_settled(&label)
+        && app.get_webview_window(&label).is_some_and(|w| !w.fast_is_visible().unwrap_or(true))
+}
+
+/// The pointer reached a control that opens `label` (`data-opens`, src/ui/motion/origin.ts). A page
+/// suspended while hidden wakes now, during the moment it takes to press or rest, so the pop-out
+/// opens ready. Nothing is shown, and a page nobody opens goes back to sleep.
+#[tauri::command]
+pub(crate) async fn surface_warm_cmd(app: AppHandle, label: String) {
+    if crate::app::suspend::SUSPENDABLE.contains(&label.as_str()) {
+        crate::app::suspend::wake(&app, &label);
+    }
 }
 
 /// The Settings page last asked for (`lens://settings-tab`, sent by any page or by Lens itself), and when.
@@ -1290,6 +1348,33 @@ mod toggle_tests {
         assert!(!qs_hover_should_close(false, true, 10_000));
         assert!(!qs_hover_should_close(false, false, QS_HOVER_GRACE_MS - 1));
         assert!(qs_hover_should_close(false, false, QS_HOVER_GRACE_MS));
+    }
+
+    #[test]
+    fn a_hover_counts_only_while_the_pointer_is_on_the_bar() {
+        assert!(qs_hover_on_button(true, Some(true)));
+        assert!(!qs_hover_on_button(true, Some(false)), "the bar hid, or the pointer left while Lens was busy");
+        assert!(!qs_hover_on_button(false, Some(true)), "on the bar, not on the button");
+        assert!(qs_hover_on_button(true, None), "Windows doesn't say: the page's word stands");
+    }
+
+    #[test]
+    fn a_hover_that_waited_for_the_build_asks_again_and_never_replaces_a_click() {
+        let src = include_str!("surfaces.rs").replace("\r\n", "\n");
+        let open = &src[src.find("\nfn open_quicksettings(").unwrap()..];
+        let open = &open[..open.find("\n}\n").unwrap()];
+        let build = open.find("ensure_window(&app, \"quicksettings\"").unwrap();
+        assert!(open.find("h.click_waits.is_some_and").unwrap() < build);
+        let again = open.find("if hover && !qs_hover_still_on(&a)").unwrap();
+        assert!(build < again && again < open.find("Some(retry_anchor), hover)").unwrap());
+    }
+
+    #[test]
+    fn only_pop_outs_that_always_glide_wait_see_through() {
+        for label in GLIDE_ONLY {
+            assert!(has_glide_page(label));
+        }
+        assert!(!GLIDE_ONLY.contains(&"palette"), "the Dock's search shows it without the glide");
     }
 
     #[test]

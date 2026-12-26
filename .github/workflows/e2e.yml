@@ -170,6 +170,10 @@ jobs:
         if: always()
         run: node tools/robust/flyout-close.mjs
 
+      - name: Pop-outs open ready, and only for a pointer that came to the button
+        if: always()
+        run: node tools/robust/popouts-ready.mjs
+
       - name: Selection bar opens and closes without a flash, readable in every finish
         if: always()
         run: node tools/robust/selection-bar.mjs

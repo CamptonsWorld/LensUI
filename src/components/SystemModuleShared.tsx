@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { keepAnswer, lastAnswer } from "../utils/lastAnswer";
 import "./SystemModules.css";
 import type * as Gen from "../types/generated";
 
@@ -55,10 +56,11 @@ export function samePolled(a: unknown, b: unknown): boolean {
 
 /**
  * Polls a backend command while the window is visible. Returns [data, refresh, error].
+ * Starts from the last answer it had, and asks again as the window comes back.
  * `intervalMs` of 0 means "load once" (plus refresh on window focus).
  */
 export function usePolled<T>(cmd: string, args: Record<string, unknown> | undefined, intervalMs: number) {
-  const [data, setData] = useState<T | null>(null);
+  const [data, setData] = useState<T | null>(() => lastAnswer<T>(cmd, args));
   const [error, setError] = useState<string | null>(null);
   const argsKey = JSON.stringify(args ?? {});
   const argsRef = useRef(args);
@@ -67,6 +69,7 @@ export function usePolled<T>(cmd: string, args: Record<string, unknown> | undefi
   const refresh = useCallback(() => {
     return invoke<T>(cmd, argsRef.current ?? {})
       .then((v) => {
+        keepAnswer(cmd, argsRef.current, v);
         // An unchanged answer keeps the old object, so a poll costs no render.
         setData((cur) => (samePolled(cur, v) ? cur : v));
         setError(null);
@@ -82,6 +85,10 @@ export function usePolled<T>(cmd: string, args: Record<string, unknown> | undefi
     refresh();
     const onFocus = () => refresh();
     window.addEventListener("focus", onFocus);
+    const onBack = () => {
+      if (!document.hidden) refresh();
+    };
+    document.addEventListener("visibilitychange", onBack);
     const t =
       intervalMs > 0
         ? window.setInterval(() => {
@@ -90,6 +97,7 @@ export function usePolled<T>(cmd: string, args: Record<string, unknown> | undefi
         : 0;
     return () => {
       window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onBack);
       if (t) window.clearInterval(t);
     };
   }, [refresh, intervalMs]);

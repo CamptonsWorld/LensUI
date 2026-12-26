@@ -9,12 +9,13 @@ import type { BluetoothState, MonitorBrightness, NightLightSchedule, RunningWind
 import { bluetoothTile, displayTile, latestOnly, soundTile, thumbsWanted, wifiTile } from "./live";
 import "./live.css";
 import { oops } from "../ui/oops";
+import { keepAnswer, lastAnswer } from "../utils/lastAnswer";
 
 const visible = () => document.visibilityState === "visible";
 
-/** Polls a command while the window is visible. */
-function usePoll<T>(cmd: string, ms: number, initial: T | null = null): [T | null, () => void, boolean] {
-  const [v, setV] = useState<T | null>(initial);
+/** Polls a command while the window is visible. Starts from its last answer, and asks again as the window comes back. */
+function usePoll<T>(cmd: string, ms: number): [T | null, () => void, boolean] {
+  const [v, setV] = useState<T | null>(() => lastAnswer<T>(cmd));
   // Failed (or answered nothing) on the last try: the row says so instead of "Reading…" for ever.
   const [failed, setFailed] = useState(false);
   const load = useMemo(
@@ -22,6 +23,7 @@ function usePoll<T>(cmd: string, ms: number, initial: T | null = null): [T | nul
       invoke<T>(cmd)
         .then((r) => {
           setFailed(r == null);
+          keepAnswer(cmd, undefined, r);
           setV(r ?? null);
         })
         .catch(() => setFailed(true)),
@@ -30,7 +32,12 @@ function usePoll<T>(cmd: string, ms: number, initial: T | null = null): [T | nul
   useEffect(() => {
     load();
     const t = window.setInterval(() => visible() && load(), ms);
-    return () => window.clearInterval(t);
+    const back = () => visible() && load();
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener("visibilitychange", back);
+    };
   }, [load, ms]);
   return [v, load, failed];
 }

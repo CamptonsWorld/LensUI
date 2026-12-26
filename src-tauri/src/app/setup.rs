@@ -43,10 +43,12 @@ pub(crate) const LAZY_LABELS: [&str; 21] = [
     "cleaner",
     // Lens setup, full screen: built at start-up only when the setup is due, else on first use.
     "setup",
+    // First of the pop-outs: a rest of the pointer on the Top Bar opens it, so it is the one most
+    // likely to be asked for while Lens is still starting.
+    "quicksettings",
     "settings",
     "palette",
     "widgets",
-    "quicksettings",
     "launcher",
     "overview",
     "command",
@@ -713,9 +715,15 @@ fn build_lazy_windows(handle: &AppHandle, labels: &[&'static str]) {
             setup_building().lock().unwrap_or_else(|e| e.into_inner()).remove(label);
         };
         let started = crate::failsafe::thread::spawn(move || {
-            let _ = build_window_from_config(&h, label);
-            done();
+            let built = build_window_from_config(&h, label).is_some();
+            // The next build starts now, but the marks stay on until this page listens. Taken off
+            // at once, a press in between showed the window over a page that had not heard it: an
+            // empty panel, then the wrong tab, with no glide (2026-12-26).
             let _ = tx.send(());
+            if built && label != "setup" {
+                wait_for_page(label, PAGE_READY_LIMIT);
+            }
+            done();
         });
         if !started {
             done();

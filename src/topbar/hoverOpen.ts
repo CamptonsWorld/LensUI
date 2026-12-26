@@ -1,7 +1,9 @@
 // Top Bar hover-to-open (DESIGN.md §5.0.3): resting the pointer on the Volume or Quick settings
 // button opens its flyout without a click. Passing over the buttons on the way somewhere else
 // never opens anything: the pointer has to stay on the button for `HOVER_OPEN_MS` and be nearly
-// still (it moved less than `HOVER_SENSITIVITY_PX` in the last `HOVER_POLL_MS`). Closing after
+// still (it moved less than `HOVER_SENSITIVITY_PX` in the last `HOVER_POLL_MS`). The pointer has to
+// come to the button: a button that comes to the pointer (Lens starting, a hidden bar sliding in
+// while the pointer waits at the top edge) opens nothing until the pointer moves on it. Closing after
 // the pointer leaves the button and the flyout is decided by Lens Core (`qs_hover_cmd` in
 // commands/surfaces.rs), since the flyout is its own window and only Core sees the real cursor
 // over both.
@@ -14,6 +16,8 @@ export const HOVER_OPEN_MS = 350;
 export const HOVER_POLL_MS = 100;
 /** Moving less than this between two checks counts as resting. */
 export const HOVER_SENSITIVITY_PX = 7;
+/** Moving at least this far on the button shows a person brought the pointer there. */
+export const HOVER_ARRIVE_PX = 2;
 
 export type HoverPhase = "over" | "open" | "leave";
 
@@ -42,6 +46,9 @@ export function createHoverIntent(report: (phase: HoverPhase) => void, timers: T
   let lastX = 0;
   let lastY = 0;
   let inside = false;
+  let enterX = 0;
+  let enterY = 0;
+  let arrived = false;
 
   const stop = () => {
     if (timer !== null) timers.clear(timer);
@@ -54,7 +61,7 @@ export function createHoverIntent(report: (phase: HoverPhase) => void, timers: T
     const still = Math.hypot(x - lastX, y - lastY) < HOVER_SENSITIVITY_PX;
     lastX = x;
     lastY = y;
-    if (still && timers.now() - started >= HOVER_OPEN_MS) {
+    if (arrived && still && timers.now() - started >= HOVER_OPEN_MS) {
       report("open");
       return;
     }
@@ -65,6 +72,9 @@ export function createHoverIntent(report: (phase: HoverPhase) => void, timers: T
     enter(px: number, py: number) {
       stop();
       inside = true;
+      arrived = false;
+      enterX = px;
+      enterY = py;
       started = timers.now();
       x = lastX = px;
       y = lastY = py;
@@ -74,6 +84,7 @@ export function createHoverIntent(report: (phase: HoverPhase) => void, timers: T
     move(px: number, py: number) {
       x = px;
       y = py;
+      if (Math.hypot(px - enterX, py - enterY) >= HOVER_ARRIVE_PX) arrived = true;
     },
     press() {
       stop();
