@@ -146,14 +146,6 @@ export const BUILD_INFO: unknown = {
     "known_issues": [
       "Hardly tried on Windows 10 and on laptops yet. Lens has mostly been used on one Windows 11 PC. If something looks off on yours, say which Windows you have, and what Scale is set to in its display settings.",
       "Lens Browser is not a full browser yet. It has no private window, no extensions and no second window. Keep your usual browser next to it.",
-      "Some sign-in and payment windows don't open in Lens Browser. On some sites the button does nothing. Use your usual browser for that site.",
-      "Closing Lens Browser can end a download. Keep its window open until the file is there.",
-      "Lens Browser takes some keys from web pages. Ctrl+K in Slack or Google Docs opens Lens's own search. On German, Swedish and similar keyboards, the key for ~ or \\ zooms the page: Ctrl+0 puts it back.",
-      "Lens's window buttons don't work on apps that run as administrator. Task Manager is one. Press Alt+F4 to close it, or give it its own buttons back in Settings › Windows & Keys › Window styling.",
-      "Night light can stay on after Lens closes. Turn it off before you quit Lens. If the screen is still orange, start Lens and turn Night light on and off.",
-      "Clipboard history keeps only a small preview of a picture. Choosing a picture there pastes nothing. Copy the picture again instead.",
-      "Feeds don't refresh by themselves. Press Refresh to get what's new.",
-      "An app you unpin from the Dock can come back. The Dock also picks up what is pinned to the Windows taskbar. Unpin the app there too.",
       "Voice commands are in English only. Lens can write down what you say in other languages, but it only knows its commands in English.",
       "Updating closes Lens. The installer closes Lens to update it, so save your work first."
     ]

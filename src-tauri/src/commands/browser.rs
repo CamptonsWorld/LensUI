@@ -337,6 +337,9 @@ pub async fn browser_tab_sleep(app: AppHandle, id: String) -> Result<BrowserView
         if rt().state.active_tab.as_deref() == Some(id.as_str()) {
             return Err("The tab you're looking at can't sleep.".into());
         }
+        if host::is_downloading(&rt().downloads, &id) {
+            return Err("This tab is still downloading a file. It can sleep once that's done.".into());
+        }
         host::sleep_tabs(&app, &[id]);
         Ok(host::view_of(&rt()))
     })
@@ -395,7 +398,7 @@ pub async fn browser_tabs_to_space(app: AppHandle, ids: Vec<String>, space: Stri
     blocking(move || {
         let moved = rt().state.move_to_space(&ids, &space)?;
         for id in &moved {
-            host::close_view(id);
+            host::close_view_now(&app, id);
         }
         changed(&app)
     })
@@ -576,7 +579,7 @@ pub async fn browser_print() -> Result<(), String> {
 pub async fn browser_space_add(app: AppHandle, name: String) -> Result<BrowserView, String> {
     blocking(move || {
         let id = rt().state.add_space(if name.trim().is_empty() { "Space" } else { &name });
-        rt().state.switch_space(&id)?;
+        rt().state.switch_space(&id, host::now())?;
         changed(&app)
     })
     .await
@@ -600,7 +603,7 @@ pub async fn browser_space_remove(app: AppHandle, id: String) -> Result<BrowserV
             (profiles::folders(&r.state), r.state.remove_space(&id)?)
         };
         for t in closed {
-            host::close_view(&t);
+            host::close_view_now(&app, &t);
         }
         // Its cookies and sign-ins go too, once the engine has let go of them.
         profiles::retire(&before, &rt().state);
@@ -612,7 +615,7 @@ pub async fn browser_space_remove(app: AppHandle, id: String) -> Result<BrowserV
 #[tauri::command]
 pub async fn browser_space_switch(app: AppHandle, id: String) -> Result<BrowserView, String> {
     blocking(move || {
-        rt().state.switch_space(&id)?;
+        rt().state.switch_space(&id, host::now())?;
         changed(&app)
     })
     .await
@@ -1112,6 +1115,11 @@ pub async fn browser_learn(tab: Option<String>, reply: Option<Value>, act: Optio
 #[tauri::command]
 pub async fn browser_events(app: AppHandle) -> Result<Value, String> {
     blocking(move || {
+        // A link preview covers the page: what the person does is in the preview.
+        let glance = rt().glance.as_ref().map(|(_, v)| v.clone());
+        if let Some(view) = glance {
+            return host::eval_op(&view, json!({ "op": "events", "glance": true, "key": crate::browser::learn::page_key() }), Duration::from_millis(800)).or_else(|_| Ok(json!([])));
+        }
         let active = host::active_view();
         // Split view: the page beside the active one is asked too. A press inside it makes it
         // the active tab, and its own events (a shortcut pressed there) count from then on.
@@ -1725,7 +1733,7 @@ pub async fn browser_import_undo(app: AppHandle, id: String) -> Result<BrowserVi
             (profiles::folders(&r.state), crate::browser::import::receipt::undo(&mut r.state, &mut r.history, &receipt))
         };
         for tab in &closed {
-            host::close_view(tab);
+            host::close_view_now(&app, tab);
         }
         profiles::retire(&before, &rt().state);
         {
@@ -1854,10 +1862,12 @@ pub async fn browser_glance(app: AppHandle, action: String, url: Option<String>)
         "open" => {
             let u = url.filter(|u| crate::browser::model::is_web_url(u)).ok_or("Only web pages can be previewed.")?;
             host::open_glance(&app, &u)?;
+            host::emit_state(&app);
             Ok(Some(u))
         }
         "close" => {
             host::close_glance();
+            host::emit_state(&app);
             host::layout(&app)?;
             Ok(None)
         }
@@ -1904,12 +1914,12 @@ pub async fn browser_space_lock(app: AppHandle, id: String, lock: bool) -> Resul
             }
             let ids: Vec<String> = rt().state.tabs.iter().filter(|t| t.space_id == id).map(|t| t.id.clone()).collect();
             for t in &ids {
-                host::close_view(t);
+                host::close_view_now(&app, t);
                 rt().state.mark_sleeping(t, None);
             }
             // Its pages outside the tabs go too: the link preview and pop-up windows. Lens doesn't
             // keep which space those came from, so they close for every space.
-            host::close_glance();
+            host::close_glance_now();
             use tauri::Manager;
             for (label, w) in app.webview_windows() {
                 if label.starts_with(crate::browser::popup::LABEL_PREFIX) {

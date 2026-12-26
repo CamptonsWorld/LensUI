@@ -109,7 +109,7 @@ import { failText, markReported, oops, quiet } from "../ui/oops";
 import { logFail } from "../failsafe/calls";
 import { t as tr } from "../i18n";
 import { systemTimeZone } from "../playground/living/settings";
-import { statsWanted } from "./surfaceRules";
+import { escapeIsForWindow, statsWanted } from "./surfaceRules";
 
 
 interface ProcessEntry {
@@ -265,7 +265,8 @@ export const ControlCenterSurface: React.FC = () => {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      // A field, menu or recorder that used the key for itself marked it handled.
+      if (escapeIsForWindow(e.key, e.defaultPrevented)) {
         invoke("hide_surface", { label: "settings" }).catch(oops("close Settings"));
       }
     };

@@ -12,7 +12,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use super::history::Capture;
-use super::paste::{build_cf_html, cf_html_fragment, cf_html_source_url, Rendered};
+use super::paste::{build_cf_html, cf_html_fragment, cf_html_source_url, file_list, Rendered};
 use super::privacy::{self, PrivacySignals};
 use super::{dib, service};
 use crate::ffi::{
@@ -69,6 +69,7 @@ struct Formats {
     can_include: u32,
     can_upload: u32,
     html: u32,
+    png: u32,
 }
 static FORMATS: OnceLock<Formats> = OnceLock::new();
 
@@ -84,6 +85,7 @@ fn formats() -> &'static Formats {
             can_include: RegisterClipboardFormatW(wide(privacy::FORMAT_CAN_INCLUDE_HISTORY).as_ptr()),
             can_upload: RegisterClipboardFormatW(wide(privacy::FORMAT_CAN_UPLOAD_CLOUD).as_ptr()),
             html: RegisterClipboardFormatW(wide("HTML Format").as_ptr()),
+            png: RegisterClipboardFormatW(wide("PNG").as_ptr()),
         }
     })
 }
@@ -233,13 +235,14 @@ unsafe fn on_update(hwnd: isize) {
     CloseClipboard();
 
     // Heavy work happens after the clipboard is released.
-    let (thumb_png, image_size) = match dib_bytes.as_deref().and_then(dib::thumbnail_from_dib) {
-        Some((png, size)) => (Some(png), Some(size)),
-        None => (None, None),
+    let (thumb_png, image_size, picture_hash, picture) = match dib_bytes.as_deref().and_then(dib::picture_from_dib) {
+        Some(p) => (Some(p.thumb), Some((p.img.w, p.img.h)), Some(p.hash), Some(p.img)),
+        None => (None, None, None, None),
     };
+    drop(dib_bytes);
     let url = html_raw.as_deref().and_then(cf_html_source_url);
     let html = html_raw.map(|h| cf_html_fragment(&h));
-    service::on_capture(Capture { text, html, files, thumb_png, image_size, source_app: app, url, signals });
+    service::on_capture(Capture { text, html, files, thumb_png, image_size, picture, picture_hash, source_app: app, url, signals });
 }
 
 unsafe fn set_global(format: u32, bytes: &[u8]) -> bool {
@@ -293,12 +296,21 @@ unsafe fn write_pending(hwnd: isize) {
     }
     SELF_WRITE.store(true, Ordering::SeqCst);
     EmptyClipboard();
-    let units: Vec<u8> = wide(&rendered.text).iter().flat_map(|u| u.to_le_bytes()).collect();
-    set_global(CF_UNICODETEXT, &units);
-    if let Some(html) = &rendered.html {
-        let mut cf = build_cf_html(html).into_bytes();
-        cf.push(0);
-        set_global(formats().html, &cf);
+    if let Some(p) = &rendered.picture {
+        set_global(CF_DIB, &p.dib);
+        if formats().png != 0 {
+            set_global(formats().png, &p.png);
+        }
+    } else if !rendered.files.is_empty() {
+        set_global(CF_HDROP, &file_list(&rendered.files));
+    } else {
+        let units: Vec<u8> = wide(&rendered.text).iter().flat_map(|u| u.to_le_bytes()).collect();
+        set_global(CF_UNICODETEXT, &units);
+        if let Some(html) = &rendered.html {
+            let mut cf = build_cf_html(html).into_bytes();
+            cf.push(0);
+            set_global(formats().html, &cf);
+        }
     }
     CloseClipboard();
     if paste {
@@ -521,5 +533,5 @@ pub fn send_ctrl_to(target: isize, vk: u16) -> Result<(), String> {
 
 /// Puts plain text on the clipboard (Copy's fallback when the app ignored Ctrl+C).
 pub fn put_text(text: &str) -> Result<(), String> {
-    write(Rendered { text: text.to_string(), html: None }, false)
+    write(Rendered::text(text.to_string()), false)
 }

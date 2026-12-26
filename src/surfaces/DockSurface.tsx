@@ -78,6 +78,7 @@ import {
   matchesPinnedApp,
   normalizeEdge,
   notifBadgeFor,
+  keepOrder,
   orderGroups,
   prefersReducedMotion,
   reorderUnpinned,
@@ -232,6 +233,8 @@ export const DockSurface: React.FC = () => {
   const dragPinOrderRef = useRef<string[] | null>(null);
   /** The unpinned groups in the order shown, for drags in progress. */
   const extraGroupKeysRef = useRef<string[]>([]);
+  /** The unpinned apps in the order they came in (keepOrder). */
+  const seenOrderRef = useRef<string[]>([]);
   /** Icons that moved during a reorder glide from where they were (FLIP). */
   const reorderFlip = useRef<FlipCapture | null>(null);
   const isVerticalRef = useRef(false);
@@ -929,7 +932,8 @@ export const DockSurface: React.FC = () => {
   // Running windows sit on their pinned app's slot; the rest are grouped by process, in the
   // order the person dragged them into (src/dock/model.ts).
   const { pinnedRows, extraGroups: extraGroupsRaw } = assignWindows(pinnedApps, runningWindows);
-  const extraGroups = orderGroups(extraGroupsRaw, unpinnedOrder);
+  seenOrderRef.current = keepOrder(seenOrderRef.current, extraGroupsRaw.map((g) => g.key));
+  const extraGroups = orderGroups(orderGroups(extraGroupsRaw, seenOrderRef.current), unpinnedOrder);
   // The latest order for the drag handlers, which were created at pointer-down (as for pins).
   extraGroupKeysRef.current = extraGroups.map((g) => g.key);
 
@@ -1093,7 +1097,7 @@ export const DockSurface: React.FC = () => {
       return;
     }
     // Same as clicking: pressing again cycles through that app's windows.
-    invoke("focus_window_cmd", { hwnd: activationTarget(it.wins, it.primary) ?? it.primary.hwnd }).catch(dockFail("switch to that window"));
+    invoke("focus_window_cmd", { hwnd: activationTarget(it.wins, it.primary) ?? it.primary.hwnd, toggle: true }).catch(dockFail("switch to that window"));
   };
 
   const pinWindow = (win: RunningWindow) => {
@@ -1503,7 +1507,7 @@ export const DockSurface: React.FC = () => {
                 triggerLaunchAnim(app.id);
                 const target = activationTarget(wins, primaryWin);
                 if (target !== null) {
-                  invoke("focus_window_cmd", { hwnd: target }).catch(dockFail("switch to that window"));
+                  invoke("focus_window_cmd", { hwnd: target, toggle: true }).catch(dockFail("switch to that window"));
                 } else {
                   launch();
                 }
@@ -1571,7 +1575,7 @@ export const DockSurface: React.FC = () => {
                 if (suppressClickRef.current) return;
                 setHoverCard(null);
                 triggerLaunchAnim(`win-${primaryWin.hwnd}`);
-                invoke("focus_window_cmd", { hwnd: activationTarget(wins, primaryWin) ?? primaryWin.hwnd }).catch(dockFail("switch to that window"));
+                invoke("focus_window_cmd", { hwnd: activationTarget(wins, primaryWin) ?? primaryWin.hwnd, toggle: true }).catch(dockFail("switch to that window"));
               }}
               onContextMenu={(e) => {
                 e.preventDefault();

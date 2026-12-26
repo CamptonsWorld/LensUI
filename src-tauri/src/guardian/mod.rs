@@ -211,6 +211,7 @@ mod live {
         j.keep_windows(&win::is_window);
         j.wallpaper_attached = crate::win_wallpaper::is_attached();
         j.tray_host = crate::win_tray::tray_host_hwnd() != 0;
+        j.night_light = crate::win_night_light::is_warm();
         j.safe_mode = crate::failsafe::features::safe_mode();
         if let Some(prev) = &l.inherited {
             j.inherit_from(prev);

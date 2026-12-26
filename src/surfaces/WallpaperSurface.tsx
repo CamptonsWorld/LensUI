@@ -5,7 +5,7 @@ import type { Runner } from "../playground/runner";
 import { useLensState } from "../hooks/useLensState";
 import { accentFromElement } from "../themes/accentFromImage";
 import type { WallpaperState } from "./wallpaperTypes";
-import { FIT_TO_OBJECT_FIT, pauseFor } from "./wallpaperTypes";
+import { FIT_TO_OBJECT_FIT, frameRest, outOfSight, pauseFor } from "./wallpaperTypes";
 import { spanBox } from "./spanBox";
 import { forThisScreen } from "./screenNumber";
 import "./WallpaperSurface.css";
@@ -104,9 +104,12 @@ export const WallpaperSurface: React.FC = () => {
   const isMain = IDLE_MODE || label === "wallpaper";
   const viewport = useViewport();
   const [state, setState] = useState<WallpaperState | null>(null);
-  const [paused, setPaused] = useState<string | null>(null);
+  const [reason, setPaused] = useState<string | null>(null);
+  // Calm holds a video or an HTML wallpaper still as well; a scene rests on one frame (`still`).
+  const paused = reason ?? (!IDLE_MODE && state?.settings.calm ? "calm" : null);
   const [loaded, setLoaded] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const pageRef = useRef<HTMLIFrameElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   // Crossfade between pictures (Wallpaper Switcher): the one before stays underneath until the
   // new one has loaded and finished fading in, so a change never shows the bare background.
@@ -203,6 +206,20 @@ export const WallpaperSurface: React.FC = () => {
     if (paused) v.pause();
     else v.play().catch(() => {});
   }, [paused, state?.path]);
+
+  // A web page as the wallpaper keeps to the frame rate, and holds still while the wallpaper rests
+  // (wallpaper_frame.js, which runs first inside it). Told on every change, and when it asks, which
+  // it does as it starts.
+  const fps = state?.settings.fps ?? 30;
+  useEffect(() => {
+    const tell = () => pageRef.current?.contentWindow?.postMessage({ lensWallpaper: frameRest(fps, paused) }, "*");
+    tell();
+    const onAsk = (e: MessageEvent) => {
+      if (e.data?.lensWallpaper === "ask" && e.source === pageRef.current?.contentWindow) tell();
+    };
+    window.addEventListener("message", onAsk);
+    return () => window.removeEventListener("message", onAsk);
+  }, [fps, paused]);
 
   const reportAccent = useCallback(
     (el: HTMLImageElement | HTMLVideoElement) => {
@@ -417,7 +434,8 @@ export const WallpaperSurface: React.FC = () => {
         // Lens, Tauri commands, the parent page, forms, popups or top navigation.
         <iframe
           key={src}
-          className={`${cls} ${paused ? "is-paused-html" : ""}`}
+          ref={pageRef}
+          className={`${cls} ${outOfSight(paused) ? "is-paused-html" : ""}`}
           style={{ filter }}
           src={src}
           sandbox="allow-scripts"

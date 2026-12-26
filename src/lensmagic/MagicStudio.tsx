@@ -21,6 +21,7 @@ import {
   magicSkillParse,
   newId,
   skillFileName,
+  takeSaved,
   type MagicRoutine,
   type MagicSkill,
   type MagicStore,
@@ -431,7 +432,7 @@ export const MagicStudio: React.FC = () => {
   useEffect(() => {
     magicGet().then(setStore).catch(oops("load your routines and skills"));
     const un = listen<MagicStore>(MAGIC_UPDATED, (e) => {
-      if (!saveTimer.current) setStore(e.payload);
+      if (!saveTimer.current) setStore((mine) => takeSaved(mine, e.payload));
     });
     return () => {
       void un.then((f) => f());

@@ -11,12 +11,15 @@ import { LicenceChip, Pill } from "./pieces";
 import type { Catalog, CatalogApp } from "./types";
 import type { Ctl } from "./useAppsController";
 import { AppIcon } from "./visuals";
+import { APP_SETUP_ON } from "../features";
 
 const STATUS_LABEL: Record<string, string> = { stable: "Stable", beta: "Beta", alpha: "Early alpha" };
 const METHOD_LABEL: Record<string, string> = { winget: "winget", githubRelease: "GitHub release, verified", via: "Craft Launcher", officialSite: "Official site", web: "Web app" };
 
 /** What Lens does with an app once it's installed, in plain lines. */
 export function howLensWorksWith(app: CatalogApp): string[] {
+  // Only what works today: the rest comes with the setup checklist (src/features.ts).
+  if (!APP_SETUP_ON) return ["Opens from Lens Command, and you can pin it to the Dock"];
   const out: string[] = [];
   if (app.integration.fileTypes.length) out.push(`"Open in ${app.name}" for ${app.integration.fileTypes.slice(0, 4).join(", ")} in Lens right-click menus`);
   if (app.integration.voice.length) out.push(`Voice: ${app.integration.voice.slice(0, 2).map((v) => `"Lens, ${v}"`).join(", ")}`);
@@ -105,7 +108,7 @@ export function Detail({
         </div>
         <div className="la-detail-pill">
           <Pill app={app} ctl={ctl} />
-          {inst && (
+          {inst && APP_SETUP_ON && (
             <button className="la-link la-fine" data-weight="light" onClick={() => ctl.undoSetup(app)}>
               Undo Lens setup
             </button>

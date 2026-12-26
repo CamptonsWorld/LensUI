@@ -106,6 +106,11 @@ writeFileSync(join(out, "settings-reference.md"), ref);
 // Commands and shortcuts.
 const cmds = index.entries.filter((e) => e.kind === "command");
 const keys = index.entries.filter((e) => e.kind === "hotkey");
+/** What a shortcut does. Its keys leave the sentence only where they stand in front of a whole one. */
+const says = (k) => {
+  const rest = k.text.startsWith(`${k.title} `) ? k.text.slice(k.title.length + 1) : "";
+  return /^[A-Z]/.test(rest) ? rest : k.text;
+};
 writeFileSync(
   join(out, "commands-and-shortcuts.md"),
   `${HEAD("src/guide/index.json")}# Commands and shortcuts
@@ -122,7 +127,7 @@ ${cmds.map((c) => `| ${c.title} | ${(c.examples ?? []).map((x) => `\`${x}\``).jo
 
 | Keys | What it does |
 | :--- | :--- |
-${keys.map((k) => `| \`${k.title}\` | ${k.text.replace(k.title, "").trim()} |`).join("\n")}
+${keys.map((k) => `| \`${k.title}\` | ${says(k)} |`).join("\n")}
 
 Shortcuts that would take keys away from other apps are off until you turn them on in Settings.
 `

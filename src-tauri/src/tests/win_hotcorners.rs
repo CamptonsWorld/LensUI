@@ -117,3 +117,13 @@ fn config_defaults_and_sanitising() {
     assert_eq!(c.dwell_ms, 1500);
     assert_eq!(c.size_px, 1);
 }
+
+/// Show desktop clears whatever is open, and brings windows back only from a clear desktop.
+#[test]
+fn show_desktop_follows_what_is_open_now() {
+    assert_eq!(desktop_step(&[], &[1, 2]), DesktopStep::Clear(vec![1, 2]));
+    assert_eq!(desktop_step(&[1, 2], &[]), DesktopStep::BringBack);
+    // Two windows opened again by hand: cleared again, not joined by the others.
+    assert_eq!(desktop_step(&[3], &[1, 2]), DesktopStep::Clear(vec![1, 2]));
+    assert_eq!(desktop_step(&[], &[]), DesktopStep::Clear(vec![]));
+}

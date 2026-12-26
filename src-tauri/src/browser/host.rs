@@ -25,7 +25,7 @@ pub const UI_LABEL: &str = "browser-ui";
 /// Said when something would open a page in a locked space.
 const LOCKED_SPACE: &str = "This space is locked. Unlock it first.";
 /// The Glance preview borrows a tab id for its webview and its per-tab notes.
-const GLANCE_ID: &str = "glance";
+pub(super) const GLANCE_ID: &str = "glance";
 pub const EVT_STATE: &str = "lens://browser/state";
 pub const EVT_DOWNLOADS: &str = "lens://browser/downloads";
 pub const PAGE_AGENT: &str = include_str!("page_agent.js");
@@ -142,6 +142,10 @@ pub struct Download {
     /// Why it failed, when the tool said.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// The tab whose page is fetching it. The engine stops a download when that page closes, so
+    /// Lens keeps the page until it is done (`Runtime::finishing`). None for Lens's own saves.
+    #[serde(skip)]
+    pub tab: Option<String>,
 }
 
 pub struct Runtime {
@@ -156,6 +160,8 @@ pub struct Runtime {
     pub extra_block: Vec<String>,
     /// The Glance preview (a link opened over the page), if one is showing.
     pub glance: Option<(String, Webview)>,
+    /// The folder of cookies and sign-ins the last preview used.
+    pub glance_profile: String,
     /// Locked spaces unlocked for this session.
     pub unlocked: std::collections::HashSet<String>,
     /// The tabs placed in the content area by the last layout (to spot a tab switch).
@@ -169,6 +175,10 @@ pub struct Runtime {
     /// Tabs on screen whose page has gone (`engine_failed`). The frame shows its crashed-tab page
     /// for them, and nothing opens them again until the person does (`revive`) or leaves the tab.
     pub crashed: std::collections::HashSet<String>,
+    /// Pages of tabs that closed while they were still downloading: hidden, and closed once done.
+    pub finishing: HashMap<String, Webview>,
+    /// The window was closed with downloads running: it is hidden, and closes once they are done.
+    pub closing: bool,
     next_nonce: u64,
     next_download: u64,
 }
@@ -194,12 +204,15 @@ pub fn rt() -> MutexGuard<'static, Runtime> {
             downloads: store::load_downloads_from(&store::downloads_path()),
             extra_block: vec![],
             glance: None,
+            glance_profile: String::new(),
             unlocked: Default::default(),
             placed: vec![],
             pip_tab: None,
             full_tab: None,
             full_was_fullscreen: false,
             crashed: Default::default(),
+            finishing: HashMap::new(),
+            closing: false,
             next_nonce: 1,
             // Ids keep counting past the downloads restored from disk.
             next_download: store::load_downloads_from(&store::downloads_path()).iter().map(|d| d.id).max().unwrap_or(0) + 1,
@@ -325,13 +338,111 @@ pub fn download_add(app: &AppHandle, url: &str, path: Option<String>) -> u64 {
     let id = r.next_download;
     r.next_download += 1;
     let state = if path.is_some() { "done" } else { "downloading" };
-    r.downloads.insert(0, Download { id, url: url.to_string(), path, state: state.into(), started_ms: now(), progress: None, error: None });
+    r.downloads.insert(0, Download { id, url: url.to_string(), path, state: state.into(), started_ms: now(), progress: None, error: None, tab: None });
     r.downloads.truncate(50);
     save_downloads(&r);
     let list = r.downloads.clone();
     drop(r);
     let _ = app.emit(EVT_DOWNLOADS, list);
     id
+}
+
+/// True while this tab's page is downloading a file.
+pub fn is_downloading(downloads: &[Download], tab_id: &str) -> bool {
+    downloads.iter().any(|d| d.state == "downloading" && d.tab.as_deref() == Some(tab_id))
+}
+
+/// Pages that ended took their downloads with them: the list says so instead of "Downloading" for
+/// good. Returns whether anything changed.
+fn downloads_ended(downloads: &mut [Download], gone: impl Fn(&str) -> bool) -> bool {
+    let mut any = false;
+    for d in downloads.iter_mut().filter(|d| d.state == "downloading" && d.tab.as_deref().is_some_and(&gone)) {
+        d.state = "failed".into();
+        any = true;
+    }
+    any
+}
+
+/// Sends a page that is kept for its download to `url`, unless it is there already. The download
+/// goes on whatever page is showing.
+fn go_to(view: &Webview, url: &str) {
+    if let Ok(to) = url.parse::<tauri::Url>() {
+        if view.url().ok().as_ref() != Some(&to) {
+            let _ = view.navigate(to);
+        }
+    }
+}
+
+/// Stops what a page is playing. It goes on downloading out of sight, never out loud.
+fn hush(view: &Webview) {
+    let _ = view.eval("document.querySelectorAll('video,audio').forEach((m) => m.pause())");
+}
+
+/// A download ended: closes the pages, and the window, that were only waiting for it.
+fn after_download() {
+    crate::failsafe::thread::spawn(move || {
+        let (done, window) = {
+            let mut r = rt();
+            let r = &mut *r;
+            let done: Vec<String> = r.finishing.keys().filter(|id| !is_downloading(&r.downloads, id)).cloned().collect();
+            let views: Vec<Webview> = done.iter().filter_map(|id| r.finishing.remove(id)).collect();
+            let busy = r.downloads.iter().any(|d| d.state == "downloading" && d.tab.is_some());
+            (views, r.window.clone().filter(|_| r.closing && !busy))
+        };
+        for view in done {
+            let _ = view.close();
+        }
+        if let Some(w) = window.filter(|_| rt().closing) {
+            let _ = w.destroy();
+        }
+    });
+}
+
+/// The person closed the window. With pages still downloading it hides instead, everything else in
+/// it closes, and it goes for good once they are done. Returns whether it stays for them.
+fn stays_for_downloads(app: &AppHandle) -> bool {
+    let (n, window) = {
+        let mut r = rt();
+        let n = r.downloads.iter().filter(|d| d.state == "downloading" && d.tab.as_ref().is_some_and(|t| r.views.contains_key(t) || r.finishing.contains_key(t) || (t == GLANCE_ID && r.glance.is_some()))).count();
+        if n == 0 {
+            return false;
+        }
+        r.closing = true;
+        (n, r.window.clone())
+    };
+    if let Some(w) = window {
+        let _ = w.hide();
+    }
+    let app = app.clone();
+    crate::failsafe::thread::spawn(move || {
+        close_glance();
+        let (rest, kept) = {
+            let _one = LAYOUT.lock().unwrap_or_else(|e| e.into_inner());
+            let mut r = rt();
+            let r = &mut *r;
+            r.pip_tab = None;
+            let rest: Vec<String> = r.views.keys().filter(|id| !is_downloading(&r.downloads, id)).cloned().collect();
+            for id in &rest {
+                r.state.mark_sleeping(id, None);
+            }
+            let rest: Vec<(String, Webview)> = rest.into_iter().filter_map(|id| r.views.remove(&id).map(|v| (id, v))).collect();
+            (rest, r.views.values().cloned().collect::<Vec<_>>())
+        };
+        for (id, view) in rest {
+            let _ = view.close();
+            forget_tab(&id);
+        }
+        kept.iter().for_each(hush);
+        save(&rt());
+        flush_state();
+        emit_state(&app);
+        let files = if n == 1 { "a download".to_string() } else { format!("{n} downloads") };
+        crate::failsafe::notify_once("browser-downloads", "info", &format!("Lens Browser is finishing {files}, then it closes. Open it to see how far it is."));
+        let _ = app.emit(crate::commands::failsafe::NOTICE_EVENT, ());
+        // One may have ended while the window was on its way out.
+        after_download();
+    });
+    true
 }
 
 /// Changes one download in the list and tells the UI.
@@ -358,7 +469,12 @@ pub fn save_downloads(r: &Runtime) {
 
 /// Opens (or focuses) the Lens Browser window.
 pub fn open_frame(app: &AppHandle) -> Result<Window, String> {
-    if let Some(w) = rt().window.clone() {
+    let up = {
+        let mut r = rt();
+        r.closing = false; // it was only waiting for downloads; the person wants it back
+        r.window.clone()
+    };
+    if let Some(w) = up {
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
@@ -410,11 +526,17 @@ pub fn open_frame(app: &AppHandle) -> Result<Window, String> {
     let _ = window.show();
     let _ = window.set_focus();
     let app2 = app.clone();
-    window.on_window_event(move |e| {
-        if matches!(e, WindowEvent::Destroyed) {
+    window.on_window_event(move |e| match e {
+        WindowEvent::CloseRequested { api, .. } if !crate::commands::power::quitting() => {
+            if stays_for_downloads(&app2) {
+                api.prevent_close();
+            }
+        }
+        WindowEvent::Destroyed => {
             crate::app::watcher::set_own_app_window(frame_hwnd, false);
             on_frame_closed(&app2);
         }
+        _ => {}
     });
     rt().window = Some(window.clone());
     // Tell the Dock (Lens Browser's pin) the window is open, also when it opened by itself.
@@ -501,6 +623,9 @@ fn forget_window(r: &mut Runtime) -> Vec<String> {
     r.placed.clear();
     r.pip_tab = None;
     r.crashed.clear();
+    r.finishing.clear();
+    r.closing = false;
+    downloads_ended(&mut r.downloads, |_| true);
     for t in r.state.tabs.iter_mut() {
         t.life = TabLife::Sleeping;
         // A page that is closed plays nothing.
@@ -513,6 +638,7 @@ fn on_frame_closed(app: &AppHandle) {
     let mut r = rt();
     let closed = forget_window(&mut r);
     save(&r);
+    save_downloads(&r);
     drop(r);
     flush_state();
     let mut r = rt();
@@ -635,12 +761,11 @@ fn view_label(tab_id: &str) -> String {
 
 fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Viewport, hidden: bool) -> Result<Webview, String> {
     let url: tauri::Url = tab.url.parse().map_err(|_| "That address isn't a valid URL.".to_string())?;
-    let extra = rt().extra_block.clone();
-    let block_on = rt().state.settings.block_trackers;
     let tab_id = tab.id.clone();
     let app_load = app.clone();
     let tab_load = tab_id.clone();
     let app_dl = app.clone();
+    let tab_dl = tab_id.clone();
     let marks_on = rt().state.settings.page_marks;
     let prefs = rt().state.settings.prefs.clone();
     let engine = super::prefs::EnginePrefs::of(&prefs);
@@ -680,12 +805,13 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
         // pop-up that stays connected to the page, so the sign-in reaches the site (popup.rs).
         .on_new_window(move |u, features| {
             let (ctrl, shift) = super::page_events::keys_held();
-            if super::popup::wants_popup(features.size().is_some(), u.as_str(), ctrl || shift) {
+            let asked = by_person_new.load(std::sync::atomic::Ordering::Relaxed);
+            if super::popup::wants_popup(features.size().is_some(), u.as_str(), ctrl || shift, asked) {
                 if let Some(window) = super::popup::open(&app_new, &u, features) {
                     return tauri::webview::NewWindowResponse::Create { window };
                 }
             }
-            super::page_events::new_window(&app_new, &tab_new, u.as_str(), by_person_new.load(std::sync::atomic::Ordering::Relaxed));
+            super::page_events::new_window(&app_new, &tab_new, u.as_str(), asked);
             tauri::webview::NewWindowResponse::Deny
         })
         // Lens's own app answers in every webview: inside a tab (a frame, a script, a fetch) it
@@ -720,12 +846,11 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
                     }
                 }
             }
-            let ok = !(block_on && filter::is_blocked(u.as_str(), &extra));
-            if ok {
-                // The page's own requests are judged against this page from now on.
-                super::blocklist::page_started(&tab_nav, u.as_str());
-            }
-            ok
+            // The filter lists act inside pages. A whole page is where the person is going: a shop,
+            // search or newsletter link often passes through an ad network's address first.
+            // The page's own requests are judged against this page from now on.
+            super::blocklist::page_started(&tab_nav, u.as_str());
+            true
         })
         .on_page_load(move |view, payload| match payload.event() {
             // A new document (WebView2 ContentLoading): hide ad boxes before the page paints much.
@@ -775,7 +900,7 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
                         None => return false,
                     }
                 }
-                record_download(&app_dl, url.as_str(), destination.as_path());
+                record_download(&app_dl, &tab_dl, url.as_str(), destination.as_path());
             } else if let DownloadEvent::Finished { url, path, success } = event {
                 let mut r = rt();
                 if let Some(d) = r.downloads.iter_mut().find(|d| d.url == url.as_str() && d.state == "downloading") {
@@ -787,6 +912,7 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
                 save_downloads(&r);
                 drop(r);
                 let _ = app_dl.emit(EVT_DOWNLOADS, rt().downloads.clone());
+                after_download();
             }
             true
         });
@@ -815,7 +941,7 @@ fn spawn_view(app: &AppHandle, window: &Window, tab: &Tab, profile: &str, vp: Vi
         super::secure::attach(app, &view, tab_id.clone());
     }
     // "Ask where to save each file": the dialog opens off the engine's download handler.
-    super::save_ask::attach(app, &view, ask_gate);
+    super::save_ask::attach(app, &view, tab_id.clone(), ask_gate);
     if let Some(url) = first_page {
         view.navigate(url).map_err(|e| e.to_string())?;
     }
@@ -842,12 +968,12 @@ fn forget_the_way_here(view: &Webview) {
     let _ = view;
 }
 
-/// Lists a download that has just started.
-pub(super) fn record_download(app: &AppHandle, url: &str, path: &std::path::Path) {
+/// Lists a download that a tab's page has just started.
+pub(super) fn record_download(app: &AppHandle, tab_id: &str, url: &str, path: &std::path::Path) {
     let mut r = rt();
     let id = r.next_download;
     r.next_download += 1;
-    r.downloads.insert(0, Download { id, url: url.to_string(), path: Some(path.display().to_string()), state: "downloading".into(), started_ms: now(), progress: None, error: None });
+    r.downloads.insert(0, Download { id, url: url.to_string(), path: Some(path.display().to_string()), state: "downloading".into(), started_ms: now(), progress: None, error: None, tab: Some(tab_id.to_string()) });
     r.downloads.truncate(50);
     save_downloads(&r);
     let list = r.downloads.clone();
@@ -1073,7 +1199,16 @@ pub fn layout(app: &AppHandle) -> Result<(), String> {
         let at = first.place.iter().find(|(id, _)| *id == tab.id).map(|(_, v)| *v).unwrap_or(first.vp);
         let hidden = rt().overlay;
         let started = std::time::Instant::now();
-        match spawn_view(app, &first.window, &tab, &profile, at, hidden) {
+        // A tab reopened while its old page still finishes a download gets that page back.
+        let kept = rt().finishing.remove(&tab.id);
+        let made = match kept {
+            Some(view) => {
+                go_to(&view, &tab.url);
+                Ok(view)
+            }
+            None => spawn_view(app, &first.window, &tab, &profile, at, hidden),
+        };
+        match made {
             Ok(view) => {
                 // New-tab cost Lens adds before the engine starts loading (docs/BENCHMARKS.md).
                 eprintln!("[Lens UI] browser: tab {} webview ready in {} ms", tab.id, started.elapsed().as_millis());
@@ -1146,8 +1281,9 @@ pub fn on_screen(state: &BrowserState, tab_id: &str) -> bool {
 pub fn sleep_tabs(app: &AppHandle, ids: &[String]) {
     let views: Vec<(String, Webview)> = {
         let r = rt();
-        // The tab playing in the mini player stays awake (even muted).
-        ids.iter().filter(|id| r.pip_tab.as_deref() != Some(id.as_str())).filter_map(|id| r.views.get(id).map(|v| (id.clone(), v.clone()))).collect()
+        // The tab playing in the mini player stays awake (even muted), and so does one that is
+        // still downloading a file: the download would end with the page.
+        ids.iter().filter(|id| r.pip_tab.as_deref() != Some(id.as_str()) && !is_downloading(&r.downloads, id)).filter_map(|id| r.views.get(id).map(|v| (id.clone(), v.clone()))).collect()
     };
     if views.is_empty() {
         return;
@@ -1208,7 +1344,7 @@ pub fn engine_failed(app: &AppHandle, tab_id: &str, engine_gone: bool) {
     crate::failsafe::thread::spawn(move || {
         if id == GLANCE_ID {
             // A link preview has nothing to lose: it closes, and the page under it is back.
-            close_glance();
+            close_glance_now();
             let _ = layout(&app);
             emit_state(&app);
             return;
@@ -1221,16 +1357,26 @@ pub fn engine_failed(app: &AppHandle, tab_id: &str, engine_gone: bool) {
                     return;
                 }
                 let r = &mut *r;
-                let ended = page_ended(&mut r.views, &mut r.state, &id, engine_gone);
-                if ended.0 {
+                let (shown, view) = page_ended(&mut r.views, &mut r.state, &id, engine_gone);
+                // A closed tab's page, kept for its download, ends with the engine too.
+                let kept = if engine_gone { r.finishing.remove(&id) } else { None };
+                let dead: Vec<Webview> = [view, kept].into_iter().flatten().collect();
+                if !dead.is_empty() && downloads_ended(&mut r.downloads, |t| t == id) {
+                    save_downloads(r);
+                    let _ = app.emit(EVT_DOWNLOADS, r.downloads.clone());
+                }
+                if shown {
                     r.crashed.insert(id.clone());
                 }
-                ended
+                (shown, dead)
             };
             // The runtime lock is released here (the locking rule at the top of this file).
-            if let Some(view) = dead {
-                let _ = view.close();
+            if !dead.is_empty() {
+                for view in dead {
+                    let _ = view.close();
+                }
                 forget_tab(&id);
+                after_download(); // a window that was only waiting for it closes
             }
             shown
         };
@@ -1302,6 +1448,7 @@ pub fn start_maintenance(app: AppHandle) {
                 if r.window.is_none() {
                     (vec![], None)
                 } else {
+                    r.state.touch_shown(now());
                     let archive = r.state.archive_candidates(now());
                     if !archive.is_empty() {
                         r.state.archive(&archive, now());
@@ -1325,6 +1472,9 @@ pub fn start_maintenance(app: AppHandle) {
             }
             super::auto_pip::forget_if_closed(&app);
             super::profiles::sweep_removed();
+            if rt().closing {
+                after_download();
+            }
             if !ids.is_empty() {
                 sleep_tabs(&app, &ids);
             }
@@ -1372,28 +1522,85 @@ pub fn open_glance(app: &AppHandle, url: &str) -> Result<(), String> {
         pin_title: None,
         volume: 100,
     };
-    let view = spawn_view(app, &window, &tab, &profile, vp, false)?;
+    // The last preview may still be finishing a download: that page takes the new link, unless it
+    // belongs to another space's sign-ins.
+    let (kept, same) = {
+        let mut r = rt();
+        (r.finishing.remove(GLANCE_ID), r.glance_profile == profile)
+    };
+    let view = match kept {
+        Some(view) if same => {
+            go_to(&view, url);
+            view
+        }
+        other => {
+            if let Some(view) = other {
+                let _ = view.close();
+                downloads_ended(&mut rt().downloads, |t| t == GLANCE_ID);
+            }
+            spawn_view(app, &window, &tab, &profile, vp, false)?
+        }
+    };
     let locked = {
         let mut r = rt();
+        r.glance_profile = profile;
         r.glance = Some((url.to_string(), view));
         r.state.front_locked(&r.unlocked)
     };
     // Locked while the preview was being made.
     if locked {
-        close_glance();
+        close_glance_now();
         return Err(LOCKED_SPACE.into());
     }
     layout(app)
 }
 
+/// Closes the link preview. One that is downloading a file goes on out of sight until it is done.
 pub fn close_glance() {
-    let g = rt().glance.take();
-    if let Some((_, v)) = g {
-        let _ = v.close();
-        super::titles::gone(GLANCE_ID);
-        super::secure::gone(GLANCE_ID);
-        super::blocklist::tab_gone(GLANCE_ID);
+    let kept = {
+        let mut r = rt();
+        let r = &mut *r;
+        match r.glance.take() {
+            Some((_, v)) if is_downloading(&r.downloads, GLANCE_ID) => {
+                r.finishing.insert(GLANCE_ID.into(), v.clone());
+                (v, true)
+            }
+            Some((_, v)) => (v, false),
+            None => return,
+        }
+    };
+    match kept {
+        (v, true) => {
+            let _ = v.hide();
+            hush(&v);
+        }
+        (v, false) => {
+            let _ = v.close();
+        }
     }
+    forget_glance();
+}
+
+/// Closes the preview's page now, downloads or not (its space is being locked, or it crashed).
+pub fn close_glance_now() {
+    let views: Vec<Webview> = {
+        let mut r = rt();
+        let r = &mut *r;
+        if downloads_ended(&mut r.downloads, |t| t == GLANCE_ID) {
+            save_downloads(r);
+        }
+        [r.glance.take().map(|(_, v)| v), r.finishing.remove(GLANCE_ID)].into_iter().flatten().collect()
+    };
+    for v in views {
+        let _ = v.close();
+    }
+    forget_glance();
+}
+
+fn forget_glance() {
+    super::titles::gone(GLANCE_ID);
+    super::secure::gone(GLANCE_ID);
+    super::blocklist::tab_gone(GLANCE_ID);
 }
 
 /// What "Clear browsing data" did in each space (cookies, cache, saved passwords and forms).
@@ -1486,14 +1693,54 @@ fn clear_through_blank(window: &Window, profile: &str, kinds: super::prefs::Clea
     done
 }
 
+/// Closes a tab's page. One that is still downloading a file goes out of sight and closes when the
+/// file is done (`after_download`).
 pub fn close_view(tab_id: &str) {
     let view = {
         let mut r = rt();
+        let r = &mut *r;
         r.crashed.remove(tab_id);
-        r.views.remove(tab_id)
+        let view = r.views.remove(tab_id);
+        match view {
+            Some(v) if is_downloading(&r.downloads, tab_id) => {
+                r.finishing.insert(tab_id.to_string(), v.clone());
+                Some((v, true))
+            }
+            other => other.map(|v| (v, false)),
+        }
     };
-    if let Some(v) = view {
+    match view {
+        Some((v, true)) => {
+            let _ = v.hide();
+            hush(&v);
+        }
+        Some((v, false)) => {
+            let _ = v.close();
+        }
+        None => {}
+    }
+    forget_tab(tab_id);
+}
+
+/// Closes a tab's page now, downloads or not: its space is being locked or removed, or the tab
+/// moves to a space with other sign-ins.
+pub fn close_view_now(app: &AppHandle, tab_id: &str) {
+    let (views, list) = {
+        let mut r = rt();
+        let r = &mut *r;
+        r.crashed.remove(tab_id);
+        let views: Vec<Webview> = [r.views.remove(tab_id), r.finishing.remove(tab_id)].into_iter().flatten().collect();
+        let ended = downloads_ended(&mut r.downloads, |t| t == tab_id);
+        if ended {
+            save_downloads(r);
+        }
+        (views, ended.then(|| r.downloads.clone()))
+    };
+    for v in views {
         let _ = v.close();
+    }
+    if let Some(list) = list {
+        let _ = app.emit(EVT_DOWNLOADS, list);
     }
     forget_tab(tab_id);
 }
@@ -1783,15 +2030,41 @@ mod tests {
             downloads: vec![],
             extra_block: vec![],
             glance: None,
+            glance_profile: String::new(),
             unlocked: Default::default(),
             placed: vec![],
             pip_tab: None,
             full_tab: None,
             full_was_fullscreen: false,
             crashed: Default::default(),
+            finishing: HashMap::new(),
+            closing: false,
             next_nonce: 1,
             next_download: 1,
         }
+    }
+
+    fn file(id: u64, tab: Option<&str>, state: &str) -> Download {
+        Download { id, url: format!("https://a.test/{id}.zip"), path: None, state: state.into(), started_ms: 1, progress: None, error: None, tab: tab.map(str::to_string) }
+    }
+
+    #[test]
+    fn a_download_belongs_to_the_page_that_started_it() {
+        let mut list = vec![file(1, Some("t1"), "downloading"), file(2, Some("t2"), "done"), file(3, None, "downloading"), file(4, Some("t4"), "downloading")];
+        assert!(is_downloading(&list, "t1") && is_downloading(&list, "t4"));
+        assert!(!is_downloading(&list, "t2"), "finished");
+        assert!(downloads_ended(&mut list, |t| t == "t1"));
+        assert!(!downloads_ended(&mut list, |t| t == "t1"), "said once");
+        assert_eq!(list.iter().map(|d| d.state.as_str()).collect::<Vec<_>>(), ["failed", "done", "downloading", "downloading"]);
+        // Lens's own saves (a video, a transcript) don't live in the window.
+        let mut r = runtime(BrowserState::default());
+        r.downloads = list;
+        r.closing = true;
+        forget_window(&mut r);
+        assert!(!r.closing);
+        assert_eq!(r.downloads.iter().map(|d| d.state.as_str()).collect::<Vec<_>>(), ["failed", "done", "downloading", "failed"]);
+        // The page's id is only for this run: it is never written or sent.
+        assert!(!serde_json::to_string(&r.downloads).unwrap().contains("t4"));
     }
 
     #[test]

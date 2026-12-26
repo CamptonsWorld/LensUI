@@ -408,6 +408,13 @@ pub fn set_windows_native_titlebar_accent(_enabled: bool) -> Result<(), String> 
     Ok(())
 }
 
+/// The two forms Windows keeps an accent in: `AccentColor` and `AccentColorMenu` are 0xAABBGGRR,
+/// DWM's `ColorizationColor` is 0xAARRGGBB.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn accent_values(r: u32, g: u32, b: u32) -> (u32, u32) {
+    (0xFF00_0000 | (b << 16) | (g << 8) | r, 0xFF00_0000 | (r << 16) | (g << 8) | b)
+}
+
 /// Writes the chosen #RRGGBB accent color directly to Windows 11 DWM & Explorer Accent Registry
 /// and broadcasts WM_SETTINGCHANGE("ImmersiveColorSet") so Windows adopts it natively.
 #[cfg(windows)]
@@ -429,18 +436,17 @@ pub fn set_windows_accent_color(hex: &str) -> Result<(), String> {
     let r = u8::from_str_radix(&clean[0..2], 16).map_err(|e| e.to_string())? as u32;
     let g = u8::from_str_radix(&clean[2..4], 16).map_err(|e| e.to_string())? as u32;
     let b = u8::from_str_radix(&clean[4..6], 16).map_err(|e| e.to_string())? as u32;
-    // Windows DWM AccentColor is 0xAABBGGRR
-    let abgr: u32 = 0xFF00_0000 | (b << 16) | (g << 8) | r;
-    let bytes = abgr.to_le_bytes();
+    let (accent, colorization) = accent_values(r, g, b);
     remember_accent_once()?;
 
     unsafe {
-        for (subkey_str, val_str) in [
-            ("Software\\Microsoft\\Windows\\DWM\0", "AccentColor\0"),
-            ("Software\\Microsoft\\Windows\\DWM\0", "ColorizationColor\0"),
+        for (subkey_str, val_str, value) in [
+            ("Software\\Microsoft\\Windows\\DWM\0", "AccentColor\0", accent),
+            ("Software\\Microsoft\\Windows\\DWM\0", "ColorizationColor\0", colorization),
             (
                 "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent\0",
                 "AccentColorMenu\0",
+                accent,
             ),
         ] {
             let sk: Vec<u16> = subkey_str.encode_utf16().collect();
@@ -455,7 +461,7 @@ pub fn set_windows_accent_color(hex: &str) -> Result<(), String> {
             )
             .is_ok()
             {
-                let _ = RegSetValueExW(hkey, PCWSTR(vn.as_ptr()), 0, REG_DWORD, Some(&bytes));
+                let _ = RegSetValueExW(hkey, PCWSTR(vn.as_ptr()), 0, REG_DWORD, Some(&value.to_le_bytes()));
                 let _ = RegCloseKey(hkey);
             }
         }
@@ -522,6 +528,12 @@ mod os_tests {
         assert_eq!(dark_mode_attribute_for_build(19045), Some(20));
         assert_eq!(dark_mode_attribute_for_build(26100), Some(20));
         assert_eq!(dark_mode_attribute_for_build(17134), None);
+    }
+
+    #[test]
+    fn each_windows_accent_value_has_its_own_byte_order() {
+        // Orange: blue-green-red for the accent, red-green-blue for the window colour.
+        assert_eq!(accent_values(0xF7, 0x63, 0x0C), (0xFF0C_63F7, 0xFFF7_630C));
     }
 
     #[test]

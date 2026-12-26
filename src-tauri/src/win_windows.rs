@@ -148,6 +148,50 @@ pub fn list_page_windows() -> Vec<RunningWindow> {
     enumerate_windows(&crate::app::watcher::own_app_windows())
 }
 
+/// The open windows in the order they were used, as Windows' own Alt+Tab has them, and the one
+/// Overview starts on. `start` is the window used before this one, or the first one when they are
+/// all minimised.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
+pub struct SwitchOrder {
+    pub order: Vec<isize>,
+    pub start: usize,
+}
+
+/// Pure: [`SwitchOrder`] of a window list, which comes front to back. Lens's own bars and panels
+/// are never in it; its app windows are. A window kept on top (`on_top`) is in front of the others
+/// whether it was used or not, so it comes after them unless it is the one in use.
+pub(crate) fn switch_order_of(list: &[RunningWindow], on_top: impl Fn(isize) -> bool) -> SwitchOrder {
+    let mut wins: Vec<&RunningWindow> =
+        list.iter().filter(|w| w.lens || !matches!(w.process_name.to_ascii_lowercase().as_str(), "lens-ui" | "lens-ui.exe")).collect();
+    wins.sort_by_cached_key(|w| match w {
+        w if w.is_focused => 0,
+        w if w.is_minimized => 3,
+        w if on_top(w.hwnd) => 2,
+        _ => 1,
+    });
+    let in_front = wins.first().is_some_and(|w| !w.is_minimized);
+    SwitchOrder { order: wins.iter().map(|w| w.hwnd).collect(), start: usize::from(in_front && wins.len() > 1) }
+}
+
+pub fn switch_order() -> SwitchOrder {
+    switch_order_of(&list_page_windows(), kept_on_top)
+}
+
+/// "Always on top", set by the app itself or by Lens.
+fn kept_on_top(hwnd: isize) -> bool {
+    #[cfg(windows)]
+    {
+        use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_EXSTYLE, WS_EX_TOPMOST};
+        let hwnd = windows::Win32::Foundation::HWND(hwnd as *mut _);
+        unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0 != 0 }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = hwnd;
+        false
+    }
+}
+
 fn strip_icons(mut list: Vec<RunningWindow>) -> Vec<RunningWindow> {
     for w in &mut list {
         w.icon_key = w.icon_data_url.take().map(|_| register_icon_key(&w.exe_path));
@@ -648,26 +692,27 @@ fn enumerate_windows(_own_apps: &[isize]) -> Vec<RunningWindow> {
     vec![]
 }
 
-/// A click on an app's icon, as on the Windows taskbar: its window comes to the front, or is
-/// minimised when it is there already. To only bring a window forward use [`bring_forward`].
+/// A click on an app in the Dock: brings its window to the front, or minimises it if it is
+/// already there, as the Windows taskbar does. Everything that means "show me this window" uses
+/// [`focus_window`].
 #[cfg(windows)]
-pub fn focus_window(hwnd_raw: isize) {
+pub fn focus_or_minimize(hwnd_raw: isize) {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsIconic, ShowWindowAsync, SW_MINIMIZE};
     unsafe {
         let hwnd = HWND(hwnd_raw as *mut _);
         if GetForegroundWindow() == hwnd && !IsIconic(hwnd).as_bool() {
-            // Another app's window: asked, never waited for (docs/SAFETY_STANDARDS.md S3).
+            // Asked, never waited for (docs/SAFETY_STANDARDS.md S3).
             let _ = ShowWindowAsync(hwnd, SW_MINIMIZE);
             return;
         }
     }
-    bring_forward(hwnd_raw);
+    focus_window(hwnd_raw);
 }
 
-/// Brings another app's window to the front. In front already, it stays there.
+/// Brings a window to the front, opening it if it was minimised. One already in front stays there.
 #[cfg(windows)]
-pub fn bring_forward(hwnd_raw: isize) {
+pub fn focus_window(hwnd_raw: isize) {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
     use windows::Win32::UI::WindowsAndMessaging::{
@@ -821,7 +866,7 @@ pub fn launch_path_advanced(path: &str, mode: &str) -> Result<(), String> {
 #[cfg(not(windows))]
 pub fn focus_window(_hwnd_raw: isize) {}
 #[cfg(not(windows))]
-pub fn bring_forward(_hwnd_raw: isize) {}
+pub fn focus_or_minimize(_hwnd_raw: isize) {}
 #[cfg(not(windows))]
 pub fn window_action(_hwnd_raw: isize, _action: &str) {}
 

@@ -111,13 +111,26 @@ pub const FAST_TICK_MS: u32 = 16;
 pub const READ_EVERY_TICKS: u32 = 3;
 
 /// Whether the frame-rate check should still run.
-/// The window buttons engine not coming back to its message loop this long counts as stuck (its
-/// heartbeat timer wakes it every 400 ms when idle, so a healthy engine is never near this).
+/// One piece of work (a message, or one window event) taking the window buttons engine this long
+/// counts as stuck. A burst of many short events never does: each starts the count again.
 pub const STALL_MS: u64 = 1_500;
 
-/// Has the engine been away long enough for its buttons to step aside? (`beat` 0: not started.)
-pub fn engine_stuck(beat: u64, now: u64) -> bool {
-    beat != 0 && now.saturating_sub(beat) >= STALL_MS
+/// Has the engine been away long enough for its buttons to step aside? (`busy_since` 0: idle.)
+pub fn engine_stuck(busy_since: u64, now: u64) -> bool {
+    busy_since != 0 && now.saturating_sub(busy_since) >= STALL_MS
+}
+
+/// Nothing about any window has changed for this long: the engine slows its own checks down.
+pub const QUIET_AFTER_MS: u64 = 30_000;
+
+/// How often the engine looks at every window with nothing asking for it (a safety net; events do
+/// the work), and how often one settled window's title bar is read again. `quiet_ms`: how long
+/// since anything changed.
+pub fn safety_sync_ms(quiet_ms: u64) -> u64 {
+    if quiet_ms < QUIET_AFTER_MS { 2_000 } else { 10_000 }
+}
+pub fn settled_read_ms(quiet_ms: u64) -> u64 {
+    if quiet_ms < QUIET_AFTER_MS { 880 } else { 10_000 }
 }
 
 pub fn burst_active(last_change_ms: u64, now_ms: u64) -> bool {
@@ -144,16 +157,28 @@ pub fn read_backoff_ms(misses: u8) -> u64 {
 /// repaint it any time): every 150 ms for 6 s after the window appears or its focus changes
 /// (browsers and Electron apps paint a placeholder title bar first and their theme's a second or
 /// more later; Firefox's private window and VS Code take their inactive colour late too), then
-/// every second; every 60 ms in the first 2 s, when most of those repaints land. `age_ms` counts
-/// from the later of the two.
+/// every second; every 60 ms in the first 2 s, when most of those repaints land. After
+/// [`QUIET_AFTER_MS`] the colour has settled, and every 10 s is enough: each read leaves the
+/// buttons out of screen captures for a moment, so a recording or a shared screen could miss them.
+/// `age_ms` counts from the later of the two.
 pub fn follow_gap_ms(age_ms: u64) -> u64 {
     if age_ms < 2_000 {
         60
     } else if age_ms < 6_000 {
         150
-    } else {
+    } else if age_ms < QUIET_AFTER_MS {
         1_000
+    } else {
+        10_000
     }
+}
+
+/// When the title bar last read at `last_read_ms` is read again. The slow reads of all windows
+/// fall on the same few moments, so ten windows cost one wake-up, not ten.
+pub fn follow_due_ms(last_read_ms: u64, age_ms: u64) -> u64 {
+    let gap = follow_gap_ms(age_ms);
+    let due = last_read_ms + gap;
+    if gap < 1_000 { due } else { due.next_multiple_of(gap / 2) }
 }
 
 /// Whether hidden buttons may come back: the window has been still long enough and isn't being
@@ -559,6 +584,20 @@ mod tests {
         assert_eq!(follow_gap_ms(2_000), 150);
         assert_eq!(follow_gap_ms(5_999), 150);
         assert_eq!(follow_gap_ms(6_000), 1_000);
+        assert_eq!(follow_gap_ms(29_999), 1_000);
+        assert_eq!(follow_gap_ms(QUIET_AFTER_MS), 10_000);
+    }
+
+    /// Settled title bars are read together: windows last read at different moments wait for the
+    /// same one, and never less than their gap.
+    #[test]
+    fn slow_reads_fall_on_shared_moments() {
+        let settled = QUIET_AFTER_MS;
+        assert_eq!(follow_due_ms(100_010, settled), 115_000);
+        assert_eq!(follow_due_ms(104_900, settled), 115_000);
+        assert_eq!(follow_due_ms(100_010, 7_000), 101_500);
+        assert_eq!(follow_due_ms(100_010, 100), 100_070, "the close reads keep their own time");
+        assert!(safety_sync_ms(0) < safety_sync_ms(settled) && settled_read_ms(0) < settled_read_ms(settled));
     }
 
     #[test]
@@ -769,7 +808,7 @@ mod hook_tests {
     #[test]
     fn the_engine_hooks_only_these_ranges() {
         let src = include_str!("win_caption_engine.rs");
-        let start = src.find("pub fn start_caption_engine").expect("start_caption_engine");
+        let start = src.find("unsafe fn hook_events").expect("hook_events");
         let body = &src[start..];
         assert!(body.contains("track::HOOK_RANGES"), "the engine hooks HOOK_RANGES");
         // One hook call, in the loop over HOOK_RANGES; no wide literal ranges left.

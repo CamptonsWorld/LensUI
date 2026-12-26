@@ -43,6 +43,21 @@ export function dueAt(ev: Pick<CalEvent, "dateKey" | "time">): number | null {
 }
 
 /**
+ * The day and time the reminder form should offer when the calendar is shown again. The form keeps
+ * what the person picked, but a day or time left over from earlier is over: today and the next full
+ * hour take its place. `shown`: the day it was last shown.
+ */
+export function freshDraft(d: { day: string; time: string; shown: string }, now: Date): { day: string; time: string } {
+  const today = toDateKey(now);
+  const day = d.day === d.shown && d.shown !== today ? today : d.day;
+  const due = dueAt({ dateKey: day, time: d.time });
+  if (day !== today || (due !== null && due > now.getTime())) return { day, time: d.time };
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1);
+  // The last hour of the day has no next one: the form then says that the time has passed.
+  return { day, time: toDateKey(next) === day ? `${String(next.getHours()).padStart(2, "0")}:00` : "23:59" };
+}
+
+/**
  * Reminders that should pop up now: not done, not shown yet, due, at most LATE_GRACE_MS late,
  * and not added after their own time (a reminder typed in for 9:00 at 9:05 says nothing).
  */

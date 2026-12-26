@@ -3,12 +3,34 @@
 use crate::app::fastwin::FastWin as _;
 use crate::*;
 
-#[tauri::command]
-pub(crate) fn get_config() -> LensConfig {
-    if let Some(merged) = config::update_if(config::merge_windows_taskbar_pins) {
-        config::queue_config_save(merged.clone());
-        return (*merged).clone();
+/// A page asked for the settings: a good moment to look for apps newly pinned to the Windows
+/// taskbar. On a thread of its own (it reads a folder and the registry), at most twice a minute.
+fn look_for_taskbar_pins(app: AppHandle) {
+    static LAST: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+    {
+        let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+        if last.is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(30)) {
+            return;
+        }
+        *last = Some(std::time::Instant::now());
     }
+    crate::failsafe::thread::spawn(move || {
+        let Some(pins) = config::scan_windows_taskbar_pins() else { return };
+        if let Some(merged) = config::update_if(|cfg| config::merge_taskbar_pins(cfg, pins)) {
+            save_and_tell(&app, merged);
+        }
+    });
+}
+
+/// Saves a changed config and tells every window.
+fn save_and_tell(app: &AppHandle, cfg: std::sync::Arc<LensConfig>) {
+    config::queue_config_save(cfg.clone());
+    let _ = app.emit("lens://config-updated", &*cfg);
+}
+
+#[tauri::command]
+pub(crate) fn get_config(app: AppHandle) -> LensConfig {
+    look_for_taskbar_pins(app);
     (*config::snapshot()).clone()
 }
 
@@ -361,6 +383,12 @@ pub(crate) fn sync_windhawk_mod_cmd(
     Ok(out)
 }
 
+/// Notes that Lens styled a folder, so it can be undone.
+fn note_styled(cfg: &mut LensConfig, folder: &str, theme: &str) {
+    cfg.styled_folders.retain(|r| !r.path.eq_ignore_ascii_case(folder));
+    cfg.styled_folders.push(config::StyledFolderRecord { path: folder.to_string(), theme: theme.to_string() });
+}
+
 // Off the main thread: this waits on other programs or the disk (Fable pass A1).
 #[tauri::command(async)]
 pub(crate) fn apply_folder_theme_cmd(
@@ -371,16 +399,7 @@ pub(crate) fn apply_folder_theme_cmd(
 ) -> Result<(), String> {
     crate::blocking::block_here(|| {
         apply_folder_theme(&folder_path, &theme, &accent_hex)?;
-        let mut cfg = (*config::snapshot()).clone();
-        cfg.styled_folders
-            .retain(|r| !r.path.eq_ignore_ascii_case(&folder_path));
-        cfg.styled_folders.push(config::StyledFolderRecord {
-            path: folder_path,
-            theme,
-        });
-        let cfg = config::replace(cfg);
-        config::queue_config_save(cfg.clone());
-        let _ = app.emit("lens://config-updated", &*cfg);
+        save_and_tell(&app, config::update_snapshot(|cfg| note_styled(cfg, &folder_path, &theme)));
         Ok(())
     })
 }
@@ -393,12 +412,7 @@ pub(crate) fn revert_folder_theme_cmd(
 ) -> Result<(), String> {
     crate::blocking::block_here(|| {
         revert_folder_theme(&folder_path)?;
-        let mut cfg = (*config::snapshot()).clone();
-        cfg.styled_folders
-            .retain(|r| !r.path.eq_ignore_ascii_case(&folder_path));
-        let cfg = config::replace(cfg);
-        config::queue_config_save(cfg.clone());
-        let _ = app.emit("lens://config-updated", &*cfg);
+        save_and_tell(&app, config::update_snapshot(|cfg| cfg.styled_folders.retain(|r| !r.path.eq_ignore_ascii_case(&folder_path))));
         Ok(())
     })
 }
@@ -412,12 +426,13 @@ pub(crate) fn apply_global_folder_theme_cmd(
 ) -> Result<(), String> {
     crate::blocking::block_here(|| {
         apply_global_explorer_folder_theme(&theme, &accent_hex)?;
-        let mut cfg = (*config::snapshot()).clone();
-        cfg.folder_style.theme = theme;
-        cfg.folder_style.global_explorer_override = true;
-        let cfg = config::replace(cfg);
-        config::queue_config_save(cfg.clone());
-        let _ = app.emit("lens://config-updated", &*cfg);
+        save_and_tell(
+            &app,
+            config::update_snapshot(|cfg| {
+                cfg.folder_style.theme = theme;
+                cfg.folder_style.global_explorer_override = true;
+            }),
+        );
         Ok(())
     })
 }
@@ -429,11 +444,7 @@ pub(crate) fn revert_global_folder_theme_cmd(
 ) -> Result<(), String> {
     crate::blocking::block_here(|| {
         revert_global_explorer_folder_theme()?;
-        let mut cfg = (*config::snapshot()).clone();
-        cfg.folder_style.global_explorer_override = false;
-        let cfg = config::replace(cfg);
-        config::queue_config_save(cfg.clone());
-        let _ = app.emit("lens://config-updated", &*cfg);
+        save_and_tell(&app, config::update_snapshot(|cfg| cfg.folder_style.global_explorer_override = false));
         Ok(())
     })
 }
@@ -446,24 +457,12 @@ pub(crate) fn apply_all_user_folders_cmd(
     accent_hex: String,
 ) -> Result<usize, String> {
     crate::blocking::block_here(|| {
-        let folders = user_core_folders();
-        let mut cfg = (*config::snapshot()).clone();
-        let mut count = 0;
-        for folder in folders {
-            if apply_folder_theme(&folder, &theme, &accent_hex).is_ok() {
-                cfg.styled_folders
-                    .retain(|r| !r.path.eq_ignore_ascii_case(&folder));
-                cfg.styled_folders.push(config::StyledFolderRecord {
-                    path: folder,
-                    theme: theme.clone(),
-                });
-                count += 1;
-            }
-        }
-        let cfg = config::replace(cfg);
-        config::queue_config_save(cfg.clone());
-        let _ = app.emit("lens://config-updated", &*cfg);
-        Ok(count)
+        // Seconds of work. The settings are changed after it, and only the folder list, so
+        // anything the person set meanwhile stays.
+        let styled: Vec<String> =
+            user_core_folders().into_iter().filter(|f| apply_folder_theme(f, &theme, &accent_hex).is_ok()).collect();
+        save_and_tell(&app, config::update_snapshot(|cfg| styled.iter().for_each(|f| note_styled(cfg, f, &theme))));
+        Ok(styled.len())
     })
 }
 
@@ -473,15 +472,25 @@ pub(crate) fn revert_all_user_folders_cmd(
     app: AppHandle,
 ) -> Result<(), String> {
     crate::blocking::block_here(|| {
-        let mut cfg = (*config::snapshot()).clone();
-        for rec in &cfg.styled_folders {
-            let _ = revert_folder_theme(&rec.path);
+        let (mut undone, mut left) = (Vec::new(), 0usize);
+        for rec in &config::snapshot().styled_folders {
+            // A folder that is gone has nothing to put back.
+            match revert_folder_theme(&rec.path) {
+                Err(_) if std::path::Path::new(&rec.path).is_dir() => left += 1,
+                _ => undone.push(rec.path.clone()),
+            }
         }
-        cfg.styled_folders.clear();
-        let cfg = config::replace(cfg);
-        config::queue_config_save(cfg.clone());
-        let _ = app.emit("lens://config-updated", &*cfg);
-        Ok(())
+        // As above: only the folders that are done, so nothing set meanwhile is lost and a folder
+        // that failed can be tried again.
+        save_and_tell(
+            &app,
+            config::update_snapshot(|cfg| cfg.styled_folders.retain(|r| !undone.iter().any(|u| r.path.eq_ignore_ascii_case(u)))),
+        );
+        match left {
+            0 => Ok(()),
+            1 => Err("One folder couldn't be put back. Try again.".into()),
+            n => Err(format!("{n} folders couldn't be put back. Try again.")),
+        }
     })
 }
 

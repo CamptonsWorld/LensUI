@@ -96,7 +96,7 @@ export const ClipboardCard: React.FC = () => {
           <div className="cc-row" style={{ marginTop: 16 }}>
             <div>
               <div className="cc-label">Record images and files</div>
-              <div className="cc-desc">Images are kept as small previews; files as their paths.</div>
+              <div className="cc-desc">Images are kept whole, up to 24 MB each. For files, Lens keeps only their location, not a copy.</div>
             </div>
             <div className="cc-chip-grid">
               <button type="button" className={`cc-chip ${s.captureImages ? "active" : ""}`} onClick={() => save({ captureImages: !s.captureImages })}>Images</button>

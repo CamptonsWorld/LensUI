@@ -26,6 +26,7 @@ pub(crate) mod topbar_hit;
 pub(crate) mod outside_click;
 pub(crate) mod desktop_folder;
 pub(crate) mod webview_check;
+pub(crate) mod dropped_files;
 pub(crate) mod extra_docks;
 pub(crate) mod invoker;
 pub(crate) mod fresh_start;

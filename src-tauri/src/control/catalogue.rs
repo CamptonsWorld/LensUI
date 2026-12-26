@@ -230,6 +230,7 @@ pub const FIELDS: &[(&str, &str, &str, &str)] = &[
     ("dock.indicator", "Running app marks", "How open apps are marked under their Dock icons: a line, a dot, or no mark.", r#"{"enum":["line","dot","none"]}"#),
     ("dock.launchAnimation", "Launch animation", "How an icon reacts when you open an app.", r#"{"enum":["none","lift","bounce","jelly"]}"#),
     ("dock.pinsUserOrdered", "Keep my Dock order", "On once you reorder Dock pins in Lens. Off: pins from the Windows taskbar follow its order.", "{}"),
+    ("dock.windowsPinsSeen", "Taskbar pins already added", "The Windows taskbar pins Lens has added to the Dock before. One you take off the Dock stays off.", "{}"),
     ("dock.autoHide", "Dock auto-hide", "Never hide, hide when a window overlaps, or always hide.", r#"{"enum":["never","smart","always"]}"#),
     ("dock.iconSize", "Dock icon size", "Size of Dock icons in pixels.", r#"{"minimum":24,"maximum":96}"#),
     ("dock.hoverScale", "Hover scale", "How much an icon grows on hover.", r#"{"minimum":1,"maximum":2}"#),

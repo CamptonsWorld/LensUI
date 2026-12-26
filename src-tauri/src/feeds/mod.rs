@@ -229,6 +229,10 @@ pub struct State {
     pub approvals: approval::Approvals,
     /// GitHub If-Modified-Since, Bluesky cursors, X reads today.
     pub memo: HashMap<String, String>,
+    /// When the next automatic check is due; 0 until the first one in this run.
+    pub next_check_ms: i64,
+    /// An automatic check is running, so a second open Feeds column doesn't start another.
+    pub checking: bool,
 }
 
 pub fn dir() -> PathBuf {
@@ -248,6 +252,8 @@ pub fn state() -> &'static Mutex<State> {
             limiters: HashMap::new(),
             approvals: approval::Approvals::default(),
             memo: HashMap::new(),
+            next_check_ms: 0,
+            checking: false,
         })
     })
 }
@@ -544,6 +550,23 @@ pub fn local_minutes() -> u32 {
     }
 }
 
+/// The person's quiet hours are on right now.
+pub fn is_quiet(s: &FeedsSettings) -> bool {
+    s.quiet_enabled && merge::Quiet { start_min: s.quiet_start_min, end_min: s.quiet_end_min }.active(local_minutes())
+}
+
+/// The sources an automatic check reads. X is left to the Refresh button: each post read there
+/// costs the person money.
+pub fn checked_alone(sources: &[SourceCfg]) -> Vec<SourceCfg> {
+    sources.iter().filter(|s| s.enabled && Source::parse(&s.kind) != Some(Source::X)).cloned().collect()
+}
+
+/// When to look again: on the person's schedule after an answer, in two minutes when no source
+/// answered (the PC may still be connecting).
+pub fn next_check(s: &FeedsSettings, now_ms: i64, answered: bool) -> i64 {
+    now_ms + if answered { s.refresh_minutes as i64 } else { 2 } * 60_000
+}
+
 pub fn build_timeline(st: &State, filter: &str, limit: usize) -> TimelineDto {
     let all: Vec<FeedItem> = st
         .sources
@@ -553,8 +576,7 @@ pub fn build_timeline(st: &State, filter: &str, limit: usize) -> TimelineDto {
         .collect();
     let mutes = merge::Mutes::from_rules(&st.settings.mutes);
     let (rows, hidden) = merge::timeline(all, merge::Filter::parse(filter), &mutes, limit.clamp(1, 500));
-    let quiet = st.settings.quiet_enabled
-        && merge::Quiet { start_min: st.settings.quiet_start_min, end_min: st.settings.quiet_end_min }.active(local_minutes());
+    let quiet = is_quiet(&st.settings);
     TimelineDto {
         items: rows.iter().map(|m| ItemDto::from_merged(m, st.settings.show_media)).collect(),
         hidden_by_mutes: hidden,

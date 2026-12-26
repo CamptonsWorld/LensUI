@@ -77,6 +77,7 @@ fn push(n: &MediaNowPlaying) {
 #[cfg(windows)]
 mod worker {
     use super::MediaNowPlaying;
+    use crate::music::session::{choose_active, Recency, SessionFacts, Status};
     use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
     use std::sync::{Mutex, OnceLock};
     use std::time::Duration;
@@ -213,6 +214,7 @@ mod worker {
             url: None,
         };
         let mut watch = Watch::default();
+        let mut recent = Recency::default();
         let mut last_sent = String::new();
         let mut rechecks: u8 = 0;
         loop {
@@ -254,7 +256,7 @@ mod worker {
                     }
                     let out = manager
                         .as_ref()
-                        .and_then(pick_session)
+                        .and_then(|m| pick_session(m, &mut recent))
                         .map(|s| read_session(&s, &mut thumbs))
                         .unwrap_or_default();
                     let sig = super::push_sig(&out);
@@ -267,13 +269,13 @@ mod worker {
                 Req::Now(reply) => {
                     let out = manager
                         .as_ref()
-                        .and_then(pick_session)
+                        .and_then(|m| pick_session(m, &mut recent))
                         .map(|s| read_session(&s, &mut thumbs))
                         .unwrap_or_default();
                     let _ = reply.send(out);
                 }
                 Req::Control(action, value, reply) => {
-                    let handled = manager.as_ref().and_then(pick_session).is_some_and(|s| transport(&s, &action, value));
+                    let handled = manager.as_ref().and_then(|m| pick_session(m, &mut recent)).is_some_and(|s| transport(&s, &action, value));
                     let _ = reply.send(handled);
                 }
                 Req::AppNow(ids, reply) => {
@@ -320,26 +322,38 @@ mod worker {
         of_app.iter().find(playing).or_else(|| of_app.first()).cloned()
     }
 
-    /// Prefer a Spotify session if active, otherwise the current session.
+    /// The session to show and control, by the same rule as Lens Music (music/session.rs): what
+    /// is playing, then what played last. A paused Spotify never takes the place of a video.
     fn pick_session(
         manager: &GlobalSystemMediaTransportControlsSessionManager,
+        recent: &mut Recency,
     ) -> Option<GlobalSystemMediaTransportControlsSession> {
-        let mut chosen_session = manager.GetCurrentSession().ok();
-        if let Ok(sessions) = manager.GetSessions() {
-            for i in 0..sessions.Size().unwrap_or(0) {
-                if let Ok(s) = sessions.GetAt(i) {
-                    let app_id = s
-                        .SourceAppUserModelId()
-                        .map(|h| h.to_string_lossy().to_lowercase())
-                        .unwrap_or_default();
-                    if app_id.contains("spotify") {
-                        chosen_session = Some(s);
-                        break;
-                    }
+        use windows::Media::Control::GlobalSystemMediaTransportControlsSessionPlaybackStatus as Playback;
+        let id_of = |s: &GlobalSystemMediaTransportControlsSession| s.SourceAppUserModelId().map(|h| h.to_string_lossy()).unwrap_or_default();
+        let current = manager.GetCurrentSession().ok();
+        let current_id = current.as_ref().map(id_of);
+        let Ok(list) = manager.GetSessions() else { return current };
+        let sessions: Vec<_> = (0..list.Size().unwrap_or(0)).filter_map(|i| list.GetAt(i).ok()).collect();
+        let now = crate::music::now_unix_ms();
+        let facts: Vec<SessionFacts> = sessions
+            .iter()
+            .map(|s| {
+                let app_id = id_of(s);
+                let status = match s.GetPlaybackInfo().and_then(|i| i.PlaybackStatus()) {
+                    Ok(Playback::Playing) => Status::Playing,
+                    Ok(Playback::Paused) => Status::Paused,
+                    Ok(Playback::Stopped | Playback::Closed) => Status::Stopped,
+                    _ => Status::Other,
+                };
+                SessionFacts {
+                    status,
+                    last_playing_ms: recent.note(&app_id, status, now),
+                    is_system_current: current_id.as_deref() == Some(app_id.as_str()),
+                    app_id,
                 }
-            }
-        }
-        chosen_session
+            })
+            .collect();
+        choose_active(&facts, &crate::music::config().prefs()).and_then(|i| sessions.into_iter().nth(i))
     }
 
     fn read_session(

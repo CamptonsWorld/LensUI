@@ -47,7 +47,8 @@ const RATE_MAX_PC_CALLS: usize = 180;
 pub const PICTURE_KEY: &str = "_picture";
 const MAX_PENDING: usize = 5;
 const PENDING_TTL_MS: u64 = 10 * 60 * 1000;
-const MAX_CONNECTIONS: usize = 4;
+/// Each AI app holds one for as long as it is open, idle or not.
+const MAX_CONNECTIONS: usize = 32;
 const AUDIT_MAX_BYTES: u64 = 512 * 1024;
 
 const INSTRUCTIONS: &str = "Lens is the user's Windows desktop shell. Lens Control tools (lens_*) reach every \
@@ -117,7 +118,7 @@ pub trait McpHost: Send + Sync {
     }
     /// Gate for a `lens_*` call: parse, assess and check the client's grants.
     fn control_gate(&self, _client: &str, _tool: &str, _args: &Value) -> ControlGate {
-        ControlGate::Block(OFFLINE.into())
+        ControlGate::Block(why_offline().into())
     }
     /// Runs an allowed or approved `lens_*` call.
     /// Arguments that mean one thing now and maybe another later ("the app in front"), made exact,
@@ -126,7 +127,7 @@ pub trait McpHost: Send + Sync {
         args
     }
     fn run_control(&self, _client: &str, _tool: &str, _args: &Value) -> Result<(String, Option<Value>), String> {
-        Err(OFFLINE.into())
+        Err(why_offline().into())
     }
     /// The connected app a token belongs to, as (id, kind); None for a token Lens never gave out.
     fn app_for_token(&self, _token: &str) -> Option<(String, String)> {
@@ -136,7 +137,7 @@ pub trait McpHost: Send + Sync {
         Vec::new()
     }
     fn read_resource(&self, _client: &str, _uri: &str) -> Result<Value, String> {
-        Err(OFFLINE.into())
+        Err(why_offline().into())
     }
     fn list_windows(&self) -> Result<Value, String>;
     fn focus_window(&self, hwnd: i64) -> Result<String, String>;
@@ -164,7 +165,7 @@ pub trait McpHost: Send + Sync {
     /// that raised it. `token` is the approval token that came back from the card; the owner
     /// checks it against the step it is about to run.
     fn resolve_local(&self, _action: &PendingAction, _approve: bool, _token: Option<&str>) -> Result<(), String> {
-        Err(OFFLINE.into())
+        Err(why_offline().into())
     }
     /// False only for the bridge's stand-in when Lens can't be reached.
     fn available(&self) -> bool {
@@ -172,7 +173,7 @@ pub trait McpHost: Send + Sync {
     }
     /// Runs a Lens Magic registry tool (`crate::ai::tools`), already validated, for `client`.
     fn run_ai_tool(&self, _client: &str, _tool: &str, _args: &Value) -> Result<String, String> {
-        Err(OFFLINE.into())
+        Err(why_offline().into())
     }
     /// Does `act` for `client` the way every other step is done: shown on screen under the app's
     /// name, refused after Stop, and kept so it can be undone. `tool` and `args` say what it is,
@@ -185,35 +186,46 @@ pub trait McpHost: Send + Sync {
 /// Used by the stdio bridge when Lens is not reachable: every tool explains why.
 pub struct OfflineHost;
 
-const OFFLINE: &str = "Lens isn't running, or its MCP server is switched off (Lens Control Center > Agents & MCP).";
+const OFFLINE: &str = "Lens isn't running, or its MCP server is switched off (Settings › Lens Magic › AI apps).";
+const FULL: &str = "Lens is running, but too many AI apps are connected to it. Close one you aren't using, then try again.";
+/// Set in the helper an AI app starts, when Lens itself said there was no room for it.
+static LENS_IS_FULL: AtomicBool = AtomicBool::new(false);
+
+fn why_offline() -> &'static str {
+    if LENS_IS_FULL.load(Ordering::SeqCst) {
+        FULL
+    } else {
+        OFFLINE
+    }
+}
 
 impl McpHost for OfflineHost {
     fn list_windows(&self) -> Result<Value, String> {
-        Err(OFFLINE.into())
+        Err(why_offline().into())
     }
     fn focus_window(&self, _: i64) -> Result<String, String> {
-        Err(OFFLINE.into())
+        Err(why_offline().into())
     }
     fn tile_windows(&self, _: &str) -> Result<String, String> {
-        Err(OFFLINE.into())
+        Err(why_offline().into())
     }
     fn apply_theme_pack(&self, _: &str) -> Result<String, String> {
-        Err(OFFLINE.into())
+        Err(why_offline().into())
     }
     fn set_volume(&self, _: u32) -> Result<String, String> {
-        Err(OFFLINE.into())
+        Err(why_offline().into())
     }
     fn set_brightness(&self, _: u32) -> Result<String, String> {
-        Err(OFFLINE.into())
+        Err(why_offline().into())
     }
     fn set_night_light(&self, _: Option<bool>) -> Result<String, String> {
-        Err(OFFLINE.into())
+        Err(why_offline().into())
     }
     fn switch_workspace(&self, _: &str) -> Result<String, String> {
-        Err(OFFLINE.into())
+        Err(why_offline().into())
     }
     fn search(&self, _: &str, _: &str, _: usize) -> Result<Value, String> {
-        Err(OFFLINE.into())
+        Err(why_offline().into())
     }
     fn confirm_all(&self) -> bool {
         true
@@ -1211,7 +1223,7 @@ pub fn handle_message(msg: &Value, sess: &mut Session, host: &dyn McpHost) -> Op
                 }
             };
             if !host.available() {
-                return Some(rpc_result(id, text_result(OFFLINE, None, true), modern));
+                return Some(rpc_result(id, text_result(why_offline(), None, true), modern));
             }
             if let Err(m) = host.may_call(&client) {
                 append_audit(&audit_line(&client, call.name(), "held", false, &call.audit_args(), 0));
@@ -1594,11 +1606,11 @@ pub fn start_server(host: Arc<dyn McpHost>) -> Result<McpStatus, String> {
         while RUNNING.load(Ordering::SeqCst) && GENERATION.load(Ordering::SeqCst) == gen {
             match listener.accept() {
                 Ok((stream, addr)) => {
-                    if !addr.ip().is_loopback()
-                        || CONNECTIONS.load(Ordering::SeqCst) >= MAX_CONNECTIONS
-                        || !RUNNING.load(Ordering::SeqCst)
-                        || GENERATION.load(Ordering::SeqCst) != gen
-                    {
+                    if !addr.ip().is_loopback() || !RUNNING.load(Ordering::SeqCst) || GENERATION.load(Ordering::SeqCst) != gen {
+                        continue;
+                    }
+                    if CONNECTIONS.load(Ordering::SeqCst) >= MAX_CONNECTIONS {
+                        say_full(stream);
                         continue;
                     }
                     let host = host.clone();
@@ -1633,6 +1645,16 @@ pub fn stop_server() {
         crate::wake::nudge_listener((std::net::Ipv4Addr::LOCALHOST, port).into());
         eprintln!("[Lens MCP] Stopped.");
     }
+}
+
+/// No room for one more: says so, so the AI app isn't told that Lens isn't running.
+fn say_full(stream: TcpStream) {
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(200)));
+    let _ = stream.set_write_timeout(Some(Duration::from_millis(200)));
+    let mut reader = BufReader::new(stream);
+    // Its hello is read first: closing with it unread would drop the answer on the way.
+    let _ = read_capped_line(&mut reader);
+    let _ = reader.get_mut().write_all(b"{\"lensFull\":true}\n");
 }
 
 fn serve_connection(stream: TcpStream, token: &str, host: &dyn McpHost, gen: u64) -> std::io::Result<()> {
@@ -1703,6 +1725,7 @@ fn connect_link(port: u16, token: &str, app_token: Option<&str>, reply_timeout: 
     }
     writer.write_all(format!("{hello}\n").as_bytes()).ok()?;
     let ready = read_capped_line(&mut reader).ok()??;
+    LENS_IS_FULL.store(ready.contains("lensFull"), Ordering::SeqCst);
     if !ready.contains("lensReady") {
         return None;
     }
@@ -1923,9 +1946,7 @@ pub mod lens_host {
         }
 
         fn tile_windows(&self, layout: &str) -> Result<String, String> {
-            let cfg = self.cfg();
-            let (x, y, w, h) = crate::tiling_work_area(&self.app, &cfg).ok_or("Monitor not found.")?;
-            crate::win_tiler::tile_windows(layout, x, y, w, h)
+            crate::commands::workspaces::tile_windows_now(&self.app, layout)
         }
 
         fn apply_theme_pack(&self, id: &str) -> Result<String, String> {
@@ -1949,8 +1970,7 @@ pub mod lens_host {
         fn set_night_light(&self, enabled: Option<bool>) -> Result<String, String> {
             let st = crate::win_quick_settings::get_quick_settings_state();
             let on = enabled.unwrap_or(!st.night_light_enabled);
-            let warmth = if st.night_light_warmth == 0 { 40 } else { st.night_light_warmth };
-            crate::win_quick_settings::set_night_light(on, warmth)?;
+            crate::win_quick_settings::set_night_light(on, st.night_light_warmth)?;
             Ok(if on { "Night light on." } else { "Night light off." }.into())
         }
 

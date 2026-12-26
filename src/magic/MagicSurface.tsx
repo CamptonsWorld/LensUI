@@ -16,6 +16,7 @@ import { INITIAL_RUN, pendingApprovals, type AiRunState } from "../ai/contract";
 import { MarkdownLite } from "../ai/MarkdownLite";
 import { ActionIcon } from "../context/ActionIcon";
 import { shouldRun } from "./lensPanModel";
+import { pointerMoved } from "../ui/pointerMoved";
 import { DEFAULT_PREFS, type MenuPrefs, type UsageCounts } from "../context/actions";
 import { contextMenuGet, contextMenuRecordUse, shelfMicroSave } from "../context/contract";
 import {
@@ -432,7 +433,7 @@ export const MagicSurface: React.FC<{ initial?: MagicInitial }> = ({ initial }) 
                 <button
                   type="button"
                   className={`magic-row${i === keys.index ? " is-sel" : ""}${r.group === "window" ? " is-window" : ""}`}
-                  onMouseEnter={() => setKeys((k) => ({ ...k, index: i }))}
+                  onMouseMove={(e) => pointerMoved(e) && setKeys((k) => ({ ...k, index: i }))}
                   onClick={() => void runRow(r)}
                 >
                   <span className="magic-row-icon">

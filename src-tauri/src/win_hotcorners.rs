@@ -284,6 +284,28 @@ pub fn restore_order(mut minimised_front_to_back: Vec<isize>) -> Vec<isize> {
     minimised_front_to_back
 }
 
+/// What one "show desktop" does.
+#[derive(Debug, PartialEq, Eq)]
+#[cfg_attr(not(windows), allow(dead_code))]
+pub enum DesktopStep {
+    /// Clear the desktop: minimise these, in front of the ones already put away.
+    Clear(Vec<isize>),
+    /// Bring back what Lens put away.
+    BringBack,
+}
+
+/// Pure: with nothing open that Lens can put away, bring back what it put away before; otherwise
+/// clear the desktop. So windows opened by hand since the last time are cleared too, instead of
+/// the old ones coming back on top of them. `open`: windows Lens can minimise, front first.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn desktop_step(put_away: &[isize], open: &[isize]) -> DesktopStep {
+    if open.is_empty() && !put_away.is_empty() {
+        DesktopStep::BringBack
+    } else {
+        DesktopStep::Clear(open.to_vec())
+    }
+}
+
 /// Minimises every app window (second call restores the ones Lens minimised).
 pub fn toggle_show_desktop() {
     rt::toggle_show_desktop();
@@ -310,7 +332,14 @@ mod rt {
 
     const MONITORINFOF_PRIMARY: u32 = 1;
     static STARTED: AtomicBool = AtomicBool::new(false);
-    static SHOWN_DESKTOP: OnceLock<Mutex<Vec<isize>>> = OnceLock::new();
+    /// What "show desktop" put away (front first), and when.
+    struct PutAway {
+        put_away: Vec<isize>,
+        at: Option<Instant>,
+    }
+    static SHOWN_DESKTOP: Mutex<PutAway> = Mutex::new(PutAway { put_away: Vec::new(), at: None });
+    /// How long a window is given to minimise.
+    const MINIMISING: Duration = Duration::from_millis(900);
 
     pub fn user_is_busy() -> bool {
         unsafe {
@@ -441,26 +470,35 @@ mod rt {
 
     pub fn toggle_show_desktop() {
         use crate::win_tiler::ffi;
-        let slot = SHOWN_DESKTOP.get_or_init(|| Mutex::new(Vec::new()));
-        let mut hidden = slot.lock().unwrap_or_else(|e| e.into_inner());
-        if !hidden.is_empty() {
-            for h in restore_order(std::mem::take(&mut *hidden)) {
-                unsafe {
-                    if ffi::IsWindow(h) != 0 && ffi::IsIconic(h) != 0 {
-                        ffi::ShowWindowAsync(h, ffi::SW_SHOWNOACTIVATE);
-                    }
+        let mut desk = SHOWN_DESKTOP.lock().unwrap_or_else(|e| e.into_inner());
+        // Asked twice in a row: the first minimises may still be on their way.
+        let just_cleared = desk.at.is_some_and(|t| t.elapsed() < MINIMISING);
+        if !just_cleared {
+            desk.put_away.retain(|h| unsafe { ffi::IsWindow(*h) != 0 && ffi::IsIconic(*h) != 0 });
+        }
+        // A window that stopped answering, or one with more rights than Lens, stays where it is.
+        let open: Vec<isize> = crate::win_tiler::desktop_windows()
+            .into_iter()
+            .filter(|w| !w.minimized && !w.cloaked && !(just_cleared && desk.put_away.contains(&w.hwnd)))
+            .filter(|w| unsafe { ffi::IsHungAppWindow(w.hwnd) } == 0 && !crate::win_rights::window_outranks(w.hwnd))
+            .map(|w| w.hwnd)
+            .collect();
+        match desktop_step(&desk.put_away, &open) {
+            DesktopStep::BringBack => {
+                desk.at = None;
+                for h in restore_order(std::mem::take(&mut desk.put_away)) {
+                    crate::win_tiler::bring_back(h);
                 }
             }
-            return;
-        }
-        for w in crate::win_tiler::desktop_windows() {
-            if w.minimized || w.cloaked {
-                continue;
+            DesktopStep::Clear(open) => {
+                for h in &open {
+                    unsafe {
+                        ffi::ShowWindowAsync(*h, ffi::SW_MINIMIZE);
+                    }
+                }
+                desk.at = Some(Instant::now());
+                desk.put_away.splice(0..0, open);
             }
-            unsafe {
-                ffi::ShowWindowAsync(w.hwnd, ffi::SW_MINIMIZE);
-            }
-            hidden.push(w.hwnd);
         }
     }
 }

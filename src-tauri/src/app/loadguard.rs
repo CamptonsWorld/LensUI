@@ -408,8 +408,8 @@ pub(crate) fn browser_gone() {
     }
 }
 
-/// A guarded page's renderer exited (app::renderer). Its watch thread picks that up within a
-/// quarter second; if no watch thread is running for it (it ended, or never started), one is
+/// A guarded page's renderer exited (app::renderer). Its watch thread is woken and
+/// picks that up; if no watch thread is running for it (it ended, or never started), one is
 /// started now so the page is still reloaded.
 #[cfg_attr(test, allow(dead_code))]
 pub(crate) fn kick(label: &str) {
@@ -420,11 +420,14 @@ pub(crate) fn kick(label: &str) {
         return;
     };
     if running().lock().unwrap_or_else(|e| e.into_inner()).contains(label) {
-        // A running watch thread in its keep-alive loop polls every quarter second and reloads the
+        // A running watch thread in its keep-alive loop is woken here and reloads the
         // page itself. One still busy starting up (waiting for the first load, or showing the
         // windows) would not get there in time (B-31): reload the page from here instead.
         let busy = busy_with(label);
         if matches!(busy, "waiting" | "probing" | "reloading") {
+            if let Some(t) = guards().lock().unwrap_or_else(|e| e.into_inner()).get(label) {
+                t.unpark();
+            }
             return;
         }
         let idle = ticks().lock().unwrap_or_else(|e| e.into_inner()).get(label).map(|t| t.elapsed()).unwrap_or_default();
@@ -867,6 +870,24 @@ pub(crate) fn early_probe(age: Option<Duration>, last_gap: Option<Duration>) -> 
     matches!((age, last_gap), (Some(a), Some(g)) if g <= REGULAR_GAP && a >= QUIET_AFTER)
 }
 
+/// Pure: how long a page's guard may sleep before it has something to look at: the moment
+/// [`early_probe`] could be due, or the check itself. A renderer that exits wakes it at once
+/// ([`kick`]), so nothing waits for this.
+pub(crate) fn guard_nap(age: Option<Duration>, last_gap: Option<Duration>, check_left: Duration) -> Duration {
+    let quiet_due = match (age, last_gap) {
+        (Some(a), Some(g)) if g <= REGULAR_GAP => QUIET_AFTER.saturating_sub(a),
+        // Not beating on time yet: look again soon, it may start to.
+        _ => Duration::from_secs(2),
+    };
+    quiet_due.min(check_left).max(Duration::from_millis(100))
+}
+
+/// The guard thread of each page, so [`kick`] can wake it.
+fn guards() -> &'static Mutex<std::collections::HashMap<String, thread::Thread>> {
+    static MAP: OnceLock<Mutex<std::collections::HashMap<String, thread::Thread>>> = OnceLock::new();
+    MAP.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
+}
+
 fn beat_age(label: &str) -> Option<Duration> {
     heartbeats().lock().unwrap_or_else(|e| e.into_inner()).get(label).map(|t| t.elapsed())
 }
@@ -938,12 +959,13 @@ fn answers_probe_then(app: &AppHandle, label: &str, first_wait: Duration, wait: 
 fn keep_alive(app: &AppHandle, label: &'static str, original: Option<&tauri::Url>) {
     let (check, probe_wait) = alive_timing();
     let mut revives = 0u32;
+    guards().lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string(), thread::current());
     crate::app::renderer::watch_window(app, label);
     eprintln!("[Lens UI] The load guard is watching the {label} page (check every {}s).", check.as_secs());
     loop {
         let before = Instant::now();
-        // Look every quarter second for a renderer that WebView2 reported as gone (app::renderer);
-        // that is reloaded at once, whether the window is visible or not.
+        // A renderer that WebView2 reports as gone (app::renderer) wakes this thread; its page is
+        // reloaded at once, whether the window is visible or not.
         let mut gone = None;
         let mut early = false;
         while before.elapsed() < check {
@@ -957,7 +979,8 @@ fn keep_alive(app: &AppHandle, label: &'static str, original: Option<&tauri::Url
                 early = true;
                 break;
             }
-            thread::sleep(Duration::from_millis(250));
+            thread::park_timeout(guard_nap(beat_age(label), last_gap(label), check.saturating_sub(before.elapsed())));
+            crate::perf_counters::bump(crate::perf_counters::Counter::SafetyChecks);
         }
         let late = before.elapsed() > check * 3;
         if late {
@@ -1250,6 +1273,15 @@ mod tests {
         let body = &body[..body.find("\n}\n").unwrap()];
         let ends = body.find("renderer::end_shared_renderer(app").expect("the probe path ends the shared renderer");
         assert!(ends < body.find("recover_now(app, label, original, what)").unwrap(), "before any reload into it");
+    }
+
+    #[test]
+    fn the_guard_sleeps_until_a_page_could_be_late() {
+        let (s, left) = (Duration::from_secs, Duration::from_secs(20));
+        assert_eq!(guard_nap(Some(s(1)), Some(s(5)), left), s(7), "beating on time: until it would be asked");
+        assert_eq!(guard_nap(None, None, left), s(2), "no beat yet: look again soon");
+        assert_eq!(guard_nap(Some(s(1)), Some(s(5)), s(3)), s(3), "never past the check");
+        assert_eq!(guard_nap(Some(s(30)), Some(s(5)), left), Duration::from_millis(100), "due now, and never a busy loop");
     }
 
     #[test]

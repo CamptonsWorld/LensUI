@@ -104,6 +104,8 @@ export interface FuncConfig {
   askOnStartup?: boolean;
   paletteHotkey: string;
   widgetsHotkey: string;
+  launcherHotkey?: string;
+  overviewHotkey?: string;
   gamingPause: boolean;
   middleClickNewInstance: boolean;
   /** Settings and Search pop-outs close a moment after the pointer leaves them. Missing = on. */

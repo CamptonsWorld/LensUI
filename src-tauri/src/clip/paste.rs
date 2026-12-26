@@ -18,17 +18,56 @@ pub enum PasteAs {
 }
 
 /// What to put on the clipboard for a paste.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Rendered {
     pub text: String,
     pub html: Option<String>,
+    /// Copied files, put back as files.
+    pub files: Vec<String>,
+    /// A picture, put back as a picture.
+    pub picture: Option<Picture>,
 }
 
+/// A picture in the two forms programs ask the clipboard for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Picture {
+    pub dib: Vec<u8>,
+    pub png: Vec<u8>,
+}
+
+impl Picture {
+    pub fn from_png(png: Vec<u8>) -> Result<Self, String> {
+        let img = crate::snip::image::decode_png(&png)?;
+        Ok(Self { dib: crate::snip::image::to_dib(&img), png })
+    }
+}
+
+impl Rendered {
+    pub fn text(text: String) -> Self {
+        Self { text, ..Default::default() }
+    }
+}
+
+/// CF_HDROP: a `DROPFILES` header, then each path with its end mark, then one more.
+pub fn file_list(files: &[String]) -> Vec<u8> {
+    let mut out = Vec::new();
+    // Where the paths start, the drop point (none), "in the window's frame" (no), wide text (yes).
+    for v in [20u32, 0, 0, 0, 1] {
+        out.extend_from_slice(&v.to_le_bytes());
+    }
+    for u in files.iter().flat_map(|f| f.encode_utf16().chain(std::iter::once(0))).chain(std::iter::once(0)) {
+        out.extend_from_slice(&u.to_le_bytes());
+    }
+    out
+}
+
+/// A picture clip's own content comes from its file, not from here (`commands::clip`).
 pub fn render(item: &ClipItem, mode: PasteAs) -> Rendered {
     let text = item.text.clone();
     match mode {
-        PasteAs::Original => Rendered { text, html: item.html.clone() },
-        PasteAs::Plain => Rendered { text, html: None },
+        PasteAs::Original if item.kind == ClipKind::Files => Rendered { files: item.files.clone(), ..Default::default() },
+        PasteAs::Original => Rendered { text, html: item.html.clone(), ..Default::default() },
+        PasteAs::Plain => Rendered::text(text),
         PasteAs::Markdown => {
             let md = match (&item.html, item.kind) {
                 (Some(h), ClipKind::Text) => html_to_markdown(h),
@@ -42,9 +81,9 @@ pub fn render(item: &ClipItem, mode: PasteAs) -> Rendered {
                 (_, ClipKind::Files) => item.files.iter().map(|f| format!("- `{f}`")).collect::<Vec<_>>().join("\n"),
                 _ => text,
             };
-            Rendered { text: md, html: None }
+            Rendered::text(md)
         }
-        PasteAs::Trimmed => Rendered { text: trim_text(&text), html: None },
+        PasteAs::Trimmed => Rendered::text(trim_text(&text)),
     }
 }
 
@@ -352,7 +391,31 @@ mod tests {
             ts_ms: 0,
             pinned: false,
             local_only: false,
+            part: None,
+            picture: None,
+            picture_bytes: 0,
+            picture_hash: None,
         }
+    }
+
+    #[test]
+    fn copied_files_go_back_as_files() {
+        let clip = ClipItem { kind: ClipKind::Files, files: vec!["C:\\a.txt".into(), "D:\\é.png".into()], ..item("C:\\a.txt\nD:\\é.png", None) };
+        let r = render(&clip, PasteAs::Original);
+        assert_eq!((r.text.as_str(), r.files.len()), ("", 2));
+        assert_eq!(render(&clip, PasteAs::Plain), Rendered::text(clip.text.clone()));
+        let b = file_list(&r.files);
+        assert_eq!(&b[..20], &[20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]);
+        let units: Vec<u16> = b[20..].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+        assert_eq!(String::from_utf16(&units).unwrap(), "C:\\a.txt\0D:\\é.png\0\0");
+    }
+
+    #[test]
+    fn a_picture_goes_back_whole() {
+        let img = crate::snip::stitch::Img { w: 2, h: 1, px: vec![255, 0, 0, 255, 0, 0, 255, 255] };
+        let p = Picture::from_png(crate::snip::image::encode_png(&img, true).unwrap()).unwrap();
+        assert_eq!(super::super::dib::decode_dib(&p.dib), Some((2, 1, img.px)));
+        assert!(Picture::from_png(vec![1, 2, 3]).is_err());
     }
 
     #[test]

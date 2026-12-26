@@ -29,6 +29,14 @@ pub const BLOCKED_HOSTS: &[&str] = &[
     "revcontent.com",
 ];
 
+/// Networks whose addresses are only ever opened over or under a page, never behind a link someone
+/// means to follow. A new window for one of these stays shut, click or no click.
+const POP_UNDER_HOSTS: &[&str] = &["popads.net", "popcash.net", "propellerads.com", "adsterra.com", "exoclick.com"];
+
+pub fn is_pop_under(url: &str) -> bool {
+    host_of(url).is_some_and(|h| POP_UNDER_HOSTS.iter().any(|r| host_matches(&h, r)))
+}
+
 /// Extracts the lower-cased host from an http(s) URL without pulling in a URL parser.
 pub fn host_of(url: &str) -> Option<String> {
     let l = url.trim().to_ascii_lowercase();
@@ -116,6 +124,15 @@ mod tests {
         for key in ["csp", "devCsp"] {
             assert_eq!(conf["app"]["security"][key]["frame-ancestors"], "'self'", "{key}");
         }
+    }
+
+    #[test]
+    fn links_through_an_ad_network_are_not_pop_unders() {
+        assert!(is_pop_under("https://serve.popads.net/x"));
+        for u in ["https://www.googleadservices.com/pagead/aclk?x=1", "https://ad.doubleclick.net/clk", "https://trc.taboola.com/click"] {
+            assert!(!is_pop_under(u), "{u}: shops and newsletters send their links through these");
+        }
+        assert!(POP_UNDER_HOSTS.iter().all(|h| BLOCKED_HOSTS.contains(h)));
     }
 
     #[test]

@@ -25,11 +25,11 @@ Apple Music has no public Windows API for Lens to use, so it's "now playing via 
 | Area | Files |
 |---|---|
 | Media-session watcher (GSMTC, event-driven; 1 s tick only while playing for the sleep timer and scrobbling) | `src-tauri/src/music/service.rs` (Windows) |
-| Session choice, timeline maths, history, sleep timer, config | `music/session.rs`, `timeline.rs`, `history.rs`, `mod.rs` |
+| Session choice (what is playing, then what played last; the Top Bar's media controls use the same rule), timeline maths, history, sleep timer, config | `music/session.rs`, `timeline.rs`, `history.rs`, `mod.rs` |
 | Lyrics: LRC parser, LRCLIB client (User-Agent, cache, `429 Retry-After` + jitter), local `.lrc` folder | `music/lrc.rs`, `lyrics.rs` |
 | Spotify Web API (OAuth PKCE, user's own client ID, loopback `http://127.0.0.1:43117/callback` with fallbacks on 43118 and 43119, DPAPI tokens) | `music/spotify.rs` |
 | Last.fm (user's own API key/secret, desktop auth, scrobble rules) | `music/lastfm.rs`, `scrobble.rs` |
-| Speaker peak level (one number; no audio) | `music/levels.rs` |
+| Speaker peak level (one number; no audio), read on its own thread; it follows the sound to another device within a second | `music/levels.rs` |
 | Spicetify theme generator (export only) | `music/spicetify.rs`, `color.rs` |
 | MD5 / SHA-256 / base64url (std-only) | `music/hash.rs` |
 | Immersive, per-song lyric timing, translation cache, Discord Rich Presence, Lens Remote, Equalizer APO bridge | `music/immersive.rs`, `offsets.rs`, `translate.rs`, `discord.rs`, `remote.rs`, `eq.rs` |
@@ -116,7 +116,7 @@ The pill never changes size, so it can't be clipped by the Dock or Top Bar windo
 - **Pointed at or focused**: Previous, Like, Volume down, a volume meter, Volume up, Mini player settings (the gear) and Hide.
 - **Hidden**: Hide folds the pill to one small note key in the same spot (`miniPrefs.folded`). It stays folded across songs, restarts and every Lens window until you click the note, pick Show the music player in the Dock's right-click menu, or press Show it (or pick a place) in Settings › Music. Before 0.7 Hide lasted only until the next song and left nothing to click in the meantime.
 - **Settings** (the gear): Move to the Top Bar or to the Dock (`music.setConfig({ miniPlayer })`), which end of the Dock it sits at, Visualizer on or off, the app's name on or off, and All Lens Music settings (opens Settings › Music).
-- **Volume**: scroll on the pill, or press − / +, to change the volume by one notch (`set_volume_cmd`); the level shows for 1.2 s.
+- **Volume**: scroll on the pill, or press − / +, to change the volume by one notch (`set_volume_cmd`), from the level Windows has at that moment; it shows for 1.2 s.
 
 How it looks (visualizer, app name, Dock end, points per notch: 2, 4, 5 or 10) is kept in `src/music/miniPrefs.ts` (localStorage `lens.music.mini`, shared live by every Lens window), and the same rows are in Settings › Music under Mini player. Where it lives stays in `MusicConfig.miniPlayer`. The gallery draws the pointed-at face with `hover`, the settings face with `face="settings"` and the folded note with `face="folded"`.
 

@@ -689,3 +689,15 @@ fn a_paused_app_can_neither_act_nor_read_and_its_cards_wait() {
     // Saying no is always possible.
     assert_eq!(decline_action(&e.id, &h).unwrap().status, "declined");
 }
+
+#[test]
+fn an_app_too_many_is_told_so_and_not_that_lens_is_off() {
+    let l = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = l.local_addr().unwrap().port();
+    let lens = std::thread::spawn(move || say_full(l.accept().unwrap().0));
+    assert!(connect_link(port, "t", None, Duration::from_secs(3)).is_none());
+    lens.join().unwrap();
+    assert_eq!(why_offline(), FULL);
+    LENS_IS_FULL.store(false, Ordering::SeqCst);
+    assert_eq!(why_offline(), OFFLINE);
+}

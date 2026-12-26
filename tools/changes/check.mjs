@@ -19,7 +19,7 @@ const src = join(root, "src-tauri/src");
 export const WRITERS = [
   /\bReg(?:SetValueExW|SetKeyValueW|CreateKeyExW|CreateKeyW|DeleteValueW|DeleteKeyW|DeleteKeyExW|DeleteKeyValueW|DeleteTreeW)\b/g,
   /\bSPI_SET[A-Z]+\b/g,
-  /\b(?:SetWindowsHookExW|SetWinEventHook|RegisterHotKey|SetSystemCursor)\b/g,
+  /\b(?:SetWindowsHookExW|SetWinEventHook|RegisterHotKey|SetSystemCursor|SetDeviceGammaRamp)\b/g,
   /Command::new\("reg(?:\.exe)?"\)[\s\S]{0,240}?"(?:add|delete|import)"/g,
 ];
 

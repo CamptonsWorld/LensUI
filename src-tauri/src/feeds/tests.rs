@@ -460,3 +460,13 @@ fn a_reader_source_is_a_normal_source_with_nothing_to_fetch() {
     assert_eq!(Source::parse("threads"), Some(Source::Threads));
     assert_eq!(Source::Instagram.default_kind(), Kind::People);
 }
+
+#[test]
+fn an_automatic_check_keeps_the_schedule_and_leaves_paid_reads_to_the_person() {
+    let src = |kind: &str, enabled: bool| SourceCfg { id: format!("{kind}:a"), kind: kind.into(), label: kind.into(), enabled, url: None, host: None, account: None, vault_key: None, kind_override: None, daily_cap: None, folder: None };
+    let list = checked_alone(&[src("rss", true), src("x", true), src("github", false), src("mastodon", true)]);
+    assert_eq!(list.iter().map(|s| s.kind.as_str()).collect::<Vec<_>>(), ["rss", "mastodon"]);
+    let s = FeedsSettings { refresh_minutes: 30, ..Default::default() };
+    assert_eq!(next_check(&s, 1_000, true), 1_000 + 30 * 60_000);
+    assert_eq!(next_check(&s, 1_000, false), 1_000 + 2 * 60_000, "no answer: soon again");
+}

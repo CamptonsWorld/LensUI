@@ -1,10 +1,14 @@
-//! CF_DIB (a packed BITMAPINFO + pixels) → small PNG thumbnail, in pure Rust.
+//! CF_DIB (a packed BITMAPINFO + pixels) → the picture and its small PNG preview, in pure Rust.
 //!
 //! Handles the formats screenshots and browsers put on the clipboard: 24/32-bit BI_RGB and 32-bit
 //! BI_BITFIELDS, bottom-up or top-down. Anything else yields `None` (the clip is still recorded as
 //! "image" without a thumbnail).
 
+use std::hash::{DefaultHasher, Hash, Hasher};
+
 use base64::Engine;
+
+use crate::snip::stitch::Img;
 
 pub const THUMB_MAX: u32 = 256;
 
@@ -130,12 +134,23 @@ pub fn encode_png(w: u32, h: u32, rgba: &[u8]) -> Option<Vec<u8>> {
     Some(buf)
 }
 
-/// CF_DIB → (base64 PNG thumbnail, original size).
-pub fn thumbnail_from_dib(dib: &[u8]) -> Option<(String, (u32, u32))> {
-    let (w, h, rgba) = decode_dib(dib)?;
-    let (tw, th, small) = downscale(w, h, &rgba, THUMB_MAX);
+/// A copied picture, read.
+pub struct Picture {
+    /// Base64 PNG, at most [`THUMB_MAX`] on its longer side.
+    pub thumb: String,
+    pub img: Img,
+    /// The same pixels give the same number.
+    pub hash: u64,
+}
+
+pub fn picture_from_dib(dib: &[u8]) -> Option<Picture> {
+    let (w, h, px) = decode_dib(dib)?;
+    let (tw, th, small) = downscale(w, h, &px, THUMB_MAX);
     let png = encode_png(tw, th, &small)?;
-    Some((base64::engine::general_purpose::STANDARD.encode(png), (w, h)))
+    let mut hasher = DefaultHasher::new();
+    (w, h).hash(&mut hasher);
+    hasher.write(&px);
+    Some(Picture { thumb: base64::engine::general_purpose::STANDARD.encode(png), hash: hasher.finish(), img: Img { w, h, px } })
 }
 
 #[cfg(test)]
@@ -177,9 +192,10 @@ mod tests {
 
     #[test]
     fn thumbnail_is_capped() {
-        let (b64, size) = thumbnail_from_dib(&dib24(600, 300)).unwrap();
-        assert_eq!(size, (600, 300));
-        let png = base64::engine::general_purpose::STANDARD.decode(b64).unwrap();
+        let p = picture_from_dib(&dib24(600, 300)).unwrap();
+        assert_eq!((p.img.w, p.img.h), (600, 300));
+        assert_ne!(p.hash, picture_from_dib(&dib24(600, 302)).unwrap().hash);
+        let png = base64::engine::general_purpose::STANDARD.decode(p.thumb).unwrap();
         let dec = png::Decoder::new(std::io::Cursor::new(png));
         let reader = dec.read_info().unwrap();
         let info = reader.info();

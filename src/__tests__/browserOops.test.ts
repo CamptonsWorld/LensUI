@@ -38,7 +38,7 @@ describe("browser failures are shown", () => {
     // `quiet` is only for background work: never inside a click handler.
     for (const f of files) {
       const text = readFileSync(join(dir, f), "utf8");
-      expect(text.match(/onClick=\{[^\n]*\.catch\(quiet\)/g) ?? []).toEqual(f === "BrowserSurface.tsx" ? [expect.stringContaining('glance("close")')] : []);
+      expect(text.match(/onClick=\{[^\n]*\.catch\(quiet\)/g) ?? []).toEqual([]);
     }
     expect(readFileSync(join(dir, "BrowserSurface.tsx"), "utf8")).toContain("toastBus.subscribe");
   });

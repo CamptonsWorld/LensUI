@@ -2,6 +2,7 @@
  * Lens Studio › Backdrop Lab. Looks on the left, the live canvas in the middle, controls on the
  * right; Inspire / Save / Fit / Export on top. See docs/BACKDROP_LAB.md.
  */
+import { undoEdit } from "../../../hooks/configPatch";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { vars } from "./vars";
 import { Button } from "../../../ui";
@@ -375,13 +376,16 @@ export const BackdropLab: React.FC<{ windowControls?: React.ReactNode; stillOf?:
       say(r === "kept" ? "Kept on your desktop" : "Back to your previous wallpaper");
     });
   };
+  // An Undo is pressed later than its theme was made: it edits the settings as they are then.
+  const configNow = useRef(config);
+  configNow.current = config;
   const theme = async () => {
     if (!config) return;
     const name = s.name || `${modeById(s.mode)?.name} theme`;
     try {
       const res = await makeTheme(s, name, config, updateConfig);
       say(`Theme “${name}” applied${res.report.ok ? "" : " (contrast adjusted)"}`, () => {
-        updateConfig(res.prevConfig);
+        if (configNow.current) updateConfig(undoEdit(configNow.current, res.prevConfig, res.nextConfig));
         if (res.prevWallpaper) restoreWallpaper(res.prevWallpaper as WallpaperSettings).catch(() => {});
       });
     } catch (e) {

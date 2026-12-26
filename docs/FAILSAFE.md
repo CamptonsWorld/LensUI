@@ -80,6 +80,7 @@ pages stayed dead for almost seven hours while the guard reloaded them into the 
 |---|---|
 | Any page's renderer exits or hangs | Its window is cloaked at once (a call to the compositor, no message to the window) and takes no clicks. It comes back when its page says it is ready again. A Dock menu that was open when the page died is closed. |
 | The Dock, Top Bar or desktop tab goes quiet | WebView2 only reports a hung renderer once someone clicks into it, so the load guard watches the heartbeat too. A page that beat every 5 s and then goes 8 s without one is asked at once. If it hasn't answered after 3 s, every window of its renderer steps out of the way, unless Lens's own main thread is what's stuck. A heartbeat from any of those pages brings them all back; if the second ask goes unanswered too, the renderer is ended (next row). On CAMPTOP (12-22) a freeze used to keep the windows up for 38 s, until the guard's 20 s check. |
+| An HTML wallpaper's own frame crashes | The page around it is fine, so nothing used to say so and the wallpaper stayed blank. Lens now treats it like a crash of the Backdrop page: held, then built again (§14). Any other helper process that ends is named once per page in lens.log. |
 | A shared renderer hangs | Lens asks a page of the same renderer for an answer once the main thread is free. Unless it answers, Lens ends that renderer and leaves the other one running (only renderers WebView2 lists for Lens's own pages, each checked to be `msedgewebview2.exe`; never the browser process, never Lens Browser's tabs), and its pages load in a fresh one. For each renderer: a minute apart at least, three times in 30 minutes at most. |
 | A page keeps crashing (3 times in 5 minutes) | It stays out of the way and is tried once more 5 minutes later. |
 | The Dock, Top Bar or desktop tab still don't come back after the guard gave up | After two more quiet tries (about two minutes) Lens starts a fresh Lens (§14), at most once in 30 minutes (`pages-restart` in the guardian folder), never while an update is being built, never with under 1 GB of memory left, and only when the guardian or Lens Live will start it again. |
@@ -455,11 +456,25 @@ Lens's own Quit runs off the main thread and logs every restore step that takes 
 ("Putting things back on exit: … took N ms"). It fades every Lens window out together (150 ms,
 `lens://leaving`), hides them and the tray icon, and only then puts things back: the steps that
 don't depend on each other run at the same time (hooks, voice, the MCP server, previews, Alt-drag,
-workspace windows, the tray host), the window styling is reverted meanwhile, and once they are done
-the taskbar and the wallpaper come back together, then Explorer if Lens was the shell. A step still
+workspace windows, the tray host, Night light), the window styling is reverted meanwhile, and once they are done
+the taskbar and the wallpaper come back together, then Explorer if Lens was the shell. The taskbar is
+shown first and its auto-hide setting is put back after: Windows can take seconds over that setting,
+and the log says how long it took. A step still
 running after 2.5 s is left: the journal is then not marked `clean`, so the guardian finishes it
 once Lens has gone. The desktop icons go back on their own thread while Lens is already hidden;
 Lens waits for them (at most 2.5 s from the click) and tears its hidden pages down before it exits.
+
+**Night light** warms the screens through their colour tables, which Windows keeps after the program
+that set them has gone (`src-tauri/src/win_night_light.rs`). So the journal notes that they are warm,
+and Quit, the guardian after a crash, and Remove all Lens changes put the normal colours back on every
+screen. Windows drops the table itself after sleep and when a display is plugged in; one thread sets
+it again, and sleeps while Night light is off. An update keeps the colours for the Lens that takes over.
+
+**How often Lens looks at itself.** The load guard sleeps until a check is due and is woken by the
+renderer that ended. The freeze watcher looks once a second while the main thread answers, and faster
+from the first missed answer. The `safety-checks` number in the log's performance line counts them all
+([plans/performance.md](plans/performance.md)). After sleep each check gets one round before it is
+judged, on a clock that a change of date can't move.
 
 **When Lens freezes.** Inside Lens, a watcher thread cloaks every Lens window after the main thread
 has been frozen for 6 s (12 s in the first 90 s, while start-up pages are built; 3 s until 0.7.3 made
@@ -609,7 +624,8 @@ the desktop layer) stopped drawing and taking clicks, and only ending Lens in Ta
 screen back. Lens now reads this session's dwm.exe process id every 2 s (the toolhelp list, with
 the session from `ProcessIdToSessionId`, or from the Terminal Services list when Windows won't
 open dwm.exe; when only one dwm.exe runs, it is this session's). A read that fails is ignored, never
-taken for a restart. Only a different compositor seen on two reads in a row is a restart; then
+taken for a restart. Between two such reads Lens only asks whether that one process still runs, and
+lists every process once a minute. Only a different compositor seen on two reads in a row is a restart; then
 Lens waits 3 s, checks it isn't quitting, and starts fresh. lens.log says "Watching the desktop
 compositor (dwm.exe N)" at start, so a PC where the watch can't work is visible. WebView2's browser
 process ending (every Lens page gone) takes the same path. A Lens Browser tab's engine is its own

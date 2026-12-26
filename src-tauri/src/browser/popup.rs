@@ -13,7 +13,10 @@
 //!   `window.opener` stays connected;
 //! * labelled `tab-popup-<n>`, so lib.rs refuses every Lens command from it exactly as from a
 //!   tab, and Lens's own app files come back empty (`filter::refuse_lens_app`);
-//! * only web addresses (http, https, about); mail and phone links go to Windows like in a tab;
+//! * only web addresses (http, https, about, and a page's own `blob:` files); mail and phone links
+//!   go to Windows like in a tab;
+//! * a window a click opens empty (`window.open('')`, then the address a moment later: many
+//!   sign-in, payment, invoice and print buttons) is one too, sized or not;
 //! * closes when the page closes it (wry: WindowCloseRequested -> DestroyWindow).
 //! Ctrl or Shift held, or a plain link (no size), still opens a tab as before.
 
@@ -31,15 +34,29 @@ pub const LABEL_PREFIX: &str = "tab-popup-";
 const DEFAULT_W: f64 = 500.0;
 const DEFAULT_H: f64 = 640.0;
 
+/// For a window with no size of its own: what the page fills in is often a whole page (a PDF).
+const PAGE_W: f64 = 1000.0;
+const PAGE_H: f64 = 760.0;
+
 /// A new window from a page opens as a pop-up (not a tab) when the page gave it a size, it is a
-/// web address, and the person isn't holding Ctrl or Shift (which ask for a tab).
-pub fn wants_popup(has_size: bool, url: &str, ctrl_or_shift: bool) -> bool {
-    has_size && !ctrl_or_shift && super::model::is_web_url(url)
+/// web address, and the person isn't holding Ctrl or Shift (which ask for a tab). A window the
+/// page fills in itself (empty at first, or a file it made) can only work linked to that page, so
+/// it is a pop-up whatever its size, but only after a click or key press.
+pub fn wants_popup(has_size: bool, url: &str, ctrl_or_shift: bool, by_person: bool) -> bool {
+    if super::model::is_web_url(url) {
+        return has_size && !ctrl_or_shift;
+    }
+    by_person && url.parse::<Url>().is_ok_and(|u| matches!(u.scheme(), "about" | "blob") && allowed_in_popup(&u))
 }
 
-/// Navigation inside a pop-up: web pages only, never Lens's own app.
+/// Navigation inside a pop-up: web pages and files a page made itself, never Lens's own app.
 pub fn allowed_in_popup(u: &Url) -> bool {
-    matches!(u.scheme(), "https" | "http" | "about") && !u.host_str().is_some_and(filter::is_lens_host)
+    match u.scheme() {
+        "https" | "http" => !u.host_str().is_some_and(filter::is_lens_host),
+        "about" => matches!(u.path(), "blank" | "srcdoc"),
+        "blob" => u.path().parse::<Url>().is_ok_and(|from| matches!(from.scheme(), "https" | "http") && allowed_in_popup(&from)),
+        _ => false,
+    }
 }
 
 /// Clamps a page's requested size to something that fits and can be used.
@@ -52,13 +69,13 @@ pub fn fit_size(w: f64, h: f64) -> (f64, f64) {
 pub fn open(app: &AppHandle, url: &Url, features: NewWindowFeatures) -> Option<WebviewWindow> {
     static NEXT: AtomicU64 = AtomicU64::new(1);
     let label = format!("{LABEL_PREFIX}{}", NEXT.fetch_add(1, Ordering::Relaxed));
-    let (w, h) = features.size().map(|s| fit_size(s.width, s.height)).unwrap_or((DEFAULT_W, DEFAULT_H));
+    let (w, h) = features.size().map(|s| fit_size(s.width, s.height)).unwrap_or((PAGE_W, PAGE_H));
     let had_position = features.position().is_some();
     let app_new = app.clone();
     let mut b = WebviewWindowBuilder::new(app, &label, WebviewUrl::External("about:blank".parse().ok()?))
         .window_features(features)
         .inner_size(w, h)
-        .title(url.host_str().unwrap_or("Sign in"))
+        .title(url.host_str().unwrap_or("Lens Browser"))
         .resizable(true)
         .focused(true)
         .on_document_title_changed(|win, title| {
@@ -69,7 +86,7 @@ pub fn open(app: &AppHandle, url: &Url, features: NewWindowFeatures) -> Option<W
             if allowed_in_popup(u) {
                 return true;
             }
-            if !matches!(u.scheme(), "https" | "http" | "about") {
+            if !matches!(u.scheme(), "https" | "http" | "about" | "blob") {
                 super::page_events::hand_off(u.as_str());
             }
             false
@@ -101,11 +118,23 @@ mod tests {
 
     #[test]
     fn sized_web_windows_become_popups() {
-        assert!(wants_popup(true, "https://accounts.google.com/o/oauth2/v2/auth?x=1", false));
-        assert!(!wants_popup(false, "https://example.com", false), "a plain link opens a tab");
-        assert!(!wants_popup(true, "https://example.com", true), "Ctrl/Shift ask for a tab");
-        assert!(!wants_popup(true, "mailto:a@b.c", false));
-        assert!(!wants_popup(true, "file:///C:/x", false));
+        assert!(wants_popup(true, "https://accounts.google.com/o/oauth2/v2/auth?x=1", false, true));
+        assert!(!wants_popup(false, "https://example.com", false, true), "a plain link opens a tab");
+        assert!(!wants_popup(true, "https://example.com", true, true), "Ctrl/Shift ask for a tab");
+        assert!(!wants_popup(true, "mailto:a@b.c", false, true));
+        assert!(!wants_popup(true, "file:///C:/x", false, true));
+    }
+
+    #[test]
+    fn a_window_the_page_fills_in_itself_opens_after_a_click() {
+        for u in ["about:blank", "about:blank#blocked", "blob:https://shop.example/3f2a"] {
+            assert!(wants_popup(true, u, false, true), "{u}");
+            assert!(wants_popup(false, u, false, true), "{u} with no size");
+            assert!(!wants_popup(true, u, false, false), "{u}: nobody asked for it");
+        }
+        for u in ["about:settings", "blob:http://tauri.localhost/1", "blob:null/1", "data:text/html,x", "edge://settings", ""] {
+            assert!(!wants_popup(true, u, false, true), "{u}");
+        }
     }
 
     #[test]

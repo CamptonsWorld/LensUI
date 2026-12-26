@@ -85,6 +85,10 @@ pub struct Fired {
 pub struct TimerStore {
     pub items: Vec<TimerItem>,
     pub next_id: u64,
+    /// Do Not Disturb as it was before a focus round switched it on. Kept with the timers, so a Lens
+    /// that restarts in the middle of a round still puts it back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dnd_before: Option<crate::win_notifications::DndSwitch>,
 }
 
 pub const MAX_TIMER_SECS: u64 = 24 * 3600;

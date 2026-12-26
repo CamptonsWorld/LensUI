@@ -94,7 +94,7 @@ Setup for Claude Code and Codex, the commands, and measured token costs: [AGENT_
   `run_action` goes through the same router as Dock search and only after you click Approve.
 * **Validated input.** Every argument is type- and range-checked (unknown tools are a protocol error); text is
   stripped of control characters and length-capped; window ids must belong to a window Lens currently lists.
-* **Rate-limited.** 40 tool calls per minute per connection, 4 connections at once, 256 KB per message.
+* **Rate-limited.** 40 tool calls per minute per connection, 32 connections at once, 256 KB per message. One app too many is told so instead of "Lens isn't running".
 * **Audited.** Each call is logged to `%APPDATA%\LensUI\mcp-audit.jsonl` (client name, tool, short argument
   summary, outcome — no secrets; rotated at 512 KB) and shown in the card.
 
@@ -143,4 +143,4 @@ itself yet. A manifest would point its stdio command at `lens-ui.exe` with `--mc
 * `apply_theme_pack` is applied by the Dock window (theme packs live in the frontend); if the Dock window isn't
   running the call reports success but nothing changes.
 * `search` for apps is a simple name match; the Launcher's fuzzy ranking runs in the frontend.
-* Night light toggling reads Lens' own night-light state, not Windows' built-in Night light.
+* Night light is Lens's own, on every screen; Windows' built-in Night light is separate and isn't read. A screen in HDR takes no warmth, and the call says so.

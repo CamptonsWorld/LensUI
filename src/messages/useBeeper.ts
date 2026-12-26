@@ -1,28 +1,35 @@
-// The Beeper link, seen from an open inbox (docs/plans/social-feed-inbox.md, rung 3). Lens asks
-// the Beeper on this PC for its chat list while an inbox is on screen, and for a chat's recent
-// lines while that chat is open. Nothing runs when no inbox is showing.
+// Beeper and Matrix, seen from an open inbox (docs/plans/social-feed-inbox.md, rung 3). Lens asks
+// the Beeper on this PC and the person's Matrix server for their chats while an inbox is on
+// screen, and Beeper for a chat's recent lines while that chat is open. Nothing runs when no inbox
+// is showing.
 import { useEffect, useState } from "react";
 import { messagesApi } from "./api";
 import type { Conversation, Line } from "../types/generated";
 import { quiet } from "../ui/oops";
 
-export const BEEPER_EVERY_MS = 60_000;
+export const INBOX_EVERY_MS = 60_000;
 
 export const isBeeper = (c: Pick<Conversation, "source"> | null | undefined): boolean => c?.source === "beeper";
 
-/** Keeps Beeper's chats fresh while the calling surface is mounted. The sync itself announces
- *  the new unread count, which is what makes every open inbox re-read its rows. */
-export function useBeeperSync(): void {
+/** Keeps Beeper's and Matrix's chats fresh while the calling surface is on screen. The sync itself
+ *  announces the new unread count, which is what makes every open inbox re-read its rows. */
+export function useInboxSync(): void {
   useEffect(() => {
     let timer = 0;
     let alive = true;
     void messagesApi
       .settings()
       .then((s) => {
-        if (!alive || !s.beeper) return;
-        const tick = () => void messagesApi.beeperSync().catch(quiet);
+        const matrix = !!(s.matrixHomeserver && s.matrixUser);
+        if (!alive || !(s.beeper || matrix)) return;
+        const tick = () => {
+          if (document.visibilityState !== "visible") return;
+          if (s.beeper) void messagesApi.beeperSync().catch(quiet);
+          // Quiet when it fails: signed out, or the server didn't answer. The next one tries again.
+          if (matrix) void messagesApi.matrixSync().catch(quiet);
+        };
         tick();
-        timer = window.setInterval(tick, BEEPER_EVERY_MS);
+        timer = window.setInterval(tick, INBOX_EVERY_MS);
       })
       .catch(quiet);
     return () => {

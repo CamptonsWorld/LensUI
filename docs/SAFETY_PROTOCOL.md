@@ -150,8 +150,9 @@ off mid-click, no helper program left running, and no Lens window left on screen
 
 1. Audio: Voice stops; pages fade and close their sound (segment 4).
 2. Surfaces fade (150 ms) and hide (segment 1).
-3. Hooks, services and window styling let go in parallel (segments 3, 5, 2).
-4. The taskbar and wallpaper come back, then Explorer (segment 2).
+3. Hooks, services, window styling and Night light let go in parallel (segments 3, 5, 2).
+4. The taskbar (shown first, its auto-hide setting after) and wallpaper come back, then Explorer
+   (segment 2).
 5. The journal is marked `clean` (segment 6); hidden pages are torn down; Lens exits.
 
 Surfaces fade before hooks and services let go, not after, so the person never sees a Lens window

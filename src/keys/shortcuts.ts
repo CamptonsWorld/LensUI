@@ -3,7 +3,7 @@
 // own keys, the other Lens shortcuts and the shortcuts most apps rely on. Pure (tested).
 import type { LensConfig } from "../types/lens";
 
-export type ShortcutId = "palette" | "command" | "widgets" | "magic" | "snip" | "pause" | "dock-n" | "tiling" | "magic-search" | `bar:${string}`;
+export type ShortcutId = "palette" | "command" | "widgets" | "launcher" | "overview" | "magic" | "snip" | "pause" | "dock-n" | "tiling" | "magic-search" | `bar:${string}`;
 
 export interface Shortcut {
   id: ShortcutId;
@@ -15,6 +15,8 @@ export interface Shortcut {
   simple: string;
   /** Changeable from the cheat sheet (stored in the main config). */
   editable: boolean;
+  /** Can also be turned off; its keys then read "Off". */
+  canBeOff?: boolean;
   /** Where else it is set, for the ones changed elsewhere. */
   where?: string;
   /** Only active when this feature is on. */
@@ -26,12 +28,18 @@ const cmdHotkey = (c: LensConfig): string => {
   return typeof v === "string" && v.trim() ? v : SIMPLE.command;
 };
 
+/** How a shortcut that is turned off is written, here and in the config. */
+export const OFF = "Off";
+
 /** The simple defaults: one family (Ctrl+Alt + a letter) for Lens, plus Alt+Space for the
- *  launcher people know from PowerToys Run. None of them is a Windows key or an everyday app key. */
+ *  search people know from PowerToys Run and Alt with one key for the Launcher and Overview. None
+ *  of them is a Windows key or an everyday app key. */
 export const SIMPLE = {
   palette: "Alt+Space",
   command: "Ctrl+Alt+Space",
   widgets: "Ctrl+Alt+W",
+  launcher: "Alt+A",
+  overview: "Alt+`",
   magic: "Ctrl+Alt+Q",
   /** Was Ctrl+Shift+S until 0.3, which is Save As in most apps (src-tauri/src/snip/config.rs). */
   snip: "Ctrl+Alt+X",
@@ -43,11 +51,15 @@ export interface OtherShortcuts {
   snip?: string;
 }
 
+const orOff = (keys: string | undefined, simple: string): string => (keys?.trim().toLowerCase() === "off" ? OFF : keys?.trim() || simple);
+
 export function shortcutsFor(c: LensConfig, other: OtherShortcuts = {}): Shortcut[] {
   return [
-    { id: "palette", name: "Open the launcher", keys: c.func.paletteHotkey || SIMPLE.palette, simple: SIMPLE.palette, editable: true },
+    { id: "palette", name: "Search your apps and PC", keys: c.func.paletteHotkey || SIMPLE.palette, simple: SIMPLE.palette, editable: true },
     { id: "command", name: "Ask Lens (Command)", keys: cmdHotkey(c), simple: SIMPLE.command, editable: true, when: "Lens Command is on" },
     { id: "widgets", name: "Open the widgets", keys: c.func.widgetsHotkey || SIMPLE.widgets, simple: SIMPLE.widgets, editable: true },
+    { id: "launcher", name: "Open the Launcher", keys: orOff(c.func.launcherHotkey, SIMPLE.launcher), simple: SIMPLE.launcher, editable: true, canBeOff: true },
+    { id: "overview", name: "Show every open window (Overview)", keys: orOff(c.func.overviewHotkey, SIMPLE.overview), simple: SIMPLE.overview, editable: true, canBeOff: true },
     { id: "magic", name: "Magic menu for what's under the pointer", keys: SIMPLE.magic, simple: SIMPLE.magic, editable: false, where: "Settings › Lens Magic › Magic right-click" },
     { id: "snip", name: "Snip part of the screen", keys: other.snip?.trim() || SIMPLE.snip, simple: SIMPLE.snip, editable: false, where: "Snip settings", when: "Snip is on" },
     { id: "pause", name: "Pause or resume agents", keys: "Ctrl+Alt+Pause", simple: "Ctrl+Alt+Pause", editable: false, where: "Settings › Lens Magic › Presence" },
@@ -159,7 +171,7 @@ export function snipComboNote(combo: string, c?: LensConfig): ComboProblem | nul
 /** The config with every changeable shortcut back on the simple defaults (nothing else touched). */
 export function withSimpleShortcuts(c: LensConfig): LensConfig {
   const command = { ...((c.command as Record<string, unknown> | null) ?? {}), hotkey: SIMPLE.command };
-  return { ...c, func: { ...c.func, paletteHotkey: SIMPLE.palette, widgetsHotkey: SIMPLE.widgets }, command };
+  return { ...c, func: { ...c.func, paletteHotkey: SIMPLE.palette, widgetsHotkey: SIMPLE.widgets, launcherHotkey: SIMPLE.launcher, overviewHotkey: SIMPLE.overview }, command };
 }
 
 /** The config with one shortcut changed. */
@@ -167,6 +179,8 @@ export function withShortcut(c: LensConfig, id: ShortcutId, combo: string): Lens
   const keys = normalizeCombo(combo);
   if (id === "palette") return { ...c, func: { ...c.func, paletteHotkey: keys } };
   if (id === "widgets") return { ...c, func: { ...c.func, widgetsHotkey: keys } };
+  if (id === "launcher") return { ...c, func: { ...c.func, launcherHotkey: keys } };
+  if (id === "overview") return { ...c, func: { ...c.func, overviewHotkey: keys } };
   if (id === "command") return { ...c, command: { ...((c.command as Record<string, unknown> | null) ?? {}), hotkey: keys } };
   return c;
 }

@@ -87,7 +87,8 @@ export const BrightnessRows: React.FC = () => {
 };
 
 /** Night light: a switch that expands into warmth and a schedule. */
-export const NightLightPanel: React.FC<{ enabled: boolean; warmth: number; onToggle: () => void; onWarmth: (v: number) => void }> = ({
+export const NightLightPanel: React.FC<{ enabled: boolean; warmth: number; onToggle: () => void; onWarmth: (v: number) => void; refused?: string | null }> = ({
+  refused,
   enabled,
   warmth,
   onToggle,
@@ -123,6 +124,7 @@ export const NightLightPanel: React.FC<{ enabled: boolean; warmth: number; onTog
           <span className="qs-switch-knob" />
         </button>
       </div>
+      {refused && <div className="qsl-error" role="alert">{refused}</div>}
       {mounted && (
       <div className="qsl-night-body" ref={bodyRef}>
         <div className="qsl-night-inner">
@@ -214,6 +216,7 @@ export const WindowThumbs: React.FC = () => {
   const [wins] = usePoll<RunningWindow[]>("get_running_windows", 4000);
   const shown = (wins ?? []).filter((w) => !w.isMinimized).slice(0, 6);
   const refs = useRef(new Map<number, HTMLButtonElement>());
+  const rootRef = useRef<HTMLDivElement>(null);
   const key = shown.map((w) => w.hwnd).join(",");
   // Shown again with the same windows: the thumbnails were dropped when the flyout hid, so the
   // effect below has to run again (it used to wait for the window list to change: empty boxes).
@@ -225,7 +228,7 @@ export const WindowThumbs: React.FC = () => {
   }, []);
   useEffect(() => {
     if (!thumbsWanted(seen, shown.length)) return;
-    const t = window.setTimeout(() => {
+    const show = () => {
       const tiles = shown
         .map((w) => {
           const el = refs.current.get(w.hwnd)?.querySelector(".qsl-thumb-shot");
@@ -236,8 +239,30 @@ export const WindowThumbs: React.FC = () => {
         .filter(Boolean);
       const background = getComputedStyle(document.documentElement).getPropertyValue("--lens-pack-base").trim() || "#141418";
       invoke("dock_preview_show_cmd", { tiles, background, surface: "quicksettings" }).catch(() => {});
-    }, 260); // after the flyout's entrance glide, so the boxes are where they'll stay
+      up = true;
+    };
+    let up = false;
+    let t = window.setTimeout(show, 260); // after the flyout's entrance glide, so the boxes are where they'll stay
+    // Windows draws the pictures at fixed places. When the boxes move (the panel scrolls, a row
+    // above opens) the pictures step aside and come back where the boxes end up.
+    const moved = () => {
+      if (up) invoke("dock_preview_hide_cmd").catch(() => {});
+      up = false;
+      window.clearTimeout(t);
+      t = window.setTimeout(show, 160);
+    };
+    const column = rootRef.current?.parentElement;
+    let height = column?.scrollHeight ?? 0;
+    const sizes = new ResizeObserver(() => {
+      const h = column?.scrollHeight ?? 0;
+      if (up && h !== height) moved();
+      height = h;
+    });
+    for (const row of column?.children ?? []) sizes.observe(row);
+    document.addEventListener("scroll", moved, true);
     return () => {
+      sizes.disconnect();
+      document.removeEventListener("scroll", moved, true);
       window.clearTimeout(t);
       invoke("dock_preview_hide_cmd").catch(() => {});
     };
@@ -246,7 +271,7 @@ export const WindowThumbs: React.FC = () => {
   if (!wins) return null;
   if (!shown.length) return <div className="qsl-note">No open windows.</div>;
   return (
-    <div className="qsl-thumbs" aria-label="Open windows">
+    <div ref={rootRef} className="qsl-thumbs" aria-label="Open windows">
       {shown.map((w) => (
         <button data-weight="medium"
           key={w.hwnd}

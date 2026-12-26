@@ -44,11 +44,11 @@ impl AskGate {
 }
 
 /// Installs the handler on a tab's webview.
-pub fn attach(app: &AppHandle, view: &tauri::Webview, gate: std::sync::Arc<AskGate>) {
+pub fn attach(app: &AppHandle, view: &tauri::Webview, tab: String, gate: std::sync::Arc<AskGate>) {
     #[cfg(windows)]
-    win::attach(app, view, gate);
+    win::attach(app, view, tab, gate);
     #[cfg(not(windows))]
-    let _ = (app, view, gate);
+    let _ = (app, view, tab, gate);
 }
 
 #[cfg(windows)]
@@ -83,7 +83,7 @@ mod win {
     }
     static NEXT: AtomicU64 = AtomicU64::new(1);
 
-    pub fn attach(app: &AppHandle, view: &Webview, gate: Arc<AskGate>) {
+    pub fn attach(app: &AppHandle, view: &Webview, tab: String, gate: Arc<AskGate>) {
         let app = app.clone();
         let _ = view.with_webview(move |pv| {
             let Ok(core) = (unsafe { pv.controller().CoreWebView2() }) else { return };
@@ -92,7 +92,7 @@ mod win {
             let handler = DownloadStartingEventHandler::create(Box::new(move |_sender, args| {
                 crate::failsafe::guard::ffi_guard("browser.save_ask", Ok(()), || {
                     if let (Some(url), Some(args)) = (taken.take(), args) {
-                        on_download(&app, url, args);
+                        on_download(&app, &tab, url, args);
                     }
                     Ok(())
                 })
@@ -105,7 +105,7 @@ mod win {
     }
 
     /// In the engine's handler: hold the download and return.
-    fn on_download(app: &AppHandle, url: String, args: ICoreWebView2DownloadStartingEventArgs) {
+    fn on_download(app: &AppHandle, tab: &str, url: String, args: ICoreWebView2DownloadStartingEventArgs) {
         let mut cancelled: windows_core::BOOL = false.into();
         let _ = unsafe { args.Cancel(&mut cancelled) };
         if cancelled.as_bool() {
@@ -116,30 +116,30 @@ mod win {
         let suggested = if unsafe { args.ResultFilePath(&mut path) }.is_ok() { PathBuf::from(webview2_com::take_pwstr(path)) } else { PathBuf::new() };
         let Ok(deferral) = (unsafe { args.GetDeferral() }) else {
             // Can't hold it: it saves where it would have gone, and is listed.
-            crate::browser::host::record_download(app, &url, &suggested);
+            crate::browser::host::record_download(app, tab, &url, &suggested);
             return;
         };
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         HELD.with(|h| h.borrow_mut().insert(id, Held { args, deferral }));
         // From this (the UI) thread `run_on_main_thread` would run the dialog right here, inside
         // the handler. Posted from another thread it runs on a later turn of the UI loop.
-        let app = app.clone();
+        let (app, tab) = (app.clone(), tab.to_string());
         crate::failsafe::thread::spawn(move || {
             let app2 = app.clone();
             let _ = crate::app::mainwatch::on_main(&app, "the Save as window", move || {
-                crate::failsafe::guard::ffi_guard("browser.save_ask_dialog", (), || ask(&app2, id, &url, &suggested));
+                crate::failsafe::guard::ffi_guard("browser.save_ask_dialog", (), || ask(&app2, &tab, id, &url, &suggested));
             });
         });
     }
 
     /// On the UI thread, outside the handler: ask, then let the download go or cancel it.
-    fn ask(app: &AppHandle, id: u64, url: &str, suggested: &std::path::Path) {
+    fn ask(app: &AppHandle, tab: &str, id: u64, url: &str, suggested: &std::path::Path) {
         let Some(held) = HELD.with(|h| h.borrow_mut().remove(&id)) else { return };
         match crate::browser::prefs::dialogs::save_as(suggested) {
             Some(picked) => {
                 let to = windows_core::HSTRING::from(picked.as_os_str());
                 if unsafe { held.args.SetResultFilePath(&to) }.is_ok() {
-                    crate::browser::host::record_download(app, url, &picked);
+                    crate::browser::host::record_download(app, tab, url, &picked);
                 } else {
                     let _ = unsafe { held.args.SetCancel(true) };
                 }

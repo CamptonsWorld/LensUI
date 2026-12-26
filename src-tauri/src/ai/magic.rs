@@ -128,6 +128,9 @@ impl MagicStore {
             .filter_map(|mut r| {
                 r.name = clean_line(&r.name, 60);
                 r.steps = r.steps.iter().map(|s| clean_line(s, MAX_STEP_CHARS)).filter(|s| !s.is_empty()).take(MAX_ROUTINE_STEPS).collect();
+                if r.name.is_empty() && !r.steps.is_empty() {
+                    r.name = "New routine".into(); // a cleared name must not cost the person the steps
+                }
                 (!r.name.is_empty()).then_some(r)
             })
             .take(MAX_ROUTINES)
@@ -145,7 +148,9 @@ impl MagicStore {
                 if s.source != "imported" {
                     s.source = "you".into();
                 }
-                (!s.name.is_empty() && !s.instructions.is_empty()).then_some(s)
+                // One that is still being written stays in the file, off until it has both.
+                s.enabled &= !s.name.is_empty() && !s.instructions.is_empty();
+                (!s.name.is_empty() || !s.instructions.is_empty()).then_some(s)
             })
             .take(MAX_SKILLS)
             .collect();
@@ -490,7 +495,7 @@ mod tests {
                 Routine { name: "Wind down".into(), id: "r-1".into(), steps: vec!["  light   mode ".into(), "".into()] },
                 Routine::default(),
             ],
-            skills: vec![Skill { name: "Empty".into(), ..Default::default() }],
+            skills: vec![Skill { name: "Being written".into(), enabled: true, ..Default::default() }, Skill::default()],
             ..Default::default()
         }
         .sanitized();
@@ -499,7 +504,7 @@ mod tests {
         assert_eq!(s.routines[1].steps, vec!["light mode"]);
         assert_ne!(s.routines[0].id, s.routines[1].id);
         assert!(s.routines.iter().all(|r| !r.id.is_empty()));
-        assert!(s.skills.is_empty(), "a skill with no instructions is dropped");
+        assert!(s.skills.len() == 1 && !s.skills[0].enabled, "one with no instructions yet is kept, off; a blank one isn't");
     }
 
     #[test]

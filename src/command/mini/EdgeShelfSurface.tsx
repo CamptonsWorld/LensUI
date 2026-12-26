@@ -1,6 +1,7 @@
 // The Edge Shelf: a thin tab on a screen edge. Hover (or drag something over it) and it grows into
 // a mini Shelf panel; drop files, text, links or images from any app to keep them; drag items back
 // out. Hidden while a fullscreen app or game is in front. Window label: "edgeshelf".
+import { filePaths, unsavedNote } from "../../shell/droppedFiles";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -111,12 +112,14 @@ export function EdgeShelfSurface({ initial }: { initial?: { phase?: Phase; dropp
     const files = Array.from(e.dataTransfer.files ?? []);
     try {
       if (files.length) {
-        for (const f of files.slice(0, 20)) {
-          const path = (f as unknown as { path?: string }).path ?? f.name;
-          const isImage = /^image\//.test(f.type);
-          await shelfAdd({ kind: isImage ? "image" : "file", title: f.name, path });
+        const taken = files.slice(0, 20);
+        const paths = await filePaths(taken);
+        for (const [i, f] of taken.entries()) {
+          const path = paths[i];
+          if (path) await shelfAdd({ kind: /^image\//.test(f.type) ? "image" : "file", title: f.name, path });
         }
-        return flash(`Kept ${files.length} file${files.length > 1 ? "s" : ""}`);
+        const kept = paths.filter(Boolean).length;
+        return flash(unsavedNote(taken, paths) ?? `Kept ${kept} file${kept > 1 ? "s" : ""}`);
       }
       const url = e.dataTransfer.getData("text/uri-list").split("\n").find((l) => l && !l.startsWith("#"));
       const text = e.dataTransfer.getData("text/plain");

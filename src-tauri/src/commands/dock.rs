@@ -129,6 +129,12 @@ pub(crate) async fn get_window_list_cmd() -> Vec<RunningWindow> {
         .unwrap_or_default()
 }
 
+/// Where Overview starts when it opens: the windows front to back as they are now.
+#[tauri::command]
+pub(crate) async fn window_switch_order_cmd() -> crate::win_windows::SwitchOrder {
+    tauri::async_runtime::spawn_blocking(crate::win_windows::switch_order).await.unwrap_or_default()
+}
+
 /// Icons for window icon keys, as PNG data URLs (null for a key Lens no longer knows).
 #[tauri::command]
 pub(crate) async fn get_window_icons_cmd(keys: Vec<String>) -> std::collections::HashMap<String, Option<String>> {
@@ -168,8 +174,9 @@ pub(crate) async fn get_shell_icon(path: String, size: u32, thumb: bool) -> Opti
 
 // Off the main thread: bringing another app forward waits on that app, and a busy or hung one
 // held every Lens window for up to 3 s (lens.log on CAMPTOP, Dec 2026).
+// `toggle`: a click on an app in the Dock, which minimises its window when it is already in front.
 #[tauri::command(async)]
-pub(crate) fn focus_window_cmd(webview_window: tauri::WebviewWindow, hwnd: isize) {
+pub(crate) fn focus_window_cmd(webview_window: tauri::WebviewWindow, hwnd: isize, toggle: Option<bool>) {
     let label = webview_window.label();
     let from_dock = label == "dock" || crate::app::extra_docks::is_extra(label);
     crate::blocking::block_here(|| {
@@ -177,7 +184,11 @@ pub(crate) fn focus_window_cmd(webview_window: tauri::WebviewWindow, hwnd: isize
         if from_dock {
             crate::app::launch_screen::on_dock_focus(hwnd);
         }
-        focus_window(hwnd);
+        if toggle.unwrap_or(false) {
+            win_windows::focus_or_minimize(hwnd);
+        } else {
+            focus_window(hwnd);
+        }
     })
 }
 

@@ -619,7 +619,8 @@ pub fn build_backup(dir: &Path, include_training: bool) -> Result<(Value, Backup
         }
     }
     if let Some(n) = read_json(&dir.join("notifications.json")) {
-        let dnd = n.get("dnd").and_then(Value::as_bool).unwrap_or(false);
+        // One with an end time is about today, not a setting.
+        let dnd = n.get("dnd").and_then(Value::as_bool).unwrap_or(false) && n.get("dndUntil").is_none_or(Value::is_null);
         files.insert("notifications-dnd".into(), json!({ "dnd": dnd }));
     }
     if let Ok(entries) = fs::read_dir(dir.join("themes")) {

@@ -1203,6 +1203,7 @@ impl BrowserState {
             pin_title: None,
             volume: 100,
         });
+        self.leave_front(now);
         // Where you were, if it's in the same space: closing this tab straight away goes back there.
         self.came_from = self.active_tab.clone().filter(|was| self.tab(was).is_some_and(|w| w.space_id == space)).map(|was| (id.clone(), was));
         self.active_space = space;
@@ -1401,6 +1402,7 @@ impl BrowserState {
         t.last_active_ms = now;
         t.life = TabLife::Live;
         t.archived_ms = None;
+        self.leave_front(now);
         let id = t.id.clone();
         self.active_space = t.space_id.clone();
         self.tabs.push(t);
@@ -1503,8 +1505,25 @@ impl BrowserState {
         self.bookmarks.retain(|b| b.id != id);
     }
 
+    /// The tabs on screen (the active one and the other side of its split) were in use until now.
+    /// Time in front counts as use: without this, a tab read for 20 minutes counted as idle for 20
+    /// the moment you left it, and went to sleep.
+    pub fn touch_shown(&mut self, now: u64) {
+        let Some(active) = self.active_tab.clone() else { return };
+        let beside = self.split_mates(&active);
+        for t in self.tabs.iter_mut().filter(|t| t.id == active || beside.contains(&t.id)) {
+            t.last_active_ms = t.last_active_ms.max(now);
+        }
+    }
+
+    /// Another tab is about to take the front. A moment before `now`, so that one stays the newest.
+    fn leave_front(&mut self, now: u64) {
+        self.touch_shown(now.saturating_sub(1));
+    }
+
     /// Makes a tab active. Returns true if it was sleeping (the host must wake it).
     pub fn activate(&mut self, id: &str, now: u64) -> Result<bool, String> {
+        self.leave_front(now);
         let t = self.tab_mut(id).ok_or("Unknown tab.")?;
         t.last_active_ms = now;
         t.archived_ms = None;
@@ -1537,10 +1556,11 @@ impl BrowserState {
         self.space_locked(front, unlocked)
     }
 
-    pub fn switch_space(&mut self, space: &str) -> Result<Option<String>, String> {
+    pub fn switch_space(&mut self, space: &str, now: u64) -> Result<Option<String>, String> {
         if !self.spaces.iter().any(|s| s.id == space) {
             return Err("Unknown space.".into());
         }
+        self.leave_front(now);
         self.active_space = space.to_string();
         self.active_tab = self.most_recent_in(space);
         Ok(self.active_tab.clone())

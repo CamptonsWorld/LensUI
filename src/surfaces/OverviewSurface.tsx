@@ -7,7 +7,9 @@ import { useLensState, useRunningWindows, useSurfaceGlide } from "../hooks/useLe
 import type { RunningWindow } from "../types/lens";
 import type * as Gen from "../types/generated";
 import { moveTargetFor, workspaceCounts } from "../utils/overviewWorkspaces";
-import { ackKeyhook, type KeyhookMessage } from "../shell/keyhookResponder";
+import { ackKeyhook, type KeyhookMessage, type SwitchOrder } from "../shell/keyhookResponder";
+import { pointerMoved } from "../ui/pointerMoved";
+import { quiet } from "../ui/oops";
 import "./OverviewSurface.css";
 import { escapeIsForWindow } from "./surfaceRules";
 
@@ -53,8 +55,9 @@ export const OverviewSurface: React.FC = () => {
   const [closeRequested, setCloseRequested] = useState<Set<number>>(new Set());
   const inputRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const armed = useRef(true);
-  const [openTick, setOpenTick] = useState(0);
+  /** Counts the opens, and the last one whose starting window is settled. */
+  const opened = useRef(0);
+  const [answered, setAnswered] = useState(0);
   const [wsStatus, setWsStatus] = useState<Gen.WorkspaceStatus | null>(null);
   const [membership, setMembership] = useState<Map<number, number>>(new Map());
   const [wsFilter, setWsFilter] = useState<number | null>(null);
@@ -94,8 +97,14 @@ export const OverviewSurface: React.FC = () => {
   /** True while Alt is held after Alt+Tab (hook-driven cycling). */
   const keyCycle = useRef(false);
   const [keyCycleActive, setKeyCycleActive] = useState(false);
+  // The choice as it is now, for keys that arrive before the page has drawn again (a quick Alt+Tab).
   const selectedRef = useRef<number | null>(null);
-  selectedRef.current = selectedHwnd;
+  const select = useCallback((hwnd: number | null) => {
+    selectedRef.current = hwnd;
+    setSelectedHwnd(hwnd);
+  }, []);
+  /** A window chosen from the order Lens gave, until this page's own list has it too. */
+  const awaited = useRef<number | null>(null);
 
   const hide = useCallback(() => {
     void hideSurface("overview");
@@ -133,14 +142,20 @@ export const OverviewSurface: React.FC = () => {
     [appHwnds, wsOf, wsStatus]
   );
 
-  /** Alt+Tab order: the window list as Windows reports it (front-most first), unfiltered. */
-  const cycleOrder = useMemo(() => {
-    return running.filter((w) => !lensSurface(w) && !closeRequested.has(w.hwnd));
-  }, [running, closeRequested]);
-  const cycleOrderRef = useRef<RunningWindow[]>(cycleOrder);
-  cycleOrderRef.current = cycleOrder;
+  /** Alt+Tab order: the windows front to back when Overview opened. This page sleeps while hidden,
+   *  so its own list is from the last time; the order comes with the key or is asked for. */
+  const cycleOrderRef = useRef<number[]>([]);
+  const start = useCallback(
+    (sw: SwitchOrder, backwards = false) => {
+      cycleOrderRef.current = sw.order;
+      const hwnd = sw.order[backwards ? sw.order.length - 1 : sw.start] ?? null;
+      awaited.current = hwnd;
+      select(hwnd);
+    },
+    [select]
+  );
 
-  // On open: clear the filter and preselect the window you'd most likely switch to (the first that isn't focused).
+  // On open: clear the filter and start on the window used before this one.
   useEffect(() => {
     const reset = () => {
       setQuery("");
@@ -151,8 +166,17 @@ export const OverviewSurface: React.FC = () => {
       setDropOver(null);
       loadWorkspaces();
       // While Alt+Tab is cycling, the hook already chose the selection.
-      armed.current = !keyCycle.current;
-      setOpenTick((t) => t + 1);
+      if (!keyCycle.current) {
+        const mine = ++opened.current;
+        select(null);
+        invoke<SwitchOrder>("window_switch_order_cmd")
+          .then((sw) => {
+            // Not over a choice made meanwhile (an arrow key, the pointer).
+            if (mine === opened.current && !keyCycle.current && selectedRef.current === null) start(sw);
+          })
+          .catch(quiet) // one is chosen from this page's list below
+          .finally(() => mine === opened.current && setAnswered(mine));
+      }
       window.setTimeout(() => inputRef.current?.focus(), 25);
     };
     reset();
@@ -167,23 +191,20 @@ export const OverviewSurface: React.FC = () => {
       window.removeEventListener("focus", reset);
       window.removeEventListener("blur", onBlur);
     };
-  }, [hide, loadWorkspaces]);
+  }, [hide, loadWorkspaces, select, start]);
 
   useEffect(() => {
-    if (flat.length === 0) {
-      setSelectedHwnd(null);
+    if (selectedHwnd !== null && flat.some((w) => w.hwnd === selectedHwnd)) {
+      awaited.current = null;
       return;
     }
-    if (armed.current) {
-      armed.current = false;
-      const target = flat.find((w) => !w.isFocused) ?? flat[0];
-      setSelectedHwnd(target.hwnd);
-      return;
-    }
-    if (selectedHwnd === null || !flat.some((w) => w.hwnd === selectedHwnd)) {
-      setSelectedHwnd(flat[0].hwnd);
-    }
-  }, [flat, selectedHwnd, openTick]);
+    // Chosen, and this page's list doesn't have it yet; or the choice is still being asked for.
+    if (selectedHwnd !== null && selectedHwnd === awaited.current && !query.trim()) return;
+    if (selectedHwnd === null && answered !== opened.current && !query.trim()) return;
+    // No answer came: the first window that isn't the one in front, so Enter still switches.
+    const first = selectedHwnd === null && !query.trim() ? flat.find((w) => !w.isFocused) : undefined;
+    select((first ?? flat[0])?.hwnd ?? null);
+  }, [flat, selectedHwnd, answered, query, select]);
 
   useEffect(() => {
     if (selectedHwnd === null) return;
@@ -206,27 +227,25 @@ export const OverviewSurface: React.FC = () => {
       const order = cycleOrderRef.current;
       if (order.length === 0) return;
       const next = (((fromIdx + delta) % order.length) + order.length) % order.length;
-      setSelectedHwnd(order[next].hwnd);
+      awaited.current = order[next];
+      select(order[next]);
     };
     const un = listen<KeyhookMessage>("lens://keyhook", (e) => {
-      const { seq, event } = e.payload ?? ({} as KeyhookMessage);
+      const { seq, event, switch: order } = e.payload ?? ({} as KeyhookMessage);
       if (!event) return;
       switch (event.kind) {
         case "overviewOpen": {
           ackKeyhook(seq);
           keyCycle.current = true;
           setKeyCycleActive(true);
-          armed.current = false;
           setQuery("");
-          const order = cycleOrderRef.current;
-          // Forward starts on the previously used window (index 1), backwards on the oldest.
-          if (order.length > 0) setSelectedHwnd(order[event.backwards ? order.length - 1 : Math.min(1, order.length - 1)].hwnd);
+          // Forward starts on the previously used window, backwards on the oldest.
+          if (order) start(order, event.backwards);
           break;
         }
         case "overviewStep": {
           ackKeyhook(seq);
-          const order = cycleOrderRef.current;
-          const cur = order.findIndex((w) => w.hwnd === selectedRef.current);
+          const cur = cycleOrderRef.current.indexOf(selectedRef.current ?? -1);
           pick(cur < 0 ? 0 : cur, event.delta);
           break;
         }
@@ -249,7 +268,7 @@ export const OverviewSurface: React.FC = () => {
     return () => {
       un.then((fn) => fn());
     };
-  }, [hide, switchTo]);
+  }, [hide, switchTo, select, start]);
 
   // Escape works wherever the focus is. After a click on the panel's empty parts the focus sits
   // on the page itself, where the handler on the root never hears the key (B-37, as in Search).
@@ -323,13 +342,13 @@ export const OverviewSurface: React.FC = () => {
         best = t;
       }
     }
-    if (best?.dataset.hwnd) setSelectedHwnd(Number(best.dataset.hwnd));
+    if (best?.dataset.hwnd) select(Number(best.dataset.hwnd));
   };
 
   const step = (delta: number) => {
     if (flat.length === 0) return;
     const idx = Math.max(0, flat.findIndex((w) => w.hwnd === selectedHwnd));
-    setSelectedHwnd(flat[(idx + delta + flat.length) % flat.length].hwnd);
+    select(flat[(idx + delta + flat.length) % flat.length].hwnd);
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -484,13 +503,13 @@ export const OverviewSurface: React.FC = () => {
                         e.dataTransfer.setData("text/lens-hwnd", String(w.hwnd));
                         e.dataTransfer.effectAllowed = "move";
                         setDragHwnd(w.hwnd);
-                        setSelectedHwnd(w.hwnd);
+                        select(w.hwnd);
                       }}
                       onDragEnd={() => {
                         setDragHwnd(null);
                         setDropOver(null);
                       }}
-                      onMouseEnter={() => setSelectedHwnd(w.hwnd)}
+                      onMouseMove={(e) => pointerMoved(e) && select(w.hwnd)}
                       onClick={() => switchTo(w.hwnd)}
                       onAuxClick={(e) => {
                         if (e.button === 1) {

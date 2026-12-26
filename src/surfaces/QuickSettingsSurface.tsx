@@ -277,6 +277,7 @@ export const QuickSettingsSurface: React.FC = () => {
   }, []);
 
   const [audioErr, setAudioErr] = useState<string | null>(null);
+  const [nightErr, setNightErr] = useState<string | null>(null);
   const sendVolume = useVolumeSender(setAudioErr);
   const setVolume = (level: number) => {
     setAudioErr(null);
@@ -300,15 +301,24 @@ export const QuickSettingsSurface: React.FC = () => {
     invoke("set_mute_cmd", { muted: next }).catch((e) => setAudioErr(String(e)));
   };
 
+  // No screen takes it (HDR, a remote desktop): the switch goes back to off and says why.
+  const nightLightRefused = (e: unknown) => {
+    setQs((prev) => ({ ...prev, nightLightEnabled: false }));
+    setNightErr(String(e));
+  };
   const toggleNightLight = () => {
+    setNightErr(null);
     const next = !qs.nightLightEnabled;
-    setQs((prev) => ({ ...prev, nightLightEnabled: next }));
-    invoke("set_night_light_cmd", { enabled: next, warmth: qs.nightLightWarmth }).catch(() => {});
+    // Dragged down to nothing and switched on again: the usual warmth, not an "On" that shows no change.
+    const warmth = qs.nightLightWarmth || 40;
+    setQs((prev) => ({ ...prev, nightLightEnabled: next, nightLightWarmth: warmth }));
+    invoke("set_night_light_cmd", { enabled: next, warmth }).catch(nightLightRefused);
   };
 
   const setNightWarmth = (warmth: number) => {
+    setNightErr(null);
     setQs((prev) => ({ ...prev, nightLightEnabled: warmth > 0, nightLightWarmth: warmth }));
-    invoke("set_night_light_cmd", { enabled: warmth > 0, warmth }).catch(() => {});
+    invoke("set_night_light_cmd", { enabled: warmth > 0, warmth }).catch(nightLightRefused);
   };
 
   const openSetting = (uri: string) => {
@@ -522,7 +532,8 @@ export const QuickSettingsSurface: React.FC = () => {
                 <BrightnessRows />
                 <NightLightPanel
                   enabled={qs.nightLightEnabled}
-                  warmth={qs.nightLightWarmth || 50}
+                  warmth={qs.nightLightWarmth}
+                  refused={nightErr}
                   onToggle={toggleNightLight}
                   onWarmth={setNightWarmth}
                 />

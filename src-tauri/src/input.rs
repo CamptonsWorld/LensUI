@@ -1123,7 +1123,10 @@ mod rt {
                 // `input_seen` too: a game or a browser's pointer lock moves the pointer with
                 // SetCursorPos, which no hook hears and which is not input; only a real mouse
                 // move the hook missed means Windows dropped it.
-                mouse_silent = if mouse_on && moved && input_seen && mice == last_mouse { mouse_silent + 1 } else { 0 };
+                // Over a program with more rights than Lens the hook hears nothing either: Windows
+                // keeps its input to itself, and no one dropped anything.
+                let unheard = mouse_on && moved && input_seen && mice == last_mouse;
+                mouse_silent = if !unheard { 0 } else if admin_input(pt) { mouse_silent } else { mouse_silent + 1 };
                 let hooks_heard = keys != last_key || mice != last_mouse;
                 let quiet_input = key_on && input_seen && !moved && !hooks_heard;
                 let refresh_keys = key_silence.look(quiet_input, hooks_heard);
@@ -1166,6 +1169,14 @@ mod rt {
                 }
             }
         });
+    }
+
+    /// The pointer is over, or the person is working in, a program that runs as administrator while
+    /// Lens doesn't: Windows shows its input to no hook of Lens's.
+    fn admin_input(pt: POINT) -> bool {
+        use windows::Win32::UI::WindowsAndMessaging::WindowFromPoint;
+        let (under, front) = unsafe { (WindowFromPoint(pt), GetForegroundWindow()) };
+        [under, front].iter().any(|h| !h.0.is_null() && crate::win_rights::window_outranks(h.0 as isize))
     }
 
     fn ensure_started() {

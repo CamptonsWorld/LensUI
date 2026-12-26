@@ -58,11 +58,13 @@
   const cutText = method(String, "slice");
 
   const on = method(EventTarget, "addEventListener");
+  const off = method(EventTarget, "removeEventListener");
   /** Listens for what a person did: an event a script made never reaches `fn`. */
   const hear = (target, type, fn, opts) => on(target, type, (e) => { if (e.isTrusted) fn(e); }, opts);
   const prevent = method(Event, "preventDefault");
   const halt = method(Event, "stopPropagation");
   const haltAll = method(Event, "stopImmediatePropagation");
+  const stopped = getter(Event, "defaultPrevented");
   const aim = getter(Event, "target");
   const when = getter(Event, "timeStamp");
   const keyName = getter(KeyboardEvent, "key");
@@ -91,6 +93,8 @@
   const setProp = method(CSSStyleDeclaration, "setProperty");
   const css = (el, name, value) => setProp(inline(el), name, value);
   const docRoot = getter(Document, "documentElement");
+  const docBody = getter(Document, "body");
+  const inFocus = getter(Document, "activeElement");
   const widthOf = getter(HTMLElement, "offsetWidth");
   const heightOf = getter(HTMLElement, "offsetHeight");
   const animate = method(Element, "animate");
@@ -747,24 +751,61 @@
 
   // ---- Lens shortcuts while the page has focus (only Lens's own combos) ----
   const LENS_KEYS = {
-    "ctrl+l": 1, "ctrl+t": 1, "ctrl+w": 1, "ctrl+f": 1, "ctrl+j": 1, "ctrl+shift+t": 1, "ctrl+shift+k": 1, "ctrl+shift+a": 1, "ctrl+d": 1,
-    "ctrl+tab": 1, "ctrl+shift+tab": 1, "ctrl+h": 1, "ctrl+=": 1, "ctrl++": 1, "ctrl+shift++": 1, "ctrl+-": 1, "ctrl+0": 1,
-    "ctrl+shift+s": 1, "ctrl+shift+x": 1, "ctrl+shift+l": 1, "ctrl+g": 1, "ctrl+shift+g": 1, "ctrl+shift+u": 1,
+    "ctrl+l": 1, "ctrl+t": 1, "ctrl+w": 1, "ctrl+shift+t": 1,
+    "ctrl+tab": 1, "ctrl+shift+tab": 1, "ctrl+=": 1, "ctrl++": 1, "ctrl+shift++": 1, "ctrl+-": 1, "ctrl+0": 1,
+    "ctrl+pageup": 1, "ctrl+pagedown": 1, "ctrl+shift+delete": 1,
+    "ctrl+n": 1, "ctrl+shift+w": 1, "ctrl+shift+r": 1, "ctrl+shift+i": 1, "ctrl+shift+j": 1,
+    "ctrl+1": 1, "ctrl+2": 1, "ctrl+3": 1, "ctrl+4": 1, "ctrl+5": 1, "ctrl+6": 1, "ctrl+7": 1, "ctrl+8": 1, "ctrl+9": 1,
+  };
+  // The page's first, as in Chrome (keys.rs, PAGE_FIRST_COMBOS): Ctrl+K adds a link in Docs and
+  // searches in Slack. Lens runs them only when nothing on the page took the key.
+  const PAGE_FIRST = {
+    "ctrl+f": 1, "ctrl+g": 1, "ctrl+shift+g": 1, "ctrl+h": 1, "ctrl+j": 1, "ctrl+d": 1, "ctrl+shift+o": 1, "ctrl+shift+c": 1,
     // The command palette (Ctrl+K, Ctrl+E) and the keyboard shortcuts list (Ctrl+/).
     "ctrl+k": 1, "ctrl+e": 1, "ctrl+/": 1,
-    "ctrl+pageup": 1, "ctrl+pagedown": 1, "ctrl+shift+delete": 1,
-    "ctrl+n": 1, "ctrl+shift+w": 1, "ctrl+shift+o": 1, "ctrl+shift+r": 1, "ctrl+shift+i": 1, "ctrl+shift+j": 1, "ctrl+shift+c": 1,
-    "ctrl+1": 1, "ctrl+2": 1, "ctrl+3": 1, "ctrl+4": 1, "ctrl+5": 1, "ctrl+6": 1, "ctrl+7": 1, "ctrl+8": 1, "ctrl+9": 1,
+    "ctrl+shift+k": 1, "ctrl+shift+a": 1, "ctrl+shift+s": 1, "ctrl+shift+x": 1, "ctrl+shift+l": 1, "ctrl+shift+u": 1,
   };
   // Chrome's keys outside the page (keys.rs catches them first; this is the fallback).
   const PLAIN_KEYS = { F6: "f6", F11: "f11", F12: "f12" };
   const ALT_KEYS = { __proto__: null, d: "alt+d", home: "alt+home" };
   const pushKey = (key) => tell({ action: "key", key });
+  // Lens takes the key after every listener the page has: this one is added while the key is on its
+  // way down, so it is the last to hear it on its way up. A page that keeps the key from coming
+  // back up without using it is caught by the timer.
+  const afterPage = (e, combo) => {
+    let done = false;
+    const last = (up) => {
+      if (up !== e) return;
+      done = true;
+      off(W, "keydown", last);
+      if (stopped(e)) return;
+      prevent(e); // or the engine's own find bar and downloads list would open too
+      pushKey(combo);
+    };
+    on(W, "keydown", last);
+    later(() => {
+      if (done) return;
+      off(W, "keydown", last);
+      if (!stopped(e)) pushKey(combo);
+    }, 0);
+  };
+  // A link preview (Glance): Enter opens it as a tab and S sums it up, as its bar says, while
+  // nothing on the page has the focus. Lens says so each time it asks for what the person did.
+  let preview = false;
   hear(W, "keydown", (e) => {
     const key = keyName(e) || "";
     const ctrl = keyHeld.ctrl(e) || keyHeld.meta(e);
     const shift = keyHeld.shift(e);
     const alt = keyHeld.alt(e);
+    if (preview && !ctrl && !shift && !alt && (key === "Enter" || key === "s")) {
+      const at = inFocus(D);
+      if (!at || at === docBody(D) || at === docRoot(D)) {
+        prevent(e);
+        halt(e);
+        pushKey(lower(key));
+        return;
+      }
+    }
     const plain = !ctrl && !shift && (alt ? ALT_KEYS[lower(key)] || "" : hasOwn(PLAIN_KEYS, key) ? PLAIN_KEYS[key] : "");
     if (plain) {
       prevent(e);
@@ -783,6 +824,7 @@
     const combo = `ctrl+${shift ? "shift+" : ""}${lower(key)}`;
     // Ctrl+P prints here and now (WebView2 shows its print preview); Lens doesn't need to hear it.
     if (combo === "ctrl+p") { prevent(e); halt(e); later(() => W.print(), 0); return; }
+    if (hasOwn(PAGE_FIRST, combo)) { afterPage(e, combo); return; }
     if (!hasOwn(LENS_KEYS, combo)) return;
     prevent(e);
     halt(e);
@@ -2229,6 +2271,7 @@
       try {
         const c = { __proto__: null, ...(typeof cmd === "string" ? JSONp(cmd) : cmd) };
         // What the person chose since Lens last asked. Finished text already, and only for Lens.
+        if (c.op === "events" && learnKeyed(c.key)) preview = c.glance === true;
         if (c.op === "events") return `{"nonce":${JSONs(nonce)},"ok":true,"data":${learnKeyed(c.key) ? collect() : "[]"},"error":null}`;
         const h = handlers[c.op];
         return JSONs({ nonce, ok: true, data: h ? h(c) : null, error: h ? null : "unknown_op" });

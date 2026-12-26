@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
   ChevronLeft,
@@ -27,11 +27,13 @@ import {
   FOCUS_KEY,
   FOCUS_PRESETS,
   buildIcs,
+  dueAt,
   focusLeft,
   focusPause,
   focusPreset,
   focusRunning,
   focusStart,
+  freshDraft,
   readCalendar,
   readFocus,
   toDateKey,
@@ -130,6 +132,20 @@ export const CalendarClockPane: React.FC = () => {
     save(FOCUS_KEY, JSON.stringify(next));
   };
 
+  // What the form offered is refreshed when the calendar is shown again, unless something is typed.
+  const draft = useRef({ day: selectedKey, time: draftTime, title: draftTitle, shown: selectedKey });
+  draft.current = { ...draft.current, day: selectedKey, time: draftTime, title: draftTitle };
+  const freshen = (at: Date) => {
+    const d = draft.current;
+    const next = d.title.trim() ? d : freshDraft(d, at);
+    if (next.day !== d.day) {
+      setSelectedKey(next.day);
+      setViewMonth(new Date(at.getFullYear(), at.getMonth(), 1));
+    }
+    if (next.time !== d.time) setDraftTime(next.time);
+    draft.current = { ...d, shown: toDateKey(at) };
+  };
+
   useEffect(() => {
     const t = window.setInterval(() => setNow(new Date()), 1000);
     const onStorage = (e: StorageEvent) => {
@@ -140,6 +156,7 @@ export const CalendarClockPane: React.FC = () => {
     const onShow = () => {
       if (document.hidden) return;
       setNow(new Date());
+      freshen(new Date());
       setEventsState(readCalendar(load(CALENDAR_KEY)));
       setTimerState(readFocus(load(FOCUS_KEY)));
     };
@@ -152,6 +169,7 @@ export const CalendarClockPane: React.FC = () => {
       window.removeEventListener("focus", onShow);
       document.removeEventListener("visibilitychange", onShow);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reads the form through its ref
   }, []);
 
   const toggleDnd = () => {
@@ -185,7 +203,10 @@ export const CalendarClockPane: React.FC = () => {
     [events, selectedKey]
   );
 
-  const canAdd = draftTitle.trim().length > 0 && /^\d{2}:\d{2}$/.test(draftTime);
+  // A reminder for a time that is over would never pop up: say so instead of saving it.
+  const due = dueAt({ dateKey: selectedKey, time: draftTime });
+  const passed = due !== null && due <= now.getTime();
+  const canAdd = draftTitle.trim().length > 0 && due !== null && !passed;
   const addEvent = () => {
     if (!canAdd) return;
     const createdAt = Date.now();
@@ -410,6 +431,11 @@ export const CalendarClockPane: React.FC = () => {
             <Plus size={14} strokeWidth={2.6} />
           </button>
         </div>
+        {passed && draftTitle.trim() && (
+          <div className="cal-empty" role="status">
+            {clockLabel(draftTime)} on this day has passed. Pick a later time.
+          </div>
+        )}
 
         {selectedEvents.length === 0 ? (
           <div className="cal-empty">Nothing planned for this day.</div>

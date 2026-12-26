@@ -354,7 +354,7 @@ describe("network", () => {
 
 describe("clipboard", () => {
   const clip = (id: number, ts: number, kind: ClipView["kind"] = "text", pinned = false): ClipView => ({
-    id, kind, preview: `c${id}`, chars: 2, hasHtml: false, fileCount: 0, thumbPng: null, imageSize: null, sourceApp: null, url: null, title: null, tsMs: ts, pinned, localOnly: false,
+    id, kind, preview: `c${id}`, chars: 2, hasHtml: false, fileCount: 0, thumbPng: null, imageSize: null, previewOnly: false, sourceApp: null, url: null, title: null, tsMs: ts, pinned, localOnly: false,
   });
   test("filters and day groups", () => {
     const now = new Date(2026, 10, 23, 15).getTime();

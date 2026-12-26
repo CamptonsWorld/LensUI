@@ -3,6 +3,7 @@
 use crate::app::fastwin::FastWin as _;
 use crate::*;
 use std::sync::atomic::AtomicBool;
+use std::time::Instant;
 
 /// The monitor Lens's main bars and flyouts live on: the main display, or a display the person
 /// picked. "Every display" (`cursor`, the default, or empty) keeps them on the main display and
@@ -1035,7 +1036,13 @@ pub(crate) fn spawn_watcher(
 
                             let mut next_vis = topbar_visible;
                             let reason: &'static str;
-                            if !should_hide_when_idle {
+                            if !flyout_open && crate::app::game_guard::game_screen().is_some_and(|(l, t, r, _)| (l, t, r) == (mon_left, mon_top, mon_right)) {
+                                // Whatever auto-hide says: over a game, the bar would sit on top of it.
+                                next_vis = false;
+                                topbar_edge_since = None;
+                                topbar_leave_since = None;
+                                reason = "a game is in front on this screen";
+                            } else if !should_hide_when_idle {
                                 next_vis = true;
                                 topbar_edge_since = None;
                                 topbar_leave_since = None;
@@ -1119,6 +1126,7 @@ pub(crate) fn spawn_watcher(
                                     let _ = watcher_handle.emit_to("topbar", "lens://topbar-visible", false);
                                 }
                             } else if topbar_visible
+                                && !crate::app::game_guard::game_in_front()
                                 && (!topbar_win.fast_is_visible().unwrap_or(true)
                                     || topbar_win.fast_is_minimized().unwrap_or(false))
                             {
@@ -1202,12 +1210,14 @@ pub(crate) fn spawn_watcher(
                         if restate {
                             extra_bars_restated_at = Instant::now();
                         }
-                        let bar_h = ((cfg.top_bar.height as f64) * scale) as i32
-                            + if cfg.top_bar.floating { (10.0 * scale) as i32 } else { 0 };
                         for (label, win) in watcher_handle.webview_windows() {
                             if !label.starts_with("topbar-") {
                                 continue;
                             }
+                            // Its own display's scale, not the main one's.
+                            let scale = win.fast_scale_factor().unwrap_or(scale);
+                            let bar_h = ((cfg.top_bar.height as f64) * scale) as i32
+                                + if cfg.top_bar.floating { (10.0 * scale) as i32 } else { 0 };
                             let (Ok(p), Ok(sz)) = (win.fast_outer_position(), win.fast_outer_size()) else { continue };
                             let (l, t, r) = (p.x, p.y, p.x + sz.width as i32);
                             let in_x = cursor.map(|(cx, _)| cx >= l && cx < r).unwrap_or(false);
@@ -1225,7 +1235,10 @@ pub(crate) fn spawn_watcher(
                                 .entry(label.clone())
                                 .or_insert(ExtraBarState { visible: true, edge_since: None, leave_since: None });
                             let was = st.visible;
+                            // Never on top of a game on its screen (app/game_guard.rs).
+                            let under_game = crate::app::game_guard::game_screen().is_some_and(|(gl, gt, gr, _)| (gl, gt, gr) == (l, t, r));
                             let vis = cfg.top_bar.enabled
+                                && !under_game
                                 && extra_bar_step(st, &cfg.top_bar.auto_hide, covered, inside, at_edge, cfg.top_bar.reveal_delay_ms, cfg.top_bar.hide_delay_ms, Instant::now());
                             st.visible = vis;
                             if vis != was || restate {
@@ -2076,11 +2089,19 @@ pub(crate) const WATCHER_STALL_MS: u64 = 2_000;
 static WATCHER_BEAT_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static STALL_OPENED: AtomicBool = AtomicBool::new(false);
 
+/// Milliseconds on a clock that only goes forward (setting the PC's clock can't move it), never 0.
 fn now_ms() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
+    static EPOCH: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    EPOCH.get_or_init(Instant::now).elapsed().as_millis() as u64 + 1
+}
+
+/// How often the supervisor looks.
+const STALL_LOOK: Duration = Duration::from_millis(500);
+
+/// Pure: this look came so late that the whole PC paused (sleep, a very busy moment). The watcher
+/// paused with it, so it gets one round to run before it is judged.
+pub(crate) fn pc_paused(slept: Duration) -> bool {
+    slept > STALL_LOOK * 3
 }
 
 fn watcher_beat() {
@@ -2097,8 +2118,12 @@ fn spawn_stall_supervisor(app: AppHandle) {
     crate::failsafe::thread::spawn(move || {
         let mut opened_for: u64 = 0;
         loop {
-            thread::sleep(Duration::from_millis(500));
+            let before = Instant::now();
+            thread::sleep(STALL_LOOK);
             crate::perf_counters::bump(crate::perf_counters::Counter::StallSupervisor);
+            if pc_paused(before.elapsed()) {
+                continue;
+            }
             let beat = WATCHER_BEAT_MS.load(std::sync::atomic::Ordering::SeqCst);
             if stall_should_open(now_ms(), beat, opened_for == beat) {
                 // The change is a message to the windows' own thread. When that thread is what is
@@ -2133,6 +2158,13 @@ fn spawn_stall_supervisor(app: AppHandle) {
 #[cfg(test)]
 mod stall_tests {
     use super::*;
+
+    #[test]
+    fn waking_from_sleep_is_not_a_stall() {
+        assert!(pc_paused(Duration::from_secs(3600)));
+        assert!(!pc_paused(STALL_LOOK) && !pc_paused(Duration::from_millis(900)));
+        assert!(now_ms() >= 1);
+    }
 
     #[test]
     fn start_up_is_not_a_stall() {

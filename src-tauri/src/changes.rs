@@ -88,6 +88,15 @@ pub const CHANGES: &[Change] = &[
         undo: undo_wallpaper,
     },
     Change {
+        id: "night-light",
+        label: "Night light",
+        // The screens' colour tables: nothing on the disk, and back to normal when Lens ends.
+        scope: Scope::Session,
+        writes: &[],
+        sources: &["win_night_light.rs"],
+        undo: undo_night_light,
+    },
+    Change {
         id: "folder-icons",
         label: "Folder icons",
         scope: Scope::Persistent,
@@ -518,6 +527,10 @@ fn undo_windows_settings(_: &mut LensConfig) -> Result<String, String> {
 fn undo_run_on_startup(config: &mut LensConfig) -> Result<String, String> {
     config.func.run_on_startup = false;
     crate::win_taskbar::set_run_on_startup(false).map(|_| "Removed from startup.".to_string())
+}
+
+fn undo_night_light(_config: &mut LensConfig) -> Result<String, String> {
+    crate::win_night_light::remove()
 }
 
 fn undo_tray_host(config: &mut LensConfig) -> Result<String, String> {

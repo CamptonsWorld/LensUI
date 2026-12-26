@@ -38,7 +38,7 @@ describe("Lens Command keeps events that come before their card", () => {
     const src = readFileSync(join(import.meta.dir, "..", "surfaces", "OverviewSurface.tsx"), "utf8").replace(/\r\n/g, "\n");
     expect(src).toContain("const lensSurface = (w: RunningWindow): boolean => !w.lens && /^lens-ui(\\.exe)?$/i.test(w.processName);");
     expect(src).toContain("if (lensSurface(w)) continue;");
-    expect(src).toContain("running.filter((w) => !lensSurface(w) && !closeRequested.has(w.hwnd))");
+    expect(src).toContain("if (closeRequested.has(w.hwnd)) continue;");
     expect(src).not.toContain('if (proc === "lens-ui.exe" || proc === "lens-ui") continue;');
   });
 

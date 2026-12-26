@@ -73,6 +73,10 @@ fn reload_restored(app: &AppHandle, restored: &[String]) {
                 crate::buddy::restored(app);
                 Ok(())
             }
+            "night-light.json" => {
+                crate::win_night_light::reload();
+                Ok(())
+            }
             "presence.json" => crate::presence::set_config(crate::presence::load_config()).map(|_| ()),
             "clip/settings.json" => {
                 crate::clip::service::replace_settings(crate::keep::load(&crate::clip::service::settings_path()));

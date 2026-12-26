@@ -93,6 +93,19 @@ up and migrates `%APPDATA%\LensUI` where it can.
   Command brings the answer along.
 - **Connected apps show what they do.** Every change a connected app makes now shows the "is
   controlling Lens" banner and stops when you press Stop, with an Undo where Lens can put it back.
+- **Every Lens shortcut is on one list.** The Launcher (Alt+A) and Overview (Alt+`) are in Settings ›
+  Windows & Keys too. Change them or turn them off, and see when another app is using the keys.
+- **Clipboard history pastes the whole thing.** A copied picture comes back as a picture, up to 24 MB,
+  and copied files come back as files.
+- **Lens Browser finishes your downloads.** Close the tab or the window: the page stays out of sight
+  until the file is saved.
+- **Web apps get their shortcuts first.** Ctrl+K searches in Slack and adds a link in Docs. Lens takes it
+  only when the page has no use for it.
+- **Feeds and Matrix refresh on their own.** While Feeds is open, it refreshes as often
+  as you set under Refresh every. X waits for the Refresh button, because each post costs you money
+  there.
+- **Calm holds every wallpaper still**, videos and HTML too, with a switch in Settings › Appearance ›
+  Wallpaper. HTML wallpapers also keep to the wallpaper frame rate, 30 or 60 fps.
 
 ### Fixed
 - **Lens Browser's menus follow your hand.** The right-click menu, the Magic menu and Lens's buttons on
@@ -192,6 +205,33 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Undo after a voice command no longer freezes the Dock.**
 - **A busy page stays in view.** Lens Browser used to cover a page that was only busy or was asking you
   something. Now a small bar tells you, and Reload also works after the browser engine crashes.
+- **Night light covers every screen.** It comes back after sleep, keeps your warmth on its schedule, and
+  goes off when Lens closes, also after a crash.
+- **Lens Chat keeps your message and the reply.** New skills and routine steps also stay while you type.
+- **Do Not Disturb ends when you said.** An older timer no longer ends a newer one, and a focus round puts
+  it back as it was even if Lens restarted in between.
+- **Sign-in and payment windows open.** So do links that pass through an ad network. The tab you just left
+  stays awake, and ~ and \ no longer zoom the page on a German or Swedish keyboard.
+- **Windows go where you mean.** Switching to a window never minimises it, Snap and Tile use the screen
+  you're on, and Show desktop brings windows back at their old size. A game opens on the screen you clicked it on,
+  whatever you open meanwhile.
+- **Window buttons act on a real click.** Slide off before letting go and nothing happens. Apps running
+  as administrator keep their own buttons.
+- **Dock icons keep their place** when you switch windows, and an app you unpin stays off the Dock.
+- **Undo works after a theme.** Also after a theme made from your wallpaper, and after changing desktop
+  groups.
+- **Drag files in.** The Shelf and Lens Command take files you drop on them.
+- **Alt+Tab in Overview goes to the right window**, however quick you are. In search lists, a mouse that
+  isn't moving no longer changes what Enter opens.
+- **Esc closes one thing at a time in Settings**, and a reminder can't be set for a time that has passed.
+- **Music controls follow what's playing.** Scrolling starts from the volume you have now, and the bars
+  keep moving after you switch to headphones.
+- **Your wallpaper library keeps its favourites and tags** while it makes thumbnails. Picking a picture
+  replaces a live scene, and Backdrop Lab stays sharp on lighter PCs.
+- **Lens Mobile comes back by itself** when Wi-Fi is slow at start-up or your PC's address changes.
+- **More AI apps at once.** Up to 32 can be connected, and any app after that is told Lens is full.
+- **Lens asks less of your PC at rest.** Window buttons, the tracker and Lens's own checks wake it less
+  often, and a failed update check tries again within minutes.
 
 ## [0.7.6] - 2026-12-23
 

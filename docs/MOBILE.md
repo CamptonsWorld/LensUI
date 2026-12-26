@@ -14,6 +14,10 @@ By hand, in Settings › Lens Mobile:
 
 **What phones can do** picks the level: **Everything** (the desktop, Chat, Agents, trackpad, typing, keys, media, apps) or **Media, apps and games** (media, slides, volume, Lens actions; no desktop, chat, agents, pointer or typing). Each paired phone is listed with when it was last seen, and **Forget** cuts it off at once.
 
+**It stays reachable.** While Lens Mobile is on, Lens waits for the network at start-up, tries again
+when Wi-Fi comes up late, and moves with the PC when its address changes (another network, a wake from
+sleep). At a new address, scan the QR code again: the phone keeps its pairing for the old one.
+
 ## On the phone
 
 | Tab | What it does |

@@ -216,4 +216,42 @@ mod tests {
         );
         assert!(!apply_order(&mut items, |t| t.1, |t| t.0.to_string(), &order));
     }
+
+    fn pin(name: &str) -> crate::config::PinnedApp {
+        crate::config::PinnedApp { id: format!("tb-{}", name.to_lowercase()), name: name.into(), path: format!("C:\\{name}.lnk"), icon_hint: None }
+    }
+
+    fn names(c: &crate::config::LensConfig) -> Vec<&str> {
+        c.dock.pinned_apps.iter().map(|a| a.name.as_str()).collect()
+    }
+
+    /// A pin taken off the Dock stays off, whatever way it was taken off.
+    #[test]
+    fn a_taskbar_pin_is_mirrored_once() {
+        use crate::config::merge_taskbar_pins as merge;
+        let mut c = crate::config::LensConfig::default();
+        c.dock.pinned_apps.clear();
+        c.dock.windows_pins_seen = None;
+        assert!(merge(&mut c, vec![pin("Paint"), pin("Chrome")]));
+        assert_eq!(names(&c), ["Paint", "Chrome"]);
+        assert!(!merge(&mut c, vec![pin("Paint"), pin("Chrome")]), "nothing new");
+        c.dock.pinned_apps.retain(|a| a.name != "Paint");
+        assert!(!merge(&mut c, vec![pin("Paint"), pin("Chrome")]));
+        assert_eq!(names(&c), ["Chrome"]);
+        // Another app on the taskbar still comes in, and Paint does once it is pinned there again.
+        assert!(merge(&mut c, vec![pin("Chrome"), pin("Word")]));
+        assert!(merge(&mut c, vec![pin("Chrome"), pin("Word"), pin("Paint")]));
+        assert_eq!(names(&c), ["Chrome", "Word", "Paint"]);
+    }
+
+    /// The first start after an update: what the person had taken off doesn't come back.
+    #[test]
+    fn a_config_from_before_the_list_keeps_its_dock() {
+        let mut c = crate::config::LensConfig::default();
+        c.dock.pinned_apps = vec![pin("Chrome")];
+        c.dock.windows_pins_seen = None;
+        crate::config::merge_taskbar_pins(&mut c, vec![pin("Paint"), pin("Chrome")]);
+        assert_eq!(names(&c), ["Chrome"]);
+        assert_eq!(c.dock.windows_pins_seen.as_deref().map(|s| s.len()), Some(2));
+    }
 }

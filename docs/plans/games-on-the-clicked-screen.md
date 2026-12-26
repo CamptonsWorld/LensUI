@@ -31,6 +31,9 @@ wrong screen and changes resolution it should open on the screen the dock is cli
 A game picks the screen its window is on when it goes full screen, so a window placed first should
 take full screen to the right screen too. That is the part only a real game can prove.
 
+Opening something else meanwhile doesn't change the screen: only a click that opened this game, its
+launcher, or a shortcut to it counts. A window you drag stays where you put it.
+
 ## What Lens can't do
 
 - Choose the resolution. That is the game's setting; Borderless never switches the screen.

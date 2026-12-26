@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { undoEdit } from "../hooks/configPatch";
 import { FlyoutClose } from "../ui/FlyoutClose";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -404,6 +405,8 @@ export const DesktopFolderSurface: React.FC = () => {
   };
 
   // Group changes from Organise remember the groups before, so one press puts them back.
+  const configNow = useRef(config);
+  configNow.current = config;
   const saveGroupsUndoable = (next: DesktopGroupsConfig, label: string) => {
     const before = groupsCfg;
     saveGroups(next);
@@ -411,7 +414,10 @@ export const DesktopFolderSurface: React.FC = () => {
       label,
       at: Date.now(),
       undo: () => {
-        saveGroups(before);
+        const now = configNow.current as ConfigWithGroups | null;
+        if (!now) return;
+        const groups = undoEdit(now.desktopGroups ?? next, before, next);
+        updateConfig({ ...now, desktopGroups: groups } as LensConfig);
         setGroupChange(null);
         toast.success("Groups are back as they were");
       },

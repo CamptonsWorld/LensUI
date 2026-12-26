@@ -762,8 +762,6 @@ pub(crate) async fn coreapp_leftover_recycle(path: String) -> Result<String, Str
 
 struct TimerState {
     store: timers::TimerStore,
-    /// Lens Do Not Disturb before the pomodoro turned it on, to put it back.
-    dnd_before: Option<bool>,
     started: bool,
 }
 
@@ -771,7 +769,7 @@ fn timer_state() -> &'static Mutex<TimerState> {
     static S: OnceLock<Mutex<TimerState>> = OnceLock::new();
     S.get_or_init(|| {
         let store = crate::keep::file::load_json(&timers_path(), TIMERS_FILE);
-        Mutex::new(TimerState { store, dnd_before: None, started: false })
+        Mutex::new(TimerState { store, started: false })
     })
 }
 
@@ -803,12 +801,12 @@ pub struct CoreBadge {
 
 fn set_dnd(app: &AppHandle, st: &mut TimerState, on: bool) {
     if on {
-        if st.dnd_before.is_none() {
-            st.dnd_before = Some(crate::win_notifications::is_dnd());
+        if st.store.dnd_before.is_none() {
+            st.store.dnd_before = Some(crate::win_notifications::dnd_switch());
         }
-        crate::commands::notifications::set_dnd_cmd(app.clone(), true);
-    } else if let Some(before) = st.dnd_before.take() {
-        crate::commands::notifications::set_dnd_cmd(app.clone(), before);
+        crate::win_notifications::put_dnd(app, crate::win_notifications::DndSwitch { on: true, until: None });
+    } else if let Some(before) = st.store.dnd_before.take() {
+        crate::win_notifications::put_dnd(app, before);
     }
 }
 

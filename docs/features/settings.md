@@ -24,7 +24,7 @@ Settings is the one window where everything in Lens is changed. It opens from th
 |---|---|---|---|
 | Open from the gear | Always Quick settings; second press closes | works | #89, #102 |
 | Docked / free window | Joined to the Dock (sizes from `flyout_geom`), or dragged off and left alone | works | #95, #101 |
-| × and Esc | Shared close component | works | #102 |
+| × and Esc | Shared close component. Esc in a field, menu or recorder closes only that part; the next one closes Settings | works | #102, `ControlCenterSurface.tsx` |
 | Sidebar | 23 pages, icons, active state, keyboard ↑/↓ | works | `SettingsNav.tsx` |
 | Search | Ctrl+F or `/`; scored over labels, keywords, sections, Guide rows; Enter opens the best hit and scrolls to the section | works | `SettingsNav.tsx:92-140`, `search.ts`, `search.test.ts` |
 | Deep links | `lens://settings-tab` events, Command "open settings page" intent | works | `ControlCenterSurface.tsx:218+`, intent `open_settings_page` |
@@ -39,7 +39,7 @@ Quick settings · Appearance · Dock & Bar · Desktop · Windows & Keys · Lens 
 | Quick settings | Hero tiles with matte icon chips (accent when on), Theme, Quick window layouts | works | `QuickPage.tsx`, #89 |
 | Appearance | Featured looks, packs, Dark/Light/Day & night, accent, "Also use this accent in Windows" (off by default), font/shape opt-in | works; B-39 | `ThemeTab.tsx`, #95, #102 |
 | Dock & Bar | Style cards, edge, alignment, system area, sizes, auto-hide, live previews, lock, suggested apps; Advanced (magnification, launch animation, app names, per-style size, dividers…); Top Bar section | works | `DockTab.tsx`, `src/dock/advanced.ts`, `ControlCenterSurface.tsx` |
-| Windows & Keys | Window buttons, shortcuts cheat sheet (rebind, conflicts, reset), hot corners | works; B-41 | `ShortcutsCard.tsx` (#99) |
+| Windows & Keys | Window buttons, shortcuts cheat sheet (rebind, conflicts, reset; the Launcher's Alt+A and Overview's Alt+` too, which can be turned off; a key another app is using says so and is tried again when the page opens), hot corners | works; B-41 | `ShortcutsCard.tsx` (#99), `app/hotkeys.rs` |
 | Lens Magic | Providers, Command, approvals, Lens Browser (site permissions list) | works | `AiCommandPage.tsx` |
 | Sound | Output/input, per-app mixer with Other apps listed directly | works | `SoundPage.tsx` (#89) |
 | Gaming / Accessibility | Game mode, "Use a controller" (ThumbDesk) card; animation effects, contrast | works; B-40 | `GamingPage.tsx`, `AccessibilityPage.tsx` |

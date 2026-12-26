@@ -29,7 +29,7 @@ passed on it and Campton has said yes, because every merge restarts Campton's Le
    [whole-app-fixes.md](whole-app-fixes.md).
    - Safe and private: what you save stays saved, and what you lock stays locked. **In.**
    - Never stuck. **In.**
-   - Everyday glitches
+   - Everyday glitches. **In.**
    - Lighter at rest
 3. **What the tries below turn up.**
 
@@ -122,6 +122,14 @@ you talk.
 | Ask something long, and press Stop before the answer starts | It stops at once | |
 | End the browser engine in Task Manager with Lens Browser open, then press Reload | The page comes back | |
 | Tile your windows while one program has stopped answering | The others go to their places | |
+| Set Night light to a schedule with two screens on, and let the PC sleep through its start | Both screens are warm when it wakes | |
+| Start a download in Lens Browser and close its tab | The file arrives | |
+| Sign in somewhere that opens a window of its own | The window opens, and you are signed in | |
+| Drag files from Explorer onto the Shelf and into Lens Command | They land there | |
+| Copy a picture and a file, then paste both from Clipboard history | You get the whole picture, and the file | |
+| Turn on Alt+Tab in Overview, keep Task Manager on top, and switch between two other windows | You go back and forth between those two | |
+| Choose a web page as the wallpaper, turn on Calm, then change Scale in Windows | It stays still, and never goes blank | |
+| Unpin an app from the Dock, and restart Lens | It stays off | |
 
 **Left over from 0.7.6**
 

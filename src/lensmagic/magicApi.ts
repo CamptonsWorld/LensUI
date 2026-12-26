@@ -102,6 +102,34 @@ export const STARTER_SKILLS: Omit<MagicSkill, "id">[] = [
   },
 ];
 
+const line = (s: string) => s.split(/\s+/).filter(Boolean).join(" ");
+const block = (s: string) => s.replace(/\r/g, "").trim();
+const sameRoutine = (a: MagicRoutine, b: MagicRoutine) =>
+  [b.name, ""].includes(line(a.name)) && JSON.stringify(a.steps.map(line).filter(Boolean)) === JSON.stringify(b.steps);
+const sameSaved = (a: SavedRun, b: SavedRun) => [b.name, ""].includes(line(a.name)) && JSON.stringify(a.steps) === JSON.stringify(b.steps);
+const sameSkill = (a: MagicSkill, b: MagicSkill) =>
+  line(a.name) === b.name && line(a.description) === b.description && block(a.instructions) === b.instructions && a.enabled === b.enabled;
+
+function keepMine<T extends { id: string }>(mine: T[], saved: T[], same: (a: T, b: T) => boolean, blank: (a: T) => boolean): T[] {
+  const out = saved.map((s) => mine.find((m) => m.id === s.id && same(m, s)) ?? s);
+  mine.forEach((m, i) => {
+    if (blank(m) && !saved.some((s) => s.id === m.id)) out.splice(i, 0, m);
+  });
+  return out;
+}
+
+/** What the page shows once `saved` comes back. Lens tidies what it saves (no empty steps, no spare
+ *  spaces, nothing blank), and the person may still be typing in it: an item that only differs by that
+ *  stays as they left it. An item changed or removed somewhere else follows the file. */
+export function takeSaved(mine: MagicStore, saved: MagicStore): MagicStore {
+  return {
+    ...saved,
+    routines: keepMine(mine.routines, saved.routines, sameRoutine, (r) => !line(r.name) && !r.steps.some((s) => line(s))),
+    skills: keepMine(mine.skills, saved.skills, sameSkill, (s) => !line(s.name) && !block(s.instructions)),
+    saved_runs: keepMine(mine.saved_runs, saved.saved_runs, sameSaved, () => false),
+  };
+}
+
 export function newId(prefix: "r" | "s", taken: string[]): string {
   let n = taken.length + 1;
   while (taken.includes(`${prefix}-${n}`)) n++;

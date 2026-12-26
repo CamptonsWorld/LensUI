@@ -55,7 +55,7 @@ Rules and unknowns: [plans/social-feed-inbox.md](plans/social-feed-inbox.md).
 
 ## Matrix
 
-Password login (`m.login.password`, device "Lens") stores only the access token in the vault — never the password. Sync uses a light filter (one timeline event per room) with `timeout=0`. End-to-end-encrypted rooms show "Encrypted message — open in your Matrix app": Lens doesn't hold room keys. Bridges (mautrix-telegram, -whatsapp, -signal, -discord…) are AGPL and run by the user on their own homeserver; Lens neither ships nor hosts them, and the user is responsible for each network's terms.
+Password login (`m.login.password`, device "Lens") stores only the access token in the vault — never the password. Sync uses a light filter (one timeline event per room) with `timeout=0`: right after you sign in, and then about once a minute while an inbox is open (`src/messages/useBeeper.ts`). End-to-end-encrypted rooms show "Encrypted message — open in your Matrix app": Lens doesn't hold room keys. Bridges (mautrix-telegram, -whatsapp, -signal, -discord…) are AGPL and run by the user on their own homeserver; Lens neither ships nor hosts them, and the user is responsible for each network's terms.
 
 ## Telegram (TDLib) — documented, stubbed
 

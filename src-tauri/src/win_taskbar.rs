@@ -288,7 +288,17 @@ pub fn set_native_taskbar_hidden(hide: bool) {
                 }
                 // Toggle Windows Shell Auto-Hide state so the 48px work area is actually reclaimed on Win11
                 let auto = if turn_on { ABS_AUTOHIDE as isize } else { 0 };
-                if appbar_message(ABM_SETSTATE, hwnd.0 as isize, auto).is_none() {
+                if !hide {
+                    // Shown first: Explorer can take a second or more over the auto-hide change
+                    // below, and that was time with no bar on the screen at all.
+                    post_taskbar_show(hwnd.0 as isize);
+                }
+                let asked = std::time::Instant::now();
+                let answer = appbar_message(ABM_SETSTATE, hwnd.0 as isize, auto);
+                if exiting() {
+                    eprintln!("[Lens UI] The taskbar was shown; Explorer took {} ms over its auto-hide.", asked.elapsed().as_millis());
+                }
+                if answer.is_none() {
                     // Explorer stopped answering just now and may still apply this when it wakes.
                     note_explorer_answering(false);
                     if hide {

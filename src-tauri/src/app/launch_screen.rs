@@ -20,16 +20,18 @@ pub(crate) type Bounds = (i32, i32, i32, i32);
 /// How long a click on a game or a game launcher counts: Steam opens, the person presses Play, and
 /// the game takes half a minute to show a window (Rocket League on CAMPTOP: 26 s).
 const LAUNCHER_FOR: Duration = Duration::from_secs(180);
-/// How long opening anything else counts: a shortcut can be a game's without saying so.
+/// How long opening anything else counts, and only for a game it opened ([`opened_it`]): a match
+/// that starts while the person opens Discord on another screen stays where it was.
 const APP_FOR: Duration = Duration::from_secs(60);
 
-/// The last click that opened something: the screen it was on, when, and whether it was a game
-/// or a launcher.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// The last click that opened something: the screen it was on, when, whether it was a game or a
+/// launcher, and what it opened (what a shortcut points at, once Lens has read it).
+#[derive(Debug, Clone, PartialEq)]
 struct Click {
     screen: Bounds,
     at: Instant,
     launcher: bool,
+    opened: String,
 }
 
 static LAST: Mutex<Option<Click>> = Mutex::new(None);
@@ -46,6 +48,20 @@ fn newer(old: Option<Click>, new: Click) -> Click {
         Some(o) if o.launcher && !new.launcher && o.live(new.at) => o,
         _ => new,
     }
+}
+
+/// Pure: opening `opened` started the game at `exe`: it is the same program, or one beside or
+/// above it in the game's own folder, or a shortcut named after it.
+fn opened_it(opened: &str, exe: &str) -> bool {
+    let (o, g) = (opened.trim().to_lowercase().replace('/', "\\"), exe.to_lowercase().replace('/', "\\"));
+    let folder = |p: &str| p.rsplit_once('\\').map(|(d, _)| format!("{d}\\")).filter(|d| d.matches('\\').count() > 2);
+    if o == g || folder(&o).is_some_and(|d| g.starts_with(&d)) || folder(&g).is_some_and(|d| o.starts_with(&d)) {
+        return true;
+    }
+    let plain = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).collect::<String>();
+    let stem = |s: &str| plain(s.rsplit_once('.').map_or(s, |(n, _)| n));
+    let name = stem(o.rsplit('\\').next().unwrap_or(""));
+    name.len() > 2 && g.split('\\').any(|part| plain(part) == name || stem(part) == name)
 }
 
 /// Pure: `path` (an exe, a shortcut or a link) opens a game launcher, or a game through one.
@@ -124,7 +140,11 @@ const SETTLED: u32 = 12;
 
 /// Pure: `on_target`: its window is on the clicked screen; `settled`: looks in a row it has been;
 /// `still`: minimised or maximised, so it can't be moved now; `exclusive`: it holds a screen.
-fn next(on_target: bool, settled: u32, still: bool, exclusive: bool, moves: u32) -> Next {
+/// `held`: the person has the mouse button down in it, so a move now is theirs.
+fn next(on_target: bool, settled: u32, still: bool, exclusive: bool, held: bool, moves: u32) -> Next {
+    if held {
+        return Next::Stop;
+    }
     if on_target {
         return if settled >= SETTLED { Next::Stop } else { Next::Wait };
     }
@@ -141,17 +161,36 @@ fn next(on_target: bool, settled: u32, still: bool, exclusive: bool, moves: u32)
 /// Remembers the screen under the pointer for the game `path` may open. Call it first thing in
 /// the command, before the pointer moves on.
 pub(crate) fn note_open(path: &str) {
-    if let Some(screen) = win::pointer_screen() {
-        let click = Click { screen, at: Instant::now(), launcher: is_launcher(path) || is_game(path) };
+    let Some(screen) = win::pointer_screen() else { return };
+    let counts = |p: &str| is_launcher(p) || is_game(p);
+    let click = Click { screen, at: Instant::now(), launcher: counts(path), opened: path.to_string() };
+    let at = click.at;
+    {
         let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
-        *last = Some(newer(*last, click));
+        *last = Some(newer(last.take(), click));
+    }
+    // What a shortcut points at says more than its name: read in its own time, on its own thread.
+    let lower = path.to_lowercase();
+    if lower.ends_with(".lnk") || lower.ends_with(".url") {
+        let shortcut = path.to_string();
+        crate::failsafe::thread::spawn(move || {
+            let Some(target) = win::points_at(&shortcut) else { return };
+            let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(c) = last.as_mut().filter(|c| c.at == at) {
+                c.launcher |= counts(&target);
+                if !target.contains("://") {
+                    c.opened = target;
+                }
+            }
+        });
     }
 }
 
-/// The screen a new game window belongs on, while a click still counts.
-fn clicked_screen() -> Option<Bounds> {
-    let last = *LAST.lock().unwrap_or_else(|e| e.into_inner());
-    last.filter(|c| c.live(Instant::now())).map(|c| c.screen)
+/// The screen the new window of the game at `exe` belongs on, while a click that opened it (or a
+/// launcher) still counts.
+fn clicked_screen(exe: &str) -> Option<Bounds> {
+    let last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    last.as_ref().filter(|c| c.live(Instant::now()) && (c.launcher || opened_it(&c.opened, exe))).map(|c| c.screen)
 }
 
 pub(crate) use win::{on_dock_focus, on_new_window};
@@ -166,6 +205,7 @@ mod win {
     use windows::Win32::System::Threading::{
         OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
     };
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
     use windows::Win32::UI::Shell::{SHQueryUserNotificationState, QUNS_RUNNING_D3D_FULL_SCREEN};
     use windows::Win32::UI::WindowsAndMessaging::{
         GetCursorPos, GetForegroundWindow, GetWindowPlacement, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindow,
@@ -185,6 +225,24 @@ mod win {
         unsafe {
             GetCursorPos(&mut p).ok()?;
             bounds_of(MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST))
+        }
+    }
+
+    /// What a shortcut (.lnk) or an internet shortcut (.url) opens.
+    pub(super) fn points_at(shortcut: &str) -> Option<String> {
+        if shortcut.to_lowercase().ends_with(".url") {
+            let text = std::fs::read(shortcut).ok()?;
+            return String::from_utf8_lossy(&text).lines().find_map(|l| l.trim().strip_prefix("URL=").map(str::to_string));
+        }
+        use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
+        // SAFETY: COM for this thread only, ended before the thread does.
+        unsafe {
+            let ready = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
+            let target = crate::win_windows::resolve_lnk_icon_and_target(shortcut).1;
+            if ready {
+                CoUninitialize();
+            }
+            target
         }
     }
 
@@ -209,11 +267,14 @@ mod win {
 
     /// A window was shown for the first time. True when it is a game's and goes to the clicked screen.
     pub(crate) fn on_new_window(hwnd: isize) -> bool {
-        let Some(target) = clicked_screen() else { return false };
+        if LAST.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_none_or(|c| !c.live(Instant::now())) {
+            return false;
+        }
         let Some(exe) = exe_of(HWND(hwnd as *mut _)) else { return false };
         if !may_place(&exe) {
             return false;
         }
+        let Some(target) = clicked_screen(&exe) else { return false };
         follow(hwnd, target, exe);
         true
     }
@@ -276,7 +337,9 @@ mod win {
                         settled = if on_target { settled + 1 } else { 0 };
                         let exclusive = GetForegroundWindow() == h
                             && matches!(SHQueryUserNotificationState(), Ok(s) if s == QUNS_RUNNING_D3D_FULL_SCREEN);
-                        match next(on_target, settled, still, exclusive, moves) {
+                        // The person has hold of it: from here on it stays where they put it.
+                        let held = moves > 0 && GetForegroundWindow() == h && GetAsyncKeyState(VK_LBUTTON.0 as i32) < 0;
+                        match next(on_target, settled, still, exclusive, held, moves) {
                             Next::Stop => {
                                 if !on_target {
                                     log(&exe, if exclusive { "left where it is, it holds the screen" } else { "left where it is" }, from);
@@ -307,6 +370,9 @@ mod win {
 #[cfg(not(windows))]
 mod win {
     pub(super) fn pointer_screen() -> Option<super::Bounds> {
+        None
+    }
+    pub(super) fn points_at(_shortcut: &str) -> Option<String> {
         None
     }
     pub(crate) fn on_dock_focus(_hwnd: isize) {}
@@ -370,23 +436,37 @@ mod tests {
     #[test]
     fn the_click_that_counts_is_the_games() {
         let t = Instant::now();
-        let steam = Click { screen: RIGHT, at: t, launcher: true };
-        let notepad = Click { screen: MAIN, at: t + Duration::from_secs(20), launcher: false };
-        assert_eq!(newer(Some(steam), notepad), steam, "Notepad opened while the game loads");
-        assert_eq!(newer(Some(steam), Click { at: t + Duration::from_secs(200), ..notepad }).screen, MAIN, "Steam's click has run out");
-        assert_eq!(newer(Some(notepad), Click { at: notepad.at, ..steam }).screen, RIGHT);
+        let steam = Click { screen: RIGHT, at: t, launcher: true, opened: "Steam.lnk".into() };
+        let notepad = Click { screen: MAIN, at: t + Duration::from_secs(20), launcher: false, opened: "Notepad.lnk".into() };
+        assert_eq!(newer(Some(steam.clone()), notepad.clone()), steam, "Notepad opened while the game loads");
+        assert_eq!(newer(Some(steam.clone()), Click { at: t + Duration::from_secs(200), ..notepad.clone() }).screen, MAIN, "Steam's click has run out");
+        assert_eq!(newer(Some(notepad.clone()), Click { at: notepad.at, ..steam.clone() }).screen, RIGHT);
         assert!(steam.live(t + Duration::from_secs(179)) && !steam.live(t + Duration::from_secs(181)));
         assert!(!notepad.live(notepad.at + Duration::from_secs(61)));
     }
 
+    /// Opening some other app says nothing about where a game goes.
+    #[test]
+    fn only_what_opened_the_game_decides_its_screen() {
+        const LEAGUE: &str = r"C:\Riot Games\League of Legends\Game\League of Legends.exe";
+        assert!(opened_it(LEAGUE, LEAGUE));
+        assert!(opened_it(r"C:\Riot Games\League of Legends\LeagueClient.exe", LEAGUE), "the game's own client");
+        assert!(opened_it(r"C:\Users\you\Desktop\League of Legends.lnk", LEAGUE), "a shortcut named after it");
+        assert!(opened_it(r"C:\Users\you\Desktop\Rocket League.lnk", r"D:\SteamLibrary\steamapps\common\rocketleague\Binaries\Win64\RocketLeague.exe"));
+        for other in [r"C:\Users\you\AppData\Local\Discord\Discord.exe", r"C:\x\TaskBar\Discord.lnk", r"C:\Windows\notepad.exe", r"C:\Riot Games\setup.exe", ""] {
+            assert!(!opened_it(other, LEAGUE), "{other}");
+        }
+    }
+
     #[test]
     fn a_starting_game_is_moved_a_few_times_at_most_and_never_in_exclusive_full_screen() {
-        assert_eq!(next(false, 0, false, false, 0), Next::Move);
-        assert_eq!(next(false, 0, false, false, MOVES), Next::Stop);
-        assert_eq!(next(false, 0, false, true, 0), Next::Stop);
-        assert_eq!(next(false, 0, true, false, 0), Next::Wait);
-        assert_eq!(next(true, 1, false, true, 0), Next::Wait);
-        assert_eq!(next(true, SETTLED, false, false, 1), Next::Stop);
+        assert_eq!(next(false, 0, false, false, false, 0), Next::Move);
+        assert_eq!(next(false, 0, false, false, false, MOVES), Next::Stop);
+        assert_eq!(next(false, 0, false, true, false, 0), Next::Stop);
+        assert_eq!(next(false, 0, true, false, false, 0), Next::Wait);
+        assert_eq!(next(true, 1, false, true, false, 0), Next::Wait);
+        assert_eq!(next(true, SETTLED, false, false, false, 1), Next::Stop);
+        assert_eq!(next(false, 0, false, false, true, 1), Next::Stop, "the person dragged it: it stays there");
     }
 
     #[test]

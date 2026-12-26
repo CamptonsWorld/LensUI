@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { pointerMoved } from "../ui/pointerMoved";
 import { useGrowFromTrigger } from "../ui/motion/origin";
 import { FlyoutClose } from "../ui/FlyoutClose";
 import { PowerButtons } from "../ui/PowerButtons";
@@ -514,7 +515,7 @@ export const CommandPaletteSurface: React.FC = () => {
                   key={item.key}
                   type="button"
                   className={`pal-result-row ${idx === selected ? "selected" : ""} ${armed ? "armed" : ""} kind-${item.kind}`}
-                  onMouseEnter={() => setSelected(idx)}
+                  onMouseMove={(e) => pointerMoved(e) && setSelected(idx)}
                   onClick={() => search.activate(item)}
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, flex: 1 }}>

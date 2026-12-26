@@ -47,8 +47,8 @@ fn spaces_keep_their_own_tabs_and_profiles() {
     let w = s.open_tab("https://w.test", Some(&work), None, 2).unwrap();
     assert_ne!(s.spaces[0].profile, s.spaces[1].profile);
     let personal = s.spaces[0].id.clone();
-    assert_eq!(s.switch_space(&personal).unwrap().as_deref(), Some(p.as_str()));
-    assert_eq!(s.switch_space(&work).unwrap().as_deref(), Some(w.as_str()));
+    assert_eq!(s.switch_space(&personal, 60).unwrap().as_deref(), Some(p.as_str()));
+    assert_eq!(s.switch_space(&work, 70).unwrap().as_deref(), Some(w.as_str()));
     let closed = s.remove_space(&work).unwrap();
     assert_eq!(closed, vec![w]);
     assert!(s.remove_space(&personal).is_err(), "the last space stays");
@@ -1132,9 +1132,9 @@ fn a_tab_closed_in_a_locked_space_waits_until_it_is_unlocked() {
     let work = s.active_space.clone();
     let a = s.open_tab("https://a.test", None, None, 1).unwrap();
     let bank = s.add_space("Private");
-    s.switch_space(&bank).unwrap();
+    s.switch_space(&bank, 1).unwrap();
     let b = s.open_tab("https://bank.test", None, None, 3).unwrap();
-    s.switch_space(&work).unwrap();
+    s.switch_space(&work, 2).unwrap();
     s.close_tab(&a);
     s.close_tab(&b);
     s.spaces.iter_mut().find(|x| x.id == bank).unwrap().locked = true;

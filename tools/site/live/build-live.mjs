@@ -79,7 +79,7 @@ const common = {
   // what src/features.ts hides. Without this every hidden window's code came along, never loaded.
   define: {
     "process.env.NODE_ENV": '"production"',
-    ...Object.fromEntries(["ADMIN", "PETS", "COMMUNITY", "ARCADE", "SAVE_RUN", "WORLDS", "PC_CONTROL", "BUDDY"].map((f) => [`__LENS_${f}__`, "false"])),
+    ...Object.fromEntries(["ADMIN", "PETS", "COMMUNITY", "ARCADE", "SAVE_RUN", "WORLDS", "PC_CONTROL", "BUDDY", "APP_SETUP"].map((f) => [`__LENS_${f}__`, "false"])),
   },
   logLevel: "error",
   legalComments: "none",

@@ -99,3 +99,27 @@ fn dnd_combination_and_reasons() {
     let timers = include_str!("../commands/coreapps.rs");
     assert!(timers.contains(r#"Some("Lens Timer".into()), Some("alarm".into())"#), "Lens Timer's rings come through Do Not Disturb");
 }
+
+#[test]
+fn a_timed_do_not_disturb_ends_and_a_newer_one_replaces_it() {
+    let t = DndSwitch { on: true, until: Some(1_000) };
+    assert!(t.at(999).on);
+    assert_eq!(t.at(1_000), DndSwitch::default(), "its time is up");
+    let by_hand = DndSwitch { on: true, until: None };
+    assert!(by_hand.at(u64::MAX).on, "switched on by hand: only a person ends it");
+    // Kept in notifications.json, also by a Lens that never wrote an end time.
+    let old: NotificationStore = serde_json::from_str(r#"{ "dnd": true, "seq": 3, "items": [] }"#).unwrap();
+    assert_eq!((old.dnd, old.seq), (by_hand, 3));
+    let now = NotificationStore { dnd: t, ..Default::default() };
+    let text = serde_json::to_string(&now).unwrap();
+    assert!(text.contains(r#""dnd":true"#) && text.contains(r#""dndUntil":1000"#), "{text}");
+    assert_eq!(serde_json::from_str::<NotificationStore>(&text).unwrap().dnd, t);
+    assert!(!serde_json::to_string(&NotificationStore::default()).unwrap().contains("dndUntil"));
+    // A focus round keeps what was there before, end time included.
+    let store: crate::coreapps::timers::TimerStore = serde_json::from_str(r#"{ "items": [], "nextId": 1 }"#).unwrap();
+    assert_eq!(store.dnd_before, None);
+    let mut kept = store;
+    kept.dnd_before = Some(t);
+    let back: crate::coreapps::timers::TimerStore = serde_json::from_str(&serde_json::to_string(&kept).unwrap()).unwrap();
+    assert_eq!(back.dnd_before, Some(t));
+}

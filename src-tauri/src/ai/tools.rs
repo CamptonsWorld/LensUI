@@ -901,7 +901,7 @@ pub mod lens {
                     let (title, hwnd) = target.ok_or_else(|| format!("\"{}\" isn't open.", s("name")))?;
                     let shown = crate::win_mcp::clean_text(&title, 80);
                     if tool == "focus_app" {
-                        crate::win_windows::bring_forward(hwnd);
+                        crate::win_windows::focus_window(hwnd);
                         Ok(format!("Switched to \"{}\".", shown))
                     } else {
                         crate::win_windows::window_action(hwnd, "close");
@@ -913,19 +913,10 @@ pub mod lens {
                 "snap_window" => crate::commands::workspaces::run_tiling(&self.app, "snap", &s("slot")),
                 "set_dnd" => {
                     let on = b("enabled").unwrap_or(false);
-                    crate::win_notifications::set_dnd(on);
-                    let _ = self.app.emit("lens://dnd-changed", on);
-                    if let (true, Some(mins)) = (on, n("minutes")) {
-                        let app = self.app.clone();
-                        let asked = crate::win_notifications::dnd_sets();
-                        crate::failsafe::thread::spawn(move || {
-                            std::thread::sleep(std::time::Duration::from_secs(mins as u64 * 60));
-                            // Set again since, for longer or by hand: that one decides.
-                            if crate::win_notifications::is_dnd() && crate::win_notifications::dnd_sets() == asked {
-                                crate::win_notifications::set_dnd(false);
-                                let _ = app.emit("lens://dnd-changed", false);
-                            }
-                        });
+                    let minutes = n("minutes").filter(|m| on && *m > 0);
+                    let next = minutes.map_or(crate::win_notifications::DndSwitch { on, until: None }, |m| crate::win_notifications::dnd_for(m as u64));
+                    crate::win_notifications::put_dnd(&self.app, next);
+                    if let Some(mins) = minutes {
                         return Ok(format!("Do Not Disturb is on for {} min.", mins));
                     }
                     Ok(if on { "Do Not Disturb is on." } else { "Do Not Disturb is off." }.into())

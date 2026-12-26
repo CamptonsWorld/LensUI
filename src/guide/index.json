@@ -224,7 +224,7 @@
    "id": "setting.focus.feedscard.refresh-every",
    "kind": "setting",
    "title": "Refresh every",
-   "text": "Each network also has its own polite rate limit.",
+   "text": "While Feeds is open, outside your quiet hours. X with your own key costs money per post, so it waits for the Refresh button.",
    "path": [
     "Settings",
     "Focus & Notifications",
@@ -979,7 +979,7 @@
    "id": "card.theme.wallpapercard",
    "kind": "card",
    "title": "Lens Wallpaper",
-   "text": "Image, looping video or HTML wallpaper drawn behind your desktop icons. Your Windows wallpaper is never changed and comes back as soon as this is off. Lens Wallpaper · Wallpapers · Fit · Pause when a window fills the screen · Pause on battery · Wallpaper accent · Follow wallpaper accent · Accent from my Windows wallpaper. Wallpaper. Lens wallpaper behind the icons, plus accent-from-wallpaper",
+   "text": "Image, looping video or HTML wallpaper drawn behind your desktop icons. Your Windows wallpaper is never changed and comes back as soon as this is off. Lens Wallpaper · Wallpapers · Fit · Calm · Pause when a window fills the screen · Pause on battery · Wallpaper accent · Follow wallpaper accent. Wallpaper. Lens wallpaper behind the icons, plus accent-from-wallpaper",
    "path": [
     "Settings",
     "Appearance",
@@ -1036,6 +1036,28 @@
     "tab": "theme",
     "card": "WallpaperCard",
     "label": "Fit",
+    "section": "wallpaper"
+   },
+   "source": "src/components/WallpaperCard.tsx"
+  },
+  {
+   "id": "setting.theme.wallpapercard.calm",
+   "kind": "setting",
+   "title": "Calm",
+   "text": "Holds moving wallpapers still, and stops the Wallpaper Switcher changing them.",
+   "path": [
+    "Settings",
+    "Appearance",
+    "Customise",
+    "Wallpaper",
+    "Lens Wallpaper",
+    "Calm"
+   ],
+   "target": {
+    "surface": "settings",
+    "tab": "theme",
+    "card": "WallpaperCard",
+    "label": "Calm",
     "section": "wallpaper"
    },
    "source": "src/components/WallpaperCard.tsx"
@@ -5535,7 +5557,7 @@
    "id": "setting.ai.clipboardcard.at-most",
    "kind": "setting",
    "title": "At most",
-   "text": "Images are kept as small previews; files as their paths.",
+   "text": "Images are kept whole, up to 24 MB each. For files, Lens keeps only their location, not a copy.",
    "path": [
     "Settings",
     "Lens Magic",
@@ -5555,7 +5577,7 @@
    "id": "setting.ai.clipboardcard.record-images-and-files",
    "kind": "setting",
    "title": "Record images and files",
-   "text": "Images are kept as small previews; files as their paths.",
+   "text": "Images are kept whole, up to 24 MB each. For files, Lens keeps only their location, not a copy.",
    "path": [
     "Settings",
     "Lens Magic",
@@ -13721,7 +13743,7 @@
    "id": "hotkey.ctrl-l",
    "kind": "hotkey",
    "title": "Ctrl+L",
-   "text": "Keyboard shortcuts (Ctrl+L, Ctrl+T, Ctrl+W, Ctrl+F, Ctrl+J) work when the Lens frame has",
+   "text": "Ctrl+L and the browser's other own keys (tabs, reload, zoom, find next) always go to Lens.",
    "path": [
     "Keyboard",
     "Ctrl+L"
@@ -13733,13 +13755,13 @@
    "source": "docs/LENS_BROWSER.md"
   },
   {
-   "id": "hotkey.ctrl-t",
+   "id": "hotkey.ctrl-k",
    "kind": "hotkey",
-   "title": "Ctrl+T",
-   "text": "Keyboard shortcuts (Ctrl+L, Ctrl+T, Ctrl+W, Ctrl+F, Ctrl+J) work when the Lens frame has",
+   "title": "Ctrl+K",
+   "text": "Ctrl+K searches in Slack and adds a link in Docs, and opens Lens's palette only when the page doesn't use it.",
    "path": [
     "Keyboard",
-    "Ctrl+T"
+    "Ctrl+K"
    ],
    "target": {
     "surface": "doc",
@@ -13751,40 +13773,10 @@
    "id": "hotkey.ctrl-w",
    "kind": "hotkey",
    "title": "Ctrl+W",
-   "text": "Keyboard shortcuts (Ctrl+L, Ctrl+T, Ctrl+W, Ctrl+F, Ctrl+J) work when the Lens frame has",
+   "text": "While a link preview is open, keys act on the preview, and Ctrl+W closes that.",
    "path": [
     "Keyboard",
     "Ctrl+W"
-   ],
-   "target": {
-    "surface": "doc",
-    "doc": "docs/LENS_BROWSER.md"
-   },
-   "source": "docs/LENS_BROWSER.md"
-  },
-  {
-   "id": "hotkey.ctrl-f",
-   "kind": "hotkey",
-   "title": "Ctrl+F",
-   "text": "Keyboard shortcuts (Ctrl+L, Ctrl+T, Ctrl+W, Ctrl+F, Ctrl+J) work when the Lens frame has",
-   "path": [
-    "Keyboard",
-    "Ctrl+F"
-   ],
-   "target": {
-    "surface": "doc",
-    "doc": "docs/LENS_BROWSER.md"
-   },
-   "source": "docs/LENS_BROWSER.md"
-  },
-  {
-   "id": "hotkey.ctrl-j",
-   "kind": "hotkey",
-   "title": "Ctrl+J",
-   "text": "Keyboard shortcuts (Ctrl+L, Ctrl+T, Ctrl+W, Ctrl+F, Ctrl+J) work when the Lens frame has",
-   "path": [
-    "Keyboard",
-    "Ctrl+J"
    ],
    "target": {
     "surface": "doc",
@@ -13941,6 +13933,21 @@
     "doc": "docs/RIGHTCLICK.md"
    },
    "source": "docs/RIGHTCLICK.md"
+  },
+  {
+   "id": "hotkey.ctrl-f",
+   "kind": "hotkey",
+   "title": "Ctrl+F",
+   "text": "Search (top of the sidebar, Ctrl+F or /) indexes every page, section and 53 Windows Settings pages; results show the breadcrumb and Windows entries open the exact ms-settings: page.",
+   "path": [
+    "Keyboard",
+    "Ctrl+F"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/SETTINGS_HUB.md"
+   },
+   "source": "docs/SETTINGS_HUB.md"
   },
   {
    "id": "hotkey.ctrl-v",
@@ -14426,7 +14433,7 @@
    "id": "doc.ai.7",
    "kind": "doc",
    "title": "Lens Magic (AI core): Tools (`src-tauri/src/ai/tools.rs`)",
-   "text": "Tool Risk Runs via --- --- --- launch app {name} low Start-menu app match only (never a path or URL) → launch path focus app {name} low open window by app name or title → bring forward , which never minimises a window that is in front already close app {name \\ \"focused\"} confirm WM SYSCOMMAND SC CLOSE (the app can still ask to save) set color mode {mode: dark\\ light\\ toggle} low apply bridge set theme pack {id} low existing lens://mcp-apply-pack (McpBridge) set accent {color} low apply bridge snap window {slot} low run tiling(\"snap\", slot) arrange windows {layout} low tiler show desktop {} low apply bridge set focus mode {enabled?} low apply bridge set dnd {enabled, minutes?} low win notifications::set dnd + lens://dnd-changed ; turns itself off after minutes set volume {level \\ delta} · set mute {muted} · set brightness {level \\ delta} · set night light {enabled?} low quick settings swi",
+   "text": "Tool Risk Runs via --- --- --- launch app {name} low Start-menu app match only (never a path or URL) → launch path focus app {name} low open window by app name or title → focus window , which never minimises a window that is in front already close app {name \\ \"focused\"} confirm WM SYSCOMMAND SC CLOSE (the app can still ask to save) set color mode {mode: dark\\ light\\ toggle} low apply bridge set theme pack {id} low existing lens://mcp-apply-pack (McpBridge) set accent {color} low apply bridge snap window {slot} low run tiling(\"snap\", slot) arrange windows {layout} low tiler show desktop {} low apply bridge set focus mode {enabled?} low apply bridge set dnd {enabled, minutes?} low win notifications::set dnd + lens://dnd-changed ; turns itself off after minutes set volume {level \\ delta} · set mute {muted} · set brightness {level \\ delta} · set night light {enabled?} low quick settings swit",
    "path": [
     "Docs",
     "Lens Magic (AI core)",
@@ -14814,7 +14821,7 @@
    "id": "doc.backdrop-lab.6",
    "kind": "doc",
    "title": "Backdrop Lab: 4. Live wallpaper",
-   "text": "Set as live wallpaper stores the state's code in the wallpaper settings ( sceneOptions.backdrop ) and selects the backdrop Playground scene. The wallpaper window decodes the same code with the same engine, so nothing is re-encoded. - Courtesy: 30 fps cap; adaptive resolution (0.5–1× device pixels, adjusted from the frame cadence the runner achieves); the runner's existing pause rules (covered desktop, fullscreen and games, battery); reduced motion → one still frame; Do Not Disturb calms motion (on by default). - No flicker: changes crossfade inside the renderer (600 ms; shaders compiled before the swap) and switching to or from another scene crossfades in WallpaperSurface (the outgoing scene keeps its instance underneath). The parity check samples every frame across three kinds of switch and fails on a blank or a flash. - GPU resets (driver reset, sleep, RDP, display change): the last fr",
+   "text": "Set as live wallpaper stores the state's code in the wallpaper settings ( sceneOptions.backdrop ) and selects the backdrop Playground scene. The wallpaper window decodes the same code with the same engine, so nothing is re-encoded. - Courtesy: 30 fps cap; adaptive resolution (0.5–1× device pixels, adjusted from the frame cadence the runner achieves, measured against the rate it was asked for, so 15 frames a second on a light PC counts as on time and the picture stays sharp); the runner's existing pause rules (covered desktop, fullscreen and games, battery); reduced motion → one still frame; Do Not Disturb calms motion (on by default). - No flicker: changes crossfade inside the renderer (600 ms; shaders compiled before the swap) and switching to or from another scene crossfades in WallpaperSurface (the outgoing scene keeps its instance underneath). The parity check samples every frame acr",
    "path": [
     "Docs",
     "Backdrop Lab",
@@ -17398,7 +17405,7 @@
    "id": "doc.feeds.5",
    "kind": "doc",
    "title": "Lens Feeds: Commands",
-   "text": "feeds get settings , feeds set settings , feeds reader set (the only way a tab reader goes on), feeds sources list , feeds source add remove toggle , feeds timeline , feeds refresh (emits lens://feeds/updated ), feeds opml import export , feeds connect bluesky , feeds connect token (GitHub / X), feeds connect mastodon (emits lens://feeds/oauth-url ), feeds digest , feeds compose request , feeds approve , feeds deny , feeds post , feeds x embed .",
+   "text": "feeds get settings , feeds set settings , feeds reader set (the only way a tab reader goes on), feeds sources list , feeds source add remove toggle , feeds timeline , feeds refresh (emits lens://feeds/updated ), feeds check due (the open column's own check, once a minute), feeds opml import export , feeds connect bluesky , feeds connect token (GitHub / X), feeds connect mastodon (emits lens://feeds/oauth-url ), feeds digest , feeds compose request , feeds approve , feeds deny , feeds post , feeds x embed .",
    "path": [
     "Docs",
     "Lens Feeds",
@@ -17415,7 +17422,7 @@
    "id": "doc.feeds.6",
    "kind": "doc",
    "title": "Lens Feeds: Behaviour",
-   "text": "- Merge. Same canonical link (tracking params stripped) or same text fingerprint within 6 h across networks → one row with \"also on\" dots. Reposts collapse into \"Reposted by A, B +n\". - Mutes. word (whole word, case-insensitive), @handle , source:reddit . Muted counts show in the status line; muted posts never reach the digest. - Quiet hours. No refresh and no \"new\" pill inside the window (wraps midnight). - Digest. feeds digest builds the prompt; the UI sends it via ai ask , so the AI privacy mode decides local vs cloud. - Read later / Save. shelf add with tags read-later or context . - Posting. feeds compose request → approval card → hold → feeds approve → feeds post (rejects anything not approved, expired, already used, or not a post). - X. Without a key: feeds x embed(profile list) returns the official embed markup for a sandboxed web view. With the user's own key: reverse-chronologi",
+   "text": "- Merge. Same canonical link (tracking params stripped) or same text fingerprint within 6 h across networks → one row with \"also on\" dots. Reposts collapse into \"Reposted by A, B +n\". - Mutes. word (whole word, case-insensitive), @handle , source:reddit . Muted counts show in the status line; muted posts never reach the digest. - Refresh every. While the column is on screen, Lens reads the sources on this schedule, one check at a time. When none answers it looks again in two minutes. X is left to the Refresh button, as each post read there costs you money. - Quiet hours. No refresh and no \"new\" pill inside the window (wraps midnight). - Digest. feeds digest builds the prompt; the UI sends it via ai ask , so the AI privacy mode decides local vs cloud. - Read later / Save. shelf add with tags read-later or context . - Posting. feeds compose request → approval card → hold → feeds approve → ",
    "path": [
     "Docs",
     "Lens Feeds",
@@ -18038,7 +18045,7 @@
    "id": "doc.lens-browser.2",
    "kind": "doc",
    "title": "Lens Browser: Honest limits",
-   "text": "Overlays. Child webviews always draw above the UI webview, so Lens menus can't float over a page. The address suggestions hide the page while open ( browser set overlay ); everything else sits in the sidebar, top bar or side panel by design. Keyboard shortcuts (Ctrl+L, Ctrl+T, Ctrl+W, Ctrl+F, Ctrl+J) work when the Lens frame has focus. While a page has focus, the page gets the keys. Fixing that needs WebView2's AcceleratorKeyPressed (see \"Native WebView2 extras\"). Content blocking (\"Lens blocks ads and trackers\", on by default): every request a page makes goes through WebView2's WebResourceRequested and Lens's own matcher ( browser/blocklist/ ) with EasyList and EasyPrivacy (downloaded weekly from easylist.to, credited in THIRD PARTY NOTICES) plus the built-in host list, which also still stops top-level navigations. The same lists' element hiding rules ( ##selector , per site or for ever",
+   "text": "Overlays. Child webviews always draw above the UI webview, so Lens menus can't float over a page. The address suggestions hide the page while open ( browser set overlay ); everything else sits in the sidebar, top bar or side panel by design. Keyboard shortcuts work while a page has focus too ( browser/keys.rs ). Ctrl+L and the browser's other own keys (tabs, reload, zoom, find next) always go to Lens. Everything else goes to the page first, as in Chrome. Ctrl+K searches in Slack and adds a link in Docs, and opens Lens's palette only when the page doesn't use it. Zoom goes by the key's place, so typing ~ or \\ on a German or Swedish keyboard types it. While a link preview is open, keys act on the preview, and Ctrl+W closes that. New windows. A window a click opens is allowed, also one that is empty at first (many sign-in, payment and print buttons do that) or that shows a file the page mad",
    "path": [
     "Docs",
     "Lens Browser",
@@ -19373,7 +19380,7 @@
    "id": "doc.mcp.5",
    "kind": "doc",
    "title": "Lens as an MCP server: Security model",
-   "text": "Off by default, loopback only, token-gated. The port binds to 127.0.0.1; a connection without the token from the endpoint file is closed before any message is read. The token file is in your user profile, so other programs running as you can read it — the same trust level as any app you run. No dangerous capabilities exist. There is no tool that runs commands or scripts, opens or deletes files, closes windows, kills processes, changes accounts or Windows settings beyond volume/brightness/night light. run action goes through the same router as Dock search and only after you click Approve. Validated input. Every argument is type- and range-checked (unknown tools are a protocol error); text is stripped of control characters and length-capped; window ids must belong to a window Lens currently lists. Rate-limited. 40 tool calls per minute per connection, 4 connections at once, 256 KB per mess",
+   "text": "Off by default, loopback only, token-gated. The port binds to 127.0.0.1; a connection without the token from the endpoint file is closed before any message is read. The token file is in your user profile, so other programs running as you can read it — the same trust level as any app you run. No dangerous capabilities exist. There is no tool that runs commands or scripts, opens or deletes files, closes windows, kills processes, changes accounts or Windows settings beyond volume/brightness/night light. run action goes through the same router as Dock search and only after you click Approve. Validated input. Every argument is type- and range-checked (unknown tools are a protocol error); text is stripped of control characters and length-capped; window ids must belong to a window Lens currently lists. Rate-limited. 40 tool calls per minute per connection, 32 connections at once, 256 KB per mes",
    "path": [
     "Docs",
     "Lens as an MCP server",
@@ -19441,7 +19448,7 @@
    "id": "doc.mcp.9",
    "kind": "doc",
    "title": "Lens as an MCP server: Known limits",
-   "text": "apply theme pack is applied by the Dock window (theme packs live in the frontend); if the Dock window isn't running the call reports success but nothing changes. search for apps is a simple name match; the Launcher's fuzzy ranking runs in the frontend. Night light toggling reads Lens' own night-light state, not Windows' built-in Night light.",
+   "text": "apply theme pack is applied by the Dock window (theme packs live in the frontend); if the Dock window isn't running the call reports success but nothing changes. search for apps is a simple name match; the Launcher's fuzzy ranking runs in the frontend. Night light is Lens's own, on every screen; Windows' built-in Night light is separate and isn't read. A screen in HDR takes no warmth, and the call says so.",
    "path": [
     "Docs",
     "Lens as an MCP server",
@@ -19576,7 +19583,7 @@
    "id": "doc.messages.7",
    "kind": "doc",
    "title": "Lens Messages: Matrix",
-   "text": "Password login ( m.login.password , device \"Lens\") stores only the access token in the vault — never the password. Sync uses a light filter (one timeline event per room) with timeout=0 . End-to-end-encrypted rooms show \"Encrypted message — open in your Matrix app\": Lens doesn't hold room keys. Bridges (mautrix-telegram, -whatsapp, -signal, -discord…) are AGPL and run by the user on their own homeserver; Lens neither ships nor hosts them, and the user is responsible for each network's terms.",
+   "text": "Password login ( m.login.password , device \"Lens\") stores only the access token in the vault — never the password. Sync uses a light filter (one timeline event per room) with timeout=0 : right after you sign in, and then about once a minute while an inbox is open ( src/messages/useBeeper.ts ). End-to-end-encrypted rooms show \"Encrypted message — open in your Matrix app\": Lens doesn't hold room keys. Bridges (mautrix-telegram, -whatsapp, -signal, -discord…) are AGPL and run by the user on their own homeserver; Lens neither ships nor hosts them, and the user is responsible for each network's terms.",
    "path": [
     "Docs",
     "Lens Messages",
@@ -19812,7 +19819,7 @@
    "id": "doc.music.2",
    "kind": "doc",
    "title": "Lens Music: Pieces",
-   "text": "Area Files --- --- Media-session watcher (GSMTC, event-driven; 1 s tick only while playing for the sleep timer and scrobbling) src-tauri/src/music/service.rs (Windows) Session choice, timeline maths, history, sleep timer, config music/session.rs , timeline.rs , history.rs , mod.rs Lyrics: LRC parser, LRCLIB client (User-Agent, cache, 429 Retry-After + jitter), local .lrc folder music/lrc.rs , lyrics.rs Spotify Web API (OAuth PKCE, user's own client ID, loopback http://127.0.0.1:43117/callback with fallbacks on 43118 and 43119, DPAPI tokens) music/spotify.rs Last.fm (user's own API key/secret, desktop auth, scrobble rules) music/lastfm.rs , scrobble.rs Speaker peak level (one number; no audio) music/levels.rs Spicetify theme generator (export only) music/spicetify.rs , color.rs MD5 / SHA-256 / base64url (std-only) music/hash.rs Immersive, per-song lyric timing, translation cache, Discord ",
+   "text": "Area Files --- --- Media-session watcher (GSMTC, event-driven; 1 s tick only while playing for the sleep timer and scrobbling) src-tauri/src/music/service.rs (Windows) Session choice (what is playing, then what played last; the Top Bar's media controls use the same rule), timeline maths, history, sleep timer, config music/session.rs , timeline.rs , history.rs , mod.rs Lyrics: LRC parser, LRCLIB client (User-Agent, cache, 429 Retry-After + jitter), local .lrc folder music/lrc.rs , lyrics.rs Spotify Web API (OAuth PKCE, user's own client ID, loopback http://127.0.0.1:43117/callback with fallbacks on 43118 and 43119, DPAPI tokens) music/spotify.rs Last.fm (user's own API key/secret, desktop auth, scrobble rules) music/lastfm.rs , scrobble.rs Speaker peak level (one number; no audio), read on its own thread; it follows the sound to another device within a second music/levels.rs Spicetify the",
    "path": [
     "Docs",
     "Lens Music",
@@ -21825,7 +21832,7 @@
    "id": "doc.safety-protocol.8",
    "kind": "doc",
    "title": "Safety protocol: Lens in six segments: 2. The global order",
-   "text": "Start: 1. Guardian and journal; sweep what an earlier Lens left (segment 6). 2. Config, with kill switches and Safe Mode applied. 3. Services and hooks from the saved settings (segments 5 and 3). 4. Surfaces, built hidden, revealed together (segment 1). 5. Windows changes: the taskbar once the Dock is up, styling on the reveal (segment 2). 6. Audio on demand (segment 4). Quit, update restart, or the end of the session: 1. Audio: Voice stops; pages fade and close their sound (segment 4). 2. Surfaces fade (150 ms) and hide (segment 1). 3. Hooks, services and window styling let go in parallel (segments 3, 5, 2). 4. The taskbar and wallpaper come back, then Explorer (segment 2). 5. The journal is marked clean (segment 6); hidden pages are torn down; Lens exits. Surfaces fade before hooks and services let go, not after, so the person never sees a Lens window that has stopped working; they are",
+   "text": "Start: 1. Guardian and journal; sweep what an earlier Lens left (segment 6). 2. Config, with kill switches and Safe Mode applied. 3. Services and hooks from the saved settings (segments 5 and 3). 4. Surfaces, built hidden, revealed together (segment 1). 5. Windows changes: the taskbar once the Dock is up, styling on the reveal (segment 2). 6. Audio on demand (segment 4). Quit, update restart, or the end of the session: 1. Audio: Voice stops; pages fade and close their sound (segment 4). 2. Surfaces fade (150 ms) and hide (segment 1). 3. Hooks, services, window styling and Night light let go in parallel (segments 3, 5, 2). 4. The taskbar (shown first, its auto-hide setting after) and wallpaper come back, then Explorer (segment 2). 5. The journal is marked clean (segment 6); hidden pages are torn down; Lens exits. Surfaces fade before hooks and services let go, not after, so the person nev",
    "path": [
     "Docs",
     "Safety protocol: Lens in six segments",
@@ -22716,7 +22723,7 @@
    "source": "docs/SHELF.md"
   },
   {
-   "id": "doc.shelf.6",
+   "id": "doc.shelf.7",
    "kind": "doc",
    "title": "Shelf and clipboard history — contract: Retiring the old in-memory history",
    "text": "win clipboard.rs (the text-only, in-memory history behind the Clipboard pane) still runs on its own func.clipboardHistory switch. Both listeners can run side by side. Once Command ships: 1. Point ClipboardPane.tsx at clip list / clip copy . 2. Map func.clipboardHistory onto ClipSettings.enabled once (a migration in config.rs ). 3. Remove start clipboard history from setup.",
@@ -24984,7 +24991,7 @@
    "id": "doc.wallpaper-switcher.6",
    "kind": "doc",
    "title": "Wallpaper Switcher: Change automatically",
-   "text": "Setting --- --- How often 5 minutes to once a day, or not on a timer When Lens starts One change per run Order Shuffled (never the one showing, and not the recent ones while there are others) or in order Choose from Everything, favourites, a collection or a tag Day and night A set for the day and another for the night, with the hours each starts Crossfade Cut to very slow; the old picture stays underneath until the new one has faded in It pauses with the wallpaper itself: in fullscreen apps and games, while a window covers the desktop, and on battery or battery saver (the host's own pause rules, win wallpaper::pause reason ). It also waits while Calm is on or while a living scene, not a picture, is the wallpaper. The wallpaper surface asks once a minute; the rules are in Rust ( wallpapers::due , pick next ) and are unit-tested.",
+   "text": "Setting --- --- How often 5 minutes to once a day, or not on a timer When Lens starts One change per run Order Shuffled (never the one showing, and not the recent ones while there are others) or in order Choose from Everything, favourites, a collection or a tag Day and night A set for the day and another for the night, with the hours each starts Crossfade Cut to very slow; the old picture stays underneath until the new one has faded in It pauses with the wallpaper itself: in fullscreen apps and games, while a window covers the desktop, and on battery or battery saver (the host's own pause rules, win wallpaper::pause reason ). It also waits while Calm is on or while a living scene, not a picture, is the wallpaper. Picking a picture ends the scene, on this workspace and the others. Calm holds every wallpaper still: scenes, videos and HTML. The switch is in Settings › Appearance › Wallpaper",
    "path": [
     "Docs",
     "Wallpaper Switcher",
@@ -24999,6 +25006,23 @@
   },
   {
    "id": "doc.wallpaper-switcher.7",
+   "kind": "doc",
+   "title": "Wallpaper Switcher: Web pages as wallpapers",
+   "text": "An HTML wallpaper is a web page in a sandboxed frame. It keeps to the wallpaper's frame rate (30 or 60 fps, less on the Light performance tier) on every screen, and rests when any wallpaper would: Calm, battery, a covering window, no one at the PC, the lock screen. While it rests it stays on screen on the picture it had: no frames, no timers, videos and animations paused. It carries on from there. Behind a covering window or the lock screen the frame is hidden as well. src-tauri/src/app/wallpaper frame.js does this inside the page: Lens runs it there before the page's own scripts, and WallpaperSurface.tsx tells it the frame rate and whether to hold still. A page that starts while Calm is on first gets about three seconds after it loads to draw its picture. Lens can't reach the page's own workers, so a wallpaper that draws in one is only stopped by hiding it.",
+   "path": [
+    "Docs",
+    "Wallpaper Switcher",
+    "Web pages as wallpapers"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/WALLPAPER_SWITCHER.md",
+    "heading": "Web pages as wallpapers"
+   },
+   "source": "docs/WALLPAPER_SWITCHER.md"
+  },
+  {
+   "id": "doc.wallpaper-switcher.8",
    "kind": "doc",
    "title": "Wallpaper Switcher: Where it is",
    "text": "- Settings › Appearance › Wallpaper. Simple mode shows the picker button and \"Change automatically\"; the rest (when Lens starts, order, sets, crossfade, Next / Previous / Random) is under More options. - Lens Command: /wallpaper next , /wallpaper previous , /wallpaper random , or /wallpaper to open the picker. - Voice and Lens AI: \"next wallpaper\" (the existing next wallpaper intent now does this). - The tray icon's menu: Next wallpaper.",
@@ -25015,7 +25039,7 @@
    "source": "docs/WALLPAPER_SWITCHER.md"
   },
   {
-   "id": "doc.wallpaper-switcher.8",
+   "id": "doc.wallpaper-switcher.9",
    "kind": "doc",
    "title": "Wallpaper Switcher: Deferred",
    "text": "From the plan (the spec this replaced, 23 Nov 2026), not built yet: - Wallpaper of the day (Bing, NASA APOD, Unsplash with a key). The opt-in setting exists and is off; no source is wired, so there is no toggle in the UI yet and nothing is ever fetched. It needs a source whose terms allow it and an approval the first time. - Per-monitor wallpapers and span. The host attaches to one monitor (the Lens monitor). Different pictures per monitor, and a \"span\" fit, need one host window per monitor. - Thumbnails for video loops. Loops are listed and play as wallpapers; their cards show a placeholder, not a frame. - A folder picker dialog. Folders are added from the suggestions or by pasting a path. - Auto-change through Lens' own living wallpapers. They are in the picker and can be set by hand; the timer rotates your files only. - More quick controls. The tray menu has Next wallpaper. Previous, ",
@@ -25032,7 +25056,7 @@
    "source": "docs/WALLPAPER_SWITCHER.md"
   },
   {
-   "id": "doc.wallpaper-switcher.9",
+   "id": "doc.wallpaper-switcher.10",
    "kind": "doc",
    "title": "Wallpaper Switcher: Code",
    "text": "--- --- Rules and files src-tauri/src/wallpapers/mod.rs (+ tests.rs ) Commands src-tauri/src/commands/wallpapers.rs Picker src/wallpapers/WallpaperPicker.tsx , wallpapers.css Pure model src/wallpapers/model.ts (hash, palette, look-alikes, filtering, fan geometry) Indexer src/wallpapers/indexer.ts Settings card src/wallpapers/SwitcherCard.tsx , AutoChangeControls.tsx Auto-change clock and crossfade src/surfaces/WallpaperSurface.tsx Tests src/ tests /wallpapers.test.ts , src-tauri/src/wallpapers/tests.rs Screenshots node tools/parity/build.mjs && node tools/parity/themes/shoot.mjs",
@@ -25372,6 +25396,23 @@
   {
    "id": "doc.window-styling.11",
    "kind": "doc",
+   "title": "Window styling 2.0: At rest",
+   "text": "The engine listens only for the window events it acts on, and for none while the buttons are off. A burst of stacking changes is answered once, and a program's rights are looked up once. Its watchdog looks only while the engine works on something, so a quiet minute is no longer taken for a stuck engine.",
+   "path": [
+    "Docs",
+    "Window styling 2.0",
+    "At rest"
+   ],
+   "target": {
+    "surface": "doc",
+    "doc": "docs/WINDOW_STYLING.md",
+    "heading": "At rest"
+   },
+   "source": "docs/WINDOW_STYLING.md"
+  },
+  {
+   "id": "doc.window-styling.12",
+   "kind": "doc",
    "title": "Window styling 2.0: Window buttons never trail their window",
    "text": "The buttons are Lens's own small window over another app's title bar, and Windows never moves two windows of two processes in the same frame. Anything that moved the window and didn't move the buttons in the same moment left a stale frame: dots trailing a drag, a sliver of the native Close button beside them, dots floating where a window used to be, or a background window's dots jumping in front of the window covering it. The rule now ( caption track.rs , pure and unit-tested) is that the buttons are either exactly where the window says they belong (same place, size, scale and maximised state, directly above it in the stack) or not on screen at all: Change What the buttons do --- --- The person drags or sizes the window with the mouse Step aside at Windows' move-size start, before the first move; Windows' own buttons show for the drag. Back at the drop, at once for a pure move (the read ",
    "path": [
@@ -25387,7 +25428,7 @@
    "source": "docs/WINDOW_STYLING.md"
   },
   {
-   "id": "doc.window-styling.12",
+   "id": "doc.window-styling.13",
    "kind": "doc",
    "title": "Window styling 2.0: Window buttons blend into every title bar",
    "text": "Lens's coloured window buttons on other apps' windows are drawn by win caption engine.rs : a small layered window laid over each window's own minimise/maximise/close buttons. It has to be opaque (the native buttons are underneath), so it only blends if every pixel that is not one of the three dots is exactly the title bar's colour on that row. The pixels come from src-tauri/src/caption paint.rs , which is pure and tested on any machine. Why a strip used to show (the \"new window options don't blend\" report): - One colour for the whole overlay. The old engine read five pixels and painted their median everywhere. A gradient or Mica title bar, a caption shorter than the overlay (maximised windows, apps with a thin caption) or title text near the sample points left a visible box. - Read once, too early. Colours were re-read only at activation and at the end of a move. DWM fades the caption be",

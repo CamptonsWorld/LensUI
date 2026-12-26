@@ -487,21 +487,35 @@ pub fn start_background_check(app: AppHandle) {
         // Let the shell settle first, then look every 15 minutes whether a check is due (hourly
         // on the main channel, daily for releases), so a long-running Lens still hears of updates.
         tokio_sleep(60).await;
+        let mut failed = 0u32;
         loop {
-            let mut settings = load_settings();
+            let settings = load_settings();
+            let mut wait = 15;
             if auto_check_due(&settings, now_ms()) {
-                settings.last_check_ms = now_ms();
-                let _ = save_settings(settings.clone());
                 let st = check(&app).await;
+                if st.state == "error" {
+                    // No answer isn't today's check: ask again soon, then less often.
+                    wait = retry_minutes(failed);
+                    failed += 1;
+                } else {
+                    failed = 0;
+                    // Read again: the person may have changed the settings while Lens asked.
+                    let _ = save_settings(UpdateSettings { last_check_ms: now_ms(), ..load_settings() });
+                }
                 if st.state != "available" || didnt_start_here(&st, crate::app::go_back::skipped().as_deref()) {
                     keep_quietly(st);
                 } else if !(settings.mode == "auto" && download(&app).await.is_ok()) {
                     publish_if(&app, st);
                 }
             }
-            tokio_sleep(15 * 60).await;
+            tokio_sleep(wait * 60).await;
         }
     });
+}
+
+/// How long to wait after a check that got no answer: 5, 10, 20 and 40 minutes, then every hour.
+fn retry_minutes(failed_before: u32) -> u64 {
+    (5u64 << failed_before.min(4)).min(60)
 }
 
 /// Pure: the update found is the version that didn't start on this PC (`skipped`): Lens went back
@@ -684,6 +698,9 @@ mod tests {
         };
         assert!(!auto_check_due(&off, 100 * day));
         assert!(auto_check_due(&UpdateSettings::default(), day));
+        // No answer (no network yet): sooner than a day, and never more often than every 5 minutes.
+        assert_eq!((0..6).map(retry_minutes).collect::<Vec<_>>(), [5, 10, 20, 40, 60, 60]);
+        assert_eq!(retry_minutes(u32::MAX), 60);
     }
 
     fn st(state: &str, v: Option<&str>) -> UpdateStatus {

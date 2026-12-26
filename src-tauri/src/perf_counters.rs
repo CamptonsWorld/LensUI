@@ -5,7 +5,8 @@
 //! and the Tester's environment report carries them, so traces from a PC can compare builds.
 
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
+use std::time::Instant;
 
 /// One counter per long-lived thread. Add a variant and a name to count another one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,11 +27,16 @@ pub(crate) enum Counter {
     /// watchers, Lens Magic's ticker, the styling refresh, hot corners, pets), together: one per
     /// wake. The window list and the tiler count their own.
     IdleWorkers,
+    /// Lens's own safety checks, together: the load guard, the hang cloak, the main-thread and
+    /// compositor watches and the wallpaper watch. One per look.
+    SafetyChecks,
 }
 
-const NAMES: [&str; 7] = ["watcher", "window-store", "window-list", "tiler", "caption-engine", "stall-supervisor", "idle-workers"];
+const NAMES: [&str; 8] =
+    ["watcher", "window-store", "window-list", "tiler", "caption-engine", "stall-supervisor", "idle-workers", "safety-checks"];
 
-static COUNTS: [AtomicU64; 7] = [
+static COUNTS: [AtomicU64; 8] = [
+    AtomicU64::new(0),
     AtomicU64::new(0),
     AtomicU64::new(0),
     AtomicU64::new(0),
@@ -107,23 +113,32 @@ fn held_totals() -> [u64; 5] {
     std::array::from_fn(|i| HELD[i].load(Ordering::Relaxed))
 }
 
-/// Writes one line to lens.log (stderr) and the Tester log at debug level. Called every 60 s.
-pub(crate) fn log_now() {
-    static LAST: Mutex<Option<(std::time::Instant, Vec<(&'static str, u64)>)>> = Mutex::new(None);
+/// When the counting began, so the first line's rate covers the time it counted.
+static BEGAN: OnceLock<Instant> = OnceLock::new();
+
+/// The window-state thread is up: the first line counts from here.
+pub(crate) fn begin() {
+    let _ = BEGAN.set(Instant::now());
+}
+
+/// Writes one line to lens.log (stderr) and the Tester log at debug level. Called every 60 s;
+/// `more` goes at the end of it.
+pub(crate) fn log_now(more: &str) {
+    static LAST: Mutex<Option<(Instant, Vec<(&'static str, u64)>)>> = Mutex::new(None);
     let now = totals();
     let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
     let (secs, prev) = match last.as_ref() {
         Some((at, prev)) => (at.elapsed().as_secs_f64(), prev.clone()),
-        None => (0.0, Vec::new()),
+        None => (BEGAN.get().map_or(0.0, |t| t.elapsed().as_secs_f64()), Vec::new()),
     };
     static LAST_HELD: Mutex<[u64; 5]> = Mutex::new([0; 5]);
     let held_now = held_totals();
     let mut held_prev = LAST_HELD.lock().unwrap_or_else(|e| e.into_inner());
-    let text = format!("{}{}", line(&prev, &now, secs), held_line(&held_prev, &held_now));
+    let text = format!("{}{}{more}", line(&prev, &now, secs), held_line(&held_prev, &held_now));
     *held_prev = held_now;
     eprintln!("[Lens Perf] wake-ups: {}", text);
     crate::tester::log("debug", "perf", &format!("Wake-ups: {}", text));
-    *last = Some((std::time::Instant::now(), now));
+    *last = Some((Instant::now(), now));
 }
 
 #[cfg(test)]
@@ -138,15 +153,19 @@ mod tests {
     }
 
     #[test]
-    fn the_first_line_counts_from_zero() {
-        let now = vec![("watcher", 60)];
-        assert_eq!(line(&[], &now, 0.0), "watcher 60 (60.0/s)");
+    fn the_first_line_covers_the_time_since_counting_began() {
+        // A minute of counting, with no line before it: a rate, not the whole total as one.
+        let now = vec![("watcher", 900)];
+        assert_eq!(line(&[], &now, 60.0), "watcher 900 (15.0/s)");
+        begin();
+        assert!(BEGAN.get().is_some());
     }
 
     #[test]
     fn every_counter_has_a_name() {
         assert_eq!(NAMES[Counter::IdleWorkers as usize], "idle-workers");
         assert_eq!(NAMES[Counter::StallSupervisor as usize], "stall-supervisor");
+        assert_eq!(NAMES[Counter::SafetyChecks as usize], "safety-checks");
         assert_eq!(totals().len(), COUNTS.len());
     }
 

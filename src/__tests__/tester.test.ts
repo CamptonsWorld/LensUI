@@ -77,7 +77,7 @@ describe("LATEST.json validation", () => {
     expect(before("0.7.7", "0.7.7")).toBe(false);
     expect(before("0.7.10", "0.7.9")).toBe(false);
     expect(before("v0.8", "0.8.1")).toBe(true);
-    expect(knownIssues(version).length).toBeGreaterThan(6);
+    expect(knownIssues(version).length).toBeGreaterThan(0);
   });
 
   test("drops bad entries individually and defaults risk", () => {

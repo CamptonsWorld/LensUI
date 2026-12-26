@@ -179,6 +179,7 @@ pub(crate) fn start(app: &AppHandle) {
         loop {
             let before = Instant::now();
             std::thread::sleep(PING_EVERY);
+            crate::perf_counters::bump(crate::perf_counters::Counter::SafetyChecks);
             let over = before.elapsed().saturating_sub(PING_EVERY);
             let sent = PING_SENT_MS.load(Ordering::SeqCst);
             if sent == 0 {

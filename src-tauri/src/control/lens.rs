@@ -430,7 +430,7 @@ impl Desktop for LensDesktop {
         let title = self.windows().into_iter().find(|w| w.hwnd == hwnd).map(|w| crate::win_mcp::clean_text(&w.title, 60)).unwrap_or_default();
         match action {
             WinAction::Focus => {
-                crate::win_windows::bring_forward(h);
+                crate::win_windows::focus_window(h);
                 Ok(format!("Switched to \"{}\".", title))
             }
             WinAction::Minimize | WinAction::Maximize | WinAction::Restore | WinAction::Close => {
@@ -444,9 +444,9 @@ impl Desktop for LensDesktop {
                 Ok(format!("{} \"{}\".", action.verb(), title))
             }
             WinAction::Snap(slot) => {
-                crate::win_windows::bring_forward(h);
-                std::thread::sleep(std::time::Duration::from_millis(120));
-                crate::commands::workspaces::run_tiling(&self.app, "snap", slot)
+                crate::win_windows::focus_window(h);
+                crate::commands::workspaces::snap_window(&self.app, h, slot)?;
+                Ok(format!("Snapped \"{}\" to {}.", title, slot))
             }
             WinAction::Move { x, y, w, h: hh } => {
                 set_rect(hwnd, *x, *y, *w, *hh)?;

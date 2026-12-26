@@ -167,6 +167,11 @@ pub struct DockConfig {
     /// Windows taskbar follow Windows' own pin order (B-22).
     #[serde(default)]
     pub pins_user_ordered: bool,
+    /// The Windows taskbar pins Lens has already mirrored. Each is brought in once, so one the
+    /// person takes off the Dock stays off; pinning it to the taskbar again brings it back.
+    /// `None` in a config from before Lens kept this list.
+    #[serde(default)]
+    pub windows_pins_seen: Option<Vec<String>>,
     /// The Dock's own colour over its material: "" follows the material and theme (default), or a
     /// "#rrggbb" set directly (Build your Dock, Settings › Dock & Bar). src/dock/barColour.ts.
     #[serde(default)]
@@ -248,6 +253,12 @@ pub struct FuncConfig {
     pub ask_on_startup: bool,
     pub palette_hotkey: String,
     pub widgets_hotkey: String,
+    /// The Launcher's keys; "off" for none.
+    #[serde(default = "default_launcher_hotkey")]
+    pub launcher_hotkey: String,
+    /// Overview's keys; "off" for none.
+    #[serde(default = "default_overview_hotkey")]
+    pub overview_hotkey: String,
     pub gaming_pause: bool,
     pub middle_click_new_instance: bool,
     /// Legacy in-process styling: loads lens_dwm_hook.dll into every app. OFF by default —
@@ -708,6 +719,7 @@ impl Default for LensConfig {
                 scroll_cycles_windows: false,
                 suggested_apps: false,
                 pins_user_ordered: false,
+                windows_pins_seen: None,
                 plate_color: String::new(),
                 plate_opacity: default_bar_opacity(),
             },
@@ -721,6 +733,8 @@ impl Default for LensConfig {
                 palette_hotkey: "Alt+Space".into(),
                 // Ctrl+Alt+W, not Alt+W: Alt+W opens the Window menu in many apps.
                 widgets_hotkey: "Ctrl+Alt+W".into(),
+                launcher_hotkey: default_launcher_hotkey(),
+                overview_hotkey: default_overview_hotkey(),
                 gaming_pause: true,
                 middle_click_new_instance: true,
                 injected_hook: false,
@@ -840,6 +854,14 @@ pub fn config_path() -> PathBuf {
     config_dir().join("config.json")
 }
 
+fn default_launcher_hotkey() -> String {
+    "Alt+A".into()
+}
+
+fn default_overview_hotkey() -> String {
+    "Alt+`".into()
+}
+
 /// Lens Browser's Dock pin (coreapps::BROWSER_PIN); `launch_app_cmd` opens Lens Browser for it.
 pub fn browser_pin() -> PinnedApp {
     PinnedApp {
@@ -850,16 +872,13 @@ pub fn browser_pin() -> PinnedApp {
     }
 }
 
-pub fn scan_windows_taskbar_pins() -> Vec<PinnedApp> {
+/// The apps pinned to the Windows taskbar, in its order. `None` when Windows' folder can't be read.
+pub fn scan_windows_taskbar_pins() -> Option<Vec<PinnedApp>> {
     let mut pins = Vec::new();
-    let Ok(appdata) = std::env::var("APPDATA") else {
-        return pins;
-    };
+    let appdata = std::env::var("APPDATA").ok()?;
     let taskbar_dir = PathBuf::from(appdata)
         .join("Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar");
-    let Ok(entries) = fs::read_dir(&taskbar_dir) else {
-        return pins;
-    };
+    let entries = fs::read_dir(&taskbar_dir).ok()?;
     // read_dir is alphabetical on NTFS, not the taskbar's order (B-22): start from pin time
     // (oldest first), then apply Explorer's own order from Taskband\Favorites.
     let mut paths: Vec<(std::time::SystemTime, PathBuf)> = entries
@@ -915,11 +934,20 @@ pub fn scan_windows_taskbar_pins() -> Vec<PinnedApp> {
             icon_hint: None,
         });
     }
-    pins
+    Some(pins)
 }
 
 pub fn merge_windows_taskbar_pins(cfg: &mut LensConfig) -> bool {
-    let tb_pins = scan_windows_taskbar_pins();
+    scan_windows_taskbar_pins().is_some_and(|pins| merge_taskbar_pins(cfg, pins))
+}
+
+/// Brings in the Windows pins Lens hasn't mirrored yet. True when something changed.
+pub fn merge_taskbar_pins(cfg: &mut LensConfig, tb_pins: Vec<PinnedApp>) -> bool {
+    let now: Vec<String> = tb_pins.iter().map(|p| p.id.clone()).collect();
+    // A config from before the list was kept: with mirrored pins in it, everything on the taskbar
+    // was offered already, and what isn't on the Dock was taken off by the person.
+    let mirrored_before = cfg.dock.windows_pins_seen.is_none() && cfg.dock.pinned_apps.iter().any(|a| a.id.starts_with("tb-"));
+    let seen = if mirrored_before { now.clone() } else { cfg.dock.windows_pins_seen.clone().unwrap_or_default() };
     let order: Vec<String> = tb_pins.iter().map(|p| p.name.clone()).collect();
     let mut changed = false;
     for tp in tb_pins {
@@ -936,10 +964,15 @@ pub fn merge_windows_taskbar_pins(cfg: &mut LensConfig) -> bool {
                 || (tp_lower.contains("explorer") && a_stem == "explorer")
                 || (tp_lower.contains("terminal") && (a_stem == "wt" || a_stem == "windowsterminal"))
         });
-        if !already {
+        if !already && !seen.contains(&tp.id) {
             cfg.dock.pinned_apps.push(tp);
             changed = true;
         }
+    }
+    let same = |a: &[String], b: &[String]| a.len() == b.len() && a.iter().all(|x| b.contains(x));
+    if !cfg.dock.windows_pins_seen.as_deref().is_some_and(|s| same(s, &now)) {
+        cfg.dock.windows_pins_seen = Some(now);
+        changed = true;
     }
     // Until the person reorders pins in Lens, mirrored Windows pins follow Windows' order.
     // Lens never writes Windows' own pin data (B-22).

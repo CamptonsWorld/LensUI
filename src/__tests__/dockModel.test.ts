@@ -7,7 +7,7 @@ import { join } from "node:path";
 import type { LensConfig, PinnedApp, RunningWindow } from "../types/lens";
 import { appLabel, dockFail } from "../dock/act";
 import { MENU_ICON_SIZES, menuIconSize, pickMenuIconSize } from "../dock/advanced";
-import { assignWindows, countNotifications, dockBadgeLabel, matchesPinnedApp, notifBadgeFor, orderGroups, pickBadge, processKnown, reorderUnpinned, unpinnedItemKey } from "../dock/model";
+import { assignWindows, countNotifications, dockBadgeLabel, keepOrder, matchesPinnedApp, notifBadgeFor, orderGroups, pickBadge, processKnown, reorderUnpinned, unpinnedItemKey } from "../dock/model";
 import { cardBox, placeDockMenu } from "../dock/placement";
 import { browseResults, homeRows, inTab } from "../dock/searchItems";
 import { setCallReporter } from "../failsafe/calls";
@@ -285,4 +285,17 @@ describe("dragging running apps that are not pinned", () => {
     expect(src).toContain("const itemKey = unpinnedItemKey(key);");
     expect(src).toContain("reorderUnpinned(extraGroupKeysRef.current, fromKey, toKey)");
   });
+});
+
+test("switching between two unpinned apps never moves their icons", () => {
+  let seen: string[] = [];
+  // Windows lists the window in front first.
+  for (const front of [["notepad.exe", "paint.exe"], ["paint.exe", "notepad.exe"], ["notepad.exe", "paint.exe"]]) {
+    seen = keepOrder(seen, front);
+    expect(seen).toEqual(["notepad.exe", "paint.exe"]);
+  }
+  // A new app joins at the end; one that closed and came back does too.
+  expect((seen = keepOrder(seen, ["code.exe", "paint.exe", "notepad.exe"]))).toEqual(["notepad.exe", "paint.exe", "code.exe"]);
+  expect((seen = keepOrder(seen, ["code.exe", "paint.exe"]))).toEqual(["paint.exe", "code.exe"]);
+  expect(keepOrder(seen, ["notepad.exe", "code.exe", "paint.exe"])).toEqual(["paint.exe", "code.exe", "notepad.exe"]);
 });

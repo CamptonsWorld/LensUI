@@ -1,8 +1,6 @@
 use serde::Serialize;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
-static NIGHT_LIGHT_ENABLED: AtomicBool = AtomicBool::new(false);
-static NIGHT_LIGHT_WARMTH: AtomicU32 = AtomicU32::new(40);
+pub use crate::win_night_light::{get_night_light_schedule, set_night_light, set_night_light_schedule, NightLightSchedule};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -99,53 +97,15 @@ pub fn set_screen_brightness(level: u32) -> Result<(), String> {
     crate::win_brightness::set_all(level)
 }
 
-/// Applies instant hardware-level Night Light warmth via GDI Gamma Ramp (100% reversible).
-#[cfg(windows)]
-pub fn set_night_light(enabled: bool, warmth: u32) -> Result<(), String> {
-    use windows::Win32::Graphics::Gdi::{GetDC, ReleaseDC};
-    use windows::Win32::UI::ColorSystem::SetDeviceGammaRamp;
-
-    NIGHT_LIGHT_ENABLED.store(enabled, Ordering::SeqCst);
-    let w = warmth.min(100);
-    NIGHT_LIGHT_WARMTH.store(w, Ordering::SeqCst);
-
-    let factor = if enabled { (w as f32) / 100.0 } else { 0.0 };
-    // Smooth warm shift: red stays 1.0, green slightly softens, blue drops up to 52%
-    let r_mult = 1.0f32;
-    let g_mult = 1.0 - factor * 0.22;
-    let b_mult = 1.0 - factor * 0.52;
-
-    let mut ramp = [[0u16; 256]; 3];
-    for i in 0..256 {
-        let base = (i as f32) * 256.0;
-        ramp[0][i] = (base * r_mult).clamp(0.0, 65535.0) as u16;
-        ramp[1][i] = (base * g_mult).clamp(0.0, 65535.0) as u16;
-        ramp[2][i] = (base * b_mult).clamp(0.0, 65535.0) as u16;
-    }
-
-    unsafe {
-        let hdc = GetDC(None);
-        if !hdc.is_invalid() {
-            let _ = SetDeviceGammaRamp(hdc, ramp.as_ptr() as *const _);
-            let _ = ReleaseDC(None, hdc);
-        }
-    }
-    Ok(())
-}
-
-#[cfg(not(windows))]
-pub fn set_night_light(_enabled: bool, _warmth: u32) -> Result<(), String> {
-    Ok(())
-}
-
 pub fn get_quick_settings_state() -> QuickSettingsState {
     let (volume, muted) = get_volume_and_mute();
+    let (night_light_enabled, night_light_warmth) = crate::win_night_light::state();
     QuickSettingsState {
         volume,
         muted,
         brightness: get_screen_brightness(),
-        night_light_enabled: NIGHT_LIGHT_ENABLED.load(Ordering::SeqCst),
-        night_light_warmth: NIGHT_LIGHT_WARMTH.load(Ordering::SeqCst),
+        night_light_enabled,
+        night_light_warmth,
     }
 }
 
@@ -332,123 +292,4 @@ pub fn set_app_audio(pid_target: u32, volume: Option<u32>, muted: Option<bool>) 
 #[cfg(not(windows))]
 pub fn set_app_audio(_pid_target: u32, _volume: Option<u32>, _muted: Option<bool>) -> Result<(), String> {
     Ok(())
-}
-
-// ---- Night light schedule --------------------------------------------------------------------
-// Off, or on between two local times (crossing midnight is fine). Stored in
-// %APPDATA%\LensUI\night-light.json and applied by a small background check once a minute.
-
-#[derive(Debug, Clone, Serialize, serde::Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct NightLightSchedule {
-    /// "off" | "custom"
-    pub mode: String,
-    /// "HH:MM", local time.
-    pub from: String,
-    pub to: String,
-    pub warmth: u32,
-}
-
-impl Default for NightLightSchedule {
-    fn default() -> Self {
-        Self { mode: "off".into(), from: "21:00".into(), to: "07:00".into(), warmth: 50 }
-    }
-}
-
-/// Minutes since midnight for "HH:MM".
-pub fn hhmm(s: &str) -> Option<u32> {
-    let (h, m) = s.trim().split_once(':')?;
-    let (h, m): (u32, u32) = (h.parse().ok()?, m.parse().ok()?);
-    (h < 24 && m < 60).then_some(h * 60 + m)
-}
-
-/// Whether the schedule wants night light on at `now` (minutes since midnight).
-pub fn schedule_active(s: &NightLightSchedule, now: u32) -> bool {
-    if s.mode != "custom" {
-        return false;
-    }
-    let (Some(a), Some(b)) = (hhmm(&s.from), hhmm(&s.to)) else { return false };
-    if a == b {
-        return false;
-    }
-    if a < b {
-        now >= a && now < b
-    } else {
-        now >= a || now < b
-    }
-}
-
-fn schedule_path() -> std::path::PathBuf {
-    crate::config::config_dir().join("night-light.json")
-}
-
-pub fn get_night_light_schedule() -> NightLightSchedule {
-    crate::keep::load(&schedule_path())
-}
-
-pub fn set_night_light_schedule(s: NightLightSchedule) -> Result<(), String> {
-    if s.mode == "custom" && (hhmm(&s.from).is_none() || hhmm(&s.to).is_none()) {
-        return Err("Times must look like 21:00.".into());
-    }
-    crate::keep::save(&schedule_path(), &s)?;
-    apply_schedule_now(&s);
-    Ok(())
-}
-
-fn local_minutes() -> u32 {
-    #[cfg(windows)]
-    {
-        let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
-        t.wHour as u32 * 60 + t.wMinute as u32
-    }
-    #[cfg(not(windows))]
-    {
-        0
-    }
-}
-
-static SCHEDULE_LAST: AtomicU32 = AtomicU32::new(2); // 0 off, 1 on, 2 unknown
-
-fn apply_schedule_now(s: &NightLightSchedule) {
-    if s.mode != "custom" {
-        SCHEDULE_LAST.store(2, Ordering::SeqCst);
-        return;
-    }
-    let want = schedule_active(s, local_minutes());
-    let w = if want { 1 } else { 0 };
-    // Only act on a change of state, so a person who flips the tile by hand keeps their choice.
-    if SCHEDULE_LAST.swap(w, Ordering::SeqCst) != w {
-        let _ = set_night_light(want, s.warmth);
-    }
-}
-
-/// Starts the once-a-minute schedule check. Safe to call once at startup.
-pub fn start_night_light_schedule() {
-    crate::failsafe::thread::spawn(|| loop {
-        apply_schedule_now(&get_night_light_schedule());
-        std::thread::sleep(std::time::Duration::from_secs(60));
-    });
-}
-
-#[cfg(test)]
-mod night_tests {
-    use super::*;
-    fn sched(from: &str, to: &str) -> NightLightSchedule {
-        NightLightSchedule { mode: "custom".into(), from: from.into(), to: to.into(), warmth: 50 }
-    }
-    #[test]
-    fn schedule_windows() {
-        let s = sched("21:00", "07:00");
-        assert!(schedule_active(&s, 22 * 60));
-        assert!(schedule_active(&s, 3 * 60));
-        assert!(!schedule_active(&s, 12 * 60));
-        assert!(!schedule_active(&s, 7 * 60));
-        let d = sched("13:30", "14:00");
-        assert!(schedule_active(&d, 13 * 60 + 45));
-        assert!(!schedule_active(&d, 14 * 60));
-        assert!(!schedule_active(&NightLightSchedule::default(), 22 * 60));
-        assert!(!schedule_active(&sched("x", "07:00"), 22 * 60));
-        assert_eq!(hhmm("07:05"), Some(425));
-        assert_eq!(hhmm("24:00"), None);
-    }
 }

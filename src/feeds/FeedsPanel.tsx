@@ -15,6 +15,8 @@ import "./Feeds.css";
 import { failText, quiet } from "../ui/oops";
 
 const SEEN_KEY = "lens.feeds.seenTs";
+/** How often the open column asks whether a check is due. */
+const CHECK_EVERY_MS = 60_000;
 
 function openUrl(url: string, failed: (text: string) => void) {
   // Opens in the Lens Browser (its own sign-ins; nothing shared with Lens Feeds).
@@ -34,6 +36,8 @@ export function FeedsPanel({ initialFilter = "all" as FilterId }: { initialFilte
   const [digest, setDigest] = useState<DigestView | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const seen = useRef<number>(Number(safeGet(SEEN_KEY) ?? 0));
+  const filterRef = useRef(filter);
+  filterRef.current = filter;
   const ai = useAiRequest();
 
   const load = useCallback(async (f: FilterId) => {
@@ -58,6 +62,30 @@ export function FeedsPanel({ initialFilter = "all" as FilterId }: { initialFilte
   useEffect(() => {
     void load(filter).catch((e) => setToast(String(e)));
   }, [filter, load]);
+
+  // The column checks on the "Refresh every" schedule while it is on screen (Lens Core keeps the
+  // time). The first look says it is loading; later ones happen quietly.
+  useEffect(() => {
+    let alive = true;
+    const look = (first: boolean) => {
+      if (document.visibilityState !== "visible") return;
+      if (first) setBusy(true);
+      void feedsApi
+        .checkDue(filterRef.current)
+        .then((t) => alive && t && setTl(withShownSources(t)))
+        .catch(quiet) // each source's own row says what went wrong
+        .finally(() => alive && first && setBusy(false));
+    };
+    look(true);
+    const id = window.setInterval(() => look(false), CHECK_EVERY_MS);
+    const shown = () => look(false);
+    document.addEventListener("visibilitychange", shown);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", shown);
+    };
+  }, []);
 
   useEffect(() => {
     let un: (() => void) | null = null;

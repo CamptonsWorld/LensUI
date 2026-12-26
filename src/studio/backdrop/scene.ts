@@ -153,6 +153,16 @@ export function reactsToPointer(o: SceneOptions, worlds = WORLDS_ON): boolean {
 
 /** Lowest wallpaper resolution scale the adaptive step goes to (a weak GPU or software GL). */
 const MIN_QUALITY = 0.25;
+
+/** Pure: how a gap between two frames counts, for a scene asked to draw every `due` ms: 1 for slow,
+ *  8 for very slow, -1 for on time, 0 for neither. Measured against the rate asked for: at the 15
+ *  frames a second of the Light tier every frame used to count as slow. */
+export function framePace(gap: number, due: number): -1 | 0 | 1 | 8 {
+  if (gap >= 2000) return 0; // it was paused, or the PC slept
+  if (gap > Math.max(90, due * 2.7)) return 8;
+  if (gap > Math.max(50, due * 1.5)) return 1;
+  return gap < Math.max(38, due * 1.15) ? -1 : 0;
+}
 /** How often the kept frame (shown if the GPU context is lost) is refreshed. */
 export const KEEP_EVERY_MS = 3000;
 /** How soon to ask again for a frame that couldn't be drawn yet. */
@@ -569,8 +579,9 @@ export const backdropScene: SceneModule = {
           // (or software rendering) steps down fast: 6 very slow frames drop a quarter of the
           // resolution, down to 0.25; still slow at the floor, it draws every other frame (≈15 fps).
           const gap = now - lastStep;
-          if (gap > 50 && gap < 2000) slow += gap > 90 ? 8 : 1;
-          else if (gap < 38) fast++;
+          const pace = framePace(gap, ctx.frameMs?.() ?? 1000 / 30);
+          if (pace > 0) slow += pace;
+          else if (pace < 0) fast++;
           if (slow > 45 && quality > MIN_QUALITY) {
             quality = Math.max(MIN_QUALITY, quality - 0.25);
             slow = fast = 0;

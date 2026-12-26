@@ -478,7 +478,7 @@ pub(crate) fn restore_left_something() -> bool {
 }
 
 /// The steps that don't depend on each other, run together on threads of their own.
-pub(crate) const TOGETHER_STEPS: [&str; 8] = [
+pub(crate) const TOGETHER_STEPS: [&str; 9] = [
     "settings saved",
     "hooks and overlays off",
     "voice",
@@ -487,6 +487,7 @@ pub(crate) const TOGETHER_STEPS: [&str; 8] = [
     "Alt-drag",
     "workspace windows",
     "the tray host",
+    "night light",
 ];
 /// Then, on the quit thread: the styling revert (while the steps above run), and once they are
 /// done the one swap, the taskbar and the wallpaper back to back (the mirror of the start-up "one
@@ -517,6 +518,12 @@ pub(crate) fn restore_before_exit(app: &AppHandle) {
         (TOGETHER_STEPS[6], Box::new(win_workspaces::restore_all_windows)),
         // Done before the taskbar: the next FindWindow("Shell_TrayWnd") must be Explorer's.
         (TOGETHER_STEPS[7], Box::new(win_tray::stop_tray_host)),
+        // An updated Lens takes over with the same colours, so the screens don't flash.
+        (TOGETHER_STEPS[8], Box::new(|| {
+            if !crate::win_taskbar::held_for_update() {
+                crate::win_night_light::shutdown();
+            }
+        })),
     ];
     let mut together = Together::start(steps);
     // Handing over to an updated Lens: its windows keep their styling (the new Lens applies the
@@ -568,6 +575,7 @@ fn short_restore_steps() -> Vec<TogetherStep> {
         // Other apps' windows Lens made see-through or recoloured (no messages sent: cannot hang).
         (IN_TURN_STEPS[0], Box::new(win_dwm_engine::release_tracked_now)),
         ("dimming and pinned windows", Box::new(win_focus_dim::shutdown)),
+        (TOGETHER_STEPS[8], Box::new(crate::win_night_light::shutdown)),
     ]
 }
 

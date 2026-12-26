@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { Clock, Disc, ListMusic, Music2, Search, UserRound, X } from "lucide-react";
 import { forgetSearches, idleSuggestions, loadRecent, rememberSearch, suggest, type SuggestSource, type Suggestion } from "./searchSuggest";
+import { pointerMoved } from "../ui/pointerMoved";
 
 /**
  * The left pane's search with suggestions (ORION, 2026-12-09): songs, artists, albums and
@@ -70,7 +71,7 @@ export const SearchBox: React.FC<{
             <React.Fragment key={s.id}>
               {!query.trim() && s.kind === "song" && (i === 0 || items[i - 1].kind !== "song") && <div className="lm-sug-head" role="presentation"><span>Played lately</span></div>}
               <div id={`lm-sug-${i}`} role="option" data-weight="light" aria-selected={i === hi} className={`lm-sug-item${i === hi ? " is-hi" : ""}`}
-                onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setHi(i)} onClick={() => pick(s)}>
+                onMouseDown={(e) => e.preventDefault()} onMouseMove={(e) => pointerMoved(e) && setHi(i)} onClick={() => pick(s)}>
                 {icon(s)}
                 <span className="lm-sug-text"><span className="lm-sug-label">{s.label}</span><span className="lm-sug-sub">{s.sub}</span></span>
               </div>

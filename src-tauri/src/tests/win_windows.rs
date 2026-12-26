@@ -81,3 +81,35 @@ fn pages_list_lens_app_windows_and_lens_acts_on_other_apps_only() {
     let dock = include_str!("../commands/dock.rs");
     assert!(dock.contains("spawn_blocking(crate::win_windows::list_page_windows)"));
 }
+
+#[test]
+fn overview_starts_on_the_window_used_before_this_one() {
+    let win = |hwnd: isize, process: &str, minimized: bool, lens: bool| RunningWindow {
+        hwnd,
+        title: "t".into(),
+        process_name: process.into(),
+        exe_path: String::new(),
+        is_focused: false,
+        is_minimized: minimized,
+        is_maximized: false,
+        icon_data_url: None,
+        icon_key: None,
+        lens,
+    };
+    // Lens's own bars are never in the order; Lens Browser is.
+    let list = [win(9, "lens-ui.exe", false, false), win(1, "notepad.exe", false, false), win(2, "lens-ui.exe", false, true), win(3, "paint.exe", true, false)];
+    let order = |list: &[RunningWindow]| switch_order_of(list, |h| h == 8);
+    assert_eq!(order(&list), SwitchOrder { order: vec![1, 2, 3], start: 1 });
+    // Everything minimised: the most recent one, not the one after it.
+    assert_eq!(order(&[win(1, "a.exe", true, false), win(2, "b.exe", true, false)]).start, 0);
+    assert_eq!(order(&[win(1, "a.exe", false, false)]).start, 0);
+    assert_eq!(order(&[]), SwitchOrder::default());
+    // 8 is always on top, so Windows lists it first. It goes first only while it is in use.
+    let in_use = |w: RunningWindow| RunningWindow { is_focused: true, ..w };
+    let on_top = || win(8, "taskmgr.exe", false, false);
+    assert_eq!(order(&[on_top(), in_use(list[1].clone()), list[2].clone()]), SwitchOrder { order: vec![1, 2, 8], start: 1 });
+    assert_eq!(order(&[in_use(on_top()), list[1].clone(), list[2].clone()]), SwitchOrder { order: vec![8, 1, 2], start: 1 });
+    // Overview is already open and has the keyboard: nothing in the list does.
+    assert_eq!(order(&[on_top(), list[1].clone(), list[2].clone()]), SwitchOrder { order: vec![1, 2, 8], start: 1 });
+    assert_eq!(order(&[on_top(), list[3].clone()]), SwitchOrder { order: vec![8, 3], start: 1 });
+}

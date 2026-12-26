@@ -108,6 +108,7 @@ export function createRunner(o: RunnerOptions): Runner {
     seed: o.seed ?? ((Math.random() * 2 ** 31) | 0),
     preview: !!o.preview,
     noGpu: !!o.noGpu,
+    frameMs: () => 1000 / fps,
   });
 
   const input: InputState = { x: -1, y: -1, inside: false, buttons: 0, alt: false, events: [] };

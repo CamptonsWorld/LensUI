@@ -42,6 +42,7 @@ import { preloadSettingsPage } from "./pages";
 import { ModePill } from "./simple/ModePill";
 import { inSimpleNav, isAdvancedHit, morePages, type SettingsMode } from "./simple/mode";
 import { oops, quiet } from "../ui/oops";
+import { pointerMoved } from "../ui/pointerMoved";
 import { t } from "../i18n";
 
 const ICONS: Record<string, React.FC<{ size?: number; strokeWidth?: number; color?: string; "aria-hidden"?: boolean }>> = {
@@ -189,7 +190,7 @@ export const SettingsNav: React.FC<{
               role="option"
               aria-selected={i === sel}
               className={`sh-result ${i === sel ? "sel" : ""}`}
-              onMouseEnter={() => setSel(i)}
+              onMouseMove={(e) => pointerMoved(e) && setSel(i)}
               onClick={() => open(r)}
             >
               <PageIcon id={r.page} size={13} />

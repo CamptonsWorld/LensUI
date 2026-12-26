@@ -9,6 +9,7 @@ import {
   focusPreset,
   focusRunning,
   focusStart,
+  freshDraft,
   icsText,
   pruneNotified,
   readFocus,
@@ -99,4 +100,17 @@ describe(".ics export", () => {
   test("skips events with no usable time", () => {
     expect(buildIcs([ev("x", "")], new Date(0))).not.toContain("BEGIN:VEVENT");
   });
+});
+
+test("the reminder form never offers a time that is over", () => {
+  const now = new Date(2026, 11, 10, 15, 20);
+  // Left over from this morning: the next full hour.
+  expect(freshDraft({ day: "2026-12-10", time: "10:00", shown: "2026-12-10" }, now)).toEqual({ day: "2026-12-10", time: "16:00" });
+  // Left over from yesterday, when that day was today: today.
+  expect(freshDraft({ day: "2026-12-09", time: "10:00", shown: "2026-12-09" }, now)).toEqual({ day: "2026-12-10", time: "16:00" });
+  // A day the person picked stays, and so does a time still to come.
+  expect(freshDraft({ day: "2026-12-24", time: "10:00", shown: "2026-12-10" }, now)).toEqual({ day: "2026-12-24", time: "10:00" });
+  expect(freshDraft({ day: "2026-12-10", time: "18:30", shown: "2026-12-10" }, now)).toEqual({ day: "2026-12-10", time: "18:30" });
+  // Just before midnight there is no next full hour today.
+  expect(freshDraft({ day: "2026-12-10", time: "10:00", shown: "2026-12-10" }, new Date(2026, 11, 10, 23, 30)).time).toBe("23:59");
 });

@@ -13,7 +13,6 @@ use crate::config::config_dir;
 use crate::keep::file::{self, Copies, Rule};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -48,12 +47,35 @@ fn default_source() -> String {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct NotificationStore {
-    #[serde(default)]
-    dnd: bool,
+    /// The manual switch, and when it goes off by itself.
+    #[serde(flatten)]
+    dnd: DndSwitch,
     #[serde(default)]
     seq: u64,
     #[serde(default)]
     items: Vec<NotificationItem>,
+}
+
+/// The manual Do Not Disturb switch: on or off, and for how long.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DndSwitch {
+    #[serde(rename = "dnd", default)]
+    pub on: bool,
+    /// Unix ms when a timed one ends (`None`: until it is switched off).
+    #[serde(rename = "dndUntil", default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<u64>,
+}
+
+impl DndSwitch {
+    /// The switch as it stands at `now`: a timed one whose time is up is off.
+    pub fn at(self, now: u64) -> DndSwitch {
+        if self.until.is_some_and(|t| t <= now) {
+            DndSwitch::default()
+        } else {
+            self
+        }
+    }
 }
 
 /// Result of talking to the Windows notification listener.
@@ -372,7 +394,12 @@ pub fn clear_notification_history() {
 }
 
 pub fn is_dnd() -> bool {
-    store().dnd
+    dnd_switch().on
+}
+
+/// The manual switch as it stands now, with its end time.
+pub fn dnd_switch() -> DndSwitch {
+    store().dnd.at(now_unix_ms())
 }
 
 static SCHEDULE: OnceLock<Mutex<DndSchedule>> = OnceLock::new();
@@ -427,21 +454,54 @@ pub fn dnd_status() -> DndStatus {
     combine_dnd(manual, until, fullscreen)
 }
 
-/// How often Do Not Disturb was set, to whatever, since Lens started. "For 20 minutes" ends it only
-/// when nobody has set it again since.
-static DND_SETS: AtomicU64 = AtomicU64::new(0);
-
-pub fn dnd_sets() -> u64 {
-    DND_SETS.load(Ordering::Relaxed)
+/// Switches Do Not Disturb by hand. Whatever was timed before no longer counts.
+pub fn set_dnd(enabled: bool) {
+    set_dnd_switch(DndSwitch { on: enabled, until: None });
 }
 
-pub fn set_dnd(enabled: bool) {
-    DND_SETS.fetch_add(1, Ordering::Relaxed);
+fn set_dnd_switch(next: DndSwitch) {
     let mut guard = store();
-    if guard.dnd != enabled {
-        guard.dnd = enabled;
+    if guard.dnd != next {
+        guard.dnd = next;
         save_soon();
     }
+}
+
+/// Puts the switch at `next` and tells the pages, also when its time is up. Any later change
+/// replaces it, so an older timer never ends a newer one. The end time is saved with it, so it
+/// still ends after a restart ([`watch_dnd`]).
+pub fn put_dnd(app: &tauri::AppHandle, next: DndSwitch) {
+    use tauri::Emitter;
+    let next = next.at(now_unix_ms());
+    set_dnd_switch(next);
+    let _ = app.emit("lens://dnd-changed", next.on);
+    watch_dnd(app);
+}
+
+/// On for `minutes` from now.
+pub fn dnd_for(minutes: u64) -> DndSwitch {
+    DndSwitch { on: true, until: Some(now_unix_ms().saturating_add(minutes.saturating_mul(60_000))) }
+}
+
+/// Waits for a timed Do Not Disturb to end, then tells the pages. Also called once at start-up.
+pub fn watch_dnd(app: &tauri::AppHandle) {
+    use tauri::Emitter;
+    let mine = store().dnd;
+    let Some(until) = mine.until else { return };
+    let app = app.clone();
+    crate::failsafe::thread::spawn(move || loop {
+        let left = until.saturating_sub(now_unix_ms());
+        if store().dnd != mine {
+            return; // changed since: that change has its own end, or none
+        }
+        if left == 0 {
+            set_dnd(false);
+            let _ = app.emit("lens://dnd-changed", false);
+            return;
+        }
+        // In short waits: a PC that slept wakes up on the right side of the end.
+        std::thread::sleep(std::time::Duration::from_millis(left.min(30_000)));
+    });
 }
 
 /// Should a notification of this category pop up on screen right now?

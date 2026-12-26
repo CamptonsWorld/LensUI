@@ -68,54 +68,53 @@ Type these in Lens Command, the palette (Alt+Space) or the dock's Ask field. The
 
 | Keys | What it does |
 | :--- | :--- |
-| `Ctrl+Z` | cool↔warm, minimal↔rich) and locks, Undo/Redo ( / Ctrl+Shift+Z), Save S (to Mine), |
-| `Ctrl+Shift+Z` | cool↔warm, minimal↔rich) and locks, Undo/Redo (Ctrl+Z / ), Save S (to Mine), |
+| `Ctrl+Z` | cool↔warm, minimal↔rich) and locks, Undo/Redo (Ctrl+Z / Ctrl+Shift+Z), Save S (to Mine), |
+| `Ctrl+Shift+Z` | cool↔warm, minimal↔rich) and locks, Undo/Redo (Ctrl+Z / Ctrl+Shift+Z), Save S (to Mine), |
 | `Alt+Shift+L` | Open Lens Command with the selection |
 | `Alt+Shift+S` | Add the selection, or the page, to the Shelf |
-| `Ctrl+Alt+Y` | global hotkey Lens registered for the approval window: the first free one of , |
-| `Ctrl+Alt+Shift+Y` | and Ctrl+Alt+Shift+O (presence::esc::registerapprovalhotkey, read with |
-| `Ctrl+Alt+Shift+O` | Ctrl+Alt+Shift+Y and  (presence::esc::registerapprovalhotkey, read with |
-| `Ctrl+Alt+J` | , which this page once suggested, is the tiler's "snap |
-| `Ctrl+Enter` | Smart Clean () runs the SAFE, pre-ticked categories and nothing else. |
-| `Ctrl+A` | Keyboard Space toggles,  all safe, Enter cleans, Ctrl+Enter Smart Clean, Ctrl+R rescan, ↑/↓ rows, →/← expand, Esc back, Backspace up (map) ✓ (keyAction tested) |
-| `Ctrl+R` | Keyboard Space toggles, Ctrl+A all safe, Enter cleans, Ctrl+Enter Smart Clean,  rescan, ↑/↓ rows, →/← expand, Esc back, Backspace up (map) ✓ (keyAction tested) |
-| `Shift+Tab` | - Modes, cycled with Tab and , or by clicking the pill: |
-| `Ctrl+B` | - Shelf drawer (): |
-| `Shift+Enter` | adds a new line in Ask, or pastes plain text in Clipboard. |
-| `Ctrl+S` | - In Clipboard mode:  sends to the Shelf, Ctrl+P pins, Delete removes, Ctrl+Enter attaches as context. |
-| `Ctrl+P` | - In Clipboard mode: Ctrl+S sends to the Shelf,  pins, Delete removes, Ctrl+Enter attaches as context. |
-| `Ctrl+Alt+Space` | Use the configured hotkey, default . |
-| `Ctrl+C` | It never uses  or the clipboard to read. |
-| `Ctrl+Alt+S` | (e) "Add selection to Shelf" hotkey (suggested ). |
-| `Ctrl+Shift+U` | Pin to desktop opens an always-on-top sticky (coreapp-sticky-) with a click-through toggle;  in Notes makes every sticky clickable again. |
+| `Ctrl+Alt+Y` | global hotkey Lens registered for the approval window: the first free one of Ctrl+Alt+Y, |
+| `Ctrl+Alt+Shift+Y` | Ctrl+Alt+Shift+Y and Ctrl+Alt+Shift+O (presence::esc::registerapprovalhotkey, read with |
+| `Ctrl+Alt+Shift+O` | Ctrl+Alt+Shift+Y and Ctrl+Alt+Shift+O (presence::esc::registerapprovalhotkey, read with |
+| `Ctrl+Alt+J` | Ctrl+Alt+J, which this page once suggested, is the tiler's "snap |
+| `Ctrl+Enter` | Smart Clean (Ctrl+Enter) runs the SAFE, pre-ticked categories and nothing else. |
+| `Ctrl+A` | Keyboard Space toggles, Ctrl+A all safe, Enter cleans, Ctrl+Enter Smart Clean, Ctrl+R rescan, ↑/↓ rows, →/← expand, Esc back, Backspace up (map) ✓ (keyAction tested) |
+| `Ctrl+R` | Keyboard Space toggles, Ctrl+A all safe, Enter cleans, Ctrl+Enter Smart Clean, Ctrl+R rescan, ↑/↓ rows, →/← expand, Esc back, Backspace up (map) ✓ (keyAction tested) |
+| `Shift+Tab` | - Modes, cycled with Tab and Shift+Tab, or by clicking the pill: |
+| `Ctrl+B` | - Shelf drawer (Ctrl+B): |
+| `Shift+Enter` | Shift+Enter adds a new line in Ask, or pastes plain text in Clipboard. |
+| `Ctrl+S` | - In Clipboard mode: Ctrl+S sends to the Shelf, Ctrl+P pins, Delete removes, Ctrl+Enter attaches as context. |
+| `Ctrl+P` | - In Clipboard mode: Ctrl+S sends to the Shelf, Ctrl+P pins, Delete removes, Ctrl+Enter attaches as context. |
+| `Ctrl+Alt+Space` | Use the configured hotkey, default Ctrl+Alt+Space. |
+| `Ctrl+C` | It never uses Ctrl+C or the clipboard to read. |
+| `Ctrl+Alt+S` | (e) "Add selection to Shelf" hotkey (suggested Ctrl+Alt+S). |
+| `Ctrl+Shift+U` | Pin to desktop opens an always-on-top sticky (coreapp-sticky-) with a click-through toggle; Ctrl+Shift+U in Notes makes every sticky clickable again. |
 | `Ctrl+Shift+F8` | Toggle with Ctrl + Shift + F8 (no Alt, so AltGr layouts never trigger it). |
-| `Alt+Tab` | WSEXAPPWINDOW: click-through, never focused, never in  or the taskbar. |
-| `Ctrl+Shift+Esc` | pass through the keyboard hook untouched: Ctrl+Alt+Del, , Alt+Esc, Alt+F4, Win+L, |
-| `Alt+Esc` | pass through the keyboard hook untouched: Ctrl+Alt+Del, Ctrl+Shift+Esc, , Alt+F4, Win+L, |
-| `Alt+F4` | pass through the keyboard hook untouched: Ctrl+Alt+Del, Ctrl+Shift+Esc, Alt+Esc, , Win+L, |
-| `Win+L` | pass through the keyboard hook untouched: Ctrl+Alt+Del, Ctrl+Shift+Esc, Alt+Esc, Alt+F4, , |
-| `Win+D` | , Win+Tab. |
-| `Win+Tab` | Win+D, . |
-| `Alt+L` | Docs / Notion / Google Docs Selection button and  (their pages draw text on canvas) Send to Claude, Save as note, Summarise |
-| `Ctrl+L` | Keyboard shortcuts (, Ctrl+T, Ctrl+W, Ctrl+F, Ctrl+J) work when the Lens frame has |
-| `Ctrl+T` | Keyboard shortcuts (Ctrl+L, , Ctrl+W, Ctrl+F, Ctrl+J) work when the Lens frame has |
-| `Ctrl+W` | Keyboard shortcuts (Ctrl+L, Ctrl+T, , Ctrl+F, Ctrl+J) work when the Lens frame has |
-| `Ctrl+F` | Keyboard shortcuts (Ctrl+L, Ctrl+T, Ctrl+W, , Ctrl+J) work when the Lens frame has |
-| `Ctrl+J` | Keyboard shortcuts (Ctrl+L, Ctrl+T, Ctrl+W, Ctrl+F, ) work when the Lens frame has |
-| `Ctrl+Shift+S` | Drag a tab onto the page, or ; Ctrl+Shift+X |
-| `Ctrl+Shift+X` | Drag a tab onto the page, or Ctrl+Shift+S; |
-| `Ctrl+Shift+L` | - A chat is a tab. Chat with Lens (the + menu, the pane's New chat, or ) opens a tab in the tab row and the left pane. |
-| `Ctrl+Shift+T` | Sessions Done: state is saved atomically on every change (crash-safe);  reopens the last 25 closed tabs. |
+| `Alt+Tab` | WSEXAPPWINDOW: click-through, never focused, never in Alt+Tab or the taskbar. |
+| `Ctrl+Shift+Esc` | pass through the keyboard hook untouched: Ctrl+Alt+Del, Ctrl+Shift+Esc, Alt+Esc, Alt+F4, Win+L, |
+| `Alt+Esc` | pass through the keyboard hook untouched: Ctrl+Alt+Del, Ctrl+Shift+Esc, Alt+Esc, Alt+F4, Win+L, |
+| `Alt+F4` | pass through the keyboard hook untouched: Ctrl+Alt+Del, Ctrl+Shift+Esc, Alt+Esc, Alt+F4, Win+L, |
+| `Win+L` | pass through the keyboard hook untouched: Ctrl+Alt+Del, Ctrl+Shift+Esc, Alt+Esc, Alt+F4, Win+L, |
+| `Win+D` | Win+D, Win+Tab. |
+| `Win+Tab` | Win+D, Win+Tab. |
+| `Alt+L` | Docs / Notion / Google Docs Selection button and Alt+L (their pages draw text on canvas) Send to Claude, Save as note, Summarise |
+| `Ctrl+L` | Ctrl+L and the browser's other own keys (tabs, reload, zoom, find next) always go to Lens. |
+| `Ctrl+K` | Ctrl+K searches in Slack and adds a link in Docs, and opens Lens's palette only when the page doesn't use it. |
+| `Ctrl+W` | While a link preview is open, keys act on the preview, and Ctrl+W closes that. |
+| `Ctrl+Shift+S` | Drag a tab onto the page, or Ctrl+Shift+S; Ctrl+Shift+X |
+| `Ctrl+Shift+X` | Drag a tab onto the page, or Ctrl+Shift+S; Ctrl+Shift+X |
+| `Ctrl+Shift+L` | - A chat is a tab. Chat with Lens (the + menu, the pane's New chat, or Ctrl+Shift+L) opens a tab in the tab row and the left pane. |
+| `Ctrl+Shift+T` | Sessions Done: state is saved atomically on every change (crash-safe); Ctrl+Shift+T reopens the last 25 closed tabs. |
 | `Ctrl+Alt+Q` | Ctrl + Alt + Q hotkey ✓ Works in every mode and opens at the pointer. |
-| `Ctrl+Alt+Shift+S` | - Ctrl+Alt+S, Ctrl+Alt+Space, Alt+Shift+S/L,  and Ctrl+Alt+M are Lens shortcuts. |
-| `Ctrl+Alt+M` | - Ctrl+Alt+S, Ctrl+Alt+Space, Alt+Shift+S/L, Ctrl+Alt+Shift+S and  are Lens shortcuts. |
-| `Ctrl+Esc` | - Lock and Windows Start: power stays with Windows; "Windows Start" sends . |
+| `Ctrl+Alt+Shift+S` | - Ctrl+Alt+S, Ctrl+Alt+Space, Alt+Shift+S/L, Ctrl+Alt+Shift+S and Ctrl+Alt+M are Lens shortcuts. |
+| `Ctrl+Alt+M` | - Ctrl+Alt+S, Ctrl+Alt+Space, Alt+Shift+S/L, Ctrl+Alt+Shift+S and Ctrl+Alt+M are Lens shortcuts. |
+| `Ctrl+Esc` | - Lock and Windows Start: power stays with Windows; "Windows Start" sends Ctrl+Esc. |
 | `Shift+1` | Overview: move windows between workspaces OverviewSurface.tsx Shown only when Lens workspaces are on in groups mode, with 2 or more workspaces Drag a tile onto a workspace, or press Shift + ← / →, or Shift + 1–9. |
-| `Shift+F10` | Windows 11's compact menu. Everything above is the classic registry menu, so on Windows 11 it appears under Show more options (). |
-| `Ctrl+V` | clippaste(id, mode?) Hides Command, then sends  to the window you came from. |
-| `Ctrl+Shift+C` | Every action keeps its number key: 1 Copy · 2 Copy text · 3 Save · 4 Pin · 5 Clipboard · 6 Paste to Claude · 7 Ask Lens · 8 Translate · 9 Send to…, plus Ctrl+C /  / Ctrl+S, arrows + Enter, Esc. |
-| `Ctrl+0` | Pins Always-on-top windows: drag to move, Ctrl+wheel zoom,  reset, opacity, click-through (turn off from the card: "Make pins clickable"), copy, Esc / double-click to close. |
-| `Win+Shift+S` | If PowerToys Keyboard Manager remaps that key (often Home →  for Snipping Tool) its hook gets the key first, so Settings reads the Keyboard Manager profile (read only) and says which remap to remove. |
-| `Win+Shift+T` | PowerToys Text Extractor , drag a region, the text lands on the clipboard. |
+| `Shift+F10` | Windows 11's compact menu. Everything above is the classic registry menu, so on Windows 11 it appears under Show more options (Shift+F10). |
+| `Ctrl+F` | Search (top of the sidebar, Ctrl+F or /) indexes every page, section and 53 Windows Settings pages; results show the breadcrumb and Windows entries open the exact ms-settings: page. |
+| `Ctrl+V` | clippaste(id, mode?) Hides Command, then sends Ctrl+V to the window you came from. |
+| `Ctrl+Shift+C` | Every action keeps its number key: 1 Copy · 2 Copy text · 3 Save · 4 Pin · 5 Clipboard · 6 Paste to Claude · 7 Ask Lens · 8 Translate · 9 Send to…, plus Ctrl+C / Ctrl+Shift+C / Ctrl+S, arrows + Enter, Esc. |
+| `Ctrl+0` | Pins Always-on-top windows: drag to move, Ctrl+wheel zoom, Ctrl+0 reset, opacity, click-through (turn off from the card: "Make pins clickable"), copy, Esc / double-click to close. |
+| `Win+Shift+S` | If PowerToys Keyboard Manager remaps that key (often Home → Win+Shift+S for Snipping Tool) its hook gets the key first, so Settings reads the Keyboard Manager profile (read only) and says which remap to remove. |
+| `Win+Shift+T` | PowerToys Text Extractor Win+Shift+T, drag a region, the text lands on the clipboard. |
 
 Shortcuts that would take keys away from other apps are off until you turn them on in Settings.

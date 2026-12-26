@@ -325,14 +325,12 @@ mod rt {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Mutex;
     use std::time::{Duration, Instant};
-    use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, POINT, RECT};
+    use windows::Win32::Foundation::{CloseHandle, HWND, POINT, RECT};
     use windows::Win32::Graphics::Gdi::{
         GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
     };
-    use windows::Win32::Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY};
     use windows::Win32::System::Threading::{
-        GetCurrentProcess, OpenProcess, OpenProcessToken,
-        QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+        OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
     };
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP,
@@ -376,7 +374,6 @@ mod rt {
 
     static WANT: AtomicBool = AtomicBool::new(false);
     static STATE: OnceLock<Mutex<State>> = OnceLock::new();
-    static SELF_ELEVATED: OnceLock<bool> = OnceLock::new();
 
     fn state() -> &'static Mutex<State> {
         STATE.get_or_init(|| Mutex::new(State::default()))
@@ -409,27 +406,6 @@ mod rt {
         unsafe {
             SendInput(&[mk(false), mk(true)], std::mem::size_of::<INPUT>() as i32);
         }
-    }
-
-    unsafe fn token_elevated(process: HANDLE) -> Option<bool> {
-        let mut token = HANDLE::default();
-        OpenProcessToken(process, TOKEN_QUERY, &mut token).ok()?;
-        let mut elev = TOKEN_ELEVATION::default();
-        let mut len = 0u32;
-        let ok = GetTokenInformation(
-            token,
-            TokenElevation,
-            Some(&mut elev as *mut _ as *mut _),
-            std::mem::size_of::<TOKEN_ELEVATION>() as u32,
-            &mut len,
-        )
-        .is_ok();
-        let _ = CloseHandle(token);
-        ok.then_some(elev.TokenIsElevated != 0)
-    }
-
-    fn self_elevated() -> bool {
-        *SELF_ELEVATED.get_or_init(|| unsafe { token_elevated(GetCurrentProcess()).unwrap_or(false) })
     }
 
     /// Full eligibility check (process lookup included). Called at most once per window per 5 s.
@@ -469,9 +445,9 @@ mod rt {
             &mut len,
         )
         .is_ok();
-        let elevated = token_elevated(ph).unwrap_or(true);
+        let outranks = crate::win_rights::outranks(ph).unwrap_or(true);
         let _ = CloseHandle(ph);
-        if elevated && !self_elevated() {
+        if outranks {
             // Windows (UIPI) would refuse the move after we had already eaten the click.
             return false;
         }

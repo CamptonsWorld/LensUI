@@ -4,31 +4,45 @@
 //! types nothing, such as F5) before the page sees it: `AcceleratorKeyPressed` on the tab's
 //! controller. That covers frames inside the page too (a video player, a sign-in box, an editor),
 //! where the page agent's own key listener never runs and Lens's shortcuts used to be swallowed.
-//! The keys Lens owns are marked handled, so neither the page nor the engine acts on them twice,
-//! and the frame is told at once (no 300 ms poll). Every other key goes to the page as before.
+//! The browser's own keys (tabs, address bar, reload, zoom) are marked handled, so neither the page
+//! nor the engine acts on them twice, and the frame is told at once (no 300 ms poll).
 //!
-//! The page agent's listener (`page_agent.js`, `LENS_KEYS`) stays as the fallback for runtimes
+//! The rest of Lens's shortcuts are the page's first, as in Chrome (`PAGE_FIRST_COMBOS`): Ctrl+K is
+//! "add a link" in Docs and search in Slack. The page agent hears the key after every listener of
+//! the page's own, and hands it to Lens only if none of them took it. A page in a frame keeps them.
+//!
+//! The page agent's listener (`page_agent.js`, `LENS_KEYS`) is also the fallback for runtimes
 //! without this event; it forwards the same set.
 
-/// Shortcuts the frame runs (BrowserSurface `combo`), as the page agent names them.
+/// Shortcuts the frame always runs (BrowserSurface `combo`), as the page agent names them.
 pub const FRAME_COMBOS: &[&str] = &[
     // Tabs and windows
     "ctrl+t", "ctrl+n", "ctrl+w", "ctrl+shift+t", "ctrl+shift+w", "ctrl+tab", "ctrl+shift+tab", "ctrl+pageup", "ctrl+pagedown",
     "ctrl+1", "ctrl+2", "ctrl+3", "ctrl+4", "ctrl+5", "ctrl+6", "ctrl+7", "ctrl+8", "ctrl+9",
     // Address bar, reload, full screen, home
     "ctrl+l", "alt+d", "f6", "f5", "ctrl+r", "ctrl+f5", "ctrl+shift+r", "f11", "alt+home",
-    // Find
-    "ctrl+f", "f3", "shift+f3", "ctrl+g", "ctrl+shift+g",
+    // Find next, find previous
+    "f3", "shift+f3",
     // Zoom (the engine's own zoom keys are off; Lens remembers the size per site)
     "ctrl+=", "ctrl+-", "ctrl+0",
-    // Lists, bookmarks, data
-    "ctrl+h", "ctrl+j", "ctrl+d", "ctrl+shift+o", "ctrl+shift+delete",
+    // Clear browsing data
+    "ctrl+shift+delete",
+];
+
+/// Shortcuts the page may use for itself: Lens runs them only when the page didn't.
+pub const PAGE_FIRST_COMBOS: &[&str] = &[
+    // Find
+    "ctrl+f", "ctrl+g", "ctrl+shift+g",
+    // Lists, bookmarks
+    "ctrl+h", "ctrl+j", "ctrl+d", "ctrl+shift+o",
+    // Developer tools: Ctrl+Shift+C is also Docs' word count
+    "ctrl+shift+c",
     // Lens's own
     "ctrl+k", "ctrl+e", "ctrl+/", "ctrl+shift+k", "ctrl+shift+a", "ctrl+shift+s", "ctrl+shift+x", "ctrl+shift+l", "ctrl+shift+u",
 ];
 
-/// Developer tools (F12, Ctrl+Shift+I, J and C), opened right where the key was pressed.
-pub const DEVTOOLS_COMBOS: &[&str] = &["f12", "ctrl+shift+i", "ctrl+shift+j", "ctrl+shift+c"];
+/// Developer tools (F12, Ctrl+Shift+I and J), opened right where the key was pressed.
+pub const DEVTOOLS_COMBOS: &[&str] = &["f12", "ctrl+shift+i", "ctrl+shift+j"];
 
 /// Left to the page and the engine on purpose, as in Chrome: Back and Forward (Alt+Left/Right,
 /// the mouse's side buttons), Print (Ctrl+P shows the engine's print preview), Save as (Ctrl+S),
@@ -42,6 +56,7 @@ pub mod vk {
     pub const CONTROL: u32 = 0x11;
     pub const PRIOR: u32 = 0x21;
     pub const NEXT: u32 = 0x22;
+    pub const ESCAPE: u32 = 0x1B;
     pub const HOME: u32 = 0x24;
     pub const LEFT: u32 = 0x25;
     pub const RIGHT: u32 = 0x27;
@@ -70,9 +85,11 @@ pub fn name_of(key: u32, ctrl: bool, shift: bool, alt: bool) -> Option<String> {
         vk::LEFT => "left".into(),
         vk::RIGHT => "right".into(),
         vk::DELETE => "delete".into(),
-        // Zoom keys read the same with or without Shift, on the main row and the number pad.
-        vk::OEM_PLUS | vk::ADD => return ctrl.then(|| "ctrl+=".into()),
-        vk::OEM_MINUS | vk::SUBTRACT => return ctrl.then(|| "ctrl+-".into()),
+        // Zoom keys read the same with or without Shift, on the main row and the number pad. With
+        // Alt they are AltGr, which Windows reports as Ctrl and Alt: that is how ~ is typed on a
+        // German keyboard and \ on a Swedish one.
+        vk::OEM_PLUS | vk::ADD => return (ctrl && !alt).then(|| "ctrl+=".into()),
+        vk::OEM_MINUS | vk::SUBTRACT => return (ctrl && !alt).then(|| "ctrl+-".into()),
         vk::OEM_2 => "/".into(),
         _ => return None,
     };
@@ -95,13 +112,18 @@ pub fn name_of(key: u32, ctrl: bool, shift: bool, alt: bool) -> Option<String> {
 pub enum Action {
     /// The frame runs it (`combo`).
     Frame(String),
+    /// The page gets it, and the page agent passes it on if the page didn't use it. The frame
+    /// asks the page at once instead of waiting for its next look.
+    PageFirst,
     /// Developer tools for this page.
     DevTools,
     /// The page and the engine get it, untouched.
     Pass,
 }
 
-pub fn action_for(key: u32, ctrl: bool, shift: bool, alt: bool) -> Action {
+/// `scripts`: pages may run scripts. Without them no page can use a key (and the page agent can't
+/// pass one on), so Lens takes all of its own.
+pub fn action_for(key: u32, ctrl: bool, shift: bool, alt: bool, scripts: impl Fn() -> bool) -> Action {
     let Some(name) = name_of(key, ctrl, shift, alt) else { return Action::Pass };
     if DEVTOOLS_COMBOS.contains(&name.as_str()) {
         return Action::DevTools;
@@ -109,8 +131,14 @@ pub fn action_for(key: u32, ctrl: bool, shift: bool, alt: bool) -> Action {
     if FRAME_COMBOS.contains(&name.as_str()) {
         return Action::Frame(name);
     }
+    if PAGE_FIRST_COMBOS.contains(&name.as_str()) {
+        return if scripts() { Action::PageFirst } else { Action::Frame(name) };
+    }
     Action::Pass
 }
+
+/// What `EVT_KEY` carries when the page was given a key first: the frame asks it about now.
+pub const ASK_PAGE: &str = "ask";
 
 /// The frame hears a key pressed in a page: `{ tab, key }`.
 pub const EVT_KEY: &str = "lens://browser/key";
@@ -133,7 +161,7 @@ pub fn open_devtools(view: &tauri::Webview) {
 
 #[cfg(windows)]
 pub mod win {
-    use super::{action_for, vk, Action, EVT_KEY};
+    use super::{action_for, vk, Action, ASK_PAGE, EVT_KEY};
     use tauri::{AppHandle, Emitter, Webview};
     use webview2_com::AcceleratorKeyPressedEventHandler;
     use webview2_com::Microsoft::Web::WebView2::Win32::*;
@@ -179,8 +207,19 @@ pub mod win {
                     let mut status = COREWEBVIEW2_PHYSICAL_KEY_STATUS::default();
                     let _ = unsafe { args.PhysicalKeyStatus(&mut status) };
                     let repeat = status.WasKeyDown.as_bool();
-                    match action_for(key, held(0x11), held(0x10), held(0x12)) {
+                    // Esc closes the link preview, whatever its page does with the key.
+                    let action = if key == vk::ESCAPE && tab_id == crate::browser::host::GLANCE_ID {
+                        Action::Frame("esc".into())
+                    } else {
+                        action_for(key, held(0x11), held(0x10), held(0x12), || crate::browser::host::rt().state.settings.prefs.javascript)
+                    };
+                    match action {
                         Action::Pass => {}
+                        Action::PageFirst => {
+                            if !repeat {
+                                let _ = app.emit(EVT_KEY, serde_json::json!({ "tab": tab_id, "key": ASK_PAGE }));
+                            }
+                        }
                         Action::DevTools => {
                             unsafe { args.SetHandled(true)? };
                             if !repeat {
@@ -224,12 +263,15 @@ mod tests {
         assert_eq!(name_of(vk::ADD, true, false, false).as_deref(), Some("ctrl+="));
         assert_eq!(name_of(vk::SUBTRACT, true, false, false).as_deref(), Some("ctrl+-"));
         assert_eq!(name_of(vk::OEM_PLUS, false, false, false), None, "a plain = types a character");
+        for (k, s) in [(vk::OEM_PLUS, false), (vk::OEM_MINUS, false), (vk::OEM_PLUS, true)] {
+            assert_eq!(name_of(k, true, s, true), None, "AltGr (Ctrl and Alt together) types a character");
+        }
         assert_eq!(name_of(vk::TAB, true, true, false).as_deref(), Some("ctrl+shift+tab"));
     }
 
     #[test]
     fn lens_takes_its_keys_and_leaves_the_rest_to_the_page() {
-        let f = |k, c, s, a| action_for(k, c, s, a);
+        let f = |k, c, s, a| action_for(k, c, s, a, || true);
         assert_eq!(f(vk::F1 + 4, false, false, false), Action::Frame("f5".into()));
         assert_eq!(f(vk::F1 + 11, false, false, false), Action::DevTools, "F12");
         assert_eq!(f(0x49, true, true, false), Action::DevTools, "Ctrl+Shift+I");
@@ -239,6 +281,19 @@ mod tests {
         assert_eq!(f(0x41, true, false, false), Action::Pass, "Ctrl+A is the page's");
         assert_eq!(f(vk::F1 + 6, false, false, false), Action::Pass, "F7 (caret browsing) isn't in WebView2");
         assert_eq!(f(0x54, true, false, true), Action::Pass, "Ctrl+Alt+T is not Ctrl+T");
+    }
+
+    #[test]
+    fn web_apps_get_their_own_shortcuts_first() {
+        // K: a link in Docs, search in Slack. D: fill down in Sheets. H: replace in Docs.
+        for k in [0x4B, 0x44, 0x48, 0x46, 0x4A] {
+            assert_eq!(action_for(k, true, false, false, || true), Action::PageFirst);
+            assert!(matches!(action_for(k, true, false, false, || false), Action::Frame(_)), "no scripts, so no page to ask");
+        }
+        // The browser's own keys work on every page, whatever it does.
+        for k in [0x54, 0x57, 0x4C, vk::TAB] {
+            assert!(matches!(action_for(k, true, false, false, || true), Action::Frame(_)));
+        }
     }
 
     #[test]
@@ -252,7 +307,7 @@ mod tests {
                 }
             }
         }
-        for k in FRAME_COMBOS.iter().chain(DEVTOOLS_COMBOS).chain(ENGINE_COMBOS) {
+        for k in FRAME_COMBOS.iter().chain(PAGE_FIRST_COMBOS).chain(DEVTOOLS_COMBOS).chain(ENGINE_COMBOS) {
             assert!(made.contains(*k), "{k} can't be produced");
         }
     }

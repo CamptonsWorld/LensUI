@@ -54,6 +54,8 @@ pub struct Journal {
     pub minimized: Vec<isize>,
     pub wallpaper_attached: bool,
     pub tray_host: bool,
+    /// Night light has warmed the screens' colour tables, which outlive Lens.
+    pub night_light: bool,
     /// This Lens runs in Safe Mode, and so does the one started after it if it crashes.
     pub safe_mode: bool,
 }
@@ -74,6 +76,7 @@ impl Journal {
             && self.minimized == other.minimized
             && self.wallpaper_attached == other.wallpaper_attached
             && self.tray_host == other.tray_host
+            && self.night_light == other.night_light
             && self.safe_mode == other.safe_mode
     }
 
@@ -84,6 +87,7 @@ impl Journal {
         self.taskbar_autohide |= previous.taskbar_autohide;
         self.desktop_icons_hidden |= previous.desktop_icons_hidden;
         self.wallpaper_attached |= previous.wallpaper_attached;
+        self.night_light |= previous.night_light;
     }
 }
 
@@ -192,6 +196,8 @@ pub struct Plan {
     pub repaint_wallpaper: bool,
     /// Tell running apps the taskbar is back, so they re-add their tray icons to Explorer.
     pub announce_taskbar: bool,
+    /// The normal colours on every screen (Night light was on).
+    pub cool_screens: bool,
 }
 
 impl Plan {
@@ -225,6 +231,9 @@ impl Plan {
         if self.announce_taskbar {
             parts.push("tray icons".into());
         }
+        if self.cool_screens {
+            parts.push("night light".into());
+        }
         if parts.is_empty() {
             "nothing to put back".into()
         } else {
@@ -248,6 +257,8 @@ pub fn plan(j: &Journal, other_lens_hides_taskbar: bool) -> Plan {
         unminimize: j.minimized.clone(),
         repaint_wallpaper: j.wallpaper_attached && !other_lens_hides_taskbar,
         announce_taskbar: j.tray_host || taskbar,
+        // A new Lens still keeps them warm itself, within a minute at most.
+        cool_screens: j.night_light,
     }
 }
 

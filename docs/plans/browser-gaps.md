@@ -19,7 +19,7 @@ New-window links in front/behind, YouTube video-to-video address updates, the sp
 ## Next batches (from the assessment)
 1. Page right-click menu basics (open link in new tab, copy link, save image, search selection).
 2. Find in page: count, highlight, F3, focus return. Fullscreen (F11, video fullscreen) and missing Chrome shortcuts.
-3. Middle-click on page links (needs an auxclick hook), sign-in popups that need `window.opener`, blob:/data: pages.
+3. Middle-click on page links (needs an auxclick hook). Sign-in windows that open empty first and `blob:` files are done (docs/LENS_BROWSER.md, New windows); `data:` pages aren't.
 4. Back/forward kept across sleep; tracker blocking/https-first applied to open tabs; downloads matched by id.
 5. Address bar B/C/D: whole-history local index, an Enter contract that sends the resolved target to the core, memoised bar.
 6. Delete a space (with a confirm), sleep from the row's menu, tab search across spaces.

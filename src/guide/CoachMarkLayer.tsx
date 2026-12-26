@@ -164,12 +164,19 @@ export const CoachMarkLayer: React.FC<CoachMarkLayerProps> = ({ initial, sticky 
     };
   }, [req, sticky, dismiss]);
 
+  const showing = box !== null || missing;
   useEffect(() => {
-    if (!req) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && dismiss();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [req, dismiss]);
+    if (!showing) return;
+    // It takes the key before the window does, so one Escape closes the pointer and nothing else.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      dismiss();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [showing, dismiss]);
 
   // Where the words go depends on how many there are.
   const drawn = box !== null;

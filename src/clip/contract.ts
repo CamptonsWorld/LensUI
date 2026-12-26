@@ -21,7 +21,12 @@ export interface ClipView {
   pinned: boolean;
   /** The source asked not to sync it: Lens never sends it to a cloud provider. */
   localOnly: boolean;
+  /** A picture Lens has only the small preview of: it can't be pasted. */
+  previewOnly: boolean;
 }
+
+/** Said instead of pasting a picture whose full copy Lens doesn't have. */
+export const PREVIEW_ONLY = "Lens has only a small preview of this picture. Copy it again to keep it whole.";
 
 export interface ClipSettings {
   enabled: boolean;
