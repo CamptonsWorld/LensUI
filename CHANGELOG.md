@@ -15,7 +15,9 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Several things in one sentence.** "Mute Spotify, hide the Dock and open Notepad" runs in that order.
 - **Apps by the names you call them.** "VS Code", "Word", "cmd" and "GTA" find the app.
 - **Alarms for tomorrow or a day of the week.** "Remind me on Friday at 5 to pay the rent", or "every
-  Monday and Thursday at 9 to take the bins out", which comes every week.
+  Monday and Thursday at 9 to take the bins out", which comes every week. The time can come first:
+  "tomorrow at 9 remind me to call the bank" works too. Lens Timer rings within a week, or every week until
+  you stop it, so for "until June" or "next month" Lens sets nothing.
 - **Search finds every Lens setting.** Type "icon size" or "click ripples" and `Enter` opens its page
   with a ring round it. Your apps and files still come first.
 - **The Guide knows the pages about your PC.** Ask it about Night light, Wi-Fi, your time zone or what

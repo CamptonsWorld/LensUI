@@ -5,6 +5,7 @@
 //! * `intent` + `calc` — the offline "script" assistant's grammar (instant, no model).
 //! * `several` — several of its commands in one sentence.
 //! * `tell` + `once` — "tell me when the download is done", and what to do then.
+//! * `reminders` — "remind me every evening to take my pills at 9": on which days, when, and what to do.
 //! * `providers` — script / local (OpenAI-compatible on loopback) / Claude, all streaming.
 //! * `privacy` — local_only (default) / ask_each_time / allow_cloud, and endpoint rules.
 //! * `tools` — the allowlisted Lens actions an AI may call, each with a risk level.
@@ -26,6 +27,7 @@ pub mod said;
 pub mod saved_run;
 pub mod privacy;
 pub mod providers;
+pub mod reminders;
 pub mod secrets;
 pub mod several;
 pub mod sse;

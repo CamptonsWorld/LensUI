@@ -94,6 +94,21 @@ proptest! {
         }
     }
 
+    /// And from the words of a reminder, where the days and the time are cut out of the sentence.
+    #[test]
+    fn reminders_never_panic(
+        asking in prop::sample::select(vec!["remind me ", "remind me to ", "set a reminder for ", "every ", "wake me up ", "set an alarm for "]),
+        words in prop::collection::vec(prop::sample::select(vec![
+            "on", "at", "to", "for", "every", "each", "the", "of", "my", "and", "5", "9", "28th", "12/", "monday", "friday", "weekdays", "tomorrow", "tonight", "morning", "in",
+            "week", "month", "next", "until", "from", "call", "mum", "café", "日曜日", "🦀", ",", "",
+        ]), 0..10),
+    ) {
+        let text = format!("{asking}{}", words.join(" "));
+        if let Some(i) = parse(&text) {
+            prop_assert!(ACTIONS.contains(&i.action), "unlisted action {} for {:?}", i.action, text);
+        }
+    }
+
     /// Polite filler, casing and trailing punctuation never change what a command does.
     #[test]
     fn filler_and_casing_do_not_change_the_action(
@@ -119,6 +134,8 @@ fn intent_parser_handles_pathological_inputs() {
         "", " ", "\0", "\u{202e}open spotify", "lens,", "lens, lens, lens,", "please", "please please please",
         "set volume to 99999999999999999999999", "set brightness to -0", "timer for 0 minutes", "what is 1/0",
         "what is 10^10^10", "convert nan km in miles", long.as_str(), "🦀🦀🦀", "open \u{7}bell",
+        // Each of them crashed the reader once.
+        "set a reminder for on", "remind me on é , friday at 5", "remind me friday ,", "every day at 9 remind me ,",
     ];
     for c in cases {
         if let Some(i) = parse(c) {
