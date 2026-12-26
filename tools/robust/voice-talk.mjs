@@ -222,7 +222,7 @@ await Promise.all([
   check("a call while the talk is open", async ({ core, is, after }) => {
     await core((c) => (c.talk(true), c.apply("conversation", { open: true })));
     await core((c) => ((c.paused = "In a call"), c.state("paused")));
-    await is({ there: true, answer: "I'm not listening right now.", status: "Voice paused: In a call" }, "the call began");
+    await is({ there: true, answer: "I'm not listening right now. The voice key still works.", status: "Voice paused: In a call" }, "the call began");
     await core((c) => ((c.paused = null), c.state("idle")));
     await is({ answer: "Go ahead, I'm listening.", status: "Listening" }, "the call is over");
     await after(60);
