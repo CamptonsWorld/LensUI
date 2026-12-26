@@ -498,7 +498,7 @@ fn only_so_many_requests_run_at_once() {
     assert!(rt.start().is_ok());
     assert!(own.iter().all(|id| rt.cancel(id)));
     // Every request the commands start is let go of however it ends.
-    let me = include_str!("../commands/ai.rs");
+    let me = include_str!("../commands/ai.rs").replace("\r\n", "\n");
     assert_eq!(me.matches("runtime().start()").count(), 1, "only Run::start");
     assert_eq!(me.matches("runtime().start_own()").count(), 1, "only Run::start_own");
     assert_eq!(me.matches("runtime().finish(").count(), 1, "only Run's drop");
