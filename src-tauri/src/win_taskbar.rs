@@ -617,16 +617,16 @@ pub fn install_exit_restore_handler() {}
 #[cfg(windows)]
 pub fn set_run_on_startup(enabled: bool) -> Result<(), String> {
     use windows::core::PCWSTR;
-    // A development build must never start at sign-in: it needs its dev server (B-21).
+    use windows::Win32::System::Registry::{
+        RegCloseKey, RegDeleteValueW, RegOpenKeyExW, HKEY, HKEY_CURRENT_USER, KEY_SET_VALUE,
+    };
     if enabled {
+        // A development build must never start at sign-in: it needs its dev server (B-21).
         if let Some(reason) = crate::app::autostart_guard::startup_block_reason() {
             return Err(reason);
         }
+        return crate::app::autostart_guard::add_run_entry();
     }
-    use windows::Win32::System::Registry::{
-        RegCloseKey, RegDeleteValueW, RegOpenKeyExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER,
-        KEY_SET_VALUE, REG_SZ,
-    };
 
     let subkey: Vec<u16> = "Software\\Microsoft\\Windows\\CurrentVersion\\Run\0"
         .encode_utf16()
@@ -643,38 +643,20 @@ pub fn set_run_on_startup(enabled: bool) -> Result<(), String> {
             &mut hkey,
         );
         if rc != windows::Win32::Foundation::ERROR_SUCCESS {
-            // No Run key at all (a fresh profile) means there is nothing to remove: turning
-            // startup off succeeds. Turning it on still needs the key and reports the error.
-            if !enabled && rc == windows::Win32::Foundation::ERROR_FILE_NOT_FOUND {
+            // No Run key at all (a fresh profile) means there is nothing to remove.
+            if rc == windows::Win32::Foundation::ERROR_FILE_NOT_FOUND {
                 crate::app::autostart_guard::remove_run_entry();
                 return Ok(());
             }
             return rc.ok().map_err(|e| e.to_string());
         }
 
-        let result = if enabled {
-            let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-            let exe_str = format!(
-                "{}\0",
-                crate::app::autostart_guard::run_value_for(&exe.to_string_lossy())
-            );
-            let wide: Vec<u16> = exe_str.encode_utf16().collect();
-            let bytes = std::slice::from_raw_parts(wide.as_ptr() as *const u8, wide.len() * 2);
-            RegSetValueExW(hkey, PCWSTR(val_name.as_ptr()), 0, REG_SZ, Some(bytes))
-                .ok()
-                .map_err(|e| e.to_string())
-        } else {
-            let _ = RegDeleteValueW(hkey, PCWSTR(val_name.as_ptr()));
-            Ok(())
-        };
-
+        let _ = RegDeleteValueW(hkey, PCWSTR(val_name.as_ptr()));
         let _ = RegCloseKey(hkey);
-        if !enabled {
-            // Also drop Task Manager's on/off switch for the entry.
-            crate::app::autostart_guard::remove_run_entry();
-        }
-        result
     }
+    // Also drop Task Manager's on/off switch for the entry.
+    crate::app::autostart_guard::remove_run_entry();
+    Ok(())
 }
 
 #[cfg(not(windows))]

@@ -36,7 +36,9 @@ and share `%APPDATA%\LensUI`. So they take turns:
   `live-run.ps1`, which runs the dev server and Lens without a window. Mission Control stays out:
   the `admin` feature is for debug builds only. Quitting Lens closes Lens Live.
 - **Lens-Stable.bat** closes Lens Live and starts the installed Lens.
-- After a Windows restart, the installed Lens starts as usual. Double-click Lens Live to go back.
+- After a Windows restart, the installed Lens starts as usual: Lens Live never takes its place at sign-in,
+  and gives it back where an older Lens Live took it (`startup_block_reason` and `heal_stale_run_entry`,
+  `src-tauri/src/app/autostart_guard.rs`). Double-click Lens Live to go back.
 
 Both use the same settings, so what you set in one is there in the other. A Live change that
 changes the settings format reaches the installed Lens before its release does; the backup is
