@@ -165,7 +165,7 @@ Add these to `src-tauri/src/ai/intent.rs` (owned by the voice/AI packages) with 
 
 ### 7. Backup / uninstall
 
-`win_backup.rs`: include `music.json` and `music\history.json` (not the sealed `.bin` files — they're bound to the Windows account). `win_uninstall.rs` ("Remove all Lens changes"): delete `%APPDATA%\LensUI\music\` and, if it exists and was written by Lens, `%APPDATA%\spicetify\Themes\Lens` — after telling the user to run `spicetify restore` first if they applied it.
+`win_backup.rs` includes `music.json` without the lyrics folder. The play history and the sealed `.bin` files (bound to the Windows account) stay out. `win_uninstall.rs` ("Remove all Lens changes"): delete `%APPDATA%\LensUI\music\` and, if it exists and was written by Lens, `%APPDATA%\spicetify\Themes\Lens` — after telling the user to run `spicetify restore` first if they applied it.
 
 ### 8. Guide
 

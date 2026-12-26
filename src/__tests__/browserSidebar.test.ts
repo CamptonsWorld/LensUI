@@ -1,8 +1,8 @@
 // Lens Browser sidebar: tab sections, the Lens row's plans (nothing changes before Apply), and
 // sidebar preferences. Pure logic from src/browser/tabAi.ts.
 import { describe, expect, test } from "bun:test";
-import { DEFAULT_SIDEBAR, SIDEBAR_WIDTH, type BrowserState, type Tab } from "../browser/api";
-import { dropIndex, sidebarModel } from "../browser/model";
+import { DEFAULT_SIDEBAR, SIDEBAR_WIDTH, type BrowserState, type BrowserView, type Tab } from "../browser/api";
+import { dropIndex, shownView, sidebarModel } from "../browser/model";
 import { paneDropBefore } from "../browser/Sidebar";
 import {
   applyProposal, DAY_MS, duplicateTabs, pageKey, propose, sidebarPrefs, siteGroups, startOfDay, summarisePrompt, tabSections, tidyPreview, type TabActionDeps,
@@ -207,5 +207,44 @@ describe("opened pinned tabs list in the pane", () => {
     const fs = require("node:fs"), path = require("node:path");
     expect(fs.readFileSync(path.join(__dirname, "../browser/Sidebar.tsx"), "utf8")).toContain("props.pinsInRow && pinnedOpen.length");
     expect(fs.readFileSync(path.join(__dirname, "../browser/Browser.css"), "utf8")).toContain(".lb-section-pinned .lb-tab-x { opacity: 1; }");
+  });
+});
+
+describe("a locked space", () => {
+  const view = (unlocked: string[], activeSpace = "s2"): BrowserView => ({
+    state: state(
+      [tab("a"), tab("b"), tab("p", { spaceId: "s2", title: "My bank", audible: true }), tab("q", { spaceId: "s2" })],
+      {
+        spaces: [{ id: "s1", name: "Work", profile: "p1" }, { id: "s2", name: "Private", profile: "p2", locked: true }],
+        folders: [{ id: "f1", spaceId: "s1", name: "Errands", collapsed: true }, { id: "f2", spaceId: "s2", name: "Money", collapsed: false }],
+        splits: [{ left: "a", right: "b", ratio: 0.5 }, { left: "p", right: "q", ratio: 0.5 }],
+        activeSpace, activeTab: activeSpace === "s2" ? "p" : "a",
+        closed: [{ tab: tab("c", { title: "Closed at work" }), closedMs: 1 }, { tab: tab("d", { spaceId: "s2", title: "Closed at the bank" }), closedMs: 2 }],
+      },
+    ),
+    bookmarked: true, live: ["a"], downloads: [], unlocked, pip: "p",
+  });
+
+  test("nothing in it is shown anywhere until it is unlocked", () => {
+    const v = shownView(view([]));
+    expect(v.state.tabs.map((t) => t.id)).toEqual(["a", "b"]);
+    expect(v.state.folders.map((f) => f.id)).toEqual(["f1"]);
+    expect(v.state.splits?.map((x) => x.left)).toEqual(["a"]);
+    expect([v.state.activeTab, v.pip, v.bookmarked]).toEqual([null, null, false]);
+    expect(v.state.closed?.map((c) => c.tab.id)).toEqual(["c"]);
+    expect(JSON.stringify(v)).not.toContain("bank");
+    expect(sidebarModel(v.state).count).toBe(0);
+    // The space itself stays in the list, to unlock.
+    expect(v.state.spaces.map((x) => x.name)).toEqual(["Work", "Private"]);
+  });
+
+  test("it is left out from another space too, which keeps its own open tab", () => {
+    const v = shownView(view([], "s1"));
+    expect([v.state.activeTab, v.bookmarked, v.state.tabs.length]).toEqual(["a", true, 2]);
+  });
+
+  test("once unlocked, and with no lock anywhere, the view is the very same one", () => {
+    const open = view(["s2"]);
+    expect(shownView(open)).toBe(open);
   });
 });

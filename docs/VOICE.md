@@ -28,6 +28,7 @@ Skip setup leaves the manual path fields in Settings › Hands-free › Voice fo
 | whisper-server process, multipart request, response parsing | `voice/whisper.rs` | 3 tests |
 | Windows glue: window actions, monitor move, lock, UIA focus/IsPassword (150 ms worker), token elevation, SendInput Unicode typing, Ctrl+V, mic-in-use (CapabilityAccessManager), mics/TTS via PowerShell | `voice/winops.rs` | 1 test plus CI compile |
 | Runtime: hotkeys, capture lifecycle, watchdog, live words, executing commands, undo stack | `voice/mod.rs` | (pure parts above) |
+| When to try the microphone again after it failed, and when to say so | `voice/mic_retry.rs` | 3 tests |
 | Settings (`%APPDATA%\LensUI\voice.json`) | `voice/config.rs` | 3 tests |
 | Commands | `commands/voice.rs` | generated types |
 | Commands another part of Lens carries out: the Shelf, a summary, the list of what to say, a question with the view turned off | `voice/elsewhere.rs` | 3 tests; one fails when an event in `mod.rs` is one no page listens to |
@@ -92,7 +93,7 @@ When voice is active, the **Dock itself becomes the voice capture module**. The 
   // at the end of the pill, every style:
   <DockMicButton size={Math.min(40, pillHeight - 16)} live={vd.live} />
   ```
-  - **Room above the pill:** the approval card sits above it, so give the Dock window room there while `vd.morph.stage === "confirm"` (the same way the search drawer does) and include it in the click-through region (the `lib.rs` click-through patch in DOCK_STYLES.md).
+  - **Yes and No take clicks:** the approval card sits above the pill, so `DockSurface.tsx` reports it as the Dock's open flyout and the pointer over it counts as over the Dock.
   - **Split style:** mount the voice UI in the app pill; the system pill stays as it is.
 - **Bench:** `voice::bench::partial_to_action` (ignored; Windows plus whisper.cpp) streams each fixture in 350 ms steps and prints early-fire p50/p95 after end of speech next to the final-pass path (700 ms silence plus one pass). It asserts early p95 < 700 ms. **Not run on hardware yet.** On this sandbox, deciding on a partial (grammar plus rules) takes well under 1 ms (`early::tests::deciding_is_cheap` asserts < 5 ms).
 
@@ -105,7 +106,8 @@ An optional large panel or full-screen view for spoken Q&A (Settings › Hands-f
 - **It ends by itself** after about 20 quiet seconds, and later after a long answer, so the microphone is never left open by a question. It stays when you opened it with "let's talk", or muted the microphone in it.
 - **Where it is** (`app/conversation.rs`): the panel is 480×800 in the middle of the space the Top Bar and the Dock leave free, on the display you are on. It never takes the keyboard from the app you type in, and once you move it, it opens there until Lens restarts.
 - **Over a game or a full-screen app** a question opens nothing: the answer is only spoken, and the microphone closes after it.
-- **The window is also the sign that the microphone is open.** Whatever takes it away (Alt+F4, say) ends the talk.
+- **The window is also the sign that the microphone is open.** Whatever takes it away (Alt+F4, say) ends the talk, and so does locking the PC.
+- **A pause covers a talk too.** During a call, over a game or behind a full-screen app the talk stays, but Lens listens only while the key is held, and the window says why: "Voice paused: In a call". It is the same rule as for the wake phrase (`refresh_pause`), so Pause during calls and Pause in fullscreen in Settings decide.
 - **Layout:**
   - top: "Lens is speaking · 1:01" with a coloured status dot;
   - the question in muted text;
@@ -260,10 +262,12 @@ Say "Lens, …" (wake mode) or hold the key (push-to-talk). Fillers ("um", "plea
   - utterances: 15 s push-to-talk, 6 s wake, 29 s for a sentence a window asked for (`dictate.rs`)
   - thinking: 10 s, or 35 s for that sentence, because the recogniser may still be starting
   - unanswered confirmations: denied after 8 s
+- **Questions settle:** yes, no, no answer in time, Esc and saying something else instead all end the question, in the Dock and in the voice panel. Something else is taken as a new command, and the question is dropped without doing anything.
 - **Low confidence:** below 0.6 confidence (recogniser times grammar), Lens asks "Did you mean …?", and yes runs it.
 - **Silence and noise:** Whisper's silence hallucinations ("Thank you.", "[BLANK_AUDIO]") never become commands. A window gets no notes about sounds, and those words only when someone was heard speaking.
 - **A command that ends late:** once the person has started the next sentence, the end of the one before changes nothing. It used to close the sentence being said.
-- **Watchdog:** a mic that stops delivering frames for 2 s is restarted, up to 3 times. After an error, Lens waits 5 s before retrying (no tight retry loop).
+- **Watchdog:** a mic that stops delivering frames for 2 s is restarted, up to 3 times.
+- **No microphone** (`voice/mic_retry.rs`): Lens says so once, then tries again quietly after 5 s, 30 s and every 2 minutes. Pressing the key, the microphone test, picking another microphone and turning voice on try it at once, and say so again if it still fails. Settings › Hands-free › Voice shows the error for as long as it lasts.
 - **Threads:** mic, recognition and commands each run on their own threads. UI Automation has a 150 ms limit. No lock is held across recognition or command execution.
 
 ## Wiring left for the integrator

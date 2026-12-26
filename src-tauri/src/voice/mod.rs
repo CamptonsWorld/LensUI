@@ -22,6 +22,7 @@ pub mod geometry;
 pub mod grammar;
 pub mod hold;
 pub mod keyhold;
+pub mod mic_retry;
 pub mod numbers;
 pub mod safety;
 pub mod say;
@@ -196,7 +197,7 @@ struct Inner {
     hotkeys: Vec<String>,
     hotkey_error: Option<String>,
     mic_error: Option<String>,
-    mic_error_at: u64,
+    mic_retry: mic_retry::MicRetry,
     engine_error: Option<String>,
     test_mic_until: u64,
     /// "Hey Lens" alone opens a short window where the next utterance needs no wake phrase.
@@ -284,7 +285,7 @@ fn voice() -> MutexGuard<'static, Inner> {
                 hotkeys: Vec::new(),
                 hotkey_error: None,
                 mic_error: None,
-                mic_error_at: 0,
+                mic_retry: mic_retry::MicRetry::default(),
                 engine_error: None,
                 test_mic_until: 0,
                 woke_until: 0,
@@ -322,6 +323,11 @@ fn armed(v: &Inner) -> bool {
     v.machine.by_ptt() || v.utt_woke || v.after_wake || v.machine.in_conversation() || v.machine.expects_answer()
 }
 
+/// A Dock on screen shows the voice UI. Its last word doesn't count while its page is down.
+fn dock_shows(v: &Inner) -> bool {
+    v.dock_ui && !crate::app::renderer::is_down("dock")
+}
+
 fn state_event(v: &Inner) -> StateEvent {
     StateEvent {
         phase: phase_name(v.machine.phase),
@@ -337,7 +343,7 @@ fn state_event(v: &Inner) -> StateEvent {
         conversation_view: v.cfg.conversation.clone(),
         speaking: converse::is_speaking(),
         armed: armed(v),
-        dock_ui: v.dock_ui,
+        dock_ui: dock_shows(v),
         for_window: v.dictation.is_some(),
         hands_free: v.machine.phase == Phase::Listening && v.machine.by_ptt() && (v.latched || v.cfg.ptt_style == "toggle"),
         reading: converse::speaking().is_some_and(|id| id == READING.load(Ordering::Relaxed)),
@@ -428,6 +434,9 @@ pub fn apply(cfg: VoiceConfig, save: bool) -> Result<(), String> {
         let mut v = voice();
         let was = v.cfg.enabled;
         let stale = engine_settings_changed(&v.cfg, &cfg);
+        if cfg.enabled && !was || cfg.mic_id != v.cfg.mic_id {
+            v.mic_retry.try_now();
+        }
         v.cfg = cfg.clone();
         v.machine.activation = activation_of(&cfg);
         v.machine.style = style_of(&cfg);
@@ -647,6 +656,9 @@ fn perform(fx: Effect) {
             v.after_wake = now() <= v.woke_until;
             v.latched = false;
             v.typed = false;
+            if v.machine.by_ptt() {
+                v.mic_retry.try_now(); // the person pressed the key: no waiting after an error
+            }
         }
         Effect::StopAndRecognise => {
             let (samples, generation, ready) = {
@@ -738,15 +750,14 @@ fn mic_allowed_now() -> bool {
 fn sync_capture() {
     let mut v = voice();
     let t = now();
-    let wake = (v.cfg.wants_wake() && !v.machine.is_paused() || v.machine.in_conversation()) && !v.machine.is_muted();
-    let answer = v.cfg.enabled && v.cfg.confirm_by_voice && v.machine.expects_answer() && !v.machine.is_muted();
+    let wake = v.machine.listens_hands_free();
+    let locked = v.paused_reason == Some(safety::PauseReason::Locked);
+    let answer = v.cfg.enabled && v.cfg.confirm_by_voice && v.machine.expects_answer() && !v.machine.is_muted() && !locked;
     // The microphone opens only once Lens has taken over the desktop and while it is not quitting:
     // never during start-up, where a Bluetooth headset would switch to its hands-free mode and
     // Windows could turn other sound down (docs/SAFETY_PROTOCOL.md, segment 4). The settings mic
     // test is the person's own click on a page they opened, so it may open it at any time.
     let need = v.cfg.enabled && (wake || answer || v.utterance.is_some()) && mic_allowed_now() || v.test_mic_until > t;
-    // After a microphone error, wait before trying again (no tight retry loop).
-    let backoff = v.mic_error.is_some() && t.saturating_sub(v.mic_error_at) < 5_000;
     // Another microphone was picked (Settings or the voice setup) while one is open: close it, and
     // the new one opens below. Before, the old one kept listening until voice was switched off.
     if need && v.capture_mic != v.cfg.mic_id {
@@ -754,7 +765,8 @@ fn sync_capture() {
             stop.store(true, Ordering::Relaxed);
         }
     }
-    if need && v.capture_stop.is_none() && !backoff {
+    // After a microphone error it waits before trying again, longer each time (mic_retry.rs).
+    if need && v.capture_stop.is_none() && v.mic_retry.may_try(t) {
         let stop = Arc::new(AtomicBool::new(false));
         v.capture_stop = Some(stop.clone());
         v.last_frame_ms = t;
@@ -783,14 +795,29 @@ fn on_capture_error(stop: &Arc<AtomicBool>, e: String) {
             return;
         }
         v.capture_stop = None;
-        v.mic_error = Some(e.clone());
-        v.mic_error_at = now();
     }
+    mic_failed(e);
+}
+
+/// The microphone couldn't open, or stopped. It is said once, then tried again quietly
+/// (mic_retry.rs); Settings shows the error for as long as it lasts. A window that was being
+/// spoken to always hears of it.
+fn mic_failed(e: String) {
+    let (tell, capturing) = {
+        let mut v = voice();
+        v.mic_error = Some(e.clone());
+        (v.mic_retry.failed(now()), v.utterance.is_some())
+    };
     if fail_dictation(&e) {
         return;
     }
-    result(ResultEvent { status: "failed", label: "Microphone".into(), message: e, ..Default::default() });
-    feed(Input::Cancel);
+    if tell {
+        result(ResultEvent { status: "failed", label: "Microphone".into(), message: e, ..Default::default() });
+    }
+    // What was being said is lost. Anything else (a typed command, an open question) carries on.
+    if capturing {
+        feed(Input::Cancel);
+    }
 }
 
 fn on_frame(frame: &[i16]) {
@@ -802,6 +829,7 @@ fn on_frame(frame: &[i16]) {
         let t = now();
         v.last_frame_ms = t;
         v.mic_error = None;
+        v.mic_retry.works(t);
         v.mic_restarts = 0;
         let show_level = v.utterance.is_some() || v.test_mic_until > t;
         let longest = if v.dictation.is_some() { MAX_WINDOW_SAMPLES } else { MAX_SAMPLES };
@@ -824,8 +852,7 @@ fn on_frame(frame: &[i16]) {
         } else {
             v.preroll.push(frame);
         }
-        let listening_for_speech = ((v.cfg.wants_wake() && !v.machine.is_paused() || v.machine.in_conversation()) && !v.machine.is_muted())
-            || v.machine.expects_answer();
+        let listening_for_speech = v.cfg.enabled && v.machine.listens_hands_free() || v.machine.expects_answer();
         if listening_for_speech {
             // While Lens speaks, its own voice reaches the mic: only clearly louder speech
             // barges in.
@@ -1251,11 +1278,53 @@ fn turned_off(about: ResultEvent) {
     feed(Input::ActionFailed);
 }
 
+/// Asks a yes-or-no question and waits for the answer. The question shows only once the state
+/// machine is waiting, so no surface is ever left with one that nothing will settle.
+fn ask(p: Pending, question: ResultEvent) {
+    voice().pending = Some(p);
+    feed(Input::NeedsConfirm);
+    let (waiting, off) = {
+        let mut v = voice();
+        let waiting = v.machine.is_confirming();
+        if !waiting {
+            v.pending = None;
+        }
+        (waiting, v.machine.phase == Phase::Off)
+    };
+    if waiting {
+        result(question);
+    } else if off {
+        // Typed with voice turned off: there is nobody to hear the yes.
+        result(ResultEvent { status: "refused", message: "That needs a yes or a no first. Turn on voice, then try again.".into(), ..question });
+    } else {
+        result(ResultEvent { status: "info", label: "Cancelled".into(), message: "Cancelled.".into(), ..Default::default() });
+    }
+}
+
+/// What was said while a yes or no was waited for starts no routine and presses nothing in another app, also when it is no answer:
+/// "press OK" to Lens's own question must not press the OK of the window in front. Lens's own commands, "type" and "paste" among
+/// them, still run.
+fn may_act_elsewhere(dropped: bool, i: &Interpretation) -> Option<&Interpretation> {
+    (!dropped).then_some(i)
+}
+
 fn decide(i: Interpretation, generation: u64) {
     let heard = i.heard.clone();
+    // A cough or "um" while a yes or no is waited for says nothing about the question: it stays open.
+    if heard.trim().is_empty() && voice().machine.is_confirming() {
+        feed(Input::Transcript(String::new()));
+        return;
+    }
+    // A question is open and something else was said: the question is dropped, not left waiting
+    // behind whatever this turns out to be.
+    let dropped = voice().machine.is_confirming() && !matches!(i.command, Some(VoiceCommand::Confirm(_)));
+    if dropped {
+        voice().pending = None;
+        feed(Input::DropQuestion);
+    }
     // While Lens watches what they do, what they tell it is part of that (pc/watch.rs). What came of it is in `result`.
     crate::pc::watch::session::told(None);
-    if let Some(intent) = a_routine(&i).or_else(|| for_an_app(&i)) {
+    if let Some(intent) = may_act_elsewhere(dropped, &i).and_then(|i| a_routine(i).or_else(|| for_an_app(i))) {
         if voice().generation != generation {
             return;
         }
@@ -1267,7 +1336,7 @@ fn decide(i: Interpretation, generation: u64) {
         use_app(intent, heard);
         return;
     }
-    if shown_in_app(&i) {
+    if may_act_elsewhere(dropped, &i).is_some_and(shown_in_app) {
         return;
     }
     let Some(cmd) = i.command.clone() else {
@@ -1285,8 +1354,7 @@ fn decide(i: Interpretation, generation: u64) {
         if let Some(s) = i.suggestion.clone() {
             let again = grammar::interpret(&s, &grammar::Options { app_names: Vec::new(), ..options_for_next() });
             if let Some(c) = again.command {
-                voice().pending = Some(Pending::Command(Box::new(c)));
-                result(ResultEvent {
+                ask(Pending::Command(Box::new(c)), ResultEvent {
                     status: "suggest",
                     heard,
                     label: format!("Did you mean \"{}\"?", s),
@@ -1294,7 +1362,6 @@ fn decide(i: Interpretation, generation: u64) {
                     suggestion: Some(s),
                     ..Default::default()
                 });
-                feed(Input::NeedsConfirm);
                 return;
             }
         }
@@ -1302,7 +1369,11 @@ fn decide(i: Interpretation, generation: u64) {
             status: "failed",
             heard,
             label: "Didn't catch that".into(),
-            message: "I didn't understand that. Say \"Lens, help\" to see what you can say.".into(),
+            message: if dropped {
+                "That wasn't a yes or a no, so nothing was done.".into()
+            } else {
+                "I didn't understand that. Say \"Lens, help\" to see what you can say.".into()
+            },
             ..Default::default()
         });
         feed(Input::ActionFailed);
@@ -1332,8 +1403,7 @@ fn decide(i: Interpretation, generation: u64) {
 
     if i.confidence < grammar::MIN_CONFIDENCE {
         let label = cmd.label();
-        voice().pending = Some(Pending::Command(Box::new(cmd)));
-        result(ResultEvent {
+        ask(Pending::Command(Box::new(cmd)), ResultEvent {
             status: "suggest",
             heard,
             label: format!("Did you mean \"{}\"?", label),
@@ -1342,7 +1412,6 @@ fn decide(i: Interpretation, generation: u64) {
             confidence: i.confidence,
             ..Default::default()
         });
-        feed(Input::NeedsConfirm);
         return;
     }
 
@@ -1469,6 +1538,7 @@ fn execute(cmd: VoiceCommand, heard: String, confidence: f32) {
                 message: format!("Voice is muted. Press {} to turn it back on.", key),
                 ..Default::default()
             });
+            feed(Input::ActionDone);
         }
         VoiceCommand::PauseAgents => {
             let Some(app) = app() else {
@@ -1487,8 +1557,7 @@ fn execute(cmd: VoiceCommand, heard: String, confidence: f32) {
         VoiceCommand::ShelfOpen => ended(heard, &cmd, confidence, with_app(elsewhere::open_shelf)),
         VoiceCommand::ShelfAddSelection => ended(heard, &cmd, confidence, with_app(elsewhere::selection_to_shelf)),
         VoiceCommand::ShelfClear => {
-            voice().pending = Some(Pending::ShelfClear);
-            result(ResultEvent {
+            ask(Pending::ShelfClear, ResultEvent {
                 status: "confirm",
                 heard,
                 command: Some(cmd.id().to_string()),
@@ -1497,7 +1566,6 @@ fn execute(cmd: VoiceCommand, heard: String, confidence: f32) {
                 confidence,
                 ..Default::default()
             });
-            feed(Input::NeedsConfirm);
         }
         VoiceCommand::Summarize(what) => {
             let asked = with_app(|app| as_voice(|| elsewhere::to_summarise(app, what.clone())).and_then(|q| ask_ai(app, q)));
@@ -1569,8 +1637,7 @@ fn execute(cmd: VoiceCommand, heard: String, confidence: f32) {
             }
             let label = cmd.label();
             if gate.is_ask() || calls.iter().any(|(t, _)| tools::risk_of(t) == Risk::Confirm) {
-                voice().pending = Some(Pending::Chain { calls, label: label.clone(), answer: answers(&cmd) });
-                result(ResultEvent {
+                ask(Pending::Chain { calls, label: label.clone(), answer: answers(&cmd) }, ResultEvent {
                     status: "confirm",
                     heard,
                     command: Some("chain".into()),
@@ -1579,7 +1646,6 @@ fn execute(cmd: VoiceCommand, heard: String, confidence: f32) {
                     confidence,
                     ..Default::default()
                 });
-                feed(Input::NeedsConfirm);
                 return;
             }
             match run_chain(&calls) {
@@ -1613,8 +1679,7 @@ fn execute(cmd: VoiceCommand, heard: String, confidence: f32) {
                 Risk::Blocked => refused(heard, &cmd, "Lens doesn't allow that.".into()),
                 Risk::Confirm => {
                     let label = tools::describe(tool, &args);
-                    voice().pending = Some(Pending::Tool { name: tool, args, label: label.clone(), answer: answers(&cmd) });
-                    result(ResultEvent {
+                    ask(Pending::Tool { name: tool, args, label: label.clone(), answer: answers(&cmd) }, ResultEvent {
                         status: "confirm",
                         heard,
                         command: Some(cmd.id().to_string()),
@@ -1623,7 +1688,6 @@ fn execute(cmd: VoiceCommand, heard: String, confidence: f32) {
                         confidence,
                         ..Default::default()
                     });
-                    feed(Input::NeedsConfirm);
                 }
                 Risk::Low => match run_tool(tool, &args) {
                     Ok((msg, undo)) => done(heard, &cmd, confidence, msg, undo),
@@ -1832,6 +1896,9 @@ pub fn set_conversation(on: bool) {
 /// A talk out loud begins or ends, and its window with it. `then` runs once the window's page
 /// hears what is sent to it.
 fn talk(on: bool, then: impl Fn() + Clone + Send + 'static) {
+    if on {
+        refresh_pause(&winops::env(), true); // a talk that starts during a call never listens to it
+    }
     feed(Input::Converse(on));
     if !on {
         stop_speaking();
@@ -2012,7 +2079,8 @@ pub fn dictate(window: &str, turn: u32, step: dictate::Step) -> Result<(), Strin
                     return Err(e);
                 }
                 v.generation += 1; // a guess still running belongs to what came before
-                v.mic_error = None; // the person pressed again: try the microphone again now
+                v.mic_error = None;
+                v.mic_retry.try_now(); // the person pressed again: no waiting after an error
                 v.dictation.replace(match step {
                     dictate::Step::Follow => dictate::Dictation::follow(window, turn, now()),
                     _ => dictate::Dictation::new(window, turn),
@@ -2148,7 +2216,13 @@ pub fn undo_last() -> Result<String, String> {
 }
 
 pub fn test_mic(on: bool) {
-    voice().test_mic_until = if on { now() + 8_000 } else { 0 };
+    {
+        let mut v = voice();
+        v.test_mic_until = if on { now() + 8_000 } else { 0 };
+        if on {
+            v.mic_retry.try_now();
+        }
+    }
     sync_capture();
 }
 
@@ -2166,12 +2240,37 @@ pub fn shutdown() {
     }
 }
 
+/// Pauses hands-free listening (the wake phrase and a talk) while the PC is locked, a call or a game
+/// is on, or an app is full screen, as Settings has it. `starting`: a talk is about to start.
+fn refresh_pause(env: &safety::Env, starting: bool) {
+    // One at a time: the state machine always ends on the reason that was read last.
+    static ONE: Mutex<()> = Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let changed = {
+        let mut v = voice();
+        if v.machine.phase == Phase::Off {
+            return; // nothing listens, and nothing would take the pause back
+        }
+        let hands_free = v.cfg.wants_wake() || starting || v.machine.in_conversation();
+        let reason = if hands_free { safety::wake_pause_reason(env, v.cfg.pause_in_meetings, v.cfg.pause_in_fullscreen) } else { safety::ptt_allowed(env).err() };
+        (v.paused_reason != reason).then(|| {
+            v.paused_reason = reason;
+            reason.is_some()
+        })
+    };
+    if let Some(paused) = changed {
+        feed(if paused { Input::Pause } else { Input::Resume });
+        emit_state();
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Background: timeouts, auto-pause, watchdog, live words
 // ---------------------------------------------------------------------------------------------
 
 fn tick_loop() {
     let mut last_env = 0u64;
+    let mut locked_for = 0u32;
     let mut wait = 100;
     loop {
         std::thread::sleep(Duration::from_millis(wait));
@@ -2196,28 +2295,17 @@ fn tick_loop() {
         if t.saturating_sub(last_env) >= 1_000 {
             last_env = t;
             end_dictation_of_a_closed_window();
-            if app().is_some_and(|a| conversation::lost(&a)) {
+            let env = winops::env();
+            locked_for = if env.locked { locked_for + 1 } else { 0 };
+            // With the PC locked nobody sees the window that says the microphone is open.
+            let talking = voice().machine.in_conversation();
+            if app().is_some_and(|a| conversation::lost(&a)) || talking && safety::left_the_pc(&env, locked_for) {
                 end_talk();
             }
-            let (wants_wake, meetings, fullscreen) = {
-                let v = voice();
-                (v.cfg.wants_wake(), v.cfg.pause_in_meetings, v.cfg.pause_in_fullscreen)
-            };
-            let env = winops::env();
             if conversation::in_the_way(&env) && app().is_some_and(|a| crate::app::notices::hide_voice(&a)) {
                 help(false); // a game or a full-screen app came in front of the list
             }
-            let reason = if wants_wake { safety::wake_pause_reason(&env, meetings, fullscreen) } else { safety::ptt_allowed(&env).err() };
-            let changed = {
-                let mut v = voice();
-                let changed = v.paused_reason != reason;
-                v.paused_reason = reason;
-                changed
-            };
-            if changed {
-                feed(if reason.is_some() { Input::Pause } else { Input::Resume });
-                emit_state();
-            }
+            refresh_pause(&env, false);
         }
 
         // Watchdog: restart a microphone that stopped delivering audio.
@@ -2235,10 +2323,7 @@ fn tick_loop() {
                 v.mic_restarts > 3
             };
             if give_up {
-                voice().mic_error = Some("The microphone stopped responding.".into());
-                if !fail_dictation("The microphone stopped responding.") {
-                    feed(Input::Cancel);
-                }
+                mic_failed("The microphone stopped responding.".into());
             } else {
                 sync_capture();
             }

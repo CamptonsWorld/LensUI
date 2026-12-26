@@ -5,7 +5,7 @@
 // Pure, so it is unit-tested (src/__tests__/browserCommands.test.ts); CommandPalette.tsx draws it.
 // Research and design: docs/plans/command-palette.md.
 import type { ArchivedTab, BrowserState, HistoryEntry, Tab } from "./api";
-import { classifyAddress, hostOf } from "./model";
+import { classifyAddress, hiddenSpaces, hostOf } from "./model";
 import { matchScore, orderedTabs } from "./nav";
 import { frecency, frecencyBoost } from "./omni/rank";
 import { PANES, type PaneId } from "./settings/panes";
@@ -339,9 +339,6 @@ export function spaceCommands(s: BrowserState): Command[] {
     .map((sp) => ({ id: `space:${sp.id}`, label: `Go to ${sp.name.trim() || "space"}`, group: "Spaces" as const, words: "space switch workspace" }));
 }
 
-/** Spaces whose tabs stay out of the list: locked and not opened this session. */
-const hiddenSpaces = (s: BrowserState, unlocked: string[] = []) => new Set(s.spaces.filter((sp) => sp.locked && !unlocked.includes(sp.id)).map((sp) => sp.id));
-
 /** Open tabs you can switch to, last used first (the active tab is left out). */
 function openTabs(src: PaletteSource): Tab[] {
   const s = src.state;
@@ -445,8 +442,7 @@ export function paletteRows(input: string, scope: Scope, src: PaletteSource): Pa
   }
   if (want("tabs")) {
     for (const c of closedTabs(s)) page(0.3, { kind: "closed", key: `closed-${c.tab.id}-${c.closedMs}`, title: c.tab.title || hostOf(c.tab.url), detail: "Recently closed", url: c.tab.url, id: c.tab.id });
-    const hide = hiddenSpaces(s, src.unlocked);
-    for (const a of src.archived ?? []) if (!hide.has(a.space)) page(0.2, { kind: "archived", key: `arch-${a.id}`, title: a.title || hostOf(a.url), detail: "Archived", url: a.url, id: a.id });
+    for (const a of src.archived ?? []) page(0.2, { kind: "archived", key: `arch-${a.id}`, title: a.title || hostOf(a.url), detail: "Archived", url: a.url, id: a.id });
   }
   if (want("history")) {
     src.history.forEach((h, i) => {
@@ -472,8 +468,7 @@ function emptyRows(scope: Scope, src: PaletteSource, limit: number): PaletteRow[
   const closed = closedTabs(s).map((c): PaletteRow => ({ kind: "closed", key: `closed-${c.tab.id}-${c.closedMs}`, title: c.tab.title || hostOf(c.tab.url), detail: "Recently closed", url: c.tab.url, id: c.tab.id }));
   switch (scope) {
     case "tabs": {
-      const hide = hiddenSpaces(s, src.unlocked);
-      const arch = (src.archived ?? []).filter((a) => !hide.has(a.space)).map((a): PaletteRow => ({ kind: "archived", key: `arch-${a.id}`, title: a.title || hostOf(a.url), detail: "Archived", url: a.url, id: a.id }));
+      const arch = (src.archived ?? []).map((a): PaletteRow => ({ kind: "archived", key: `arch-${a.id}`, title: a.title || hostOf(a.url), detail: "Archived", url: a.url, id: a.id }));
       return [...head(tabs.map((t) => tabRow(s, t)), "Open tabs"), ...head(closed, "Recently closed"), ...head(arch, "Archived")].slice(0, limit);
     }
     case "bookmarks":

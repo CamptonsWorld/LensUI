@@ -258,7 +258,7 @@ pub async fn mc_quality(runs: Option<u32>) -> Result<Value, String> {
         }
         let board = prstatus::flake_leaderboard(&attempts);
         let _ = std::fs::create_dir_all(super::data_dir());
-        let _ = std::fs::write(super::data_dir().join("flakes.json"), serde_json::to_string(&board).unwrap_or_default());
+        let _ = crate::win_backup::write_atomic(&super::data_dir().join("flakes.json"), serde_json::to_string(&board).unwrap_or_default().as_bytes());
         // Newest completed run per workflow on main: its jobs' logs give counts, perf and rigs.
         let mut seen: Vec<String> = Vec::new();
         let mut latest: Vec<Value> = Vec::new();

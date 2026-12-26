@@ -811,7 +811,7 @@ pub(crate) fn tick(
         if page_down && menu_open {
             set_menu_open(&label, false);
         }
-        let ignore = page_down || (!menu_open && (!vis || !over_pill));
+        let ignore = page_down || (!menu_open && (!vis || !(over_pill || on_flyout)));
         crate::app::place::set_click_through(&win, ignore);
     }
 }

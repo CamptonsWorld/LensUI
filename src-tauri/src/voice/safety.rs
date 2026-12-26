@@ -113,6 +113,17 @@ pub const GAMES: &[&str] = &[
     "cod.exe", "minecraft.exe", "javaw.exe", "dota2.exe", "pubg.exe", "tslgame.exe",
 ];
 
+/// Windows' own lock and sign-in screens.
+pub fn is_lock_screen(process: &str) -> bool {
+    process.eq_ignore_ascii_case("LockApp.exe") || process.eq_ignore_ascii_case("LogonUI.exe")
+}
+
+/// The PC was locked, so a talk ends. Without the lock screen in front, `locked` can also be an
+/// administrator's question, which only pauses it; that is told apart by the `seconds` it lasts.
+pub fn left_the_pc(env: &Env, seconds: u32) -> bool {
+    env.locked && (is_lock_screen(&env.foreground_process) || seconds >= 30)
+}
+
 /// Why always-listening should pause now, if it should. Push-to-talk ignores everything but
 /// the lock screen: pressing the key is an explicit request.
 pub fn wake_pause_reason(env: &Env, pause_in_meetings: bool, pause_in_fullscreen: bool) -> Option<PauseReason> {
@@ -179,6 +190,17 @@ mod tests {
         for r in [Refusal::NoTarget, Refusal::Password, Refusal::Elevated, Refusal::Lens, Refusal::Sensitive, Refusal::Unknown] {
             assert!(!r.message().is_empty());
         }
+    }
+
+    #[test]
+    fn a_talk_ends_at_the_lock_screen_and_waits_through_an_administrators_question() {
+        let at = |process: &str, locked: bool| Env { locked, foreground_process: process.into(), ..Default::default() };
+        assert!(left_the_pc(&at("LockApp.exe", true), 1));
+        assert!(left_the_pc(&at("logonui.exe", true), 1));
+        // Another desktop is up and nothing says whose it is: an administrator's question is answered soon.
+        assert!(!left_the_pc(&at("", true), 5));
+        assert!(left_the_pc(&at("", true), 30), "nobody is there");
+        assert!(!left_the_pc(&at("notepad.exe", false), 60));
     }
 
     #[test]

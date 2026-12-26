@@ -467,7 +467,8 @@ before the installer runs.
 
 **Helper programs.** Programs Lens starts to do its work (whisper, ffmpeg, yt-dlp, the Claude plan
 CLI, transcription) join a job object that ends them when Lens ends, however it ends
-(`failsafe/job.rs`). Apps the person opens from Lens, and the guardian, are not in it.
+(`failsafe/job.rs`). Apps the person opens from Lens, and the guardian, are not in it. A screen
+recording ended this way still plays, up to its last finished part ([SNIP.md](SNIP.md)).
 
 **Ways out for people and scripts.**
 
@@ -492,7 +493,7 @@ The full order in which Lens's parts start and stop, and what each does however 
 `%APPDATA%\LensUI\backups\auto\auto-YYYY-MM-DD-HHMM-v<version>.lensbackup` (UTC) when the
 newest automatic backup is from another day or another Lens version, then deletes all but the
 newest seven automatic backups. It is the same document as Settings › Help & Feedback › Back up
-(settings, window rules, themes, cursors; never training data or `agents.json`; secrets scrubbed),
+(every settings file in [ROBUSTNESS.md](ROBUSTNESS.md) §3; never training data or `agents.json`; secrets scrubbed),
 so Restore reads it as is. Nothing is written until setup is finished or skipped: until then the settings
 are mostly Lens's own defaults, and going back to those would undo your setup. A failure is logged and
 never stops Lens.
@@ -525,9 +526,10 @@ The installers do their part too, so removing Lens from Installed apps is safe o
 
 | | NSIS (.exe) | MSI |
 |---|---|---|
-| Running Lens | `--quit` first, then ends lens-ui.exe by name only if it is still running | `--quit` before Windows checks for files in use |
+| Running Lens | `--quit` first, then ends this folder's lens-ui.exe only if it is still running | `--quit` before Windows checks for files in use |
 | Windows changes | `--remove-changes` (every row of the change registry) | `--remove-changes` (deferred, as the person) |
 | Lens's data | With "Delete the application data": `%APPDATA%\LensUI`, `%LOCALAPPDATA%\LensUI`, WebView2 data, `%TEMP%` files, tools, `HKCU\Software\LensUI` | Kept (no such box); use Uninstall Lens completely |
+| When a setup puts another version in | Counts as an update: the taskbar and desktop icons come back, settings and changes stay | Changes are undone, settings stay as they were |
 | Hooks | `windows/hooks.nsh` | `windows/wix-uninstall.wxs` |
 
 ## 14. Backdrop and crashes

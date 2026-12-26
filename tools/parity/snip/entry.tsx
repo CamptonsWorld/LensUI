@@ -323,6 +323,9 @@ const Gallery: React.FC = () => {
           <div style={{ position: "absolute", left: r.x + r.w / 2 - 180, top: r.y + r.h + 24, width: 360, height: 40, transform: "translateZ(0)" }}>
             <RecBar demo={{ recording: false, elapsedMs: 83_000, path: "C:\\Users\\you\\Videos\\Lens\\Lens Recording 2026-11-22 at 13.20.11.mp4", message: "Saved", mic: null, needsFfmpeg: false }} />
           </div>
+          <div style={{ position: "absolute", left: r.x + r.w / 2 - 350, top: r.y + r.h + 80, width: 700, height: 40, transform: "translateZ(0)" }}>
+            <RecBar demo={{ recording: false, elapsedMs: 62_000, path: "C:\\Users\\you\\Videos\\Lens\\Lens Recording 2026-11-22 at 13.24.40.mp4", message: "Stopped early: the disk is full.", mic: null, needsFfmpeg: false }} />
+          </div>
         </>
       );
     }

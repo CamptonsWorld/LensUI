@@ -4,13 +4,20 @@
 //! * `history.json` — visited pages (cleared from Settings or the History panel).
 //! * `profiles\space-<id>\` — one WebView2 data folder per space (cookies, cache, storage).
 //!
-//! Writes go to a temp file first and are renamed into place, so a crash never leaves a
-//! half-written file. A file that can't be parsed is moved aside, never overwritten.
+//! All three JSON files follow `keep::file`'s rule: written beside the file and renamed over it, a
+//! file that can't be parsed is set aside, and one that can't be read is never saved over.
+//! `state.json` also keeps its last good copy (`state.json.bak`). History and downloads don't: what
+//! the person clears there must not live on in a second file.
 
-use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::model::{BrowserState, History};
+use crate::keep::file::{self, Copies, Loaded, Parsed, Rule};
+
+const STATE: Rule = Rule { copies: Copies::Earlier, what: Some("your tabs and bookmarks") };
+const HISTORY: Rule = Rule { copies: Copies::None, what: Some("your browsing history") };
+const DOWNLOADS: Rule = Rule { copies: Copies::None, what: None };
 
 pub fn dir() -> PathBuf {
     crate::config::config_dir().join("browser")
@@ -22,56 +29,54 @@ pub fn profile_dir(profile: &str) -> PathBuf {
     dir().join("profiles").join(if safe.is_empty() { "default".into() } else { safe })
 }
 
-fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    if let Some(p) = path.parent() {
-        fs::create_dir_all(p).map_err(|e| e.to_string())?;
-    }
-    // One temp file per write: history is saved from the 30 s pass without the runtime lock and
-    // from commands with it, and two writers sharing "history.tmp" could mix their bytes into a
-    // file that no longer parses (and is then moved aside as unreadable).
-    static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let tmp = path.with_extension(format!("{}-{}.tmp", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
-    let done = fs::write(&tmp, bytes).and_then(|_| fs::rename(&tmp, path));
-    if done.is_err() {
-        let _ = fs::remove_file(&tmp);
-    }
-    done.map_err(|e| e.to_string())
-}
+/// How many sites had answers (camera, location, ...) when the state was last loaded or saved.
+static SITES: AtomicUsize = AtomicUsize::new(0);
 
-fn read_or_quarantine<T: serde::de::DeserializeOwned + Default>(path: &Path) -> T {
-    let Ok(bytes) = fs::read(path) else { return T::default() };
-    match serde_json::from_slice(&bytes) {
-        Ok(v) => v,
-        Err(_) => {
-            let aside = path.with_extension(format!("unreadable-{}.json", crate::clip::service::now_ms()));
-            let _ = fs::rename(path, aside);
-            T::default()
-        }
-    }
+/// `state.json`'s rule for a save that goes from `before` sites with answers to `now`: a site the
+/// person forgot or cleared leaves the last good copy with that save, not later.
+fn state_rule(before: usize, now: usize) -> Rule {
+    Rule { copies: if now < before { Copies::Same } else { STATE.copies }, ..STATE }
 }
 
 pub fn load_state_from(path: &Path) -> BrowserState {
-    let mut s: BrowserState = read_or_quarantine(path);
+    let whole = |b: &[u8]| serde_json::from_slice::<BrowserState>(b).map(Parsed::Good).map_err(|e| e.to_string());
+    let mut s = match file::load(path, STATE, whole) {
+        // One value this Lens doesn't know (a newer Lens wrote the file) resets only its part:
+        // the bookmarks stay when a tab can't be read, and the other way round.
+        Loaded::Damaged(bytes) => match crate::keep::parse::<BrowserState>(&bytes) {
+            Ok(Parsed::Good(s) | Parsed::Repaired(s, _)) => {
+                let _ = save_state_to(path, &s);
+                s
+            }
+            Err(_) => BrowserState::default(),
+        },
+        found => found.or_default(),
+    };
+    SITES.store(s.site_permissions.len(), Ordering::Relaxed);
     s.repair();
     s
 }
 
 pub fn save_state_to(path: &Path, s: &BrowserState) -> Result<(), String> {
-    write_atomic(path, &serde_json::to_vec_pretty(s).map_err(|e| e.to_string())?)
+    let bytes = serde_json::to_vec_pretty(s).map_err(|e| e.to_string())?;
+    let sites = s.site_permissions.len();
+    file::save(path, state_rule(SITES.load(Ordering::Relaxed), sites), &bytes)?;
+    SITES.store(sites, Ordering::Relaxed);
+    Ok(())
 }
 
 pub fn load_history_from(path: &Path) -> History {
-    read_or_quarantine(path)
+    file::load_json(path, HISTORY)
 }
 
 pub fn save_history_to(path: &Path, h: &History) -> Result<(), String> {
-    write_atomic(path, &serde_json::to_vec(h).map_err(|e| e.to_string())?)
+    file::save(path, HISTORY, &serde_json::to_vec(h).map_err(|e| e.to_string())?)
 }
 
 /// Downloads from earlier sessions. Anything still marked "downloading" was cut off by the
 /// restart, so it comes back as "failed" (shown as interrupted).
 pub fn load_downloads_from(path: &Path) -> Vec<super::host::Download> {
-    let mut list: Vec<super::host::Download> = read_or_quarantine(path);
+    let mut list: Vec<super::host::Download> = file::load_json(path, DOWNLOADS);
     for d in list.iter_mut().filter(|d| d.state == "downloading") {
         d.state = "failed".into();
     }
@@ -79,8 +84,17 @@ pub fn load_downloads_from(path: &Path) -> Vec<super::host::Download> {
     list
 }
 
+/// Saves the downloads list soon, on the save thread: pages' downloads call this from the engine's
+/// UI thread, which must not wait for the disk.
 pub fn save_downloads_to(path: &Path, list: &[super::host::Download]) -> Result<(), String> {
-    write_atomic(path, &serde_json::to_vec(list).map_err(|e| e.to_string())?)
+    let bytes = serde_json::to_vec(list).map_err(|e| e.to_string())?;
+    let path = path.to_path_buf();
+    crate::config_store::queue_file_save(&path.to_string_lossy().into_owned(), move || {
+        if let Err(e) = file::save(&path, DOWNLOADS, &bytes) {
+            eprintln!("[Lens Browser] The downloads list was not saved: {e}");
+        }
+    });
+    Ok(())
 }
 
 pub fn downloads_path() -> PathBuf {
@@ -102,6 +116,7 @@ pub fn history_path() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     fn tmp(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("lens-browser-test-{}-{name}", std::process::id()));
@@ -139,6 +154,94 @@ mod tests {
         let _ = fs::remove_dir_all(d);
     }
 
+    fn with_a_bookmark() -> BrowserState {
+        let mut s = BrowserState::default();
+        s.open_tab("https://example.com", None, None, 10).unwrap();
+        s.bookmarks.push(super::super::model::Bookmark { id: "b1".into(), url: "https://a.test".into(), title: "A".into(), created_ms: 1, folder: None });
+        s
+    }
+
+    #[test]
+    fn a_damaged_state_file_comes_back_from_its_last_good_copy() {
+        let d = tmp("copy");
+        let p = d.join("state.json");
+        save_state_to(&p, &with_a_bookmark()).unwrap();
+        load_state_from(&p); // a start that went well leaves the copy
+        fs::write(&p, vec![0u8; 512]).unwrap(); // what a power cut can leave
+        let s = load_state_from(&p);
+        assert_eq!((s.bookmarks.len(), s.tabs.len()), (1, 1));
+        assert_eq!(load_state_from(&p).bookmarks.len(), 1, "the file itself is whole again");
+        let aside = fs::read_dir(&d).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().starts_with("state.json.unreadable-")).count();
+        assert_eq!(aside, 1, "the damaged file is kept");
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_state_file_that_cannot_be_read_is_not_saved_over() {
+        let d = tmp("held");
+        let p = d.join("state.json");
+        // A folder in its place: reading it fails, and the error isn't "no such file".
+        fs::create_dir(&p).unwrap();
+        assert!(load_state_from(&p).bookmarks.is_empty());
+        assert!(save_state_to(&p, &BrowserState::default()).is_err());
+        // The file can be read again, but this run's state never held what is in it.
+        fs::remove_dir(&p).unwrap();
+        let good = serde_json::to_vec(&with_a_bookmark()).unwrap();
+        fs::write(&p, &good).unwrap();
+        assert!(save_state_to(&p, &BrowserState::default()).is_err());
+        assert_eq!(fs::read(&p).unwrap(), good);
+        assert_eq!(load_state_from(&p).bookmarks.len(), 1, "the next start has everything");
+        assert!(save_state_to(&p, &BrowserState::default()).is_ok(), "and saves again");
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_value_from_a_newer_lens_resets_only_its_part() {
+        let d = tmp("newer");
+        let p = d.join("state.json");
+        let mut doc = serde_json::to_value(with_a_bookmark()).unwrap();
+        doc["tabs"][0]["life"] = serde_json::json!("hovering");
+        fs::write(&p, serde_json::to_vec(&doc).unwrap()).unwrap();
+        let s = load_state_from(&p);
+        assert_eq!(s.bookmarks.len(), 1, "the bookmarks stay");
+        assert!(s.tabs.is_empty());
+        assert_eq!(load_state_from(&p).bookmarks.len(), 1);
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_forgotten_site_leaves_the_last_good_copy_too() {
+        let d = tmp("sites");
+        let p = d.join("state.json");
+        let mut s = with_a_bookmark();
+        s.site_permissions.insert("https://one.test".into(), [("camera".to_string(), true)].into());
+        save_state_to(&p, &s).unwrap();
+        load_state_from(&p);
+        s.site_permissions.clear();
+        file::save(&p, state_rule(1, 0), &serde_json::to_vec(&s).unwrap()).unwrap();
+        for e in fs::read_dir(&d).unwrap().flatten() {
+            assert!(!fs::read_to_string(e.path()).unwrap().contains("one.test"), "{:?}", e.file_name());
+        }
+        assert_eq!(state_rule(1, 1).copies, Copies::Earlier);
+        assert_eq!(state_rule(0, 2).copies, Copies::Earlier);
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn cleared_history_leaves_no_second_copy() {
+        let d = tmp("cleared");
+        let p = d.join("history.json");
+        let mut h = History::default();
+        h.visit("https://a.test/page", "A page", 1);
+        save_history_to(&p, &h).unwrap();
+        load_history_from(&p);
+        save_history_to(&p, &History::default()).unwrap();
+        for e in fs::read_dir(&d).unwrap().flatten() {
+            assert!(!fs::read_to_string(e.path()).unwrap().contains("a.test"), "{:?}", e.file_name());
+        }
+        let _ = fs::remove_dir_all(d);
+    }
+
     #[test]
     fn downloads_survive_a_restart_and_running_ones_come_back_interrupted() {
         use super::super::host::Download;
@@ -149,6 +252,7 @@ mod tests {
             Download { id: 1, url: "https://a.test/a.pdf".into(), path: Some("C:/dl/a.pdf".into()), state: "done".into(), started_ms: 10, progress: None, error: None },
         ];
         save_downloads_to(&p, &list).unwrap();
+        assert!(crate::config_store::flush_saves(std::time::Duration::from_secs(20)));
         let back = load_downloads_from(&p);
         assert_eq!(back.len(), 2);
         assert_eq!(back[0].state, "failed");
@@ -195,6 +299,7 @@ mod tests {
 #[cfg(test)]
 mod compat_tests {
     use super::*;
+    use std::fs;
 
     #[test]
     fn old_state_files_load_with_new_defaults() {

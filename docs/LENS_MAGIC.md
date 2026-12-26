@@ -86,7 +86,8 @@ Settings › Lens Magic › Make it yours.
   goes in if you accept it. Nothing is learned from you behind your back.
 - **Small and plain.** Up to 8 KB of plain text, kept in `%APPDATA%\LensUI\living.md`. You can
   open it in any text editor. The meter under the box shows how much room is left.
-- **Clear notes** deletes the file, and **Undo** puts it back.
+- **Clear notes** deletes the file, and **Undo** puts it back. Settings backups hold your routines
+  and skills but never these notes.
 - **Any model.** The notes go along with every ask while the switch is on, to whichever AI you
   use. When a cloud AI asks before sending, the card names "your living notes". The usage log
   records that they were sent, never what they say.

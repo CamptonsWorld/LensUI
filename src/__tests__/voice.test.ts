@@ -337,6 +337,21 @@ describe("conversation mode", () => {
     expect(reduceConv(answered, QUIET)).toBe(answered);
   });
 
+  test("it says why it isn't listening during a call", () => {
+    const PAUSED: ConvAction = { kind: "voice", phase: "paused", mic: false, paused: "In a call" };
+    for (const s of [conv(ANSWERED), conv([{ kind: "open", at: 0, kept: true }])]) {
+      const paused = reduceConv(s, PAUSED);
+      expect([statusLabel(paused), isLive(paused)]).toEqual(["Voice paused: In a call", false]);
+      // Holding the key still works, and an answer is still read out.
+      expect(statusLabel(reduceConv({ ...paused, status: "listening" }, { ...PAUSED, phase: "listening", mic: true }))).toBe("Listening");
+      expect(statusLabel(reduceConv(paused, { kind: "say", text: "Done." }))).toBe("Lens is speaking");
+      // The call is over: it listens again.
+      expect(isLive(reduceConv(paused, QUIET))).toBe(true);
+    }
+    // One that starts during a call says so from the first moment.
+    expect(statusLabel(reduceConv(conv([PAUSED]), { kind: "open", at: 0 }))).toBe("Voice paused: In a call");
+  });
+
   test("what is said about a command", () => {
     const r = (status: VoiceResultEvent["status"], label: string, message = "") => resultLine({ status, label, message });
     expect(r("done", "Volume", "Volume 40 percent.")).toBe("Volume 40 percent.");

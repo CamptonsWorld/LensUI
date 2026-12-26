@@ -4,6 +4,8 @@
 //! webview. `host.rs` owns the live WebView2 child webviews and asks this module what to do
 //! (which tab to show, which tabs to put to sleep).
 
+use std::collections::HashSet;
+
 use serde::{Deserialize, Serialize};
 
 pub const STATE_VERSION: u32 = 1;
@@ -1380,9 +1382,10 @@ impl BrowserState {
     }
 
     /// Reopens the most recently closed tab (into its space if it still exists, else the
-    /// active one) and makes it active. Returns its id.
-    pub fn reopen_closed(&mut self, now: u64) -> Option<String> {
-        let c = self.closed.pop()?;
+    /// active one) and makes it active. A tab of a locked space waits there. Returns its id.
+    pub fn reopen_closed(&mut self, now: u64, unlocked: &HashSet<String>) -> Option<String> {
+        let at = self.closed.iter().rposition(|c| !self.space_locked(&c.tab.space_id, unlocked))?;
+        let c = self.closed.remove(at);
         let mut t = c.tab;
         if !self.spaces.iter().any(|s| s.id == t.space_id) {
             t.space_id = self.active_space.clone();
@@ -1513,6 +1516,23 @@ impl BrowserState {
         }
         self.active_tab = Some(id.to_string());
         Ok(woke)
+    }
+
+    /// True while a space is locked and wasn't unlocked this session (`unlocked`). None of its
+    /// pages is made and none of its tabs reaches an agent until the person unlocks it.
+    pub fn space_locked(&self, space: &str, unlocked: &HashSet<String>) -> bool {
+        self.spaces.iter().any(|s| s.id == space && s.locked && !unlocked.contains(&s.id))
+    }
+
+    /// `space_locked` for the space a tab is in.
+    pub fn tab_locked(&self, tab: &str, unlocked: &HashSet<String>) -> bool {
+        self.tab(tab).is_some_and(|t| self.space_locked(&t.space_id, unlocked))
+    }
+
+    /// `space_locked` for the space in front: the active tab's, or the chosen one with no tab open.
+    pub fn front_locked(&self, unlocked: &HashSet<String>) -> bool {
+        let front = self.active_tab.as_deref().and_then(|t| self.tab(t)).map_or(self.active_space.as_str(), |t| t.space_id.as_str());
+        self.space_locked(front, unlocked)
     }
 
     pub fn switch_space(&mut self, space: &str) -> Result<Option<String>, String> {

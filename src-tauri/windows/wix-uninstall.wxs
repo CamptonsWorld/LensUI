@@ -12,6 +12,9 @@
                           while lens-ui.exe still exists. Log: %TEMP%\LensUI-uninstall.log.
   Both never stop the uninstall (Return="ignore"). Lens's settings stay, as the .msi has no
   "delete the application data" box; Uninstall Lens completely removes them (docs/FAILSAFE.md §13).
+  The setup.exe removes an .msi install the same way before it installs (Tauri's installer has no
+  other). Step 2 sees that the setup is open and leaves every setting as it was, so the new
+  version starts with them (win_uninstall::SETUP_EVENT).
 
   Pulled in by the empty component group below (componentGroupRefs), which is how a Tauri .msi
   takes a fragment.

@@ -65,6 +65,8 @@ pub enum Input {
     Typed,
     /// Conversation mode on/off: while on, speech needs no wake phrase or key.
     Converse(bool),
+    /// The open question was let go of (the person said something else instead of yes or no).
+    DropQuestion,
     /// A safe, complete command was recognised from the partial transcript and speech has
     /// ended: act on it now instead of waiting for the final recognition pass.
     EarlyFire(String),
@@ -98,6 +100,9 @@ pub enum Effect {
     /// Tell the user the press was too short.
     HintTooShort,
 }
+
+/// A question let go by sounds that say nothing waits this many times `confirm_timeout_ms` in all.
+const QUESTION_ROUNDS: u64 = 3;
 
 #[derive(Debug, Clone)]
 pub struct Timing {
@@ -162,6 +167,8 @@ pub struct Machine {
     muted: bool,
     /// A confirmation is pending (survives Listening for the spoken answer).
     confirm_pending: bool,
+    /// When that question was asked: sounds that say nothing keep it open, but not for ever.
+    asked_at: u64,
     /// Conversation mode: follow-ups and barge-in without the wake phrase.
     conversation: bool,
 }
@@ -182,6 +189,7 @@ impl Machine {
             paused: false,
             muted: false,
             confirm_pending: false,
+            asked_at: 0,
             conversation: false,
         }
     }
@@ -203,8 +211,10 @@ impl Machine {
         }
     }
 
-    fn wake_listening_allowed(&self) -> bool {
-        (matches!(self.activation, Activation::Wake | Activation::Both) && !self.paused || self.conversation) && !self.muted
+    /// The microphone may stay open for speech nobody pressed a key for: the wake phrase or a talk,
+    /// and never while voice is paused or muted.
+    pub fn listens_hands_free(&self) -> bool {
+        (matches!(self.activation, Activation::Wake | Activation::Both) || self.conversation) && !self.paused && !self.muted
     }
 
     pub fn in_conversation(&self) -> bool {
@@ -213,10 +223,6 @@ impl Machine {
 
     pub fn is_confirming(&self) -> bool {
         self.confirm_pending
-    }
-
-    pub fn is_paused(&self) -> bool {
-        self.paused
     }
 
     pub fn is_muted(&self) -> bool {
@@ -315,9 +321,8 @@ impl Machine {
             }
             Input::SpeechStart => {
                 // Wake-mode utterance (or the yes/no for a pending confirmation).
-                let can = self.wake_listening_allowed() || (self.confirm_pending && !self.muted);
-                let ready = matches!(self.phase, Phase::Idle | Phase::Confirming | Phase::Done | Phase::Error)
-                    || self.phase == Phase::Paused && self.conversation;
+                let can = self.listens_hands_free() || (self.confirm_pending && !self.muted);
+                let ready = matches!(self.phase, Phase::Idle | Phase::Confirming | Phase::Done | Phase::Error);
                 if can && ready {
                     self.by_ptt = false;
                     self.for_window = false;
@@ -360,6 +365,7 @@ impl Machine {
                         fx.push(StopAndDiscard); // the question comes first; the next words answer it
                     }
                     self.confirm_pending = true;
+                    self.asked_at = now;
                     self.go(Phase::Confirming, now);
                 }
             }
@@ -441,6 +447,10 @@ impl Machine {
                     self.go(self.rest_phase(), now);
                 }
             }
+            Input::DropQuestion => {
+                // The phase stays: what was said instead is being worked on.
+                self.confirm_pending = false;
+            }
             Input::Dictate => {
                 if self.muted || self.confirm_pending {
                     return fx;
@@ -498,7 +508,7 @@ impl Machine {
                         fx.push(AbortWork);
                         self.go(Phase::Error, now);
                     }
-                    Phase::Confirming if age >= self.timing.confirm_timeout_ms => {
+                    Phase::Confirming if age >= self.timing.confirm_timeout_ms || now.saturating_sub(self.asked_at) >= self.timing.confirm_timeout_ms * QUESTION_ROUNDS => {
                         self.confirm_pending = false;
                         fx.push(Deny);
                         self.go(self.rest_phase(), now);
@@ -676,6 +686,22 @@ mod tests {
         m.step(Input::ActionDone, 1500);
         assert_eq!(m.phase, Phase::Done);
 
+        // A TV in the room keeps the question open for a while, never for as long as it plays.
+        let mut n = on(Activation::Wake, PttStyle::Hold);
+        n.step(Input::SpeechStart, 0);
+        n.step(Input::SpeechEnd, 100);
+        n.step(Input::Transcript("close notepad".into()), 200);
+        n.step(Input::NeedsConfirm, 250);
+        let mut at = 1000;
+        while n.is_confirming() && at < 60_000 {
+            n.step(Input::SpeechStart, at);
+            n.step(Input::SpeechEnd, at + 1000);
+            n.step(Input::Transcript(String::new()), at + 1500);
+            n.step(Input::Tick, at + 1600);
+            at += 2000;
+        }
+        assert!(!n.is_confirming() && (20_000..30_000).contains(&at), "asked at 250, let go by {at}");
+
         // Timeout denies.
         let mut t = on(Activation::PushToTalk, PttStyle::Hold);
         t.step(Input::PttDown, 0);
@@ -732,8 +758,7 @@ mod tests {
         let mut m = on(Activation::PushToTalk, PttStyle::Hold);
         // Push-to-talk only: speech alone does nothing…
         assert_eq!(m.step(Input::SpeechStart, 0), vec![]);
-        // …until conversation mode is on, even while paused for fullscreen.
-        m.step(Input::Pause, 10);
+        // …until conversation mode is on.
         m.step(Input::Converse(true), 20);
         assert_eq!(m.step(Input::SpeechStart, 100), vec![StartCapture]);
         assert_eq!(m.step(Input::SpeechEnd, 900), vec![StopAndRecognise]);
@@ -748,6 +773,48 @@ mod tests {
         m.step(Input::Converse(true), 1800);
         m.step(Input::Mute, 1900);
         assert_eq!(m.step(Input::SpeechStart, 2000), vec![]);
+    }
+
+    #[test]
+    fn a_pause_closes_the_microphone_in_a_talk_too() {
+        let mut m = on(Activation::PushToTalk, PttStyle::Hold);
+        m.step(Input::Converse(true), 0);
+        assert!(m.listens_hands_free());
+        // The PC is locked, or a call starts, in the middle of a sentence.
+        m.step(Input::SpeechStart, 100);
+        assert_eq!(m.step(Input::Pause, 200), vec![StopAndDiscard]);
+        assert!(!m.listens_hands_free());
+        assert_eq!(m.step(Input::SpeechStart, 300), vec![]);
+        // The key still works: that is the person's own press.
+        assert_eq!(m.step(Input::PttDown, 400), vec![StartCapture]);
+        m.step(Input::Cancel, 500);
+        // Afterwards the talk goes on.
+        m.step(Input::Resume, 600);
+        assert_eq!(m.step(Input::SpeechStart, 700), vec![StartCapture]);
+        // One that starts during a call doesn't listen either.
+        let mut m = on(Activation::PushToTalk, PttStyle::Hold);
+        m.step(Input::Pause, 0);
+        m.step(Input::Converse(true), 10);
+        assert_eq!(m.step(Input::SpeechStart, 100), vec![]);
+    }
+
+    #[test]
+    fn a_dropped_question_lets_the_next_command_finish() {
+        let mut m = on(Activation::Wake, PttStyle::Hold);
+        m.step(Input::SpeechStart, 0);
+        m.step(Input::SpeechEnd, 100);
+        m.step(Input::Transcript("close notepad".into()), 200);
+        m.step(Input::NeedsConfirm, 250);
+        // Something else is said instead of yes or no.
+        m.step(Input::SpeechStart, 1000);
+        m.step(Input::SpeechEnd, 1300);
+        m.step(Input::Transcript("dark mode".into()), 1400);
+        assert_eq!(m.step(Input::DropQuestion, 1410), vec![]);
+        assert!(!m.is_confirming());
+        m.step(Input::ActionDone, 1500);
+        assert_eq!(m.phase, Phase::Done);
+        m.step(Input::Tick, 5000);
+        assert_eq!(m.phase, Phase::Idle);
     }
 
     #[test]

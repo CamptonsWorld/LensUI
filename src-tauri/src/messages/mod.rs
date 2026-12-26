@@ -110,7 +110,7 @@ pub struct State {
 pub fn state() -> &'static Mutex<State> {
     static S: OnceLock<Mutex<State>> = OnceLock::new();
     S.get_or_init(|| {
-        let settings: MessagesSettings = crate::feeds::read_json(&crate::feeds::dir().join("messages.json")).unwrap_or_default();
+        let settings: MessagesSettings = crate::feeds::load_json(&crate::feeds::dir().join("messages.json"));
         Mutex::new(State {
             settings: settings.sanitize(),
             space_unread: Default::default(),

@@ -6,9 +6,12 @@
 #   1. silent install            files, Start menu entry and uninstall entry exist
 #   2. first launch              Lens starts, stays up, writes its config; screenshot
 #   3. install over a running Lens (an upgrade): the installer closes it and gives the taskbar back
-#   4. uninstall with Lens running: everything installed is gone, the uninstaller ran
+#   4. "Uninstall before installing", as the setup wizard does it: the uninstaller in place, then
+#      the setup. Settings and changes stay
+#   5. uninstall with Lens running: everything installed is gone, the uninstaller ran
 #      `--remove-changes` without a failed step, and tools/e2e/probe.ps1 finds Windows as it was
-#   5. (optional) the MSI: install, launch, uninstall
+#   6. (optional) the MSI: install, launch, uninstall
+#   7. install, launch, then Uninstall Lens completely: no Lens data, folder or key is left
 # A fresh user sees the full-screen "Lens setup" first (app::first_setup); step 2 checks that it
 # comes on screen and takes its screenshot. -RequireSigned also checks the Authenticode signature
 # of the installers and of the installed lens-ui.exe (release candidates, tools/vm/).
@@ -182,7 +185,34 @@ Start-Sleep -Seconds 10
 Check "Lens still running" (Running)
 Shot "after-upgrade"
 
-Write-Host "== 4. Uninstall with Lens running"
+Write-Host "== 4. Uninstall before installing (the wizard's call), then install"
+# The wizard runs the installed uninstaller in place (`_?=<folder>`, last and without quotes) and
+# without /UPDATE. /P only skips its pages, so no one has to click here.
+$cfgFile = Join-Path $DataDir "config.json"
+Run-Bounded "lens-ui.exe --quit" (Join-Path $InstallDir $Exe) @("--quit") 60
+Check "Lens quit when asked" (Wait-Until { -not (Running) } 15)
+# A switch that is off by default and that removing Lens's changes turns off.
+$text = (Get-Content $cfgFile -Raw -Encoding UTF8) -replace '("winKeyLauncher"\s*:\s*)false', '${1}true'
+[IO.File]::WriteAllText($cfgFile, $text, (New-Object Text.UTF8Encoding $false))
+function WinKeyOn { [bool](Get-Content $cfgFile -Raw -Encoding UTF8 | ConvertFrom-Json).func.winKeyLauncher }
+Check "Lens starts with the switch on" (Start-Lens)
+Start-Sleep -Seconds 10
+Check "the switch is on before the wizard's uninstall" (WinKeyOn)
+Remove-Item $UninstLog -Force -ErrorAction SilentlyContinue
+Run-Bounded "uninstall in place" (Join-Path $InstallDir "uninstall.exe") @("/P", "_?=$InstallDir") 120
+Check "the old version is gone" (-not (Test-Path (Join-Path $InstallDir $Exe)))
+Check "Lens closed for it" (Wait-Until { -not (Running) } 15)
+Check "taskbar visible between the versions" (Wait-Until { TaskbarVisible } 10)
+Check "the changes to Windows were left for the next version" (-not (Test-Path $UninstLog)) $UninstLog
+Check "the switch is still on" (WinKeyOn)
+Install-Silent "install after the wizard's uninstall"
+Check "lens-ui.exe is back" (Test-Path (Join-Path $InstallDir $Exe))
+Check "Lens starts with the kept settings" (Start-Lens)
+Start-Sleep -Seconds 10
+Check "Lens still running" (Running)
+Check "the switch is on in the new version" (WinKeyOn)
+
+Write-Host "== 5. Uninstall with Lens running"
 # The NSIS uninstaller copies itself to %TEMP% and returns at once: wait for its work instead.
 Start-Process -FilePath (Join-Path $InstallDir "uninstall.exe") -ArgumentList "/S" | Out-Null
 Check "uninstall removes the Apps & features entry" (Wait-Until { -not (Test-Path $UninstKey) } 120)
@@ -210,7 +240,7 @@ Check "Windows state matches the snapshot (tools/e2e/probe.ps1)" ($LASTEXITCODE 
 
 # ------------------------------------------------------------------------------------------------
 if ($Msi) {
-  Write-Host "== 5. MSI install, launch, uninstall"
+  Write-Host "== 6. MSI install, launch, uninstall"
   $Msi = (Resolve-Path $Msi).Path
   Run-Bounded "msiexec /i" "msiexec.exe" @("/i", "`"$Msi`"", "/qn", "/norestart", "/l*v", "`"$(Join-Path $Out 'msi-install.log')`"")
   # Tauri's MSI reuses a folder an earlier install recorded (here the NSIS one), else Program Files.
@@ -240,6 +270,21 @@ if (Test-Path $DataDir) {
   Get-ChildItem $DataDir -Recurse -Include *.log, *.txt -ErrorAction SilentlyContinue |
     Where-Object { $_.Length -lt 2MB } | Copy-Item -Destination (Join-Path $Out "appdata") -Force
 }
+
+# After the logs are copied: this one deletes them.
+Write-Host "== 7. Uninstall Lens completely"
+Install-Silent "install for the full uninstall"
+Check "Lens starts" (Start-Lens)
+Check "config written" (Wait-Until { Test-Path (Join-Path $DataDir "config.json") } 60)
+Start-Sleep -Seconds 10
+Run-Bounded "lens-ui.exe --uninstall-completely" (Join-Path $InstallDir $Exe) @("--uninstall-completely", "--yes") 180
+# It hands over to the uninstaller, which works from a copy in %TEMP%: wait for its last step.
+$gone = @($UserDataDirs) + @("HKCU:\Software\LensUI", $UninstKey, (Join-Path $InstallDir $Exe))
+$null = Wait-Until { -not @($gone | Where-Object { Test-Path $_ }).Count } 120
+Start-Sleep -Seconds 5   # nothing may come back after it
+foreach ($g in $gone) { Check "gone after the full uninstall: $g" (-not (Test-Path $g)) }
+if (Test-Path $UninstLog) { Copy-Item $UninstLog (Join-Path $Out "uninstall-completely.log") }
+
 $results | Export-Csv (Join-Path $Out "results.csv") -NoTypeInformation
 $failed = @($results | Where-Object { -not $_.Ok })
 if ($env:GITHUB_STEP_SUMMARY) {

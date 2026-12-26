@@ -19,7 +19,7 @@ import "../style/dither.css";
 import {
   archived as listArchived, bookmarkToggle, browserState, DEFAULT_APPEARANCE, DEFAULT_BROWSER_AI, DEFAULT_SIDEBAR, SIDEBAR_WIDTH, EVT_BROWSER_DOWNLOADS, EVT_BROWSER_STATE, folderAdd, printPage,
   folderToggle, glance, historyNav, historySearch, navigate, notesGet, notesSet, openBackground, pageEvents, pageRead, pageStill, passwordsFill, passwordsFor, passwordsImport, passwordsRemoveFile, passwordsRemove, pip, reopenClosed, setOverlay,
-  browserAccount, pref, settingsPatch, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSet, spaceSwitch, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tabSleep, folderRemove, tidy, unarchive,
+  browserAccount, pref, settingsPatch, setViewport, type BrowserAccount, setZoom, spaceAdd, spaceLock, spaceSet, spaceSwitch, spaceUnlockForever, tabActivate, tabClose, tabDuplicate, tabMove, tabMute, tabPin, tabSleep, folderRemove, tidy, unarchive,
   type Appearance, type ArchivedTab, type BrowserAi, type BrowserView, type Download as Dl, type HistoryEntry, type ImportSource, type MenuEvent,
   EVT_BROWSER_INSECURE, insecureAnswer, insecureWaiting, type InsecureOffer,
   EVT_BROWSER_PERMISSION, EVT_BROWSER_PERMISSION_DONE, EVT_BROWSER_TAB_CRASHED, EVT_BROWSER_KEY, permissionAnswer, permissionForget, permissionsList, permissionsWaiting,
@@ -52,7 +52,7 @@ import { BookmarksPanel } from "./BookmarksPanel";
 import { CustomisePanel } from "./CustomisePanel";
 import { ImportPanel, type ImportSeed } from "./ImportPanel";
 import { DownloadsPanel, HistoryPanel } from "./Lists";
-import { breadcrumb, classifyAddress, dropIndex, hostOf, openTabFor, tabLabel } from "./model";
+import { breadcrumb, classifyAddress, dropIndex, hostOf, openTabFor, shownView, tabLabel } from "./model";
 import { NewTabLook } from "./NewTabLook";
 import { cycleTab, goesToNewTab, IDLE_NAV, navFromStatus, tabAt, zoomStep, type NavState, type PageStatus } from "./nav";
 import { CommandPalette, performOutcome, ShortcutsList, TabCycler } from "./CommandPalette";
@@ -309,7 +309,9 @@ function newTabPlaceholder(searchUrl: string | undefined): string | undefined {
 
 export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const { config } = useLensState();
-  const [view, setViewState] = useState<BrowserView | null>(initial?.view ?? null);
+  const [wholeView, setViewState] = useState<BrowserView | null>(initial?.view ?? null);
+  // Without what is in a locked space (model.ts).
+  const view = useMemo(() => wholeView && shownView(wholeView), [wholeView]);
   // News from the browser (a tab's title, a page's zoom) is shown with this window's settings
   // changes that aren't confirmed yet kept on top, so a layout just picked never flicks back to
   // the old one while its save is on the way (settingsSave.ts).
@@ -578,13 +580,16 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const [reloadTimers, setReloadTimers] = useState<ReloadTimers>({});
   const timersRef = useRef(reloadTimers);
   timersRef.current = reloadTimers;
+  const tabsRef = useRef<BrowserView["state"]["tabs"]>([]);
+  tabsRef.current = wholeView?.state.tabs ?? [];
   const anyTimer = Object.keys(reloadTimers).length > 0;
   useEffect(() => {
     if (!live || !anyTimer) return;
     const id = window.setInterval(() => {
       const v = viewRef.current;
       if (!v) return;
-      const { reload, timers } = dueReloads(timersRef.current, v.state.tabs, v.live, Date.now());
+      // Every tab counts here: a locked space's timers wait for its tabs, they don't end.
+      const { reload, timers } = dueReloads(timersRef.current, tabsRef.current, v.live, Date.now());
       if (JSON.stringify(timers) !== JSON.stringify(timersRef.current)) setReloadTimers(timers);
       for (const t of reload) void tabReload(t).catch(quiet);
     }, 15_000);
@@ -694,6 +699,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   const proposeRef = useRef<(k: TabActionKind) => void>(() => {});
   proposeRef.current = (k) => {
     if (!s) return;
+    if (locked) return flash("Unlock this space first");
     if (k === "summarise") {
       setProposal(null);
       if (!aiOn) return;
@@ -727,7 +733,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         addFolder: async (name) => {
           const before = new Set(cur.folders.map((f) => f.id));
           const v = take(await folderAdd(cur.activeSpace, name));
-          return v.state.folders.find((f) => !before.has(f.id))?.id ?? null;
+          return shownView(v).state.folders.find((f) => !before.has(f.id))?.id ?? null;
         },
         moveToFolder: async (id, folderId) => {
           const d = dropIndex(cur, null, folderId, id);
@@ -793,14 +799,19 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     if (live) saveLensTabs(lensTabs);
   }, [lensTabs, live]);
   // Picking a page tab (by click, key, the palette or a link that opens one) puts it in front. A
-  // space switch changes the open tab too, but each space keeps its own Lens tab in front.
-  const lastPage = useRef<{ space: string; tab: string | null } | null>(null);
+  // space switch changes the open tab too, but each space keeps its own Lens tab in front. Locking or
+  // unlocking picks nothing.
+  const lastPage = useRef<{ space: string; tab: string | null; locked: boolean } | null>(null);
   useEffect(() => {
     const was = lastPage.current;
-    const now = { space: spaceKey, tab: s?.activeTab ?? null };
+    const now = { space: spaceKey, tab: s?.activeTab ?? null, locked };
     lastPage.current = now;
-    if (was && was.space === now.space && was.tab !== now.tab) setLensTabs((st) => leaveLensTab(st, now.space));
-  }, [spaceKey, s?.activeTab]);
+    if (was && was.space === now.space && was.locked === now.locked && was.tab !== now.tab) setLensTabs((st) => leaveLensTab(st, now.space));
+  }, [spaceKey, s?.activeTab, locked]);
+  // A locked space shows its lock, not the chat or doc that was in front of it.
+  useEffect(() => {
+    if (locked) setLensTabs((st) => leaveLensTab(st, spaceKey));
+  }, [locked, spaceKey]);
   const spaceIds = s ? s.spaces.map((x) => x.id).join(",") : "";
   const lastChat = useRef<string | null>(chatView);
   if (chatView) lastChat.current = chatView;
@@ -893,9 +904,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
     if (live) saveChats(chats);
   }, [chats, live]);
   const inChat = aiOn && !!chatView;
-  // This space's Lens tabs, for the tab row and the left pane.
+  // This space's Lens tabs, for the tab row and the left pane. While it is locked, only one opened since.
   const lensRows = inSpace(lensTabs, spaceKey)
-    .filter((t) => t.kind !== "chat" || aiOn)
+    .filter((t) => (t.kind !== "chat" || aiOn) && (!locked || t.id === frontTab?.id))
     .map((t) => ({
       id: t.id,
       kind: t.kind,
@@ -1134,7 +1145,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   }, [panel, live, url]);
 
   // The new-tab page lists the sites used most.
-  const showStart = startOpen || (!!view && !tab);
+  const showStart = !locked && (startOpen || (!!view && !tab));
   useEffect(() => {
     if (live && showStart) historySearch("", 80).then(setRecent).catch(quiet);
   }, [live, showStart]);
@@ -1346,6 +1357,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         case "ctrl+n":
         // One Lens Browser window: Chrome's "new window" opens a new tab here.
         case "ctrl+t":
+          // The lock is what shows there; a new tab page under it would cover the page once unlocked.
+          if (locked) return flash("Unlock this space first");
           setAddress("");
           setChatView(null);
           setStartOpen(true);
@@ -1459,7 +1472,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           if (tab && live) void printPage().catch(oops("print this page"));
           break;
         case "ctrl+d":
-          void bookmarkToggle().then((on) => flash(on ? "Bookmarked" : "Bookmark removed")).catch(oops("change the bookmark"));
+          if (tab) void bookmarkToggle().then((on) => flash(on ? "Bookmarked" : "Bookmark removed")).catch(oops("change the bookmark"));
           break;
         case "ctrl+j":
           // Downloads, as in every other browser (2026-12-05 gap pass). Lens chat is Ctrl+Shift+L.
@@ -1496,7 +1509,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
         }
       }
     },
-    [tab, apply, aiOn, s, startOpen, nav.loading, zoomTo, reload, reader, magicAsk, openAddress, cycle, cycleEnd, finder, live, picked, ra, closeLens]
+    [tab, apply, aiOn, s, locked, startOpen, nav.loading, zoomTo, reload, reader, magicAsk, openAddress, cycle, cycleEnd, finder, live, picked, ra, closeLens]
   );
   const comboRef = useRef(combo);
   comboRef.current = combo;
@@ -1609,7 +1622,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           const had = new Set(s.tabs.map((t) => t.id));
           void openBackground(u)
             .then((v) => {
-              const fresh = v.state.tabs.find((t) => !had.has(t.id));
+              const fresh = shownView(v).state.tabs.find((t) => !had.has(t.id));
               return fresh ? apply(splitCmd("with", { tab: tab.id, other: fresh.id })) : setView(v);
             })
             .catch((e) => flash(String(e)));
@@ -1932,8 +1945,8 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
             const v = await folderAdd(s.activeSpace, "New folder").catch((e) => { flash(String(e)); return null; });
             if (!v) return;
             setView(v);
-            viewRef.current = v;
-            folder = v.state.folders.find((f) => !before.has(f.id))?.id ?? null;
+            viewRef.current = shownView(v);
+            folder = viewRef.current.state.folders.find((f) => !before.has(f.id))?.id ?? null;
           }
           if (folder) await moveAll(ids, null, folder);
           unpick();
@@ -2049,7 +2062,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // The new tab page is up: the address bar is empty, like Chrome's, not the hidden tab's address.
   // A Lens tab in front (a chat, a doc, Site studio): the address bar names it, never the hidden page's address.
   const lensAddr = lensFront && frontTab && !inSettings && (!store || storeFront) ? lensRows.find((r) => r.id === frontTab.id) ?? null : null;
-  const blankAddr = !lensAddr && showStart && !inSettings && !store;
+  const blankAddr = !lensAddr && (showStart || locked) && !inSettings && !store;
   const pageAddr = !blankAddr && !lensAddr;
   const crumbs = pageAddr ? breadcrumb(url) : lensAddr ? [lensAddr.title] : [];
   // The site-settings mixer shows only when it has something to say for this page: a choice you
@@ -2107,8 +2120,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
   // Now playing in the pane: any other tab making sound (a YouTube video, music), this space's first.
   const playing = s.tabs.filter((t) => t.audible && t.id !== s.activeTab);
   const you = youOf(account);
-  // Never a tab from a locked space: its title would show in the pane.
-  const audible = playing.find((t) => t.spaceId === s.activeSpace) ?? playing.find((t) => !s.spaces.find((sp) => sp.id === t.spaceId)?.locked);
+  const audible = playing.find((t) => t.spaceId === s.activeSpace) ?? playing[0];
   // What the toolbar's picture-in-picture key pops out: this page's playing video first, else the
   // tab that's playing (unless it's already in the mini player). Nothing playing: no key.
   const pipFrom: { id?: string; title: string } | null = tab && !showStart && !lensFront && nav.videoPlaying
@@ -2438,7 +2450,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               quick={id === chatView ? quick : null}
               onAwaiting={(n) => setAwaitingBy((m) => (m[id] === n ? m : { ...m, [id]: n }))}
               now={initial?.now}
-              acting={tab ? { tabId: tab.id, url: tab.url, title: tab.title, kept: Math.max(0, view.live.length - 1) } : null}
+              acting={tab && !locked ? { tabId: tab.id, url: tab.url, title: tab.title, kept: Math.max(0, view.live.length - 1) } : null}
               onOpenUrl={(u) => void go(u, true)}
               floatOk={!front}
               onItems={(items) => {
@@ -2455,7 +2467,7 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
               onAttached={(files) => setChatFiles((list) => addFiles(list, files))}
               engine={askEngine}
               onReadAloud={(text) => (ra.available ? ra.start(textSource(text, navigator.language, "Lens")) : flash("Read aloud isn't available on this PC"))}
-              tabs={s ? s.tabs.filter((x) => x.spaceId === s.activeSpace && !x.archivedMs) : []}
+              tabs={s && !locked ? s.tabs.filter((x) => x.spaceId === s.activeSpace && !x.archivedMs) : []}
               folders={s ? s.folders.filter((f) => f.spaceId === s.activeSpace) : []}
               onApplyTabPlan={(p) => applyPlan(p)}
               onTask={() => {
@@ -2622,7 +2634,9 @@ export function BrowserSurface({ initial }: { initial?: BrowserInitial }) {
           findSignal={findSignal}
           onPopover={setStackPop}
           onDragTab={setDragTab}
-          onLock={() => space && void spaceLock(space.id, !space.locked).then(() => browserState().then(setView)).catch((e) => flash(String(e)))}
+          locked={locked}
+          onLock={() => space && void spaceLock(space.id, !locked).then(() => browserState().then(setView)).catch((e) => flash(String(e)))}
+          onUnlockForever={() => space && void spaceUnlockForever(space.id).then(() => browserState().then(setView)).catch((e) => flash(String(e)))}
           onSettings={() => openSettings(inSettings && settingsAt !== "you" ? null : "look")}
           onProfile={() => openSettings(settingsAt === "you" ? null : "you")}
           settings={sideNav ? settingsAt : null}

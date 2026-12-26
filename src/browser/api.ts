@@ -287,6 +287,15 @@ export interface ClearKinds {
   permissions?: boolean;
 }
 
+/** What clearing did in each space: how many are clear, and the names of the ones left as they were. */
+export interface ClearedSpaces {
+  spaces: number;
+  /** Locked, so left alone. */
+  locked: string[];
+  /** The browser engine didn't clear them. */
+  missed: string[];
+}
+
 export interface LinkRule {
   id: string;
   when: "domain" | "contains" | "app";
@@ -562,8 +571,8 @@ export const settingsSet = (settings: BrowserSettings) => invoke<BrowserView>("b
 /** Saves only the fields in `patch`, merged into the current settings (src/browser/settingsSave.ts). */
 export const settingsPatch = (patch: Record<string, unknown>) => invoke<BrowserView>("browser_settings_patch", { patch });
 export const settingsReset = () => invoke<BrowserView>("browser_settings_reset");
-/** Clears browsing data since `sinceMs` (0 = all time); resolves to how many spaces had engine data cleared. */
-export const clearData = (kinds: ClearKinds, sinceMs: number) => invoke<number>("browser_clear_data", { kinds, sinceMs });
+/** Clears browsing data since `sinceMs` (0 = all time); resolves to the spaces that are clear and those that aren't. */
+export const clearData = (kinds: ClearKinds, sinceMs: number) => invoke<ClearedSpaces>("browser_clear_data", { kinds, sinceMs });
 export const pickFolder = (start?: string) => invoke<string | null>("browser_pick_folder", { start: start ?? null });
 // Saved sign-ins (src-tauri/src/browser/passwords.rs). Only user names and counts ever come back:
 // a password goes from Lens's sealed store straight into the page it belongs to.

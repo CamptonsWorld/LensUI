@@ -59,9 +59,9 @@ start "" /min powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden 
 
 rem --- Close any running Lens (stable or Live) and free the dev port ---------------------------
 echo [Lens Live] Closing any running Lens...
-rem Ask Lens to quit the normal way first (it puts Windows back); force only what is left.
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\dev\quit-lens.ps1" >nul 2>&1
-taskkill /F /IM lens-ui.exe >nul 2>&1
+rem Ask Lens to quit the normal way first (it puts Windows back); force only a Lens that is left.
+rem Not taskkill by name: the Claude app and the browsers run lens-ui.exe helpers of their own.
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\dev\quit-lens.ps1" -Force >nul 2>&1
 rem Only Lens's own dev server on port 1420, never whatever else holds it (docs/SAFETY_STANDARDS.md S3).
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\dev\free-dev-port.ps1"
 

@@ -126,9 +126,11 @@ pub(crate) fn panel_now(app: &AppHandle) -> Option<Rect> {
     Some((at.x, at.y, size.width as i32, size.height as i32))
 }
 
-/// The window went without its talk ending (Alt+F4, or something else that hid it).
+/// The window went without its talk ending (Alt+F4, or something else that hid it), or its page
+/// did: with nothing in it, the window no longer says that the microphone is open.
 pub(crate) fn lost(app: &AppHandle) -> bool {
-    up() && !app.get_webview_window(LABEL).is_some_and(|w| w.fast_is_visible().unwrap_or(true))
+    let there = || app.get_webview_window(LABEL).is_some_and(|w| w.fast_is_visible().unwrap_or(true));
+    up() && (crate::app::renderer::is_down(LABEL) || !there())
 }
 
 #[cfg(test)]

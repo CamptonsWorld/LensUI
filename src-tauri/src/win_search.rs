@@ -481,14 +481,11 @@ fn usage_path() -> PathBuf {
     crate::config::config_dir().join("search-usage.json")
 }
 
+/// How `search-usage.json` is kept (keep::file). No second copy: "Clear" removes all there is.
+const USAGE_FILE: crate::keep::file::Rule = crate::keep::file::Rule { copies: crate::keep::file::Copies::None, what: None };
+
 fn usage() -> &'static Mutex<SearchUsage> {
-    USAGE.get_or_init(|| {
-        let loaded = fs::read_to_string(usage_path())
-            .ok()
-            .and_then(|s| serde_json::from_str::<SearchUsage>(&s).ok())
-            .unwrap_or_default();
-        Mutex::new(loaded)
-    })
+    USAGE.get_or_init(|| Mutex::new(crate::keep::file::load_json(&usage_path(), USAGE_FILE)))
 }
 
 pub fn get_search_usage() -> SearchUsage {
@@ -496,20 +493,33 @@ pub fn get_search_usage() -> SearchUsage {
 }
 
 pub fn record_search_usage(key: &str, query: &str) -> Result<(), String> {
-    let snapshot = {
+    {
         let mut u = usage().lock().map_err(|e| e.to_string())?;
         apply_usage(&mut u, key, query, now_secs());
-        u.clone()
-    };
-    let _ = fs::create_dir_all(crate::config::config_dir());
-    let json = serde_json::to_string(&snapshot).map_err(|e| e.to_string())?;
-    fs::write(usage_path(), json).map_err(|e| e.to_string())
+    }
+    // On the save thread, so opening an app never waits for the disk. It writes the counts as they
+    // are when its turn comes: cleared in between, there is nothing to write.
+    crate::config_store::queue_file_save("search-usage.json", || {
+        let now = get_search_usage();
+        if now == SearchUsage::default() {
+            return;
+        }
+        let saved = serde_json::to_vec(&now)
+            .map_err(|e| e.to_string())
+            .and_then(|json| crate::keep::file::save(&usage_path(), USAGE_FILE, &json));
+        if let Err(e) = saved {
+            eprintln!("[Lens Search] could not save what you open most: {e}");
+        }
+    });
+    Ok(())
 }
 
 pub fn clear_search_usage() -> Result<(), String> {
     if let Ok(mut u) = usage().lock() {
         *u = SearchUsage::default();
     }
+    // A save already on its way must not put the file back after it is deleted.
+    crate::config_store::flush_saves(std::time::Duration::from_millis(1000));
     let p = usage_path();
     if p.exists() {
         fs::remove_file(p).map_err(|e| e.to_string())?;

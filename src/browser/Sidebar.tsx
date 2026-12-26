@@ -96,7 +96,11 @@ interface Props {
   onOpenUrl(url: string, background?: boolean): void;
   onChat(id: string): void;
   onCollapse(): void;
+  /** The open space is locked: its tabs aren't listed, and Lens has none to tidy. */
+  locked?: boolean;
   onLock?(): void;
+  /** The space has a lock and is open now: take the lock off for good. */
+  onUnlockForever?(): void;
   onSettings?(): void;
   sleeping?: number;
   media?: { id: string; title: string; url: string; muted: boolean } | null;
@@ -663,7 +667,7 @@ export function Sidebar(props: Props) {
             ))}
           </div>
         ) : null}
-        <LensRow p={p} duplicates={duplicates} />
+        {p.locked ? null : <LensRow p={p} duplicates={duplicates} />}
         <div className="lb-scroll" ref={listRef} role="tablist" aria-orientation="vertical" aria-label="Open tabs" {...bareDrag}>
           <div className="lb-tabs-zone" onDragOver={(e) => e.preventDefault()} onDrop={dropLoose}>
             {sections.map((sec) => (
@@ -743,7 +747,7 @@ export function Sidebar(props: Props) {
                   {s.spaces.map((sp, i) => (
                     <button data-weight="light" key={sp.id} role="menuitemradio" aria-checked={sp.id === s.activeSpace} autoFocus={!youBadge && i === 0} className={sp.id === s.activeSpace ? "is-on" : ""} onClick={() => { setSpaceMenu(false); p.onSpace(sp.id); }}>
                       <span className="lb-tab-title">{spaceLabel(sp.name)}</span>
-                      {sp.locked ? <Lock size={12} className="lb-dim" aria-label="Locked" /> : null}
+                      {sp.locked && !(props.view.unlocked ?? []).includes(sp.id) ? <Lock size={12} className="lb-dim" aria-label="Locked" /> : null}
                       {youBadge && sp.id === s.activeSpace ? <Check size={13} className="lb-you-check" aria-hidden /> : null}
                     </button>
                   ))}
@@ -752,7 +756,10 @@ export function Sidebar(props: Props) {
               <div className="lb-rule" role="separator" />
               <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); p.onNewSpace(); }}><Plus size={13} /> New space</button>
               {p.onLock ? (
-                <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); p.onLock!(); }}>{space?.locked ? <LockOpen size={13} /> : <Lock size={13} />} {space?.locked ? "Unlock this space" : "Lock this space"}</button>
+                <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); p.onLock!(); }}>{p.locked ? <LockOpen size={13} /> : <Lock size={13} />} {p.locked ? "Unlock this space" : "Lock this space"}</button>
+              ) : null}
+              {p.onUnlockForever && space?.locked && !p.locked ? (
+                <button data-weight="light" role="menuitem" onClick={() => { setSpaceMenu(false); p.onUnlockForever!(); }}><LockOpen size={13} /> Remove the lock</button>
               ) : null}
               {fullMenu ? (
                 <>
@@ -866,7 +873,7 @@ export function Sidebar(props: Props) {
               <button data-weight="medium" className="lb-icon-btn sm" aria-label="Close find" onClick={() => { setFind(""); setFindOpen(false); }}><X size={12} /></button>
             </label>
           ) : null}
-          {findOpen || props.proposal ? <LensRow p={p} duplicates={duplicates} /> : null}
+          {!p.locked && (findOpen || props.proposal) ? <LensRow p={p} duplicates={duplicates} /> : null}
 
           <div className="lb-scroll" ref={listRef} role="tablist" aria-orientation="vertical" aria-label="Open tabs" {...bareDrag}>
             <div className="lb-tabs-zone" onDragOver={(e) => e.preventDefault()} onDrop={dropLoose}>

@@ -96,9 +96,56 @@ pub fn delete_lens_data() -> Result<String, String> {
 /// changes, saves the config so nothing is re-applied, and writes what it did to
 /// `%TEMP%\LensUI-uninstall.log`. `--delete-data` also deletes %APPDATA%\LensUI, unless an undo step
 /// failed (its backup lives there). Never starts the shell.
+///
+/// While a Lens setup that puts another version in is open, Windows is given back the same way but
+/// the settings are left as they are: that Lens starts with them.
 pub const REMOVE_CHANGES_FLAG: &str = "--remove-changes";
 pub const DELETE_DATA_FLAG: &str = "--delete-data";
 pub const SHOW_TASKBAR_FLAG: &str = "--show-taskbar";
+
+/// Exists while such a setup is open; Windows drops it with the setup (windows/hooks.nsh). The
+/// .msi's uninstall can't be told any other way, and the setup always removes an .msi install first.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub const SETUP_EVENT: &str = "Local\\LensUI.Setup.v1";
+
+/// What happens to Lens's settings once its changes to Windows are undone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SettingsAfter {
+    /// Deleted with the rest of Lens's data.
+    Delete,
+    /// Kept, with the undone features saved as off, so no later start applies them again.
+    SaveOff,
+    /// Not written at all: another version is about to start with them.
+    Leave,
+}
+
+/// Pure: `undo_failed` keeps the data (the backups live there) even when it was to be deleted.
+pub(crate) fn settings_after(delete_data: bool, undo_failed: bool, setup_open: bool) -> SettingsAfter {
+    match (delete_data, undo_failed, setup_open) {
+        (true, false, _) => SettingsAfter::Delete,
+        (false, _, true) => SettingsAfter::Leave,
+        _ => SettingsAfter::SaveOff,
+    }
+}
+
+#[cfg(windows)]
+fn setup_open() -> bool {
+    use windows::core::HSTRING;
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Threading::{OpenEventW, SYNCHRONIZATION_SYNCHRONIZE};
+    match unsafe { OpenEventW(SYNCHRONIZATION_SYNCHRONIZE, false, &HSTRING::from(SETUP_EVENT)) } {
+        Ok(h) => {
+            let _ = unsafe { CloseHandle(h) };
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+#[cfg(not(windows))]
+fn setup_open() -> bool {
+    false
+}
 
 /// Checked first thing at startup (lib.rs): if this process is the uninstall helper, run and exit.
 pub fn early_exit_code() -> Option<i32> {
@@ -117,16 +164,24 @@ pub fn early_exit_code() -> Option<i32> {
     let mut cfg = crate::config::load_config();
     let mut steps = remove_all_lens_changes(&mut cfg);
     let blocked = if delete_data { data_deletion_blocked(&steps) } else { None };
-    if delete_data && blocked.is_none() {
-        let res = delete_lens_data();
-        steps.push(UninstallStep { step: "Lens data".into(), ok: res.is_ok(), detail: res.unwrap_or_else(|e| e) });
-    } else {
-        if let Some(why) = blocked {
-            steps.push(UninstallStep { step: "Lens data".into(), ok: false, detail: why });
+    match settings_after(delete_data, blocked.is_some(), setup_open()) {
+        SettingsAfter::Delete => {
+            let res = delete_lens_data();
+            steps.push(UninstallStep { step: "Lens data".into(), ok: res.is_ok(), detail: res.unwrap_or_else(|e| e) });
         }
-        crate::failsafe::features::release_overrides();
-        if let Err(e) = crate::config::save_config(&cfg) {
-            steps.push(UninstallStep { step: "Save settings".into(), ok: false, detail: e });
+        SettingsAfter::Leave => steps.push(UninstallStep {
+            step: "Settings".into(),
+            ok: true,
+            detail: "Left as they are for the version being installed.".into(),
+        }),
+        SettingsAfter::SaveOff => {
+            if let Some(why) = blocked {
+                steps.push(UninstallStep { step: "Lens data".into(), ok: false, detail: why });
+            }
+            crate::failsafe::features::release_overrides();
+            if let Err(e) = crate::config::save_config(&cfg) {
+                steps.push(UninstallStep { step: "Save settings".into(), ok: false, detail: e });
+            }
         }
     }
     let log = uninstall_log(&steps);

@@ -7,6 +7,7 @@
 //! * `icons`  — real favicons, fetched by the core and handed to the frame as data URLs.
 //! * `net`    — the only way Lens Browser's own code reaches the network (lists, icons).
 //! * `store`  — files under %APPDATA%\LensUI\browser\.
+//! * `profiles` — the folders of removed spaces: marked, then deleted once the engine lets go.
 //! * `host`   — the frame window, WebView2 child webviews and the page agent bridge.
 //! * `page_events` — what a tab's page tells Lens: new windows, moves inside a page, sound.
 //! * `prefs`  — privacy, site defaults, passwords, downloads, start-up and accessibility settings.
@@ -40,6 +41,7 @@ pub mod passwords;
 pub mod permissions;
 pub mod popup;
 pub mod prefs;
+pub mod profiles;
 pub mod save_ask;
 pub mod secure;
 pub mod settings_patch;

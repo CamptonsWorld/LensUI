@@ -17,10 +17,21 @@ export function recClock(ms: number): string {
   return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
+/** Lens has something to say about how the recording ended, beyond "Saved" and "Saving…". */
+const hasNews = (message?: string) => !!message && message !== "Saved" && !message.endsWith("…");
+
+/** What the bar says about a recording that is over. The length is what the file really holds. */
+export function resultLine(st: { path?: string | null; message?: string; elapsedMs: number }, name: string): string {
+  if (!st.path) return st.message || "Nothing was saved.";
+  if (!hasNews(st.message)) return `Saved · ${recClock(st.elapsedMs)} · ${name}`;
+  return st.elapsedMs > 0 ? `Saved ${recClock(st.elapsedMs)}. ${st.message}` : st.message!;
+}
+
 /** The recording bar's width (96-dpi px) for what it shows. */
-export function barWidth(st: { recording: boolean; needsFfmpeg: boolean } | null, trimming: boolean): number {
+export function barWidth(st: { recording: boolean; needsFfmpeg: boolean; message?: string } | null, trimming: boolean): number {
   if (!st) return 340;
   if (st.needsFfmpeg) return 470;
   if (st.recording) return 340;
-  return trimming ? 420 : 470;
+  if (trimming) return 420;
+  return hasNews(st.message) ? 700 : 470; // a sentence has to fit: the bar has no room for a tooltip
 }

@@ -1695,13 +1695,14 @@ pub(crate) fn spawn_watcher(
                             busy = true;
                         }
 
-                        // Click-through everywhere except over the visible dock pill (or when context menu/search/hover card is open).
+                        // Click-through everywhere except over the visible dock pill and what is open beside
+                        // it, like the voice question's Yes and No (or when context menu/search/hover card is open).
                         // A Dock whose page is down (app/renderer.rs) takes no clicks, menu or not.
                         let page_down = crate::app::renderer::is_down("dock");
                         if page_down && menu_open {
                             *bg_dock_menu_open.lock().unwrap_or_else(|e| e.into_inner()) = false;
                         }
-                        let want_ignore = page_down || (!menu_open && (!dock_visible || !cursor_over_pill));
+                        let want_ignore = page_down || (!menu_open && (!dock_visible || !(cursor_over_pill || cursor_over_dock_window)));
                         // Applied every pass: `set_click_through` reads the window's real style
                         // and only writes when it differs, so a style something else rewrote (a
                         // show after a hide) is put right on the next pass instead of being

@@ -115,7 +115,7 @@ Copy follows VOICE_AND_STYLE §8: spaces keep "separate sign-ins", tabs "sleep",
 | Tracking level | `trackingLevel` | per profile, every live tab and each new one (`browser/prefs.rs`) |
 | Do Not Track and GPC | `doNotTrack` | request headers in the request filter + `navigator.globalPrivacyControl` in the page |
 | HTTPS first | `httpsFirst` | navigation check upgrades `http://` (not localhost or LAN) |
-| Unsafe-site check | `safeBrowsing` | engine reputation check per tab |
+| Unsafe-site check | `safeBrowsing` | engine reputation check per tab, from its next page; the engine always starts with the check available (`host.rs` `SPACE_ARGS`) |
 | JavaScript | `javascript` | engine script switch per tab (Lens's own page helpers still run) |
 | Save passwords, fill forms | `savePasswords`, `autofill` | per profile |
 | Download folder, ask each time | `downloadFolder`, `askWhereToSave` | download handler (save dialog when asked) |
@@ -126,7 +126,7 @@ Copy follows VOICE_AND_STYLE §8: spaces keep "separate sign-ins", tabs "sleep",
 | Link address when pointing | `statusBar` | engine status bar per tab |
 | Pinch and swipe | `pinchZoom`, `swipeNav` | engine switches per tab |
 | Default for each site permission | `permissionDefaults` | `permissions::decide` before asking |
-| Clear browsing data | command | engine clear per profile of each live space + Lens history, downloads list, permissions |
+| Clear browsing data | command | engine clear in every space (a blank page where no tab is open; locked spaces are skipped and named) + Lens history, downloads list, permissions |
 | Reset | command | settings back to defaults, keeps tabs, spaces, bookmarks, history |
 
 All new fields are `#[serde(default)]`, so older `state.json` files still load.

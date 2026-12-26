@@ -16,6 +16,7 @@ use super::recent::RecentTarget;
 use super::stitch::Img;
 use crate::clip::seal::{self, platform_sealer, Sealer};
 use crate::clip::store;
+use crate::keep::file::{self, Copies, Rule};
 
 pub fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
@@ -185,13 +186,15 @@ pub fn pin_count() -> usize {
 
 // ------------------------------------------------------------------------------------ recent
 
+/// How the recent apps list is kept (keep::file). No second copy: "Clear" removes all there is.
+const RECENT_FILE: Rule = Rule { copies: Copies::None, what: None };
+
 pub fn load_recent() -> Vec<RecentTarget> {
-    fs::read(recent_path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    file::load_json(&recent_path(), RECENT_FILE)
 }
 
 pub fn save_recent(list: &[RecentTarget]) -> Result<(), String> {
-    fs::create_dir_all(snip_dir()).map_err(|e| e.to_string())?;
-    fs::write(recent_path(), serde_json::to_vec(list).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
+    file::save(&recent_path(), RECENT_FILE, &serde_json::to_vec(list).map_err(|e| e.to_string())?)
 }
 
 pub fn clear_recent() -> Result<(), String> {
@@ -209,21 +212,12 @@ fn library_lock() -> &'static Mutex<Option<Library>> {
 pub fn with_library<R>(f: impl FnOnce(&mut Library) -> (R, bool)) -> R {
     let mut guard = library_lock().lock().unwrap_or_else(|e| e.into_inner());
     if guard.is_none() {
-        let lib = match store::load_sealed::<Library>(sealer(), &index_path()) {
-            Ok(Some(l)) => l,
-            Ok(None) => Library::default(),
-            Err(e) => {
-                eprintln!("[Lens Snip] history index unreadable, starting empty: {e}");
-                store::quarantine(&index_path());
-                Library::default()
-            }
-        };
-        *guard = Some(lib);
+        *guard = Some(store::load_kept::<Library>(sealer(), &index_path(), "your snip history").unwrap_or_default());
     }
     let lib = guard.as_mut().expect("library loaded above");
     let (r, changed) = f(lib);
     if changed {
-        if let Err(e) = store::save_sealed(sealer(), &index_path(), lib) {
+        if let Err(e) = store::save_kept(sealer(), &index_path(), lib) {
             eprintln!("[Lens Snip] could not save history: {e}");
         }
     }

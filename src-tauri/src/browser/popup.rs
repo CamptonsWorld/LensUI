@@ -88,7 +88,11 @@ pub fn open(app: &AppHandle, url: &Url, features: NewWindowFeatures) -> Option<W
     if let Some(owner) = app.get_window(super::host::FRAME_LABEL).and_then(|w| w.hwnd().ok()) {
         b = b.parent_raw(owner);
     }
-    b.build().ok()
+    let engine = super::prefs::EnginePrefs::of(&super::host::rt().state.settings.prefs);
+    let window = b.build().ok()?;
+    // The page comes after this returns, so the switches in Settings hold for it too.
+    super::prefs::win::apply(window.as_ref(), engine);
+    Some(window)
 }
 
 #[cfg(test)]

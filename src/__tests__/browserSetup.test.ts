@@ -63,7 +63,7 @@ describe("browser setup", () => {
     for (const e of SEARCH_ENGINES) expect("letter" in e).toBe(false);
   });
   test("what Lens Browser sends is spelled out", () => {
-    expect(SENDS.map((s) => s.to)).toEqual(["easylist.to", "the site you visited", "github.com (Lens releases)"]);
+    expect(SENDS.map((s) => s.to)).toEqual(["easylist.to", "the site you visited", "Microsoft", "github.com (Lens releases)"]);
   });
   test("everything that shapes the look can be set in setup and lands on Done (2026-12-07, Campton)", () => {
     const d0 = initialDraft(base);

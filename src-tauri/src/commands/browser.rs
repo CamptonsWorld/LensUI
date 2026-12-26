@@ -14,6 +14,8 @@ use tauri::AppHandle;
 use crate::browser::gating::{self, Capabilities, Decision, PageAction, Risk};
 use crate::browser::host::{self, rt, BrowserView, Download, Viewport};
 use crate::browser::model::{classify_address, Address, BrowserSettings, HistoryEntry};
+use crate::browser::profiles;
+use crate::keep::file::{self, Copies, Rule};
 
 use crate::blocking::run_blocking_res as blocking;
 
@@ -180,9 +182,8 @@ pub fn browser_shareable_url(tab: String) -> Option<String> {
     let info = {
         let r = rt();
         r.state.tab(&tab).map(|t| {
-            let space = r.state.spaces.iter().find(|s| s.id == t.space_id);
-            let locked = space.map_or(false, |s| s.locked && !r.unlocked.contains(&s.id));
-            (t.url.clone(), space.map(|s| s.name.clone()), locked)
+            let space = r.state.spaces.iter().find(|s| s.id == t.space_id).map(|s| s.name.clone());
+            (t.url.clone(), space, r.state.tab_locked(&t.id, &r.unlocked))
         })
     };
     let policy = crate::control::lens::grants().lock().unwrap_or_else(|e| e.into_inner()).memory.clone();
@@ -580,10 +581,15 @@ pub async fn browser_space_set(app: AppHandle, id: String, name: String, color: 
 #[tauri::command]
 pub async fn browser_space_remove(app: AppHandle, id: String) -> Result<BrowserView, String> {
     blocking(move || {
-        let closed = rt().state.remove_space(&id)?;
+        let (before, closed) = {
+            let mut r = rt();
+            (profiles::folders(&r.state), r.state.remove_space(&id)?)
+        };
         for t in closed {
             host::close_view(&t);
         }
+        // Its cookies and sign-ins go too, once the engine has let go of them.
+        profiles::retire(&before, &rt().state);
         changed(&app)
     })
     .await
@@ -632,7 +638,7 @@ pub async fn browser_bookmark_toggle(app: AppHandle) -> Result<bool, String> {
     blocking(move || {
         let (url, title) = {
             let r = rt();
-            let t = r.state.active_tab.as_deref().and_then(|t| r.state.tab(t)).ok_or("No page is open.")?;
+            let t = r.state.active_tab.as_deref().and_then(|t| r.state.tab(t)).filter(|t| !r.state.space_locked(&t.space_id, &r.unlocked)).ok_or("No page is open.")?;
             (t.url.clone(), t.title.clone())
         };
         let on = rt().state.toggle_bookmark(&url, &title, host::now());
@@ -791,28 +797,13 @@ fn apply_prefs_to_open_tabs() {
 }
 
 /// Settings › Privacy › Clear browsing data. Engine data (cookies, cache, saved passwords and
-/// forms) is cleared in every space that has a tab open; Lens's own history, downloads list and
-/// site answers are cleared directly. Returns how many spaces the engine data was cleared in.
+/// forms) is cleared in every space, with or without a tab open, except locked ones; Lens's own
+/// history, downloads list and site answers are cleared directly. Returns how many spaces are
+/// clear, and the names of those that aren't, so the screen can say so.
 #[tauri::command]
-pub async fn browser_clear_data(app: AppHandle, kinds: crate::browser::prefs::ClearKinds, since_ms: u64) -> Result<usize, String> {
+pub async fn browser_clear_data(app: AppHandle, kinds: crate::browser::prefs::ClearKinds, since_ms: u64) -> Result<host::ClearedSpaces, String> {
     blocking(move || {
-        let mut spaces = 0usize;
-        if kinds.engine_any() {
-            let (views, tabs) = {
-                let r = rt();
-                (r.views.clone(), r.state.tabs.clone())
-            };
-            let mut seen = std::collections::HashSet::new();
-            for (tab_id, view) in views {
-                let profile = tabs.iter().find(|t| t.id == tab_id).and_then(|t| rt().state.spaces.iter().find(|s| s.id == t.space_id).map(|s| s.profile.clone()));
-                if let Some(p) = profile {
-                    if seen.insert(p) {
-                        crate::browser::prefs::win::clear(&view, kinds, since_ms);
-                        spaces += 1;
-                    }
-                }
-            }
-        }
+        let cleared = if kinds.engine_any() { host::clear_spaces(kinds, since_ms) } else { host::ClearedSpaces::default() };
         {
             let mut r = rt();
             if kinds.history {
@@ -838,7 +829,7 @@ pub async fn browser_clear_data(app: AppHandle, kinds: crate::browser::prefs::Cl
             let _ = app.emit(host::EVT_DOWNLOADS, rt().downloads.clone());
         }
         host::emit_state(&app);
-        Ok(spaces)
+        Ok(cleared)
     })
     .await
 }
@@ -1710,14 +1701,15 @@ pub async fn browser_import_undo(app: AppHandle, id: String) -> Result<BrowserVi
         let mut all = load_receipts();
         let at = all.iter().position(|r| r.id == id).ok_or("That import was already removed.")?;
         let receipt = all.remove(at);
-        let closed = {
+        let (before, closed) = {
             let mut r = rt();
             let r = &mut *r;
-            crate::browser::import::receipt::undo(&mut r.state, &mut r.history, &receipt)
+            (profiles::folders(&r.state), crate::browser::import::receipt::undo(&mut r.state, &mut r.history, &receipt))
         };
         for tab in &closed {
             host::close_view(tab);
         }
+        profiles::retire(&before, &rt().state);
         {
             let r = rt();
             let _ = crate::browser::store::save_history_to(&crate::browser::store::history_path(), &r.history);
@@ -1735,7 +1727,10 @@ pub async fn browser_import_undo(app: AppHandle, id: String) -> Result<BrowserVi
 #[tauri::command]
 pub async fn browser_reopen_closed(app: AppHandle) -> Result<BrowserView, String> {
     blocking(move || {
-        rt().state.reopen_closed(host::now()).ok_or("Nothing to reopen.")?;
+        {
+            let r = &mut *rt();
+            r.state.reopen_closed(host::now(), &r.unlocked).ok_or("Nothing to reopen.")?;
+        }
         changed(&app)
     })
     .await
@@ -1772,7 +1767,7 @@ pub struct ArchivedTab {
     pub space: String,
 }
 
-/// Archived tabs, newest first, optionally filtered by text.
+/// Archived tabs, newest first, optionally filtered by text. None of a locked space.
 #[tauri::command]
 pub fn browser_archived(query: Option<String>) -> Vec<ArchivedTab> {
     let r = rt();
@@ -1782,7 +1777,7 @@ pub fn browser_archived(query: Option<String>) -> Vec<ArchivedTab> {
         .tabs
         .iter()
         .filter_map(|t| {
-            let at = t.archived_ms?;
+            let at = t.archived_ms.filter(|_| !r.state.space_locked(&t.space_id, &r.unlocked))?;
             (q.is_empty() || t.url.to_lowercase().contains(&q) || t.title.to_lowercase().contains(&q)).then(|| ArchivedTab {
                 id: t.id.clone(),
                 url: t.url.clone(),
@@ -1876,8 +1871,9 @@ pub async fn browser_media(tab: String, action: String) -> Result<Value, String>
     .await
 }
 
-/// Locks or unlocks a space. Unlocking asks Windows Hello when it's set up; without Hello a
-/// locked space simply stays hidden until you unlock it here.
+/// Locks or unlocks a space. Locking closes its pages, and none is made again until it is
+/// unlocked (`host::shown`). Unlocking asks Windows Hello when it's set up; without Hello a
+/// locked space simply stays hidden until you unlock it here. Its page opens again right away.
 #[tauri::command]
 pub async fn browser_space_lock(app: AppHandle, id: String, lock: bool) -> Result<String, String> {
     blocking(move || {
@@ -1892,6 +1888,15 @@ pub async fn browser_space_lock(app: AppHandle, id: String, lock: bool) -> Resul
             for t in &ids {
                 host::close_view(t);
                 rt().state.mark_sleeping(t, None);
+            }
+            // Its pages outside the tabs go too: the link preview and pop-up windows. Lens doesn't
+            // keep which space those came from, so they close for every space.
+            host::close_glance();
+            use tauri::Manager;
+            for (label, w) in app.webview_windows() {
+                if label.starts_with(crate::browser::popup::LABEL_PREFIX) {
+                    let _ = w.close();
+                }
             }
             changed(&app)?;
             return Ok("locked".into());
@@ -1954,13 +1959,20 @@ mod hello {
 /// Local notes for a page (any page, including PDFs), kept in %APPDATA%\LensUI\browser\notes.json.
 #[tauri::command]
 pub fn browser_notes_get(url: String) -> String {
-    notes_load().get(&notes_key(&url)).cloned().unwrap_or_default()
+    notes_load(&notes_path()).get(&notes_key(&url)).cloned().unwrap_or_default()
 }
 
 #[tauri::command]
 pub fn browser_notes_set(url: String, text: String) -> Result<(), String> {
-    let mut all = notes_load();
-    let key = notes_key(&url);
+    note_save(&notes_path(), &url, &text)
+}
+
+/// Its copy holds the same notes: one that is deleted is gone from both.
+const PAGE_NOTES: Rule = Rule { copies: Copies::Same, what: Some("your page notes") };
+
+fn note_save(path: &std::path::Path, url: &str, text: &str) -> Result<(), String> {
+    let mut all = notes_load(path);
+    let key = notes_key(url);
     if text.trim().is_empty() {
         all.remove(&key);
     } else {
@@ -1969,19 +1981,19 @@ pub fn browser_notes_set(url: String, text: String) -> Result<(), String> {
     if all.len() > 2000 {
         return Err("Too many page notes; remove some first.".into());
     }
-    let path = crate::browser::store::dir().join("notes.json");
-    let _ = std::fs::create_dir_all(crate::browser::store::dir());
-    let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, serde_json::to_vec(&all).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, &path).map_err(|e| e.to_string())
+    file::save(path, PAGE_NOTES, &serde_json::to_vec(&all).map_err(|e| e.to_string())?)
+}
+
+fn notes_path() -> std::path::PathBuf {
+    crate::browser::store::dir().join("notes.json")
 }
 
 fn notes_key(url: &str) -> String {
     url.split('#').next().unwrap_or(url).chars().take(2048).collect()
 }
 
-fn notes_load() -> std::collections::BTreeMap<String, String> {
-    std::fs::read(crate::browser::store::dir().join("notes.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+fn notes_load(path: &std::path::Path) -> std::collections::BTreeMap<String, String> {
+    file::load_json(path, PAGE_NOTES)
 }
 
 /// Moves keyboard focus into the page (Take over).
@@ -2279,4 +2291,29 @@ pub async fn browser_make_default() -> Result<DefaultBrowserStatus, String> {
 #[tauri::command]
 pub async fn browser_unregister_default() -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(crate::browser::default_browser::unregister).await.map_err(|e| e.to_string())?
+}
+
+#[cfg(test)]
+mod page_note_tests {
+    use super::*;
+
+    #[test]
+    fn a_page_note_never_costs_the_others() {
+        let dir = std::env::temp_dir().join(format!("lens-page-notes-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("notes.json");
+        note_save(&path, "https://a.test/#top", "one").unwrap();
+        note_save(&path, "https://b.test/", "two").unwrap();
+        // Something else wrote over the file: the copy has both, and so does the file after the next note.
+        std::fs::write(&path, b"{ \"https://a").unwrap();
+        note_save(&path, "https://c.test/", "three").unwrap();
+        assert_eq!(notes_load(&path).into_values().collect::<Vec<_>>(), ["one", "two", "three"]);
+        // A note that is deleted is in neither.
+        note_save(&path, "https://b.test/", " ").unwrap();
+        for file in std::fs::read_dir(&dir).unwrap().flatten().filter(|f| !f.file_name().to_string_lossy().contains(".unreadable-")) {
+            assert!(!std::fs::read_to_string(file.path()).unwrap().contains("two"), "{:?}", file.file_name());
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

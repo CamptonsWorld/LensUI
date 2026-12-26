@@ -109,28 +109,21 @@ fn needs_load(s: &Service) -> bool {
 
 /// Reads and unseals the saved history. Slow for a big history (disk, DPAPI, parsing), so it
 /// takes no lock.
-fn read_saved() -> Result<Option<ClipHistory>, String> {
-    store::load_sealed::<ClipHistory>(sealer(), &history_path())
+fn read_saved() -> Option<ClipHistory> {
+    store::load_kept(sealer(), &history_path(), "your clipboard history")
 }
 
 /// Puts what [`read_saved`] found in place.
-fn install(s: &mut Service, read: Result<Option<ClipHistory>, String>) {
+fn install(s: &mut Service, read: Option<ClipHistory>) {
     s.loaded = true;
     // Whatever the session history held stays out of the saved one: it was promised to be
     // memory-only. The saved history starts from what is on disk.
     s.history = ClipHistory::default();
-    match read {
-        Ok(Some(mut h)) => {
-            h.paused_until_ms = 0;
-            h.ignore_next = false;
-            h.prune(&s.settings, now_ms());
-            s.history = h;
-        }
-        Ok(None) => {}
-        Err(e) => {
-            eprintln!("[Lens Clip] history unreadable ({e}); starting empty and keeping the old file aside.");
-            store::quarantine(&history_path());
-        }
+    if let Some(mut h) = read {
+        h.paused_until_ms = 0;
+        h.ignore_next = false;
+        h.prune(&s.settings, now_ms());
+        s.history = h;
     }
 }
 
@@ -199,7 +192,7 @@ pub fn save_now() {
     if !enabled {
         return;
     }
-    if let Err(e) = store::save_sealed(sealer(), &history_path(), &snapshot) {
+    if let Err(e) = store::save_kept(sealer(), &history_path(), &snapshot) {
         eprintln!("[Lens Clip] could not save history: {e}");
     }
 }
@@ -250,7 +243,7 @@ pub fn on_capture(cap: Capture) -> PushOutcome {
 /// Wipes the history in memory and on disk.
 pub fn wipe() -> Result<(), String> {
     with(|h, _| *h = ClipHistory::default());
-    store::remove_owned(&history_path())?;
+    store::remove_kept(&history_path())?;
     notify();
     Ok(())
 }
@@ -271,7 +264,7 @@ mod tests {
         let mut saved = ClipHistory::default();
         let clip = Capture { text: Some("kept from last time".into()), ..Default::default() };
         assert!(matches!(saved.push(clip, &on, now_ms()), PushOutcome::Added(_)));
-        store::save_sealed(sealer(), &history_path(), &saved).expect("the history file is written");
+        store::save_kept(sealer(), &history_path(), &saved).expect("the history file is written");
         {
             let mut s = service().lock().unwrap_or_else(|p| p.into_inner());
             s.settings = on.clone();
@@ -296,6 +289,6 @@ mod tests {
 
         replace_settings(ClipSettings::default());
         assert!(!is_enabled());
-        store::remove_owned(&history_path()).expect("the test's history file is removed");
+        store::remove_kept(&history_path()).expect("the test's history file is removed");
     }
 }

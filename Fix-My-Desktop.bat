@@ -6,9 +6,11 @@ rem It never closes Explorer (docs/SAFETY_STANDARDS.md).
 rem Your settings in %APPDATA%\LensUI are left alone.
 title Lens - Fix my desktop
 echo [Lens] Closing Lens...
-rem Ask Lens to quit the normal way first (it puts Windows back); force only what is left.
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\dev\quit-lens.ps1" >nul 2>&1
-taskkill /F /IM lens-ui.exe >nul 2>&1
+rem Ask Lens to quit the normal way first (it puts Windows back); end by force only a Lens that stays.
+rem Not taskkill by name: the Claude app and the browsers run lens-ui.exe helpers of their own.
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\dev\quit-lens.ps1" -Force >nul 2>&1
+rem Only when that couldn't be done.
+if not "%errorlevel%"=="0" taskkill /F /IM lens-ui.exe >nul 2>&1
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\dev\free-dev-port.ps1"
 
 echo [Lens] Stopping Lens from starting at sign-in...

@@ -129,7 +129,8 @@ the headless parity harness or CI's Windows runner, not yet by hand on a real PC
   AAA §2.2).
 - History: search, grouped by day, remove one, clear last hour / all — works (`Lists.tsx`).
 - Session restore after crash (atomic `state.json`, tabs come back asleep) — works (`store.rs`;
-  unreadable file is kept as `*.unreadable`, test in `store.rs`).
+  a damaged file is kept as `state.json.unreadable-<time>` and `state.json.bak` is used, tests in
+  `store.rs`).
 
 ### 2.7 AI panel and agent
 - Ask about the page, quick actions, streaming, stop, retry, copy, add to Shelf — works

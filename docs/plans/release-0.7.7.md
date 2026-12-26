@@ -22,10 +22,15 @@ Campton's PC every day is not what strangers get.
 Only fixes. Each is one pull request into `release/0.7.7`. It goes in once the full Windows check has
 passed on it and Campton has said yes, because every merge restarts Campton's Lens.
 
-1. **The small problems found on 25 December.** Reminders on weekdays, "What did I miss?" by voice, a
+1. **The small problems found on 25 December. In.** Reminders on weekdays, "What did I miss?" by voice, a
    shutdown notice that only Stop puts away, Skip in setup, and words that named a page Lens no longer has.
 2. **The fixes from December's read-through of all of Lens**, in four pull requests. Each takes the
-   lines it fixes off the [known issues](../tester/known-issues.json).
+   lines it fixes off the [known issues](../tester/known-issues.json). What each one brings is in
+   [whole-app-fixes.md](whole-app-fixes.md).
+   - Safe and private: what you save stays saved, and what you lock stays locked. **In.**
+   - Never stuck
+   - Everyday glitches
+   - Lighter at rest
 3. **What the tries below turn up.**
 
 ## It can go out when
@@ -104,6 +109,15 @@ you talk.
 | Turn on a contrast theme in Windows, and open Settings | You can see every switch, slider and key | |
 | In Settings, pick a theme and press Undo | Your look is back as it was | |
 | In Lens Browser: right-click, Copy, Paste, Save image and Save link on a site you are signed in to | Each works with the mouse and with the keyboard, and the files open | |
+
+**From December's read-through**
+
+| Do | It's right when | Result |
+|---|---|---|
+| Record ten minutes in Lens Snip, and end Lens in Task Manager halfway | The video plays up to where it stopped | |
+| Start a talk with Lens, then press `Win+L` | The talk is over when you come back | |
+| Lock a space in Lens Browser, and restart Lens | It is still locked, and shows no tab until you unlock it | |
+| Make a backup, change your theme and a window rule, then restore it | Both are back as they were | |
 
 **Left over from 0.7.6**
 

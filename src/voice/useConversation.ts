@@ -213,7 +213,7 @@ export function useConversation() {
           dispatch({ kind: "unseen", unseen: false });
         }
         if (p.muted !== st.current.muted) dispatch({ kind: "muted", muted: p.muted });
-        dispatch({ kind: "voice", phase: p.phase, mic: p.listening });
+        dispatch({ kind: "voice", phase: p.phase, mic: p.listening, paused: p.paused_reason });
       }),
       listen<{ level: number }>(VOICE_EVENTS.level, (e) => setLevels((l) => [...l.slice(1), Math.max(0, Math.min(1, e.payload.level || 0))])),
       listen<VoiceHeardEvent>(VOICE_EVENTS.heard, (e) => {

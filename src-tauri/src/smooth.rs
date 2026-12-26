@@ -208,7 +208,7 @@ pub fn save(report: serde_json::Value) -> Result<String, String> {
         "chunks": raw.chunks,
     });
     let text = serde_json::to_string(&doc).map_err(|e| e.to_string())?;
-    std::fs::write(&path, text).map_err(|e| e.to_string())?;
+    crate::win_backup::write_atomic(&path, text.as_bytes())?;
     Ok(path.to_string_lossy().to_string())
 }
 

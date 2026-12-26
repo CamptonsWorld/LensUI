@@ -63,15 +63,37 @@ Until the first submission is accepted, the README keeps saying winget comes lat
 ## Installer smoke test
 
 `.github/workflows/installer.yml` builds both installers and runs `tools/installer/smoke.ps1` on a
-clean `windows-latest` runner: silent install, first launch, install over a running Lens,
-uninstall with Lens running (the uninstaller must run `lens-ui.exe --remove-changes` with no
-failed step, and `tools/e2e/probe.ps1` must find Windows as it was), then the MSI. It runs on pull
+clean `windows-latest` runner: silent install, first launch, install over a running Lens, the
+wizard's **Uninstall before installing** (settings must survive it), uninstall with Lens running (the
+uninstaller must run `lens-ui.exe --remove-changes` with no failed step, and `tools/e2e/probe.ps1`
+must find Windows as it was), the MSI, then **Uninstall Lens completely** (none of Lens's folders or
+keys may be left). It runs on pull
 requests that touch the installer, on every `v*` tag, monthly, and by hand (Actions › installer ›
 Run workflow). Screenshots, logs and the installers are uploaded as the `installer-smoke` artifact.
 Still test on a real Windows 11 VM before publishing: the runner is Windows Server.
 
 The installer look lives in `src-tauri/windows/` (BMPs drawn by `tools/installer/make_art.py`) and
 its behaviour in `src-tauri/windows/hooks.nsh`.
+
+### Running a setup over another version
+
+Running a setup by hand keeps settings and the changes Lens made to Windows, as an in-app update does:
+
+- **Upgrade.** The wizard installs over the version already there and doesn't ask about it. This
+  works from any older version. Picking another folder takes the old copy off first, with what named
+  that folder: the Claude app connection, the browser link, right-click entries, lens:// links and
+  the default browser are set again in Settings.
+- **Downgrade.** The wizard still asks. From 0.7.7 on both answers keep settings: an uninstaller
+  that a setup runs in place (`_?=<folder>`) counts as an update. Pressing **Cancel** after the old
+  version was taken off gives Windows back and leaves the settings.
+- **Same version.** **Uninstall** on that page is a real uninstall.
+- **From the .msi.** The setup always removes the .msi first, so Windows is given back. From an .msi of
+  0.7.7 or later the settings stay as they were, and Lens applies them again when it starts.
+
+An uninstall from Windows Settings or the Start menu, a silent one (`/S`), and one with **Delete the
+application data** ticked (or `/DELETEAPPDATA`) always undo every change. The wizard's part hangs on
+Tauri's installer template (tauri-cli 2.12.6): after a tauri-cli update, run a setup over an older
+Lens once and check that **Next** on the first page goes to the folder page.
 
 ## Cutting a release
 
@@ -237,8 +259,10 @@ If any step fails, Lens stays as it was and says why in plain words (the build's
 
 ### Rollback
 
-1. Download the previous version's `.exe` (or `.msi`) from the Releases page and run it. It installs
-   over the newer version; settings in `%APPDATA%\LensUI` are kept.
+1. Download the previous version's `.exe` (or `.msi`, if Lens was installed from one) from the
+   Releases page and run it. If the version you're leaving is older than 0.7.7, pick
+   **Do not uninstall** when it asks, because that version's uninstaller turns Lens's features off.
+   From 0.7.7 on, settings in `%APPDATA%\LensUI` are kept whichever you pick.
 2. Set Updates to **Off** so it doesn't upgrade again, until the fixed version is out.
 3. If Lens won't start at all, **Give Windows back** in the Start menu's Lens folder puts Windows back
    first (a copy built from source has `Restore-Windows-Shell.bat` and `Restore-Windows-Taskbar.bat`).
