@@ -50,7 +50,7 @@ pub(crate) fn import_backup_cmd(
             crate::buddy::restored(&app);
         }
         // As if each of them had just been changed in Settings: window buttons, tiling, shortcuts and all.
-        crate::commands::theme::apply_config(&app, config::load_config_for_run());
+        crate::commands::theme::put_in_place(&app, config::load_config_for_run());
         Ok(report)
     })
 }
@@ -115,7 +115,7 @@ mod tests {
     fn a_restored_backup_is_applied_like_any_change() {
         let src = include_str!("backup.rs");
         let restore = src.split("fn import_backup_cmd(").nth(1).and_then(|s| s.split("fn remove_all_lens_changes_cmd(").next()).unwrap();
-        assert!(restore.contains("apply_config(&app, config::load_config_for_run())"));
+        assert!(restore.contains("put_in_place(&app, config::load_config_for_run())"));
         assert!(!restore.contains("config::replace("));
     }
 }

@@ -239,7 +239,7 @@ impl Stores for LensDesktop {
     fn restore(&self, store: &str, value: Value) -> Result<(), String> {
         if store == "config" {
             // Every value is here, so the theme pack must not be applied over them again.
-            crate::commands::theme::apply_config(&self.app, from(value, "Lens")?);
+            crate::commands::theme::put_in_place(&self.app, from(value, "Lens")?);
             return Ok(());
         }
         self.write(store, value)

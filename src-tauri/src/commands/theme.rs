@@ -156,9 +156,24 @@ fn buttons_changed(prev: &LensConfig, new: &LensConfig) -> bool {
     prev.window_controls != new.window_controls || prev.theme.border_radius != new.theme.border_radius
 }
 
-/// What a settings save changes: Lens follows the new values, the snapshot is published, the
-/// write is queued and every window hears `lens://config-updated`. Returns the saved settings.
-pub(crate) fn apply_config(app: &AppHandle, new_config: LensConfig) -> std::sync::Arc<LensConfig> {
+/// Pure: whether the Dock's pins are the same ones in another order. Somebody who does that in Lens chose
+/// their own: from then on Lens keeps it instead of following the Windows taskbar's (B-22).
+fn reordered(prev: &LensConfig, new: &LensConfig) -> bool {
+    let ids = |c: &LensConfig| c.dock.pinned_apps.iter().map(|a| a.id.clone()).collect::<Vec<_>>();
+    crate::win_pin_order::is_reorder(&ids(prev), &ids(new))
+}
+
+/// A change to the settings by a person, or by Lens or an AI for them: [`put_in_place`], and what a new order
+/// of the Dock's pins means.
+pub(crate) fn apply_config(app: &AppHandle, mut new_config: LensConfig) -> std::sync::Arc<LensConfig> {
+    new_config.dock.pins_user_ordered |= reordered(&config::snapshot(), &new_config);
+    put_in_place(app, new_config)
+}
+
+/// What new settings change: Lens follows them, the snapshot is published, the write is queued and every
+/// window hears `lens://config-updated`. Returns the saved settings. A backup and Undo come here directly:
+/// they bring back all of what was, also who orders the Dock.
+pub(crate) fn put_in_place(app: &AppHandle, new_config: LensConfig) -> std::sync::Arc<LensConfig> {
     let app = app.clone();
     let mut new_config = new_config;
     let prev_config = config::snapshot();
@@ -170,16 +185,6 @@ pub(crate) fn apply_config(app: &AppHandle, new_config: LensConfig) -> std::sync
     };
     if startup_blocked.is_some() {
         new_config.func.run_on_startup = false;
-    }
-    // A reorder of the same pins in Lens is the person's choice: from now on Lens keeps its own
-    // order instead of following the Windows taskbar's (B-22).
-    if !new_config.dock.pins_user_ordered
-        && crate::win_pin_order::is_reorder(
-            &prev_config.dock.pinned_apps.iter().map(|a| a.id.clone()).collect::<Vec<_>>(),
-            &new_config.dock.pinned_apps.iter().map(|a| a.id.clone()).collect::<Vec<_>>(),
-        )
-    {
-        new_config.dock.pins_user_ordered = true;
     }
     crate::app::integration::on_config_saved(&app, &prev_config, &new_config);
     crate::commands::dashboard::on_flag_changed(&app, prev_config.magic_waves.dashboard, new_config.magic_waves.dashboard);
@@ -572,5 +577,20 @@ mod tests {
         let mut after = before.clone();
         after.theme.border_radius += 1;
         assert!(buttons_changed(&before, &after));
+    }
+
+    /// A restored backup used to be taken for a reorder by hand, and the Dock stopped following the taskbar.
+    #[test]
+    fn a_new_order_of_the_dock_is_a_choice_and_a_restored_one_is_not() {
+        let before = LensConfig::default();
+        assert!(before.dock.pinned_apps.len() > 1 && !before.dock.pins_user_ordered);
+        let mut after = before.clone();
+        after.dock.pinned_apps.reverse();
+        assert!(reordered(&before, &after) && !reordered(&before, &before));
+        after.dock.pinned_apps.pop();
+        assert!(!reordered(&before, &after), "one was taken off");
+        let of = |from: &str, to: &str| include_str!("theme.rs").split(from).nth(1).and_then(|s| s.split(to).next()).unwrap().to_string();
+        assert!(of("pub(crate) fn apply_config(", "pub(crate) fn put_in_place(").contains("reordered("));
+        assert!(!of("pub(crate) fn put_in_place(", "fn save_config_patch_cmd(").contains("reordered("));
     }
 }

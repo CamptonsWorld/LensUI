@@ -111,6 +111,8 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Window buttons change at once.** "Hold the green button for sizes" and "Also on apps with their own title
   bar" waited for the next start. So did the window buttons, tiling and shortcuts from a restored backup.
 - **Undo after you pick a theme in Settings.** It did nothing. Now your look is back as it was.
+- **The first automatic backup has your setup in it.** It was made before you had chosen anything, so going back
+  to it on your first day undid your setup.
 - **A theme and an accent colour together, in Lens Studio.** Your colour stays. The theme's own used to win.
 - **Troubleshoot no longer calls normal memory a problem.** Its self-test held Lens to 250 MB. It now counts as
   Task Manager does, and compares with what your performance setting aims for. Lens also writes its memory to the
