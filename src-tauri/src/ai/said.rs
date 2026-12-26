@@ -1033,6 +1033,10 @@ pub fn change(args: &Value, now: &dyn Fn(&str) -> Value) -> Result<(Map<String, 
         }
     }
     let mut changes = Map::new();
+    // Windows' own frames have no border of Lens's to take off, and Lens's frame without one still has Lens's colours.
+    if s.path == "windowControls.frameStyle" && matches!(&ask, Ask::To(v) if v == "none") && now(s.path) == json!("windows") {
+        return Ok((changes, "Your windows have Windows' own frames. Lens puts no border on them.".into()));
+    }
     let choice = match &ask {
         Ask::To(v) => s.choices.iter().find(|c| c.value == *v),
         Ask::By(_) => None,
@@ -1405,6 +1409,8 @@ mod tests {
         assert_eq!(ok("show the top bar", json!({ "topBar.enabled": false })).0, json!({ "topBar.autoHide": "never", "topBar.enabled": true }));
         assert_eq!(ok("show the top bar", json!({ "topBar.enabled": true })).0, json!({ "topBar.autoHide": "never" }));
         assert_eq!(ok("turn off window borders", json!({})).0, json!({ "windowControls.frameStyle": "none", "windowControls.frameBorderEnabled": false }));
+        // On Windows' own frames there is none to turn off, and Lens doesn't bring its own for it.
+        assert_eq!(ok("turn off window borders", json!({ "windowControls.frameStyle": "windows" })), (json!({}), "Your windows have Windows' own frames. Lens puts no border on them.".into()));
         // The type of the value is the setting's own: a clock of "24" is text, dimming is a number.
         assert_eq!(ok("24 hour clock", json!({})).0, json!({ "topBar.clockHours": "24" }));
         assert_eq!(ok("dim the other windows", json!({})).0, json!({ "windowStyling.dimInactive": 20 }));

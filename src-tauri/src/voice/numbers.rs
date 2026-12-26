@@ -91,6 +91,17 @@ fn read_number(words: &[&str], i: usize) -> Option<(u32, usize)> {
     unit(w).map(|u| (u, 1))
 }
 
+/// A day of the month, in digits or in words: "28", "twenty".
+pub fn small(w: &str) -> bool {
+    w.parse::<u8>().is_ok_and(|n| (1..=31).contains(&n)) || unit(w).is_some_and(|n| n > 0) || tens(w).is_some_and(|n| n <= 30)
+}
+
+/// A place in a row: "28th", "eighth", "twentieth".
+pub fn nth(w: &str) -> bool {
+    const WORDS: [&str; 14] = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "twentieth", "thirtieth"];
+    WORDS.contains(&w) || w.ends_with("teenth") || ["st", "nd", "rd", "th"].iter().any(|e| w.strip_suffix(e).is_some_and(|n| n.parse::<u8>().is_ok()))
+}
+
 /// Converts number words to digits where the context expects a number.
 pub fn convert(text: &str) -> String {
     let words: Vec<&str> = text.split_whitespace().collect();
@@ -129,7 +140,15 @@ pub fn convert(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::convert;
+    use super::{convert, nth, small};
+
+    #[test]
+    fn days_of_the_month() {
+        assert!(["28", "1", "31", "twenty", "eight", "thirty"].iter().all(|w| small(w)));
+        assert!(!["0", "32", "2024", "forty", "zero", "chapter"].iter().any(|w| small(w)));
+        assert!(["1st", "22nd", "3rd", "28th", "eighth", "fifteenth", "thirtieth"].iter().all(|w| nth(w)));
+        assert!(!["28", "north", "month", "best", "second-hand"].iter().any(|w| nth(w)));
+    }
 
     #[test]
     fn converts_in_context() {

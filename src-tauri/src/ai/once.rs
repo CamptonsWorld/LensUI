@@ -232,14 +232,14 @@ fn length(c: &str) -> Option<When> {
 /// "11 pm", "tonight at 11", "7 tomorrow morning", "midnight".
 fn clock(c: &str) -> Option<When> {
     const PARTS: &[(&str, &str, &str)] = &[
-        ("tomorrow morning", "tomorrow", " am"),
-        ("tomorrow afternoon", "tomorrow", " pm"),
-        ("tomorrow evening", "tomorrow", " pm"),
-        ("tomorrow night", "tomorrow", " pm"),
+        ("tomorrow morning", "tomorrow", "morning"),
+        ("tomorrow afternoon", "tomorrow", "afternoon"),
+        ("tomorrow evening", "tomorrow", "evening"),
+        ("tomorrow night", "tomorrow", "night"),
         ("tomorrow", "tomorrow", ""),
-        ("tonight", "", " pm"),
-        ("this evening", "", " pm"),
-        ("this afternoon", "", " pm"),
+        ("tonight", "", "night"),
+        ("this evening", "", "evening"),
+        ("this afternoon", "", "afternoon"),
         ("today", "today", ""),
     ];
     let c = c.trim().trim_start_matches("exactly ").trim_start_matches("around ");
@@ -250,8 +250,7 @@ fn clock(c: &str) -> Option<When> {
     let (time, day, half) = found.unwrap_or((c.to_string(), "", ""));
     let (mut h, m, mut either) = time_of(&time)?;
     if either && !half.is_empty() {
-        // 12 tonight is midnight.
-        (h, either) = (h % 12 + if half == " pm" && h != 12 { 12 } else { 0 }, false);
+        (h, either) = (everyday::in_half(h as i64, half) as u8, false);
     }
     if either && day == "tomorrow" {
         // Tomorrow at 7 is the morning, tomorrow at 3 is not.
@@ -421,6 +420,8 @@ mod tests {
             ("at 11 shut down my pc", "ask: power shutdown at 11:0?"),
             ("tonight at 11 shut down my pc", "ask: power shutdown at 23:0"),
             ("shut down my pc tonight at 12", "ask: power shutdown at 0:0"),
+            ("shut down my pc at 1 tonight", "ask: power shutdown at 1:0"),
+            ("shut down my pc at 12:30 this afternoon", "ask: power shutdown at 12:30"),
             ("shut down the pc at midnight", "ask: power shutdown at 0:0"),
             ("turn on dark mode at 8 tonight", "set_color_mode dark at 20:0"),
             ("turn on dark mode at 20:30", "set_color_mode dark at 20:30"),
