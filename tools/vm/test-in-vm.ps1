@@ -60,7 +60,7 @@ New-Item -ItemType Directory -Force -Path $Out | Out-Null
 
 # The checks: this checkout's smoke + probe, and the in-guest runner.
 foreach ($d in "tools\installer", "tools\e2e", "tools\vm") { New-Item -ItemType Directory -Force -Path (Join-Path $work $d) | Out-Null }
-Copy-Item (Join-Path $RepoRoot "tools\installer\smoke.ps1") (Join-Path $work "tools\installer")
+Copy-Item (Join-Path $RepoRoot "tools\installer\smoke.ps1"), (Join-Path $RepoRoot "tools\installer\common.ps1") (Join-Path $work "tools\installer")
 Copy-Item (Join-Path $RepoRoot "tools\e2e\probe.ps1") (Join-Path $work "tools\e2e")
 Copy-Item (Join-Path $RepoRoot "tools\vm\guest-run.ps1") (Join-Path $work "tools\vm")
 if ($requireSigned) { Set-Content (Join-Path $work "require-signed.txt") "1" }

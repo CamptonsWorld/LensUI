@@ -31,26 +31,51 @@ const NO_SCREEN: &str = "Lens can't find that screen. Try again.";
 /// while that shows. `home`: the display Lens's main bars live on (func.targetMonitor); the
 /// others have a Top Bar and a Dock only when the settings give them one.
 fn area_on(m: &win_monitors::MonitorInfo, cfg: &LensConfig, home: bool) -> win_tiler::TileRect {
+    area_beside(m, cfg, home, cfg.top_bar.enabled)
+}
+
+/// The part of `m` that no bar of Lens lies over whatever is under it: beside a Dock and below a Top
+/// Bar that never hide. The others slide away from a window (watcher::OWN_APP_LABELS), so it may go
+/// where they are.
+fn clear_area(m: &win_monitors::MonitorInfo, cfg: &LensConfig, home: bool) -> win_tiler::TileRect {
+    area_beside(m, cfg, home, cfg.top_bar.enabled && cfg.top_bar.auto_hide == "never")
+}
+
+/// `m` less a Dock that never hides and, with `top_bar`, less the Top Bar.
+fn area_beside(m: &win_monitors::MonitorInfo, cfg: &LensConfig, home: bool, top_bar: bool) -> win_tiler::TileRect {
     let px = |css: f64| (css * m.scale) as i32;
     let (mut left, mut top, mut right, mut bottom) = if cfg.func.hide_native_taskbar {
         (m.x, m.y, m.x + m.width as i32, m.y + m.height as i32)
     } else {
         (m.work_x, m.work_y, m.work_x + m.work_width as i32, m.work_y + m.work_height as i32)
     };
-    if cfg.top_bar.enabled && (home || cfg.func.per_monitor_bars) {
-        let bar = px(cfg.top_bar.height as f64) + if cfg.top_bar.floating { px(10.0) } else { 0 };
+    let bar = match cfg.top_bar.enabled {
+        true => px(cfg.top_bar.height as f64) + if cfg.top_bar.floating { px(10.0) } else { 0 },
+        false => 0,
+    };
+    if top_bar && (home || cfg.func.per_monitor_bars) {
         top = top.max(m.y + bar);
     }
     if cfg.dock.auto_hide == "never" && (home || crate::app::extra_docks::wanted(&cfg.func.target_monitor)) {
-        let dock = px(win_previews::clamp_icon_size(cfg.dock.icon_size) + 26.0 + cfg.dock.grounded_margin_bottom as f64);
+        let dock = px(win_previews::dock_room(&cfg.dock));
         match cfg.dock.position.as_str() {
             "left" => left += dock,
             "right" => right -= dock,
-            "top" => top += dock,
+            // Below the Top Bar's place, also where and while there is no Top Bar (dock_window_target).
+            "top" => top = top.max(m.y + bar) + dock,
             _ => bottom -= dock,
         }
     }
     win_tiler::TileRect { x: left, y: top, w: (right - left).max(320), h: (bottom - top).max(320) }
+}
+
+/// [`clear_area`] of the display at `at`, for Lens's own full-size windows (surfaces::fit_setup_to_screen).
+pub(crate) fn clear_area_at(app: &AppHandle, at: (i32, i32)) -> Option<win_tiler::TileRect> {
+    let cfg = crate::config::snapshot();
+    let monitors = win_monitors::list_monitors();
+    let m = &monitors[win_monitors::monitor_index_at(&monitors, at.0, at.1)?];
+    let home = lens_monitor(app, &cfg.func.target_monitor).ok().flatten().map(|h| (h.position().x, h.position().y));
+    Some(clear_area(m, &cfg, home == Some((m.x, m.y))))
 }
 
 /// The room for windows on the display `window` is on, or, with none given, on the one the person
@@ -196,5 +221,35 @@ mod tests {
         cfg.dock.position = "left".into();
         cfg.func.hide_native_taskbar = false;
         assert_eq!(area_on(&main, &cfg, true), TileRect { x: dock, y: 40, w: 1920 - dock, h: 1080 - 40 - 48 });
+    }
+
+    /// Every other bar slides away from the page, as from any window.
+    #[test]
+    fn a_lens_page_leaves_room_only_for_bars_that_never_hide() {
+        let mut cfg = LensConfig::default();
+        cfg.func.hide_native_taskbar = true;
+        let main = display(0, 1920, 1080, 1.0);
+        let whole = TileRect { x: 0, y: 0, w: 1920, h: 1080 };
+        let (bar, dock) = (cfg.top_bar.height as i32, win_previews::dock_room(&cfg.dock) as i32);
+        assert_eq!(clear_area(&main, &cfg, true), whole, "Lens's defaults");
+        for hide in ["smart", "overlap", "always"] {
+            cfg.dock.auto_hide = hide.into();
+            cfg.top_bar.auto_hide = hide.into();
+            assert_eq!(clear_area(&main, &cfg, true), whole, "{hide}");
+        }
+        cfg.top_bar.auto_hide = "never".into();
+        assert_eq!(clear_area(&main, &cfg, true), TileRect { x: 0, y: bar, w: 1920, h: 1080 - bar });
+        cfg.dock.auto_hide = "never".into();
+        assert_eq!(clear_area(&main, &cfg, true), TileRect { x: 0, y: bar, w: 1920, h: 1080 - bar - dock });
+        // On the top edge the Dock hangs below the Top Bar's place, also while that bar is away.
+        cfg.dock.position = "top".into();
+        cfg.top_bar.auto_hide = "overlap".into();
+        let below = TileRect { x: 0, y: bar + dock, w: 1920, h: 1080 - bar - dock };
+        assert_eq!(clear_area(&main, &cfg, true), below);
+        cfg.func.target_monitor = "cursor".into();
+        cfg.func.per_monitor_bars = false;
+        assert_eq!(clear_area(&main, &cfg, false), below, "a display with a Dock and no Top Bar");
+        cfg.top_bar.enabled = false;
+        assert_eq!(clear_area(&main, &cfg, true), TileRect { x: 0, y: dock, w: 1920, h: 1080 - dock });
     }
 }

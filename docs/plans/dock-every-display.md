@@ -20,7 +20,7 @@ So the extra Docks' own hide path worked. The overlap test (`watcher::collect_ov
 
 ## Fixes
 
-1. **Lens's app windows cover a Dock like any app.** Now Playing, Lens Studio, Lens Apps, Cleaner and Arcade (`watcher::OWN_APP_LABELS`), and every Lens app window (`commands/coreapps.rs`), are registered as app windows when built and forgotten when closed. Lens's own surfaces (Dock, Top Bar, Settings, Search, flyouts, Snip) still never count.
+1. **Lens's app windows cover a Dock like any app.** Now Playing, Lens Studio, Lens Apps, Cleaner and Arcade, since 0.7.7 the setups and the Pet maker (`watcher::OWN_APP_LABELS`), and every Lens app window (`commands/coreapps.rs`), are registered as app windows when built and forgotten when closed. Lens's own surfaces (Dock, Top Bar, Settings, Search, flyouts, Snip) still never count.
 2. **Search holds out the Dock of its own display.** Only the main Dock stayed out while Search was in use. Search opened from another display's Dock could watch that Dock hide under it, while the main Dock on another screen was held out for nothing. Each Dock is now held only by Search on its own display (`extra_docks::centre_on`).
 
 ## Right-click menu closed the Dock (ORION, 11 Dec 2026)

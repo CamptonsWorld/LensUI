@@ -650,6 +650,54 @@ const SCENARIOS = [
     },
   },
   {
+    id: "setup-beside-bars",
+    title: "the Dock and Top Bar slide away from setup, and it stands beside ones that never hide",
+    async run(s) {
+      const dock = surfaces(s).dock;
+      const before = await invoke(dock, "get_config");
+      // Where `el` of a window's page is on the screen, in physical px, and whether it has slid away.
+      const box = async (label, el) => {
+        const page = await waitForSurface(s, label);
+        const [at, k] = await Promise.all(["inner_position", "scale_factor"].map((what) => invoke(dock, `plugin:window|${what}`, { label })));
+        const r = await page.evaluate((q) => {
+          const e = document.querySelector(q);
+          const b = e.getBoundingClientRect();
+          return { l: b.left, t: b.top, r: b.right, b: b.bottom, away: !!e.closest(".is-hidden") };
+        }, el);
+        return { l: Math.round(at.x + r.l * k), t: Math.round(at.y + r.t * k), r: Math.round(at.x + r.r * k), b: Math.round(at.y + r.b * k), away: r.away };
+      };
+      const wrong = async (stays) => {
+        const pages = await box("setup", ".wiz");
+        for (const [name, el] of [["dock", ".dock-pill"], ["topbar", ".topbar"]]) {
+          const bar = await box(name, el);
+          if (bar.away === stays) return `the ${name} ${stays ? "slid away" : "stayed out"}`;
+          if (pages.l < bar.r - 1 && bar.l < pages.r - 1 && pages.t < bar.b - 1 && bar.t < pages.b - 1) return `the ${name} at ${JSON.stringify(bar)} lies over setup at ${JSON.stringify(pages)}`;
+        }
+        return "";
+      };
+      try {
+        // A pointer left at an edge would hold the bar there out.
+        execFileSync("powershell", ["-NoProfile", "-Command", `Add-Type -Namespace W -Name C -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);'; [W.C]::SetCursorPos(600, 400) | Out-Null`], { timeout: 60000 });
+        for (const stays of [false, true]) {
+          await updateConfig(dock, (c) => { c.dock.autoHide = stays ? "never" : "smart"; c.topBar.autoHide = stays ? "never" : "overlap"; });
+          const st = await showSurface(s, "setup");
+          await st.waitForSelector(".wiz[role=dialog]", { timeout: 15000 });
+          const t0 = Date.now();
+          let problem = await wrong(stays);
+          while (problem && Date.now() - t0 < 8000) {
+            await sleep(250);
+            problem = await wrong(stays);
+          }
+          await shot(st, `setup-beside-bars-${stays ? "never" : "smart"}`);
+          if (problem) throw new Error(`bars that ${stays ? "never hide" : "hide"}: ${problem}`);
+        }
+      } finally {
+        await updateConfig(dock, (c) => { c.dock.autoHide = before.dock.autoHide; c.topBar.autoHide = before.topBar.autoHide; });
+        await invoke(dock, "hide_surface", { label: "setup" }).catch(() => {});
+      }
+    },
+  },
+  {
     id: "desktop-tab-drag",
     title: "Desktop tab: real-mouse drags follow the cursor, snap to each side, and it opens and closes after",
     async run(s) {

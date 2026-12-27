@@ -11,7 +11,7 @@ Everything that gets Lens onto a PC, keeps it current, and makes sure it can alw
 - **Front end:** `src/setup/flow.ts`, `whatsNew.ts`, `SetupWizard.tsx`; `src/report/*`; `src/failsafe/*`; `src/tester/*` (Tester Hub, `buildInfo.ts`).
 - **Native:** `win_update.rs` (updater), `report.rs`, failsafe modules, `signin_gate.rs` (protected keys), watcher guard (fail-open, #91), renderer watchdog, `changes.rs` (~30 change sources), `win_uninstall.rs`.
 - **Tools:** `tools/changes/check.mjs` (every system write is registered); `.bat` launcher behaviour.
-- **Tests:** E2E `failsafe.mjs` (startup, signin-gate, shell-override-healed, crash-loop, crash-loop-quit, restart-loop, config-damaged, config-garbage, registry-denied, surface-crash, webview-killed, kill-switch, quit-clean), `setup-wizard`, `remove-all.mjs`; unit tests for flow, whatsNew, changes.
+- **Tests:** E2E `failsafe.mjs` (startup, signin-gate, shell-override-healed, crash-loop, crash-loop-quit, restart-loop, config-damaged, config-garbage, registry-denied, surface-crash, webview-killed, kill-switch, quit-clean), `setup-wizard`, `setup-beside-bars`, `remove-all.mjs`; unit tests for flow, whatsNew, changes.
 
 ## Feature tree
 

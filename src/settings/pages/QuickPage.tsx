@@ -29,6 +29,7 @@ import { chooseTheme } from "../../themes/choiceUndo";
 import { FillSlider } from "../ui/FillSlider";
 import { HeroTile, Section } from "../ui/primitives";
 import type { PageProps } from "./common";
+import { useStartupBlock } from "../../hooks/useStartupBlock";
 import { oops, quiet } from "../../ui/oops";
 
 /** Every tile the Quick page can show. Order and visibility are the person's (saved per PC). */
@@ -125,6 +126,7 @@ export const QuickPage: React.FC<PageProps> = ({ config, updateConfig }) => {
     window.setTimeout(() => setNote((n) => (n === msg ? null : n)), 2600);
   };
 
+  const startupBlock = useStartupBlock();
   const light = isLightPreset(config.theme.preset);
   const autoHideOn = config.dock.autoHide !== "never";
   const powerMode = battery?.powerMode ?? "unknown";
@@ -210,7 +212,11 @@ export const QuickPage: React.FC<PageProps> = ({ config, updateConfig }) => {
         label="Start with Windows"
         sub={config.func.runOnStartup ? "On" : "Off"}
         active={config.func.runOnStartup}
-        onClick={() => updateConfig({ ...config, func: { ...config.func, runOnStartup: !config.func.runOnStartup } })}
+        onClick={() =>
+          startupBlock && !config.func.runOnStartup
+            ? flash(startupBlock)
+            : updateConfig({ ...config, func: { ...config.func, runOnStartup: !config.func.runOnStartup } })
+        }
       />
     ),
   };

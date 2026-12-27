@@ -516,13 +516,13 @@ try {
   while (!s.logs.join("").includes("Start-up windows") && Date.now() - t0Built < 90000) await sleep(250);
   console.log(`      start-up windows: ${s.logs.join("").includes("Start-up windows built.") ? "built" : "still building"} after ${Date.now() - t0Built} ms`);
   await sleep(2000);
-  // A fresh profile opens the first-run setup in Settings; a focused Settings window (rightly)
-  // holds the Dock up, so finish it and close every flyout before measuring auto-hide.
-  // Both markers: with only onboardingCompleted, the setup reopens as "What's new" because the
-  // seen version doesn't match, and its Settings window then holds the Top Bar up mid-test.
+  // On a fresh profile Lens setup is open, and the bars (rightly) slide away from it; a focused
+  // Settings window holds the Dock up. So finish it and close everything before measuring auto-hide.
+  // Both markers: with only onboardingCompleted, the setup reopens as "What's new" mid-test because
+  // the seen version doesn't match.
   const appVersion = JSON.parse(readFileSync(join(root, "src-tauri/tauri.conf.json"), "utf8")).version;
   await setConfig(s, (c) => { c.onboardingCompleted = true; c.setupSeenVersion = appVersion; });
-  for (const f of ["settings", ...FLYOUTS]) await invoke(surfaces(s).dock, "hide_surface", { label: f }).catch(() => {});
+  for (const f of ["setup", ...FLYOUTS]) await invoke(surfaces(s).dock, "hide_surface", { label: f }).catch(() => {});
   await sleep(800);
   const original = await invoke(surfaces(s).dock, "get_config");
   for (const sc of SCENARIOS) {
@@ -538,7 +538,7 @@ try {
       await surfaces(s).topbar?.screenshot({ path: join(outDir, `autohide-${sc.id}-topbar.png`) }).catch(() => {});
       const cfgNow = await invoke(surfaces(s).dock, "get_config").catch(() => null);
       const openNow = [];
-      for (const f of ["settings", ...FLYOUTS]) if (await invoke(surfaces(s).dock, "is_surface_visible_cmd", { label: f }).catch(() => false)) openNow.push(f);
+      for (const f of ["setup", ...FLYOUTS]) if (await invoke(surfaces(s).dock, "is_surface_visible_cmd", { label: f }).catch(() => false)) openNow.push(f);
       console.log(`      state: topBar.autoHide=${cfgNow?.topBar?.autoHide} setupSeen=${cfgNow?.setupSeenVersion} open=[${openNow.join(", ")}]`);
       if (sc.id.startsWith("topbar") && !/Lens: watcher has the bar/.test(String(e.message))) console.log(await barDiag(s).catch(() => ""));
       const tail = s.logs.join("").split("\n").filter((l) => /\[watcher\]|palette|surface/i.test(l)).slice(-14);

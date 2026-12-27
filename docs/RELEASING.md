@@ -69,8 +69,19 @@ uninstaller must run `lens-ui.exe --remove-changes` with no failed step, and `to
 must find Windows as it was), the MSI, then **Uninstall Lens completely** (none of Lens's folders or
 keys may be left). It runs on pull
 requests that touch the installer, on every `v*` tag, monthly, and by hand (Actions › installer ›
-Run workflow). Screenshots, logs and the installers are uploaded as the `installer-smoke` artifact.
+Run workflow). Screenshots, logs and the installers are uploaded as the `installer-smoke` artifact,
+and the setup alone as `Lens-setup`, for a try on a real PC.
 Still test on a real Windows 11 VM before publishing: the runner is Windows Server.
+
+Then `tools/installer/update.ps1` does what someone who has Lens does. It installs the newest published
+version before this one, gives it about 40 settings, a wallpaper picture, a window rule and an alarm, and
+lets it run. Then it updates it twice from a clean start: with the setup started as Lens's updater starts
+it, and by clicking through the setup while the older Lens runs. Every setting and every file the test
+put there must be as it was. No other file may be gone, but for the two that are there only while Lens
+hides the taskbar or moves desktop icons aside. The new Lens must come up by itself, and after an
+uninstall Windows must be as it was before the older version came. Under **Run workflow**, the first box
+updates from another published version (`v0.7.4`). The second takes the id of an earlier run, the number
+at the end of its address, and does only this part with that run's installers, in a few minutes.
 
 The installer look lives in `src-tauri/windows/` (BMPs drawn by `tools/installer/make_art.py`) and
 its behaviour in `src-tauri/windows/hooks.nsh`.

@@ -161,6 +161,13 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Undo after you pick a theme in Settings.** It did nothing. Now your look is back as it was.
 - **The first automatic backup has your setup in it.** It used to be made before you had chosen anything, so
   going back to it on your first day undid your setup.
+- **The Dock and Top Bar no longer cover What's new.** Bars that hide now slide away from it, as from any
+  window, and it makes room for ones that stay. On a second screen with its own scaling, setup could also come
+  out too big or too small. Not yet checked on a real PC with two screens.
+- **Tiled windows keep clear of the Dock you see.** With a bigger icon size picked for one Dock style, or app
+  names under the icons, a Dock set to never hide lay over them. A full-width Dock left a gap.
+- **Start with Windows on a new Windows account.** The switch could be on with nothing starting Lens, because
+  Windows had no list of sign-in programs there yet.
 - **A theme and an accent colour together, in Lens Studio.** Your colour stays. The theme's own used to win.
 - **Troubleshoot no longer calls normal memory a problem.** Its self-test held Lens to 250 MB. It now counts as
   Task Manager does, and compares with what your performance setting aims for. Lens also writes its memory to the

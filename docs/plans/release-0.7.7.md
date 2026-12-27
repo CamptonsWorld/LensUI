@@ -31,7 +31,7 @@ passed on it and Campton has said yes, because every merge restarts Campton's Le
    - Never stuck. **In.**
    - Everyday glitches. **In.**
    - Lighter at rest. **In.**
-3. **Reminders, said more ways.** "Tomorrow at 9 remind me to call the bank", "wake me up at 6 for work"
+3. **Reminders, said more ways. In.** "Tomorrow at 9 remind me to call the bank", "wake me up at 6 for work"
    and "remind me to buy dog food tomorrow after work at 5:30" ring on the day and at the time they say. For
    "until June" or "next month", which Lens Timer can't keep, Lens sets nothing.
 4. **What the tries below turn up.**
@@ -160,7 +160,7 @@ lines come from [RELEASING.md](../RELEASING.md).
 | 8 GB of memory, built-in graphics: the PC stays quick through the first start | | | |
 | Lens ended in Task Manager while the taskbar is hidden: the taskbar is back within 6 seconds | | | |
 | Uninstall: every change Lens made is gone | | | |
-| Update from the version before: settings, Dock and look are as they were | | | |
+| Update from the version before: settings, Dock and look are as they were | Clean Windows Server 2025 and 2022 | GitHub, 26 December | From 0.7.4 and 0.7.6, with the setup started as Lens's updater starts it, and clicked through: every setting, the wallpaper, a window rule and an alarm as before. **Restart to update** in Lens itself isn't tried yet |
 | A day of normal use, with one sleep: Dock and Top Bar are there, memory in the log is within its limit | | | |
 
 ## After it

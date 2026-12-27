@@ -143,6 +143,10 @@ would, and checks the first-run setup comes on screen. It runs in three places: 
 attaches, after every release build) and a VirtualBox VM on your PC reset to a clean snapshot
 each run. How to set up and run the VM: `tools/vm/README.md`.
 
+`tools/installer/update.ps1` starts from the version people have now, set up and in use, and updates it
+to this one in both ways people do. Nothing they chose may be lost. It runs in `installer.yml`, after the
+smoke test ([RELEASING.md](RELEASING.md), Installer smoke test).
+
 ### End-to-end (Windows)
 
 `tests/e2e/run.mjs` starts the built app and attaches Playwright to its WebView2 windows over the
@@ -191,6 +195,7 @@ it, and Chromium plays a test picture and a beep instead. The pictures are in th
 | palette | opens, finds results for "notepad" |
 | lens-command | opens; "dark mode" through the offline engine gives an answer or action card, no errors |
 | setup-wizard | Escape skips it; Next through every step finishes it and sets `onboardingCompleted` |
+| setup-beside-bars | the Dock and Top Bar slide away from setup; set to never hide, they stay and setup stands beside them |
 | quit-clean | `quit_lens` leaves no `lens-ui` process |
 | restart-loop (nightly) | start → quit × 10, no `lens-ui` left, no growth in WebView2 processes |
 

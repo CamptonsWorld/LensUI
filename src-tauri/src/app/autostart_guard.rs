@@ -18,6 +18,9 @@ pub(crate) const AUTOSTART_ARG: &str = "--autostart";
 pub(crate) const DEV_BUILD_MESSAGE: &str =
     "Start with Windows needs the installed or release build. Run Build-Lens-UI.bat first.";
 
+/// The same in Lens Live (docs/plans/lens-live.md), whose settings the installed Lens shares.
+pub(crate) const LENS_LIVE_MESSAGE: &str = "Only the installed Lens can start with Windows. This is Lens Live.";
+
 #[cfg(windows)]
 const RUN_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 #[cfg(windows)]
@@ -79,8 +82,17 @@ fn current_exe_string() -> String {
         .unwrap_or_default()
 }
 
-/// Why "Start with Windows" can't be turned on right now, if it can't.
+/// Lens Live: a release build with its pages on the dev server.
+fn is_lens_live() -> bool {
+    cfg!(not(debug_assertions)) && tauri::is_dev()
+}
+
+/// Why "Start with Windows" can't be turned on right now, if it can't. Lens Live used to take the
+/// installed Lens's place at sign-in, found no dev server there and ended, so no Lens started.
 pub(crate) fn startup_block_reason() -> Option<String> {
+    if is_lens_live() {
+        return Some(LENS_LIVE_MESSAGE.to_string());
+    }
     startup_block_reason_for(&current_exe_string(), cfg!(debug_assertions))
 }
 
@@ -90,14 +102,20 @@ pub(crate) fn startup_block_reason_cmd() -> Option<String> {
     startup_block_reason()
 }
 
-/// Deletes `Run\LensUI` (and its Task Manager on/off switch) when it points at a debug build.
-/// Runs at every launch, from any build. Returns true when something was removed.
+/// Deletes `Run\LensUI` (and its Task Manager on/off switch) when it points at a debug build, and
+/// gives the place back to the installed Lens when Lens Live finds itself there.
+/// Runs at every launch, from any build. Returns true when something was changed.
 #[cfg(windows)]
 pub(crate) fn heal_stale_run_entry() -> bool {
     let Some(value) = crate::win_shell::read_hkcu_string(RUN_KEY, RUN_VALUE) else {
         return false;
     };
-    if !run_value_is_dev(&value) {
+    if is_lens_live() && run_value_exe(&value).eq_ignore_ascii_case(&current_exe_string()) {
+        let installed = format!("{}\\Lens UI\\lens-ui.exe", std::env::var("LOCALAPPDATA").unwrap_or_default());
+        if std::path::Path::new(&installed).is_file() {
+            return crate::win_shell::write_hkcu_string(RUN_KEY, RUN_VALUE, &run_value_for(&installed)).is_ok();
+        }
+    } else if !run_value_is_dev(&value) {
         return false;
     }
     crate::win_shell::delete_hkcu_value(RUN_KEY, RUN_VALUE);
@@ -109,6 +127,13 @@ pub(crate) fn heal_stale_run_entry() -> bool {
 #[cfg(not(windows))]
 pub(crate) fn heal_stale_run_entry() -> bool {
     false
+}
+
+/// Writes Lens's own `Run` entry, and the key it goes in: a new Windows account can be without one,
+/// and there the switch was on while nothing started Lens.
+#[cfg(windows)]
+pub(crate) fn add_run_entry() -> Result<(), String> {
+    crate::win_shell::write_hkcu_string(RUN_KEY, RUN_VALUE, &run_value_for(&current_exe_string()))
 }
 
 /// Removes Lens's own `Run` entry and its Task Manager switch.
@@ -407,6 +432,10 @@ mod tests {
         assert!(startup_block_reason_for(r"C:\a\target\debug\lens-ui.exe", false).is_some());
         assert!(startup_block_reason_for(r"C:\Program Files\Lens UI\lens-ui.exe", false).is_none());
         assert!(startup_block_reason_for("", false).is_some());
+        // Lens Live is a release build, so nothing but is_dev tells it apart from the installed Lens.
+        let src = include_str!("autostart_guard.rs");
+        let ask = &src[src.find("fn is_lens_live()").unwrap()..src.find("fn startup_block_reason_cmd").unwrap()];
+        assert!(ask.contains("cfg!(not(debug_assertions)) && tauri::is_dev()") && ask.contains("if is_lens_live()"));
     }
 
     #[test]

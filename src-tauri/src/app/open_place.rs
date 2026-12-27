@@ -82,8 +82,8 @@ pub(crate) fn free_area_on(mon: &tauri::window::Monitor) -> (Rect, f64) {
     } else {
         0.0
     };
-    let dock = (crate::win_previews::clamp_icon_size(cfg.dock.icon_size) + 26.0 + cfg.dock.grounded_margin_bottom as f64, cfg.dock.position.as_str());
-    (free_area(work, scale, top_bar, Some((dock.1, dock.0))), scale)
+    let dock = (cfg.dock.position.as_str(), crate::win_previews::dock_room(&cfg.dock));
+    (free_area(work, scale, top_bar, Some(dock)), scale)
 }
 
 /// Before `label` shows: when it isn't inside the free space of the display it is on, fit and

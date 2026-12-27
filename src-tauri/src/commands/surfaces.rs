@@ -1155,11 +1155,18 @@ pub(crate) fn open_settings_on_invoker(app: &AppHandle, cfg: &LensConfig, dock_w
     crate::app::invoker::emit_settings_host(app);
 }
 
-/// Lens setup (and the Pet maker) fills the work area of the display it was invoked from. It is sized here, not maximised:
-/// a maximised frameless window fed back into the work-area and window-placement watchers and
-/// overflowed the main thread's stack in CI (the failsafe scenarios).
+/// Lens setup (and the Pet maker) fills the work area of the display it was invoked from, beside a Dock and
+/// below a Top Bar that never hide; the others slide away from it (watcher::OWN_APP_LABELS). It is sized
+/// here, not maximised: a maximised frameless window fed back into the work-area and window-placement
+/// watchers and overflowed the main thread's stack in CI (the failsafe scenarios).
 fn fit_setup_to_screen(app: &AppHandle, label: &str) {
     let Some(win) = app.get_webview_window(label) else { return };
+    // Minimised by hand, it would come back where it was and not where it is put here. Maximised, it
+    // would keep that mark at its new size.
+    let _ = win.unminimize();
+    if win.is_maximized().unwrap_or(false) {
+        let _ = win.unmaximize();
+    }
     let pref = crate::app::watcher::lens_monitor_pref(app);
     let mon = crate::app::invoker::open_on_invoker(app, label, &pref)
         .or_else(|| win.current_monitor().ok().flatten())
@@ -1168,24 +1175,45 @@ fn fit_setup_to_screen(app: &AppHandle, label: &str) {
     // The first-run setup (app::first_setup) is the whole screen, taskbar included: it sits above
     // the Windows taskbar while it is up, so nothing of Windows shows round it and nothing on
     // Windows changes. Sized to the whole screen without that, the always-on-top taskbar hid the
-    // bottom of every page (Next, Back; 0.7.2 real-PC check). Every other setup: the work area,
-    // so Lens's own Dock stays usable beside it.
+    // bottom of every page (Next, Back; 0.7.2 real-PC check). Every other setup: the work area less
+    // the bars of Lens that never hide. They stay in front of it, and lay over What's new after an
+    // update (0.7.7 update test); Windows knows nothing of the room they take.
     let cover = label == "setup" && crate::app::first_setup::holding();
     let work = mon.work_area();
-    let (pos, size) = setup_rect(*mon.position(), *mon.size(), work.position, work.size, cover);
+    let (work_pos, work_size) = match crate::commands::workspaces::clear_area_at(app, (mon.position().x, mon.position().y)) {
+        Some(r) => both_rects((work.position, work.size), (PhysicalPosition::new(r.x, r.y), PhysicalSize::new(r.w as u32, r.h as u32))),
+        None => (work.position, work.size),
+    };
+    let (pos, size) = setup_rect(*mon.position(), *mon.size(), work_pos, work_size, cover);
     let _ = win.set_always_on_top(cover);
-    let _ = win.set_size(PhysicalSize::new(size.width, size.height));
     // The page, not the window, fills the work area. A resizable Lens window keeps Windows'
     // invisible 8 px resize border round its page (app/frame_guard.rs), so the window itself goes
     // that far past the edges; placed at the corner, the page started 8 px in and a strip of
-    // wallpaper showed down the left (Campton, 2026-12-09).
-    let (dx, dy) = page_offset(&win);
-    let _ = win.set_position(PhysicalPosition::new(pos.x - dx, pos.y - dy));
+    // wallpaper showed down the left (Campton, 2026-12-09). Twice: a move onto a display with other
+    // scaling is rescaled on the way (B-62), and the border has another width there.
+    for _ in 0..2 {
+        let (dx, dy) = page_offset(&win);
+        crate::app::place::place_window(&win, pos.x - dx, pos.y - dy, size.width, size.height);
+    }
+}
+
+/// Pure: what two areas of a display have in common, or `a` when that is nothing.
+pub(crate) fn both_rects(
+    a: (PhysicalPosition<i32>, PhysicalSize<u32>),
+    b: (PhysicalPosition<i32>, PhysicalSize<u32>),
+) -> (PhysicalPosition<i32>, PhysicalSize<u32>) {
+    let (left, top) = (a.0.x.max(b.0.x), a.0.y.max(b.0.y));
+    let right = (a.0.x + a.1.width as i32).min(b.0.x + b.1.width as i32);
+    let bottom = (a.0.y + a.1.height as i32).min(b.0.y + b.1.height as i32);
+    if right <= left || bottom <= top {
+        return a;
+    }
+    (PhysicalPosition::new(left, top), PhysicalSize::new((right - left) as u32, (bottom - top) as u32))
 }
 
 /// Pure: where setup goes on a display. `cover` (the first-run setup, kept above the taskbar):
-/// the whole display. Otherwise its work area, so nothing that stays on top of other windows
-/// (Lens's Dock) covers its pages; the whole display only when Windows reports no work area.
+/// the whole display. Otherwise the room given, where nothing that stays in front of it covers its
+/// pages; the whole display only when Windows reports no work area.
 pub(crate) fn setup_rect(
     mon_pos: PhysicalPosition<i32>,
     mon_size: PhysicalSize<u32>,
@@ -1420,6 +1448,13 @@ mod setup_fit_tests {
         // The first run: the whole screen, taskbar included (clean-PC check, 0.7.3).
         let (pos, size) = setup_rect(P::new(0, 0), S::new(1280, 720), P::new(0, 0), S::new(1280, 672), true);
         assert_eq!((pos, size), (P::new(0, 0), S::new(1280, 720)));
+        // After an update: the work area, less the Dock and Top Bar that never hide.
+        use super::both_rects;
+        let work = (P::new(0, 0), S::new(1920, 1040));
+        assert_eq!(both_rects(work, (P::new(72, 40), S::new(1848, 1040))), (P::new(72, 40), S::new(1848, 1000)));
+        assert_eq!(both_rects(work, (P::new(0, 0), S::new(1920, 1080))), work, "never more than the work area");
+        assert_eq!(both_rects(work, (P::new(1920, 0), S::new(1920, 1080))), work, "another display: left alone");
+        assert_eq!(both_rects((P::new(0, 0), S::new(0, 0)), work), (P::new(0, 0), S::new(0, 0)), "no work area reported");
         // The rule itself: covering the screen goes with staying above the taskbar, or the
         // always-on-top taskbar hides Next and Back again (0.7.2 real-PC check).
         let src = include_str!("surfaces.rs");
