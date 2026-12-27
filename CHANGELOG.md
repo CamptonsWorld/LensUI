@@ -54,6 +54,9 @@ up and migrates `%APPDATA%\LensUI` where it can.
 - **Answers in other languages.** Lens reads one in a voice for its language, when your PC has one.
 
 ### Changed
+- **"Needs your OK" comes up on your main screen.** It used to open on the screen your pointer was on. Now it
+  shows with your other Lens notifications, at the bottom right of your main screen, or of the screen you
+  picked for Lens. Not yet checked on a real PC.
 - **Skip in setup changes no other app.** On a new PC, other apps now keep Windows' own frames and buttons after
   Skip. Before, Lens put its own on them. The last page of setup lists what Finish will change, and you can
   change it back in Settings › Appearance. Not yet checked on a real PC.

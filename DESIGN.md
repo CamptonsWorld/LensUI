@@ -422,7 +422,7 @@ Lens runs on desks with two, three or more displays, often at different scaling 
 - **The invoking display is the one with the pointer** at the moment you ask: the Dock or bar you clicked, the Lens window whose button you pressed, or, for a key, wherever your pointer is. The tray menu sits on the main display's taskbar, so what it opens appears there.
 - **This holds for every surface that opens:** Settings, Quick settings, Search, the Widget drawer, the Launcher, Overview, Command, Lens setup, Backdrop Lab, Lens Cleaner, Lens Apps, Lens Arcade, the Magic window, Magic search, the dashboard and the size flyout. A new surface follows it from day one.
 - **Already open on another display?** Invoking it again here brings it here.
-- **In code:** `src-tauri/src/app/invoker.rs`. `open_on_invoker` picks (and remembers) the display for a surface that places itself, such as Settings, Quick settings and Search; `carry_to_invoker` brings any other surface over before it shows, keeping its logical size and its relative place on the screen (a centred window stays centred). `glide_show_surface` calls it for every surface it shows. Never place a surface with `lens_monitor`, `primary_monitor()` or the window's `current_monitor()` when it is being opened: those are where the bars live, or where the window was last time, not where the person is.
+- **In code:** `src-tauri/src/app/invoker.rs`. `open_on_invoker` picks (and remembers) the display for a surface that places itself, such as Settings, Quick settings and Search; `carry_to_invoker` brings any other surface over before it shows, keeping its logical size and its relative place on the screen (a centred window stays centred). `glide_show_surface` calls it for every surface it shows. Never place a surface with `lens_monitor`, `primary_monitor()` or the window's `current_monitor()` when it is being opened: those are where the bars live, or where the window was last time, not where the person is. Notices are the exception, because nobody opened them (§6.5).
 
 ### 6.2 It joins the Dock it came from, and stays there
 
@@ -445,6 +445,7 @@ Lens runs on desks with two, three or more displays, often at different scaling 
 ### 6.5 Nothing travels by itself
 
 - Docks, Top Bars, the wallpaper and cursor-effect layers and the desktop pieces belong to their display and never move (`invoker::stays_put`).
+- **Notices stay on one display.** Nobody opened them, so they don't follow the pointer: notifications and "Needs your OK" come up in the corner of the main display, or of the display picked for Lens (`invoker::open_at_home`).
 - A refresh, a display change, sleep or a setting change never pulls a surface to the main display. Docks and bars are re-placed on their own display when its size or scaling changes.
 
 ### 6.6 Mixed scaling

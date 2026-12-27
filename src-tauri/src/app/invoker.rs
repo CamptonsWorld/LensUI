@@ -5,6 +5,9 @@
 //! "Where you invoked it" is the display with the pointer, the same rule the Magic window, the
 //! dashboard, Magic search and the size flyout already followed.
 //!
+//! Notices are the exception, because nobody invoked them: toasts and "Needs your OK" come up on
+//! the display Lens's bars live on (`open_at_home`).
+//!
 //! The display a surface was opened on is remembered, so the re-placements that come later
 //! (Settings growing to fit a page, the watcher keeping it joined to the Dock) keep it there
 //! instead of pulling it back to the main display.
@@ -17,14 +20,15 @@ use std::collections::BTreeMap;
 static PLACED_ON: Mutex<BTreeMap<String, (i32, i32)>> = Mutex::new(BTreeMap::new());
 
 /// Windows that belong to one display by design and are never carried to another: the Docks,
-/// the Top Bars, the wallpaper and cursor-effect layers, the desktop pieces and the pet windows.
+/// the Top Bars, the wallpaper and cursor-effect layers, the desktop pieces, the notices and the
+/// pet windows.
 pub(crate) fn stays_put(label: &str) -> bool {
     label == "dock"
         || crate::app::extra_docks::is_extra(label)
         || label == "topbar"
         || label.starts_with("topbar-")
         || crate::commands::wallpaper::is_extra_wallpaper(label)
-        || matches!(label, "wallpaper" | "cursorfx" | "desktopfolder" | "edgeshelf" | "deskwidgets" | "notifications")
+        || matches!(label, "wallpaper" | "cursorfx" | "desktopfolder" | "edgeshelf" | "deskwidgets" | "notifications" | "approval")
         || crate::pets::is_pet_label(label)
         || label == crate::buddy::desk::LABEL
 }
@@ -39,7 +43,16 @@ pub(crate) fn invoking_monitor(app: &AppHandle, preference: &str) -> Option<taur
 
 /// Picks the display `label` opens on now (the invoking one) and remembers it.
 pub(crate) fn open_on_invoker(app: &AppHandle, label: &str, preference: &str) -> Option<tauri::window::Monitor> {
-    let mon = invoking_monitor(app, preference)?;
+    remember(label, invoking_monitor(app, preference)?)
+}
+
+/// For a notice, which nobody invoked: `label` opens on the display Lens's bars live on (the main
+/// one unless the person picked another), and that is remembered.
+pub(crate) fn open_at_home(app: &AppHandle, label: &str, preference: &str) -> Option<tauri::window::Monitor> {
+    remember(label, crate::app::watcher::lens_monitor(app, preference).ok().flatten()?)
+}
+
+fn remember(label: &str, mon: tauri::window::Monitor) -> Option<tauri::window::Monitor> {
     let p = mon.position();
     PLACED_ON.lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string(), (p.x, p.y));
     Some(mon)
@@ -256,7 +269,7 @@ mod tests {
 
     #[test]
     fn docks_bars_and_desktop_layers_never_travel() {
-        for l in ["dock", "dock-1920_0", "dock-m2560_m517", "topbar", "topbar-1", "wallpaper", "cursorfx", "desktopfolder"] {
+        for l in ["dock", "dock-1920_0", "dock-m2560_m517", "topbar", "topbar-1", "wallpaper", "cursorfx", "desktopfolder", "notifications", "approval"] {
             assert!(stays_put(l), "{} must stay on its display", l);
         }
         for l in ["settings", "quicksettings", "palette", "widgets", "launcher", "overview", "command", "cleaner", "studio", "setup"] {
