@@ -112,8 +112,8 @@ pub(crate) fn place_toasts(app: &AppHandle) {
     place(&win, &mon, TOASTS_SIZE, lift);
 }
 
-/// Before "Needs your OK" shows: the corner of the display the person is on. A card that is
-/// already up stays where it is.
+/// Before "Needs your OK" shows: the corner of the same display as the toasts, wherever the pointer
+/// is (DESIGN.md §6.5). A card that is already up stays where it is.
 pub(crate) fn place_approval(app: &AppHandle) {
     let Some(win) = app.get_webview_window(APPROVAL) else { return };
     if visible(app, APPROVAL) {
@@ -121,7 +121,7 @@ pub(crate) fn place_approval(app: &AppHandle) {
     }
     crate::app::place::set_click_through(&win, true);
     let pref = crate::config::snapshot().func.target_monitor.clone();
-    if let Some(mon) = crate::app::invoker::open_on_invoker(app, APPROVAL, &pref) {
+    if let Some(mon) = crate::app::invoker::open_at_home(app, APPROVAL, &pref) {
         place(&win, &mon, APPROVAL_SIZE, 0);
     }
 }

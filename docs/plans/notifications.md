@@ -23,7 +23,10 @@ Status: wave 1 built (this PR), for 0.7.6. Not yet tried on a real PC.
 - **Nothing behind the cards.** Shadows fit inside the window (`--lens-shadow-notice`), and Windows
   draws nothing of its own.
 - **Only the cards take clicks.** Everything around them goes to the app underneath.
-- **One place.** Both sit at the bottom right. Toasts sit above the approval card when both are up.
+- **One place.** Both sit at the bottom right of your main display (or the display picked for Lens),
+  wherever the pointer is. Toasts sit above the approval card when both are up. Before 0.7.7 the
+  approval card opened on the display with the pointer; Campton asked for the main screen on
+  2026-12-27.
 - **Smooth.** Cards slide in and out, and the rest glide to their new place (DESIGN.md §5).
 - **Pointing at a toast keeps them all**, with a moment more after you leave. Four show at most.
 - **One press approves**, payments and permanent deletes included.
