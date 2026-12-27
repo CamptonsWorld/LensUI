@@ -8,13 +8,17 @@
 //   trigger side   <button data-opens="quicksettings">…   (installOriginBeacon() runs per window)
 //                  → on pointerdown / Enter / Space, emits lens://surface-origin with the
 //                    trigger's screen rect
+//                  → as the pointer reaches it, asks Lens Core to wake the pop-out's page
+//                    (it sleeps while hidden), so it is ready by the time of the press or rest
 //   pop-out side   useGrowFromTrigger("quicksettings", rootRef)
 //                  → on the backend's "pre" (window placed, still transparent) sets
 //                    --lens-glide-from and transform-origin on the root, so the existing
 //                    .lens-glide-* enter grows from the trigger and .is-closing returns to it,
 //                    quicker. No origin (keyboard shortcut, search, stale) → the default glide.
 import { useEffect, type RefObject } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
+import { quiet } from "../../failsafe/calls";
 import type { Box } from "./flip";
 import { growPose } from "./flow";
 
@@ -57,6 +61,17 @@ export function layoutBox(el: HTMLElement): Box {
   return { left, top, width: el.offsetWidth, height: el.offsetHeight };
 }
 
+/** A page woken by the pointer stays awake for 20 s (app/suspend.rs): no need to ask again sooner than this. */
+export const WARM_EVERY_MS = 10_000;
+
+/** Pure: whether to wake `label` again at `now`; notes it when so. */
+export function warmDue(asked: Map<string, number>, label: string, now: number): boolean {
+  const last = asked.get(label);
+  if (last !== undefined && now - last < WARM_EVERY_MS) return false;
+  asked.set(label, now);
+  return true;
+}
+
 let beaconInstalled = false;
 
 /** Trigger side: announce the rect of any [data-opens] control as it is pressed. Once per window. */
@@ -72,6 +87,15 @@ export function installOriginBeacon(doc: Document | undefined = typeof document 
     const o: SurfaceOrigin = { label, left: view.screenX + r.left, top: view.screenY + r.top, width: r.width, height: r.height, at: Date.now() };
     emit(ORIGIN_EVENT, o).catch(() => {});
   };
+  const asked = new Map<string, number>();
+  doc.addEventListener(
+    "pointerover",
+    (e) => {
+      const label = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-opens]")?.dataset.opens : undefined;
+      if (label && warmDue(asked, label, Date.now())) invoke("surface_warm_cmd", { label }).catch(quiet);
+    },
+    { capture: true, passive: true }
+  );
   doc.addEventListener("pointerdown", (e) => e.button === 0 && announce(e.target), { capture: true, passive: true });
   doc.addEventListener(
     "keydown",

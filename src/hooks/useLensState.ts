@@ -20,7 +20,7 @@ import "../themes/dotmatrix/dotmatrix.css";
 import { applyLook, fontStack } from "../themes/looks/look";
 import { installKeyhookResponder } from "../shell/keyhookResponder";
 import { syncLivingTint } from "../themes/living/tint";
-import { useSurfaceExitAck } from "../ui/motion/useSurfaceTransition";
+import { useSurfaceTransition } from "../ui/motion/useSurfaceTransition";
 import { readSchedule } from "../themes/schedule";
 import { applyPatch, diffConfig, freshTop, mergePatch, rebaseEdit, type ConfigPatch } from "./configPatch";
 
@@ -475,40 +475,9 @@ export function useRunningWindows(intervalMs = 900) {
   return windows;
 }
 
-export function useSurfaceGlide(label: string) {
-  const [phase, setPhase] = useState<"is-open" | "is-pre-open" | "is-closing">("is-open");
-  // Tell the backend when the exit has finished, so the window is hidden on a finished frame.
-  useSurfaceExitAck(label);
-
-  useEffect(() => {
-    const triggerOpenGlide = () => {
-      setPhase("is-pre-open");
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          setPhase("is-open");
-        });
-      });
-    };
-
-    const unlisten = listen<{ label: string; state: "pre" | "open" | "closing" }>(
-      "lens://surface-glide",
-      (e) => {
-        if (e.payload?.label !== label) return;
-        if (e.payload.state === "closing") {
-          setPhase("is-closing");
-        } else if (e.payload.state === "pre") {
-          // Sent just before the window is shown: start hidden in the entry pose, no transition.
-          setPhase("is-pre-open");
-        } else {
-          triggerOpenGlide();
-        }
-      }
-    );
-
-    return () => {
-      unlisten.then((fn) => fn());
-    };
-  }, [label]);
-
-  return phase;
-}
+/**
+ * The phase of a pop-out window, by its older name. One implementation: this copy used to keep a
+ * frame it had asked for when the close came right behind the open, so a pop-out closed that quickly
+ * drew itself fully open for a moment and then vanished.
+ */
+export const useSurfaceGlide = useSurfaceTransition;

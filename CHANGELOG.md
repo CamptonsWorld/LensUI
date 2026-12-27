@@ -110,6 +110,12 @@ up and migrates `%APPDATA%\LensUI` where it can.
   Wallpaper. HTML wallpapers also keep to the wallpaper frame rate, 30 or 60 fps.
 
 ### Fixed
+- **Quick settings no longer opens by itself as Lens starts.** It stays shut when the Top Bar appears under a
+  still pointer, or after you've moved away, and its first open doesn't flash. Not yet checked on a real PC.
+- **Menus wake as you point at them.** Quick settings, Settings and Search start waking as your pointer
+  reaches their button. Wi-Fi, Bluetooth, sound and brightness show their last known values at once.
+  Not yet checked on a real PC.
+- **A link to a part of Settings lands on it.** On a page that was still filling in, it could stop short.
 - **Lens Browser's menus follow your hand.** The right-click menu, the Magic menu and Lens's buttons on
   a page respond to your press or key. Paste works while Lens Browser is in front. Not yet checked on a real PC.
 - **Save link and Save image work where you're signed in.** The saved file is also marked as coming

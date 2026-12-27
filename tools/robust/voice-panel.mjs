@@ -108,9 +108,10 @@ async function check(name, steps, config = {}) {
   await p.context().close();
 }
 
-/** "All commands" goes to the list in Settings, also on a page that was never opened before. */
+/** "All commands" goes to the list in Settings, also on a page that was never opened before and whose
+ *  commands arrive after it went there. The person's own scroll is never pulled back. */
 async function inSettings() {
-  const p = await openSurface(browser, server.base, { surface: "settings", settle: 0, init: `window.__lensAnswers = { voice_commands: () => ${JSON.stringify(COMMANDS)} }` });
+  const p = await openSurface(browser, server.base, { surface: "settings", settle: 0, init: `window.__lensAnswers = { voice_commands: () => new Promise((r) => setTimeout(r, 1200, ${JSON.stringify(COMMANDS)})) }` });
   await p.waitForSelector(".cc-content");
   const top = () => p.evaluate(() => Math.round(document.querySelector("#sec-voice-commands")?.getBoundingClientRect().top ?? -1));
   for (const when of ["the first time", "again, after scrolling away"]) {
@@ -118,6 +119,20 @@ async function inSettings() {
     failures.push(...(await settled(top, (at) => (at > 0 && at < 300 ? [] : [`the list in Settings, ${when}: it is at ${at}`]), 4000)));
   }
   await p.context().close();
+
+  const q = await openSurface(browser, server.base, { surface: "settings", settle: 0, init: `window.__lensAnswers = { voice_commands: () => new Promise((r) => (window.__commands = () => r(${JSON.stringify(COMMANDS)}))) }` });
+  await q.waitForSelector(".cc-content");
+  await q.evaluate(() => window.__lensEmit("lens://settings-tab", "handsfree#voice-commands"));
+  const down = () => q.evaluate(() => Math.round(document.querySelector(".cc-content").scrollTop));
+  failures.push(...(await settled(down, (at) => (at > 100 ? [] : [`the list in Settings, before the commands: scrolled ${at}`]), 4000)));
+  await q.locator(".cc-content").hover();
+  await q.mouse.wheel(0, -5000);
+  failures.push(...(await settled(down, (at) => (at === 0 ? [] : [`the list in Settings, scrolled up by hand: at ${at}`]))));
+  await q.evaluate(() => window.__commands());
+  await q.waitForTimeout(600);
+  const after = await down();
+  if (after !== 0) failures.push(`the list in Settings, scrolled up by hand and then the commands came: pulled back to ${after}`);
+  await q.context().close();
 }
 
 /** What takes clicks is what is drawn, once it stands still. */

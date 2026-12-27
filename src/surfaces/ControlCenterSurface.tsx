@@ -1,5 +1,6 @@
 import React, { Suspense, startTransition, useEffect, useRef, useState } from "react";
 import { ConnectAiHost } from "../lensmagic/ConnectAiHost";
+import { goToSection } from "../settings/goToSection";
 import { DRAWER_WIDGETS, toggleWidget } from "../settings/widgetAccess";
 import { topBarEnabled, withTopBarEnabled } from "../topbar/enabled";
 import { FlyoutClose } from "../ui/FlyoutClose";
@@ -194,15 +195,7 @@ export const ControlCenterSurface: React.FC = () => {
   }, [tab]);
   useEffect(() => {
     if (!section) return;
-    // A page opened for the first time is still loading: it goes there once the section is drawn.
-    let tries = 40;
-    const go = () => {
-      const el = contentRef.current?.querySelector<HTMLElement>(`#sec-${CSS.escape(section)}`);
-      if (el) el.scrollIntoView({ block: "start", behavior: "smooth" });
-      else if (tries-- > 0) t = window.setTimeout(go, 80);
-    };
-    let t = window.setTimeout(go, 80);
-    return () => window.clearTimeout(t);
+    return goToSection(() => contentRef.current, section);
   }, [tab, section, asked]);
   // Sticky page header gets a hairline once the page scrolls.
   const [stuck, setStuck] = useState(false);

@@ -983,6 +983,8 @@ pub fn run() {
             commands::plugins::open_plugins_folder_cmd,
             commands::theme::save_lenstheme_dialog_cmd,
             commands::surfaces::surface_ready_cmd,
+            commands::surfaces::surface_rests_closed_cmd,
+            commands::surfaces::surface_warm_cmd,
             commands::surfaces::settings_asked_cmd,
             commands::surfaces::surface_alive_cmd,
             commands::surfaces::place_surface_cmd,
