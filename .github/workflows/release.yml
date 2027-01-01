@@ -315,7 +315,7 @@ jobs:
       # --repo CamptonsWorld/LensUI` proves it was built by this workflow from this tag. Free for
       # public repositories; costs nothing at run time.
       - name: Attest build provenance
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: "release/*"
 
